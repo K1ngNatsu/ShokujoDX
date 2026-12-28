@@ -27,6 +27,8 @@
 
 pub mod barcode;
 pub mod check;
+pub mod cloth;
+pub mod color_sheets;
 pub mod compare;
 pub mod cross_chart;
 pub mod density;
@@ -34,11 +36,13 @@ pub mod fabric;
 pub mod hooping_sheet;
 pub mod light;
 pub mod page;
+pub mod pattern_sheet;
 pub mod pdf;
 pub mod photo;
 pub mod picture;
 pub mod product;
 pub mod raster;
+pub mod report;
 pub mod sheen;
 pub mod sheet;
 pub mod stone_sheet;
@@ -151,7 +155,9 @@ pub fn segments(design: &StitchDesign) -> Vec<Segment> {
                 thread_index += 1;
                 thread_cut = true;
             }
-            StitchKind::Stop | StitchKind::End => {}
+            // (The way of the frame to the operator and back is not a part of
+            // the design.)
+            StitchKind::Stop | StitchKind::FrameOut | StitchKind::End => {}
         }
     }
     out

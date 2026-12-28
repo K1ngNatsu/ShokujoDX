@@ -61,6 +61,17 @@ pub struct PhotoEditor {
     stroke: Option<(f64, f64)>,
 }
 
+impl PhotoEditor {
+    /// Another design comes in front: the photo and the mask are read again.
+    pub fn design_changed(&mut self) {
+        self.photo = None;
+        self.grid = None;
+        self.overlay = None;
+        self.dirty = true;
+        self.stroke = None;
+    }
+}
+
 impl Default for PhotoEditor {
     fn default() -> Self {
         PhotoEditor {

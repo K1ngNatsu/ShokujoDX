@@ -92,6 +92,7 @@ pub fn design_from_stitches(sd: &StitchDesign, name: &str) -> Design {
                 if let Some(x) = design.threads.iter_mut().find(|x| x.id == id) {
                     x.brand.clone_from(&t.brand);
                     x.code.clone_from(&t.code);
+                    x.borer = t.borer;
                 }
                 id
             }
@@ -139,7 +140,7 @@ pub fn objects_from_stitches(sd: &StitchDesign) -> Vec<(usize, ObjectKind, Funct
     for r in &sd.records {
         match r.kind {
             StitchKind::Stitch => block.stitch(r.pos),
-            StitchKind::Jump => block.new_part = true,
+            StitchKind::Jump | StitchKind::FrameOut => block.new_part = true,
             StitchKind::Trim => {
                 block.new_part = true;
                 block.trim_pending = true;
@@ -169,6 +170,7 @@ pub fn objects_from_stitches(sd: &StitchDesign) -> Vec<(usize, ObjectKind, Funct
                 Functions {
                     tie_in: false,
                     tie_off: false,
+                    ties: Default::default(),
                     trim,
                     stop,
                     slow,

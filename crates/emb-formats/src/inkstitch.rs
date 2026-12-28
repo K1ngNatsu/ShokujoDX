@@ -40,8 +40,8 @@ use emb_geom::{Path, PathCmd, Point, math, region, text};
 use emb_model::object::SATIN_SPLIT_MM;
 use emb_model::{
     Accordion, ColumnPattern, Corner, CrossStyle, FillParams, FillPattern, Functions, LineBorder, MeanderTile,
-    ObjectKind, Rgb, Ripple, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, TrimMode, Underlay,
-    UnderlayLayer, VectorStyle,
+    ObjectKind, Rgb, Ripple, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, TieWhen,
+    Ties, TrimMode, Underlay, UnderlayLayer, VectorStyle,
 };
 
 use crate::svg::{FALLBACK, ImportedObject, MM_PER_PX, SvgError, SvgImport, subpaths};
@@ -1250,6 +1250,14 @@ impl Ctx<'_> {
             },
             stop: p.bool("stop_after") == Some(true),
             slow: false,
+            ties: Ties {
+                when: if p.bool("force_lock_stitches") == Some(true) {
+                    TieWhen::Always
+                } else {
+                    TieWhen::Trim
+                },
+                ..Ties::default()
+            },
         }
     }
 
@@ -1322,6 +1330,7 @@ impl Ctx<'_> {
                         spacing_mm: ul_spacing,
                         // Relative to the top rows, clockwise on screen.
                         angle_deg: norm_deg(angle_ink - a),
+                        stitch_mm: positive(p.float("fill_underlay_max_stitch_length_mm")),
                     })
                     .collect(),
             )
@@ -1349,15 +1358,7 @@ impl Ctx<'_> {
         let mut gradient = None;
         let params = match method.as_str() {
             "tatami_fill" | "legacy_fill" => {
-                stagger_note(warnings);
-                p.not_read(
-                    &[
-                        "gap_fill_rows",
-                        "enable_random_stitch_length",
-                        "pull_compensation_percent",
-                    ],
-                    warnings,
-                );
+                p.not_read(&["gap_fill_rows", "enable_random_stitch_length"], warnings);
                 let pattern = if (staggers - 1.0).abs() < 1e-9 {
                     FillPattern::Square
                 } else {
@@ -1367,6 +1368,15 @@ impl Ctx<'_> {
                 fp.spacing_mm = spacing;
                 fp.stitch_length_mm = max_len;
                 fp.accordion = accordion(spacing, p.float("end_row_spacing_mm"), &mut fp.spacing_mm);
+                // The pattern repeats after this number of rows.
+                if fp.pattern == FillPattern::Tatami && staggers > 1.0 && (staggers - 4.0).abs() > 1e-9 {
+                    let percent = 100.0 / staggers;
+                    fp.row_offsets = Some(emb_model::RowOffsets::Step {
+                        forward_percent: percent,
+                        back_percent: percent,
+                    });
+                }
+                fp.pull_percent = positive(p.float("pull_compensation_percent"));
                 fp
             }
             "contour_fill" => {
@@ -1621,6 +1631,12 @@ impl Ctx<'_> {
         }
         let inset = p.floats("short_stitch_inset");
         params.short_stitches = pattern.is_satin() && inset.first().copied().unwrap_or(15.0) > 0.0;
+        if params.short_stitches {
+            // The standard values of Ink/Stitch are ours.
+            let own = |v: f64, standard: f64| if (v - standard).abs() > 1e-9 { v } else { 0.0 };
+            params.short_percent = own(positive(inset.first().copied()), 15.0);
+            params.short_distance_mm = own(positive(p.float("short_stitch_distance_mm")), 0.25);
+        }
         params.split_mm = p
             .float("max_stitch_length_mm")
             .filter(|v| *v > 0.0)
@@ -1635,7 +1651,9 @@ impl Ctx<'_> {
                 warnings.add(Warning::Setting("center_walk_underlay_repeats".into()));
             }
             for _ in 0..(repeats.min(MAX_WALKS) + 1) / 2 {
-                layers.push(UnderlayLayer::CenterWalk);
+                layers.push(UnderlayLayer::CenterWalk {
+                    stitch_mm: positive(p.float("center_walk_underlay_stitch_length_mm")),
+                });
             }
         }
         let contour_inset = {
@@ -1649,6 +1667,7 @@ impl Ctx<'_> {
         if p.bool("contour_underlay") == Some(true) {
             layers.push(UnderlayLayer::EdgeWalk {
                 inset_mm: contour_inset,
+                stitch_mm: positive(p.float("contour_underlay_stitch_length_mm")),
             });
         }
         if p.bool("zigzag_underlay") == Some(true) {
@@ -1766,21 +1785,35 @@ impl Ctx<'_> {
             None => "running_stitch",
         };
         let mut params = RunningParams::default();
-        let run_len = {
-            let l = p.floats("running_stitch_length_mm");
-            if l.len() > 1 {
-                warnings.add(Warning::Setting("running_stitch_length_mm".into()));
-            }
-            l.first().copied().unwrap_or(if v < 1 { 1.5 } else { 2.5 }).max(0.1)
-        };
-        params.stitch_length_mm = run_len;
+        let lengths = p.floats("running_stitch_length_mm");
+        params.stitch_length_mm = lengths
+            .first()
+            .copied()
+            .unwrap_or(if v < 1 { 1.5 } else { 2.5 })
+            .max(0.1);
+        // Only a file with the setting has it: the lines of the other files
+        // sew as before (ADR 0257).
+        params.curve_gap_mm = p
+            .floats("running_stitch_tolerance_mm")
+            .first()
+            .map_or(0.0, |t| t.clamp(0.0, MAX_CURVE_GAP_MM));
         // Bean stitches: n back and forth over each stitch.
         let beans: Vec<i64> = p
             .floats("bean_stitch_repeats")
             .iter()
             .map(|b| b.clamp(0.0, MAX_BEANS as f64) as i64)
             .collect();
+        // Lists of lengths and of bean stitches with two kinds of stitches in
+        // turn are the pattern of a sculpture run.
+        let sculpt = sculpt(&lengths, &beans);
+        if sculpt.is_none() && lengths.len() > 1 {
+            warnings.add(Warning::Setting("running_stitch_length_mm".into()));
+        }
         match beans.as_slice() {
+            _ if sculpt.is_some() => {
+                params.style = RunStyle::Sculpture;
+                params.sculpt = sculpt;
+            }
             [] | [0] => {}
             [n] => params.repeats = (2 * n + 1) as u32,
             [1, 0] | [0, 1] => params.style = RunStyle::Sculpture,
@@ -1827,6 +1860,7 @@ impl Ctx<'_> {
                     column,
                     corner: Corner::Mitre,
                     corner_turn: LineBorder::DEFAULT_TURN,
+                    limits: emb_model::CornerLimits::default(),
                 });
             }
             "ripple_stitch" => {
@@ -1884,6 +1918,56 @@ impl Ctx<'_> {
             })
             .collect()
     }
+}
+
+/// The value of a setting if it is more than 0, else 0 (the standard value).
+fn positive(v: Option<f64>) -> f64 {
+    v.filter(|v| *v > 0.0).unwrap_or(0.0)
+}
+
+/// The largest curve gap that the program reads, mm.
+const MAX_CURVE_GAP_MM: f64 = 10.0;
+/// The longest pattern of stitches that [`sculpt`] looks at.
+const MAX_PATTERN: usize = 40;
+
+/// The pattern of a sculpture run from the lists of the stitch lengths and of
+/// the bean stitches (each list starts again at its end): two kinds of
+/// stitches in turn. `None` for one kind (also the plain `1 0`, which the
+/// style has with no pattern) and for three or more.
+fn sculpt(lengths: &[f64], beans: &[i64]) -> Option<Sculpt> {
+    if lengths.len() < 2 && matches!(beans, [] | [_] | [1, 0] | [0, 1]) {
+        return None;
+    }
+    let (nl, nb) = (lengths.len().max(1), beans.len().max(1));
+    let n = (1..=nb).map(|k| k * nl).find(|n| n.is_multiple_of(nb))?;
+    if n > MAX_PATTERN {
+        return None;
+    }
+    let stitch = |k: usize| {
+        let mm = lengths.get(k % nl).copied().unwrap_or(2.5).max(0.1);
+        let times = beans.get(k % nb).map_or(1, |b| 2 * b + 1) as u32;
+        (mm, times)
+    };
+    let mut parts: Vec<SculptPart> = Vec::new();
+    for (stitch_mm, times) in (0..n).map(stitch) {
+        match parts.last_mut() {
+            Some(p) if p.stitch_mm == stitch_mm && p.times == times => p.in_a_row += 1,
+            _ => parts.push(SculptPart {
+                stitch_mm,
+                times,
+                in_a_row: 1,
+            }),
+        }
+    }
+    // The first and the second kind can come more than one time.
+    let [first, second, rest @ ..] = parts.as_slice() else {
+        return None;
+    };
+    let repeats = rest.iter().enumerate().all(|(k, p)| p == [first, second][k % 2]) && rest.len().is_multiple_of(2);
+    (repeats && first.in_a_row.max(second.in_a_row) <= Sculpt::MAX_IN_A_ROW).then_some(Sculpt {
+        first: *first,
+        second: *second,
+    })
 }
 
 /// An angle in (-180°, 180°].

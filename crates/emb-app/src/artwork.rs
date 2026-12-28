@@ -9,7 +9,8 @@ use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::region::Join;
 use emb_model::{
-    Arrangement, BorderPlace, MergeKey, OffsetMake, OffsetSpec, ThreadId, TraceOrder, TraceSpec, TraceStitch,
+    BorderPlace, LineSides, MergeKey, ObjectId, OffsetMake, OffsetSpec, OffsetTogether, ThreadId, TraceOrder,
+    TraceSpec, TraceStitch,
 };
 
 use crate::app::AppState;
@@ -19,18 +20,14 @@ use crate::i18n::tr;
 pub struct ArtworkWindows {
     pub offsets: bool,
     pub spec: OffsetSpec,
+    /// Lines beside the selected lines, not outlines round them (ADR 0317).
+    pub beside: Option<LineSides>,
     /// The width of a border, kept when the outline is a line or a vector.
     pub border_mm: f64,
     /// Where a border sits on its outline, kept as `border_mm`.
     pub border_place: BorderPlace,
-    pub arrangements: bool,
-    pub mirror_gap_mm: f64,
-    pub rows: u32,
-    pub columns: u32,
-    pub gap_x_mm: f64,
-    pub gap_y_mm: f64,
-    pub wreath_count: u32,
-    pub radius_mm: f64,
+    /// The Arrangements window (`arrangements.rs`).
+    pub arrange: crate::arrangements::ArrangeWindow,
     /// The space between the objects and a plain border.
     pub border_gap_mm: f64,
     pub border_corners: Join,
@@ -48,16 +45,10 @@ impl Default for ArtworkWindows {
         ArtworkWindows {
             offsets: false,
             spec: OffsetSpec::default(),
+            beside: None,
             border_mm: 3.0,
             border_place: BorderPlace::Outside,
-            arrangements: false,
-            mirror_gap_mm: 2.0,
-            rows: 2,
-            columns: 3,
-            gap_x_mm: 5.0,
-            gap_y_mm: 5.0,
-            wreath_count: 6,
-            radius_mm: 30.0,
+            arrange: Default::default(),
             border_gap_mm: 1.0,
             border_corners: Join::Round,
             trace_border_mm: 3.0,
@@ -104,7 +95,7 @@ fn place_ui(ui: &mut egui::Ui, place: &mut BorderPlace, help: &str) {
 /// Shows the Offsets and Arrangements windows when they are open.
 pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     offsets_window(ctx, st);
-    arrangements_window(ctx, st);
+    crate::arrangements::window(ctx, st);
 }
 
 /// What the Border trace window does for the selection.
@@ -276,6 +267,27 @@ pub(crate) fn plain_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
     }
 }
 
+/// Where the lines of the Offsets window go.
+#[derive(Clone, Copy, PartialEq)]
+enum OffsetWay {
+    Outside,
+    Inside,
+    Beside,
+}
+
+/// The lines of the Offsets window, for the preview and the button.
+fn make_offsets(
+    d: &mut emb_model::Design,
+    ids: &[ObjectId],
+    spec: &OffsetSpec,
+    beside: Option<LineSides>,
+) -> Result<Vec<ObjectId>, emb_model::ShapeError> {
+    match beside {
+        Some(sides) => d.add_lines_beside(ids, spec, sides),
+        None => d.add_offsets(ids, spec),
+    }
+}
+
 fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = st.artwork.offsets;
     let mut apply = false;
@@ -289,32 +301,84 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .show(ctx, |ui| {
         let w = &mut st.artwork;
-        ui.weak(tr(
-            "Outlines at a distance round the selected objects (outside), or inside them.",
-        ));
-        let mut outside = w.spec.distance_mm >= 0.0;
+        let mut way = match w.beside {
+            Some(_) => OffsetWay::Beside,
+            None if w.spec.distance_mm < 0.0 => OffsetWay::Inside,
+            None => OffsetWay::Outside,
+        };
         let mut dist = w.spec.distance_mm.abs();
         ui.horizontal(|ui| {
             crate::kit::choice(
                 ui,
-                &mut outside,
-                &[(true, tr("Outside"), ""), (false, tr("Inside"), "")],
+                &mut way,
+                &[
+                    (OffsetWay::Outside, tr("Outside"), tr("Outlines round the selected objects.")),
+                    (OffsetWay::Inside, tr("Inside"), tr("Outlines inside the selected objects.")),
+                    (
+                        OffsetWay::Beside,
+                        tr("Beside lines"),
+                        tr("Open lines beside the selected lines, which end where the line ends."),
+                    ),
+                ],
             );
         });
+        let outside = way != OffsetWay::Inside;
+        w.beside = (way == OffsetWay::Beside).then(|| w.beside.unwrap_or_default());
+        if let Some(sides) = &mut w.beside {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Side of the line"))
+                    .on_hover_text(tr("The side of the line, in the direction from its start to its end."));
+                crate::kit::choice(
+                    ui,
+                    sides,
+                    &[
+                        (LineSides::Left, tr("Left"), ""),
+                        (LineSides::Right, tr("Right"), ""),
+                        (LineSides::Both, tr("Both sides"), ""),
+                    ],
+                );
+            });
+        } else {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Objects"));
+                crate::kit::choice(
+                    ui,
+                    &mut w.spec.together,
+                    &[
+                        (
+                            OffsetTogether::Joined,
+                            tr("Together"),
+                            tr("One outline round the objects that touch."),
+                        ),
+                        (
+                            OffsetTogether::Apart,
+                            tr("Separate"),
+                            tr("Each object has its own outline, in its own thread."),
+                        ),
+                        (
+                            OffsetTogether::Trimmed,
+                            tr("Trimmed"),
+                            tr("Each object has its own outline, and it stops at the outline of an object that is over it."),
+                        ),
+                    ],
+                );
+            });
+        }
         number(
             ui,
             tr("Distance"),
-            tr("The distance of the first outline from the objects."),
+            tr("The distance of the first line from the objects."),
             &mut dist,
             0.0..=50.0,
         );
         w.spec.distance_mm = if outside { dist } else { -dist };
-        count(ui, tr("Outlines"), &mut w.spec.count, 1..=20);
+        let lines = if w.beside.is_some() { tr("Lines") } else { tr("Outlines") };
+        count(ui, lines, &mut w.spec.count, 1..=20);
         if w.spec.count > 1 {
             number(
                 ui,
                 tr("Spacing"),
-                tr("The distance between two outlines."),
+                tr("The distance between two lines."),
                 &mut w.spec.spacing_mm,
                 0.1..=50.0,
             );
@@ -332,109 +396,17 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
             );
         });
         ui.separator();
-        apply = crate::kit::main_button(ui, !st.selection.is_empty(), tr("Add Outlines")).clicked();
+        let name = if w.beside.is_some() { tr("Add Lines") } else { tr("Add Outlines") };
+        apply = crate::kit::main_button(ui, !st.selection.is_empty(), name).clicked();
     });
     st.artwork.offsets = open;
     if apply {
         st.add_offsets();
-    }
-}
-
-fn arrangements_window(ctx: &egui::Context, st: &mut AppState) {
-    let mut open = st.artwork.arrangements;
-    let mut run: Option<Arrangement> = None;
-    let has = !st.selection.is_empty();
-    crate::dock::docked(
-        crate::kit::Window::new(tr("Arrangements")).id(egui::Id::new("Arrangements")),
-        ctx,
-        egui::Id::new("Arrangements"),
-        st.canvas_rect,
-    )
-    .open(&mut open)
-    .resizable(false)
-    .show(ctx, |ui| {
-        let w = &mut st.artwork;
-        ui.strong(tr("Mirror-merge"));
-        number(
-            ui,
-            tr("Gap"),
-            tr("The space between the selection and its mirror copy."),
-            &mut w.mirror_gap_mm,
-            0.0..=100.0,
-        );
-        ui.horizontal(|ui| {
-            for (h, v, name) in [
-                (true, false, tr("Right")),
-                (false, true, tr("Below")),
-                (true, true, tr("Both")),
-            ] {
-                if ui.add_enabled(has, egui::Button::new(name)).clicked() {
-                    run = Some(Arrangement::MirrorMerge {
-                        horizontal: h,
-                        vertical: v,
-                        gap_mm: w.mirror_gap_mm,
-                    });
-                }
-            }
+    } else if open && !st.selection.is_empty() {
+        let (ids, spec, beside) = (st.sel(), st.artwork.spec, st.artwork.beside);
+        st.show_preview(format!("offsets {spec:?} {beside:?}"), |d| {
+            make_offsets(d, &ids, &spec, beside).unwrap_or_default()
         });
-        ui.separator();
-        ui.strong(tr("Array"));
-        count(ui, tr("Rows"), &mut w.rows, 1..=50);
-        count(ui, tr("Columns"), &mut w.columns, 1..=50);
-        number(
-            ui,
-            tr("Gap across"),
-            tr("The space between two columns."),
-            &mut w.gap_x_mm,
-            -100.0..=100.0,
-        );
-        number(
-            ui,
-            tr("Gap down"),
-            tr("The space between two rows."),
-            &mut w.gap_y_mm,
-            -100.0..=100.0,
-        );
-        if ui.add_enabled(has, egui::Button::new(tr("Make array"))).clicked() {
-            run = Some(Arrangement::Array {
-                rows: w.rows,
-                columns: w.columns,
-                gap_x_mm: w.gap_x_mm,
-                gap_y_mm: w.gap_y_mm,
-            });
-        }
-        ui.separator();
-        ui.strong(tr("Wreath and kaleidoscope"));
-        count(ui, tr("Copies"), &mut w.wreath_count, 2..=72);
-        number(
-            ui,
-            tr("Radius"),
-            tr("The distance from the middle of the selection to the center, which is below it."),
-            &mut w.radius_mm,
-            0.0..=200.0,
-        );
-        ui.horizontal(|ui| {
-            if ui.add_enabled(has, egui::Button::new(tr("Make wreath"))).clicked() {
-                run = Some(Arrangement::Wreath {
-                    count: w.wreath_count,
-                    radius_mm: w.radius_mm,
-                });
-            }
-            if ui
-                .add_enabled(has, egui::Button::new(tr("Make kaleidoscope")))
-                .on_hover_text(tr("A wreath with a mirror copy in each part."))
-                .clicked()
-            {
-                run = Some(Arrangement::Kaleidoscope {
-                    count: w.wreath_count,
-                    radius_mm: w.radius_mm,
-                });
-            }
-        });
-    });
-    st.artwork.arrangements = open;
-    if let Some(a) = run {
-        st.arrange_selection(&a);
     }
 }
 
@@ -442,8 +414,11 @@ impl AppState {
     /// Adds the offset outlines of the Offsets window round the selection.
     /// One undo step.
     pub fn add_offsets(&mut self) {
-        let n = self.add_outlines(tr("Offsets"), &self.artwork.spec.clone());
-        if n > 0 {
+        let beside = self.artwork.beside;
+        let n = self.add_outlines(tr("Offsets"), &self.artwork.spec.clone(), beside);
+        if n > 0 && beside.is_some() {
+            self.message = crate::kit::count(n, "1 line added.", "{} lines added.");
+        } else if n > 0 {
             self.message = crate::kit::count(n, "1 outline added.", "{} outlines added.");
         }
     }
@@ -462,16 +437,16 @@ impl AppState {
             },
             ..OffsetSpec::default()
         };
-        if self.add_outlines(tr("Add Border"), &spec) > 0 {
+        if self.add_outlines(tr("Add Border"), &spec, None) > 0 {
             self.message = tr("Border added.").into();
         }
     }
 
     /// Adds outlines round the selection and selects them. Returns their
     /// number.
-    fn add_outlines(&mut self, label: &str, spec: &OffsetSpec) -> usize {
+    fn add_outlines(&mut self, label: &str, spec: &OffsetSpec, beside: Option<LineSides>) -> usize {
         let ids = self.sel();
-        let new = match self.doc.try_edit(label, |d| d.add_offsets(&ids, spec)) {
+        let new = match self.doc.try_edit(label, |d| make_offsets(d, &ids, spec, beside)) {
             Ok(new) => new,
             Err(e) => {
                 self.message = e.to_string();
@@ -481,20 +456,6 @@ impl AppState {
         let n = new.len();
         self.selection.set_all(new);
         n
-    }
-
-    /// Adds the copies of an arrangement of the selection. One undo step.
-    pub fn arrange_selection(&mut self, a: &Arrangement) {
-        let ids = self.sel();
-        if ids.is_empty() {
-            self.message = tr("Select objects first.").into();
-            return;
-        }
-        let new = self.doc.edit(tr("Arrange copies"), |d| d.arrange(&ids, a));
-        let mut all = ids;
-        all.extend(&new);
-        self.message = crate::i18n::fill("{} copies added.", &[&(new.len())]);
-        self.selection.set_all(all);
     }
 
     /// Cuts the selection out of the objects under it. One undo step.
@@ -696,10 +657,14 @@ mod tests {
         h.st.undo();
 
         h.st.selection.set(ids[0]);
-        h.st.arrange_selection(&Arrangement::Wreath {
-            count: 4,
-            radius_mm: 30.0,
-        });
+        h.st.arrange_selection(
+            &emb_model::Arrangement::Wreath {
+                count: 4,
+                radius_mm: 30.0,
+                ways: Default::default(),
+            },
+            false,
+        );
         assert_eq!(h.st.doc.design().objects().len(), 5);
         assert_eq!(h.st.selection.len(), 4, "the selection and its copies");
         h.st.undo();

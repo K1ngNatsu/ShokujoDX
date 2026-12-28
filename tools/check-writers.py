@@ -22,7 +22,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FORMATS = ["dst", "vp3", "pes", "pec", "exp", "jef", "xxx", "tbf", "tap", "u01"]
+FORMATS = ["dst", "vp3", "pes", "pec", "exp", "jef", "xxx", "tbf", "tap", "u01", "hus", "sew"]
 # The tolerance of a needle point, mm: the 0.1 mm unit of the files.
 TOLERANCE_MM = 0.15
 

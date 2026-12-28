@@ -125,6 +125,8 @@ struct Shared {
     variations: Vec<(Tag, f32)>,
     units_per_em: f64,
     cap_height: f64,
+    /// How the columns are found ([`Font::with_finder`]).
+    finder: crate::stroke::Finder,
     shapes: Mutex<HashMap<u16, Arc<GlyphShapes>>>,
     /// The character of each glyph (the lowest one that maps to it), for
     /// the split of its outline (ADR 0152). Made when first used.
@@ -208,7 +210,17 @@ impl Shared {
         let split = self
             .char_of(glyph)
             .map_or(crate::stroke::Split::Off, crate::stroke::Split::for_char);
-        let s = Arc::new(GlyphShapes::with_split(&self.contours(glyph), self.cap_height, split));
+        let split = if self.finder.splits() {
+            split
+        } else {
+            Default::default()
+        };
+        let s = Arc::new(GlyphShapes::with_finder(
+            &self.contours(glyph),
+            self.cap_height,
+            split,
+            self.finder,
+        ));
         if let Ok(mut c) = self.shapes.lock() {
             c.insert(glyph, s.clone());
         }
@@ -252,6 +264,7 @@ impl Shared {
             fixed: false,
             tuning: Vec::new(),
             fill_parts: Vec::new(),
+            sizes: Vec::new(),
         };
         let outline: Vec<Vec<Point>> = self
             .contours(glyph)
@@ -444,6 +457,8 @@ pub struct Font {
     /// Negative: below the baseline.
     pub descender: f64,
     pub line_gap: f64,
+    /// The kerning table of the user for this font ([`crate::kerning`]).
+    pub pairs: crate::kerning::PairChanges,
 }
 
 impl std::fmt::Debug for Font {
@@ -532,6 +547,7 @@ impl Font {
                 variations,
                 units_per_em,
                 cap_height,
+                finder: Default::default(),
                 shapes: Mutex::new(HashMap::new()),
                 chars: std::sync::OnceLock::new(),
                 routes: Mutex::new(HashMap::new()),
@@ -549,11 +565,52 @@ impl Font {
             ascender,
             descender,
             line_gap,
+            pairs: Default::default(),
         })
+    }
+
+    /// This font with other settings for its columns (the converter, P32,
+    /// ADR 0341). It has its own letters: this font does not change.
+    pub fn with_finder(&self, finder: crate::stroke::Finder) -> Font {
+        let s = &self.shared;
+        Font {
+            shared: Arc::new(Shared {
+                data: s.data.clone(),
+                index: s.index,
+                variations: s.variations.clone(),
+                units_per_em: s.units_per_em,
+                cap_height: s.cap_height,
+                finder,
+                shapes: Mutex::new(HashMap::new()),
+                chars: std::sync::OnceLock::new(),
+                routes: Mutex::new(HashMap::new()),
+                todo: Mutex::new(Vec::new()),
+                store: Mutex::new(None),
+                working: AtomicBool::new(false),
+                made: AtomicU64::new(0),
+                mode: AtomicU8::new(s.mode.load(Ordering::Relaxed)),
+            }),
+            family: self.family.clone(),
+            style: self.style.clone(),
+            pairs: self.pairs.clone(),
+            ..*self
+        }
     }
 
     fn face(&self) -> Face<'_> {
         self.shared.face()
+    }
+
+    /// The same font with the kerning table `pairs` of the user. It shares
+    /// the shapes and the routes of its letters with this one.
+    pub fn with_pairs(&self, pairs: crate::kerning::PairChanges) -> Font {
+        Font {
+            shared: self.shared.clone(),
+            family: self.family.clone(),
+            style: self.style.clone(),
+            pairs,
+            ..*self
+        }
     }
 
     /// How the letters get their routes (`Wait` when the font is read).
@@ -657,6 +714,28 @@ impl Font {
 
     pub fn advance(&self, glyph: u16) -> f64 {
         f64::from(self.face().glyph_hor_advance(GlyphId(glyph)).unwrap_or(0))
+    }
+
+    /// The characters of the font that have an outline
+    /// ([`crate::LetterSource::characters`]).
+    pub fn characters(&self) -> Vec<char> {
+        let face = self.face();
+        let mut out = std::collections::BTreeSet::new();
+        for table in face.tables().cmap.into_iter().flat_map(|t| t.subtables) {
+            if !table.is_unicode() {
+                continue;
+            }
+            table.codepoints(|cp| {
+                let c = char::from_u32(cp).filter(|c| !c.is_whitespace() && !c.is_control());
+                if let (Some(c), Some(g)) = (c, table.glyph_index(cp))
+                    && g.0 != 0
+                    && face.glyph_bounding_box(g).is_some()
+                {
+                    out.insert(c);
+                }
+            });
+        }
+        out.into_iter().collect()
     }
 
     /// The outline of a glyph as closed rings (flattened curves), Y down.

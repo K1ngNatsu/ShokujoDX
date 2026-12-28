@@ -21,18 +21,28 @@ Un logotipo o un dibujo con pocos colores planos da el mejor resultado.
 
 **Archivo > Cargar imagen de fondo** pone una imagen PNG, JPEG, BMP, TIFF
 o GIF atenuada bajo el diseño, para que pueda dibujar sobre ella. Una foto
-de un teléfono llega derecha. La imagen está bloqueada, así un clic sobre
-ella no la mueve.
+de un teléfono llega derecha, y sin el lugar, la hora y la cámara que el
+teléfono escribió en ella: el archivo del diseño no los pasa a un cliente. La
+imagen está bloqueada, así un clic sobre ella no la mueve.
 
 La parte **Imagen de fondo** de Propiedades del objeto (haga clic en un
 lugar vacío del lienzo) tiene:
 
 - **Mostrar**, **Bloquear** y la atenuación de la imagen.
 - **Ancho** (la altura sigue), **Centro X** e **Y**.
-- **Reemplazar…** carga otra imagen en el mismo lugar.
+- **Reemplazar…** carga otra imagen en lugar de esta.
+- **Añadir imagen…** pone una imagen más encima. Una lista muestra todas las
+  imágenes, la de arriba primero: haga clic en una imagen para cambiarla y
+  use las flechas para subirla o bajarla. Calcar, recortar y las demás
+  herramientas de imagen trabajan con la imagen en la que hizo clic.
 - **Editar en otro programa** abre la imagen en el programa de imágenes
   del ordenador. Guárdela allí: la imagen de fondo cambia aquí.
 - **Quitar**.
+
+También puede copiar una imagen en otro programa (una captura de pantalla,
+una imagen de la web) y pulsar **Ctrl+V** en el lienzo, o hacer clic en
+**Arte > Imagen > Pegar imagen**. Una imagen nueva sobre otras no está
+bloqueada: arrástrela a su lugar y luego bloquéela.
 
 La imagen de fondo no se borda.
 
@@ -69,8 +79,8 @@ La imagen de fondo no se borda.
 - **Clic para bordar**: haga clic en un área de color de la imagen. Pasa a
   ser un **Clic: relleno** (con sus agujeros), un **Relleno sin
   agujeros**, un **Clic: satén** (columnas de satén por su centro), una
-  **Línea central** (una línea recta por su centro) o un **Clic:
-  contorno** (una línea recta a su alrededor). Elija con los botones junto
+  **Línea central** (una línea de puntada recta por su centro) o un **Clic:
+  contorno** (una línea de puntada recta a su alrededor). Elija con los botones junto
   a la herramienta. La herramienta toma el área bajo el puntero: no se
   ajusta a la cuadrícula, a las guías ni a los objetos. La línea central
   de un área con ramas se cose como una red (**Ramificación**), sin corte

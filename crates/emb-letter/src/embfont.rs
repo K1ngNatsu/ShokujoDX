@@ -13,7 +13,9 @@ use crate::source::LetterSource;
 
 pub const FILE_EXTENSION: &str = "embfont";
 const FORMAT: &str = "embfont";
-const VERSION: u32 = 1;
+/// The newest version of the font files. A file has version 1 if a program
+/// before P32 sews it in the same way ([`EmbFont::version_of`], ADR 0340).
+const VERSION: u32 = 2;
 /// The capital height at which the converter stores the letters, in mm.
 pub const DESIGN_CAP_MM: f64 = 25.0;
 /// Coordinates are rounded to this, in mm, to keep the files small.
@@ -63,11 +65,20 @@ pub fn check_letter(letter: &EmbLetter) -> Result<(), &'static str> {
     if !letter.fill_parts.iter().all(|p| matches!(p, ObjectKind::Fill { .. })) {
         return Err("fill_parts");
     }
-    for part in letter.parts.iter().chain(&letter.fill_parts) {
+    let mut from = 0.0;
+    for s in &letter.sizes {
+        // From the smallest height to the largest one, each one time.
+        if !(s.from_mm.is_finite() && s.from_mm > from && s.from_mm <= MAX_RANGE_MM) {
+            return Err("sizes");
+        }
+        from = s.from_mm;
+    }
+    let of_sizes = letter.sizes.iter().flat_map(|s| &s.parts);
+    for part in letter.parts.iter().chain(&letter.fill_parts).chain(of_sizes) {
         let rungs: &[(emb_geom::Point, emb_geom::Point)] = match part {
             ObjectKind::Satin { geometry, .. } => &geometry.rungs,
-            ObjectKind::Fill { .. } | ObjectKind::Running { .. } => &[],
-            _ => return Err("a part that is not a column, a fill or a run"),
+            ObjectKind::Fill { .. } | ObjectKind::Running { .. } | ObjectKind::Applique { .. } => &[],
+            _ => return Err("a part that is not a column, a fill, a run or an appliqué piece"),
         };
         if !rungs.iter().all(|(a, b)| ok(a) && ok(b)) {
             return Err("parts");
@@ -87,7 +98,7 @@ pub fn check_letter(letter: &EmbLetter) -> Result<(), &'static str> {
             }
         }
     }
-    for t in &letter.tuning {
+    for t in letter.tuning.iter().chain(letter.sizes.iter().flat_map(|s| &s.tuning)) {
         if !(t.pull_mm.is_finite() && t.pull_mm.abs() <= 10.0 && t.angle_deg.is_finite()) {
             return Err("tuning");
         }
@@ -113,6 +124,33 @@ pub struct EmbLetter {
     /// ([`EmbFont::fill_letters`]). Empty: the letter has `parts` only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fill_parts: Vec<ObjectKind>,
+    /// Other versions of the letter for larger heights (P32, ADR 0340), by
+    /// their height. Empty: one version for all heights.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sizes: Vec<LetterSize>,
+}
+
+/// A version of a letter for lettering from a height on (P32, ADR 0340), at
+/// the design size of the font as the letter itself, and with its width.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LetterSize {
+    /// The smallest height of the lettering that uses the version, in mm.
+    pub from_mm: f64,
+    pub parts: Vec<ObjectKind>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fixed: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tuning: Vec<PartTuning>,
+}
+
+/// A color of a font (P32, ADR 0340): the thread that new lettering gets for
+/// the parts with this color number ([`PartTuning::color`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FontColor {
+    pub color: u32,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    pub rgb: emb_model::Rgb,
 }
 
 /// The sizes of the fill letters of a font of satin letters (ADR 0120).
@@ -199,8 +237,49 @@ pub struct EmbFont {
     /// bitmap font, a file of an earlier version).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quality: Option<crate::quality::Quality>,
+    /// The threads of the colors of the font (P32, ADR 0340).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<FontColor>,
+    /// The kind of a special font (P32, ADR 0342). `None`: a usual font.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub special: Option<crate::special::Special>,
     #[serde(skip)]
     kern: HashMap<(char, char), f64>,
+    /// The kerning table of the user for this font ([`crate::kerning`]). It
+    /// is not a part of the font file.
+    #[serde(skip)]
+    pub pairs: crate::kerning::PairChanges,
+}
+
+/// The color numbers of the parts of a letter that is made from parts with the
+/// threads `threads` (one for each part): a thread with the color of a font
+/// color has its number, the first other thread has 0 (the thread of the
+/// lettering), and each more thread gets a new number and goes in `colors`.
+pub fn numbers_of_threads(threads: &[(String, emb_model::Rgb)], colors: &mut Vec<FontColor>) -> Vec<u32> {
+    let mut own: Option<emb_model::Rgb> = None;
+    let mut out = Vec::with_capacity(threads.len());
+    for (name, rgb) in threads {
+        if let Some(c) = colors.iter().find(|c| c.rgb == *rgb) {
+            out.push(c.color);
+            continue;
+        }
+        if *own.get_or_insert(*rgb) == *rgb {
+            out.push(0);
+            continue;
+        }
+        let free = (1..=emb_model::letter_colors::MAX_FONT_COLOR).find(|n| !colors.iter().any(|c| c.color == *n));
+        out.push(free.unwrap_or(0));
+        if let Some(color) = free {
+            colors.push(FontColor {
+                color,
+                name: name.clone(),
+                rgb: *rgb,
+            });
+        }
+    }
+    // One thread that is a color of the font: the letter has only this
+    // color, as it is drawn.
+    out
 }
 
 impl EmbFont {
@@ -251,6 +330,11 @@ impl EmbFont {
         for (c, letter) in &self.letters {
             check_letter(letter).map_err(|what| format!("letters.{c}: {what}"))?;
         }
+        if self.colors.len() > emb_model::letter_colors::MAX_FONT_COLOR as usize
+            || !(self.colors.iter()).all(|c| (1..=emb_model::letter_colors::MAX_FONT_COLOR).contains(&c.color))
+        {
+            return Err("colors".into());
+        }
         if let Some((pair, _)) = self
             .kerning
             .iter()
@@ -268,8 +352,29 @@ impl EmbFont {
         Ok(())
     }
 
+    /// The version that the file of the font needs: 2 if a program before
+    /// P32 cannot sew it in the same way (it stops at an appliqué piece, and
+    /// it leaves out the versions of a letter with no word), else 1.
+    fn version_of(&self) -> u32 {
+        let new =
+            |l: &EmbLetter| !l.sizes.is_empty() || l.parts.iter().any(|p| matches!(p, ObjectKind::Applique { .. }));
+        if self.letters.values().any(new) { 2 } else { 1 }
+    }
+
     pub fn to_json(&self) -> String {
-        serde_json::to_string(self).expect("an embroidery font serializes")
+        let version = if self.version > VERSION {
+            self.version
+        } else {
+            self.version_of()
+        };
+        if version == self.version {
+            return serde_json::to_string(self).expect("an embroidery font serializes");
+        }
+        let f = EmbFont {
+            version,
+            ..self.clone()
+        };
+        serde_json::to_string(&f).expect("an embroidery font serializes")
     }
 
     pub fn load(path: &std::path::Path) -> Result<EmbFont, String> {
@@ -328,7 +433,7 @@ impl EmbFont {
             .all(|p| matches!(p, ObjectKind::Fill { .. }));
         let mut f = EmbFont {
             format: FORMAT.into(),
-            version: VERSION,
+            version: 1,
             family: family.to_string(),
             style: "Regular".into(),
             notes,
@@ -345,7 +450,10 @@ impl EmbFont {
             tuned: false,
             fill,
             quality: None,
+            colors: Vec::new(),
+            special: None,
             kern: HashMap::new(),
+            pairs: Default::default(),
         };
         f.index();
         f
@@ -363,11 +471,12 @@ impl EmbFont {
                 fixed: false,
                 tuning: Vec::new(),
                 fill_parts: Vec::new(),
+                sizes: Vec::new(),
             },
         );
         EmbFont {
             format: FORMAT.into(),
-            version: VERSION,
+            version: 1,
             family: family.to_string(),
             style: style.to_string(),
             notes: String::new(),
@@ -384,7 +493,10 @@ impl EmbFont {
             tuned: false,
             fill: false,
             quality: None,
+            colors: Vec::new(),
+            special: None,
             kern: HashMap::new(),
+            pairs: Default::default(),
         }
     }
 
@@ -527,6 +639,138 @@ impl EmbFont {
         }
     }
 
+    /// The version of the letter for lettering at the scale `scale` (mm for
+    /// each unit of the font). `None`: the letter itself.
+    fn version<'a>(&self, letter: &'a EmbLetter, scale: f64) -> Option<&'a LetterSize> {
+        let height = scale * self.cap_height_mm + 1e-6;
+        letter.sizes.iter().rev().find(|s| s.from_mm <= height)
+    }
+
+    /// Gives the letter of `c` another version for lettering from `from_mm`
+    /// on, or takes the version with this height out (`None`). `false`: the
+    /// font has no such letter.
+    pub fn set_letter_size(&mut self, c: char, from_mm: f64, version: Option<EmbLetter>) -> bool {
+        let Some(letter) = self.letters.get_mut(&c) else {
+            return false;
+        };
+        letter.sizes.retain(|s| (s.from_mm - from_mm).abs() > 1e-6);
+        if let Some(mut v) = version {
+            v.parts.iter_mut().for_each(round_part);
+            letter.sizes.push(LetterSize {
+                from_mm,
+                parts: v.parts,
+                fixed: v.fixed,
+                tuning: v.tuning,
+            });
+            letter.sizes.sort_by(|a, b| a.from_mm.total_cmp(&b.from_mm));
+        }
+        true
+    }
+
+    /// Puts the letters of `other` in this font (P32, ADR 0340), at the
+    /// capital height of this font. A letter that is in both fonts stays,
+    /// or with `replace` it comes from `other`. The colors of `other` get
+    /// numbers of their own where this font has another thread for them.
+    /// The kerning comes with the pairs of the new letters. Returns the
+    /// number of the letters that came.
+    pub fn merge(&mut self, other: &EmbFont, replace: bool) -> usize {
+        let k = self.cap_height_mm / other.cap_height_mm;
+        let t = Transform::scale(k, k);
+        // The number that each color of `other` gets.
+        let used = |f: &EmbFont| -> std::collections::BTreeSet<u32> {
+            let of_letters = f.letters.values().flat_map(|l| l.tuning.iter().map(|t| t.color));
+            of_letters
+                .chain(f.colors.iter().map(|c| c.color))
+                .filter(|&c| c > 0)
+                .collect()
+        };
+        let mut mine = used(self);
+        let mut colors = self.colors.clone();
+        let mut number = HashMap::new();
+        for c in used(other) {
+            let theirs = other.colors.iter().find(|x| x.color == c);
+            let same = colors
+                .iter()
+                .find(|x| theirs.is_some_and(|t| t.rgb == x.rgb))
+                .map(|x| x.color);
+            let free = || (1..=emb_model::letter_colors::MAX_FONT_COLOR).find(|n| !mine.contains(n));
+            let n = same
+                .or_else(|| (!mine.contains(&c)).then_some(c))
+                .or_else(free)
+                .unwrap_or(c);
+            mine.insert(n);
+            if same.is_none()
+                && let Some(t) = theirs
+                && !colors.iter().any(|x| x.color == n)
+            {
+                colors.push(FontColor { color: n, ..t.clone() });
+            }
+            number.insert(c, n);
+        }
+        let new_color = |tuning: &mut Vec<PartTuning>| {
+            for t in tuning.iter_mut() {
+                t.color = number.get(&t.color).copied().unwrap_or(t.color);
+            }
+        };
+        let came: Vec<char> = (other.letters.iter())
+            .filter(|(c, l)| match self.letters.get(c) {
+                None => true,
+                Some(own) => !l.parts.is_empty() && (replace || own.parts.is_empty()),
+            })
+            .map(|(c, _)| *c)
+            .collect();
+        // The font has fill letters if one of the two has them: the heights
+        // of this font count, and a font with none takes those of `other`.
+        if self.fill_letters.is_none()
+            && other.fill_letters.is_some()
+            && came
+                .iter()
+                .any(|c| other.letters.get(c).is_some_and(|l| !l.fill_parts.is_empty()))
+        {
+            self.fill_letters = other.fill_letters.map(|f| FillSizes {
+                from_mm: f.from_mm.clamp(self.min_height_mm, self.max_height_mm),
+                min_mm: f.min_mm,
+            });
+        }
+        for c in &came {
+            let mut l = other.letters[c].clone();
+            l.advance_mm = round(l.advance_mm * k);
+            let of_sizes = l.sizes.iter_mut().flat_map(|s| s.parts.iter_mut());
+            for p in l.parts.iter_mut().chain(l.fill_parts.iter_mut()).chain(of_sizes) {
+                p.transform(&t);
+                round_part(p);
+            }
+            new_color(&mut l.tuning);
+            l.sizes.iter_mut().for_each(|s| new_color(&mut s.tuning));
+            self.letters.insert(*c, l);
+        }
+        // The kerning of a pair comes from `other` if one of its letters
+        // came and both are letters of `other`.
+        let is_new = |pair: &str| pair.chars().any(|c| came.contains(&c));
+        if replace {
+            self.kerning.retain(|pair, _| !is_new(pair));
+        }
+        for (pair, v) in &other.kerning {
+            if is_new(pair) && pair.chars().all(|c| came.contains(&c) || self.letters.contains_key(&c)) {
+                self.kerning.entry(pair.clone()).or_insert(round(v * k));
+            }
+        }
+        self.colors = colors;
+        self.colors.sort_by_key(|c| c.color);
+        // The marks of a font whose letters were checked together.
+        self.tuned &= other.tuned;
+        self.fill &= other.fill;
+        self.quality = None;
+        if self.special != other.special {
+            self.special = None;
+        }
+        if !other.notes.trim().is_empty() {
+            self.notes = format!("{} With letters of {}: {}", self.notes, other.family, other.notes);
+        }
+        self.index();
+        came.len()
+    }
+
     /// Measures the quality of the font again ([`crate::quality::measure`]),
     /// after a change of its letters. `source` is the font that this font
     /// was converted from.
@@ -583,16 +827,28 @@ impl EmbFont {
     /// does it when the font is done, before its score).
     pub fn round_letters(&mut self) {
         for letter in self.letters.values_mut() {
-            for p in letter.parts.iter_mut().chain(letter.fill_parts.iter_mut()) {
+            let of_sizes = letter.sizes.iter_mut().flat_map(|s| s.parts.iter_mut());
+            for p in letter
+                .parts
+                .iter_mut()
+                .chain(letter.fill_parts.iter_mut())
+                .chain(of_sizes)
+            {
                 round_part(p);
             }
         }
     }
 
     /// Sets the letter of `c`, with its coordinates rounded as in the file.
+    /// Its versions for larger heights stay.
     pub fn set_letter(&mut self, c: char, mut letter: EmbLetter) {
         for p in &mut letter.parts {
             round_part(p);
+        }
+        if let Some(old) = self.letters.get_mut(&c)
+            && letter.sizes.is_empty()
+        {
+            letter.sizes = std::mem::take(&mut old.sizes);
         }
         letter.advance_mm = round(letter.advance_mm);
         self.letters.insert(c, letter);
@@ -767,6 +1023,27 @@ impl EmbFont {
 }
 
 impl LetterSource for EmbFont {
+    fn colors(&self) -> &[FontColor] {
+        &self.colors
+    }
+
+    fn special(&self) -> Option<crate::special::Special> {
+        self.special
+    }
+
+    fn characters(&self) -> Vec<char> {
+        let shown = |(_, l): &(&char, &EmbLetter)| !l.parts.is_empty();
+        self.letters.iter().filter(shown).map(|(c, _)| *c).collect()
+    }
+
+    /// Only a line with text from right to left needs another order than the
+    /// one of its characters.
+    fn shape(&self, line: &str, kerning: bool) -> Option<Vec<crate::shape::ShapedGlyph>> {
+        line.chars()
+            .any(emb_model::letter_layout::is_rtl)
+            .then(|| crate::shape::order_line(self, line, kerning))
+    }
+
     fn font_ref(&self) -> FontRef {
         FontRef::embroidery(&self.family, &self.style)
     }
@@ -812,6 +1089,10 @@ impl LetterSource for EmbFont {
         }
     }
 
+    fn pair_change(&self, left: char, right: char) -> f64 {
+        self.pairs.change(left, right) * self.cap_height_mm
+    }
+
     /// The stored parts; an embroidery font keeps its own stitch types. A
     /// letter with a fill letter (ADR 0120) gives its fills for large
     /// lettering ([`EmbFont::uses_fill`]). In `Auto`, the layout chooses
@@ -824,7 +1105,7 @@ impl LetterSource for EmbFont {
                 if self.uses_fill(l, stitch, scale) {
                     l.fill_parts.clone()
                 } else {
-                    l.parts.clone()
+                    self.version(l, scale).map_or(&l.parts, |v| &v.parts).clone()
                 }
             })
             .unwrap_or_default()
@@ -844,19 +1125,19 @@ impl LetterSource for EmbFont {
     fn fixed(&self, letter: u32, stitch: LetterStitch, scale: f64) -> bool {
         char::from_u32(letter)
             .and_then(|c| self.letters.get(&c))
-            .is_some_and(|l| l.fixed && !self.uses_fill(l, stitch, scale))
+            .is_some_and(|l| self.version(l, scale).map_or(l.fixed, |v| v.fixed) && !self.uses_fill(l, stitch, scale))
     }
 
     fn tuning(&self, letter: u32, stitch: LetterStitch, scale: f64) -> Vec<PartTuning> {
         char::from_u32(letter)
             .and_then(|c| self.letters.get(&c))
             .filter(|l| !self.uses_fill(l, stitch, scale))
-            .map(|l| l.tuning.clone())
+            .map(|l| self.version(l, scale).map_or(&l.tuning, |v| &v.tuning).clone())
             .unwrap_or_default()
     }
 }
 
-fn round(v: f64) -> f64 {
+pub(crate) fn round(v: f64) -> f64 {
     // Divide by the whole number of steps in a mm: `x * 0.01` gives numbers
     // such as 3.3200000000000003, which make the file larger.
     let steps = (1.0 / GRID_MM).round();
@@ -980,7 +1261,10 @@ pub fn letter_from(objects: &[ObjectKind], frame: &LetterFrame) -> Option<EmbLet
     let mut parts: Vec<ObjectKind> = Vec::new();
     for o in objects {
         match o {
-            ObjectKind::Satin { .. } | ObjectKind::Fill { .. } | ObjectKind::Running { .. } => parts.push(o.clone()),
+            ObjectKind::Satin { .. }
+            | ObjectKind::Fill { .. }
+            | ObjectKind::Running { .. }
+            | ObjectKind::Applique { .. } => parts.push(o.clone()),
             ObjectKind::Lettering(l) => parts.extend(l.parts().cloned()),
             _ => {}
         }
@@ -1006,6 +1290,7 @@ pub fn letter_from(objects: &[ObjectKind], frame: &LetterFrame) -> Option<EmbLet
         fixed: frame.keep_order,
         tuning,
         fill_parts: Vec::new(),
+        sizes: Vec::new(),
     })
 }
 
@@ -1089,6 +1374,7 @@ pub fn convert_with(
                 fixed: false,
                 tuning: Vec::new(),
                 fill_parts: Vec::new(),
+                sizes: Vec::new(),
             },
         );
         glyphs.push((c, g));
@@ -1126,7 +1412,7 @@ pub fn convert_with(
     }
     let mut f = EmbFont {
         format: FORMAT.into(),
-        version: VERSION,
+        version: 1,
         family: family.to_string(),
         style: style.to_string(),
         notes,
@@ -1143,7 +1429,10 @@ pub fn convert_with(
         tuned: false,
         fill: stitch == LetterStitch::Fill,
         quality: None,
+        colors: Vec::new(),
+        special: None,
         kern: HashMap::new(),
+        pairs: Default::default(),
     };
     f.index();
     f.fit_size_range();

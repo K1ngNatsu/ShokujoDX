@@ -10,10 +10,10 @@ use emb_geom::{BBox, Path, Point, Transform};
 use emb_model::{
     AppliqueParams, AppliquePiece, Baseline, ColumnPattern, CrossStyle, Design, Envelope, EnvelopeShape, FillParams,
     FillPattern, HoopSelection, Justify, LetterOrder, Lettering, LineBorder, ObjectKind, Rgb, RunStyle, RunningParams,
-    SatinGeometry, SatinParams, ThreadId,
+    SatinGeometry, SatinParams, ThreadId, Underlay, UnderlayLayer,
 };
 
-pub const NAMES: [&str; 93] = [
+pub const NAMES: [&str; 98] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -87,6 +87,11 @@ pub const NAMES: [&str; 93] = [
     "shaped-text",
     "content-clipart",
     "satin-lean-bands",
+    "stitch-control",
+    "stitch-functions",
+    "objects-inside",
+    "branched-objects",
+    "applique-steps",
     "view-satin-angles",
     "view-fill-border",
     "view-underlay",
@@ -160,6 +165,11 @@ pub fn build(name: &str) -> Option<Design> {
         "shaped-text" => shaped_text(),
         "content-clipart" => content_clipart(),
         "satin-lean-bands" => satin_lean_bands(),
+        "stitch-control" => stitch_control(),
+        "stitch-functions" => stitch_functions(),
+        "objects-inside" => objects_inside(),
+        "branched-objects" => branched_objects(),
+        "applique-steps" => applique_steps(),
         "patterns" => patterns(),
         "effects" => effects(),
         "blends" => blends(),
@@ -1374,6 +1384,7 @@ fn team_names() -> Design {
                 title: title.into(),
                 max_width_mm: Some(55.0),
                 shown_height_mm: None,
+                file_only: false,
             })
             .collect(),
         rows: vec![],
@@ -2485,7 +2496,7 @@ fn arrangements() -> Design {
         count: 2,
         spacing_mm: 2.5,
         corners: Join::Round,
-        make: OffsetMake::Line,
+        ..OffsetSpec::default()
     };
     d.add_offsets(&[a], &lines).expect("offsets");
     square(&mut d, navy, -70.0, -85.0, 16.0);
@@ -2536,6 +2547,7 @@ fn arrangements() -> Design {
             columns: 4,
             gap_x_mm: 3.0,
             gap_y_mm: 3.0,
+            ways: Default::default(),
         },
     );
     triangle(&mut d, gold, p(60.0, -25.0), 7.0);
@@ -2545,6 +2557,7 @@ fn arrangements() -> Design {
         &Arrangement::Wreath {
             count: 6,
             radius_mm: 20.0,
+            ways: Default::default(),
         },
     );
     triangle(&mut d, navy, p(-60.0, 30.0), 6.0);
@@ -3248,6 +3261,7 @@ pub fn test_position_hoop() -> emb_model::HoopPreset {
         y_mm: 0.0,
         width_mm: 160.0,
         height_mm: 150.0,
+        half_turn: false,
     };
     emb_model::HoopPreset {
         id: TEST_POSITION_HOOP.into(),
@@ -3730,6 +3744,591 @@ fn satin_lean_bands() -> Design {
         if let Some(o) = d.object_mut(id) {
             o.group = Some(g);
         }
+    }
+    d
+}
+
+/// P26 Milestone 4: a fill with a star of the same thread and a dot of
+/// another one sewn inside it, and a line with a square in it.
+fn objects_inside() -> Design {
+    use emb_model::StitchPlace;
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let gold = d.add_thread("Gold", Rgb(230, 180, 40));
+    let square = |c: Point, r: f64| ObjectKind::Fill {
+        outer: Path::rect(emb_geom::BBox::new(c - p(r, r), c + p(r, r))),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let line = |pts: &[Point]| ObjectKind::Running {
+        path: pts[1..]
+            .iter()
+            .fold(Path::new().move_to(pts[0]), |path, q| path.line_to(*q)),
+        params: RunningParams::default(),
+    };
+    let ground = d.add_object(blue, square(p(0.0, 0.0), 20.0));
+    let part = d.add_object(blue, square(p(28.0, 0.0), 4.0));
+    let dot = d.add_object(gold, square(p(0.0, -26.0), 3.0));
+    d.insert_into(ground, StitchPlace::at(p(20.0, 0.0)), &[part]);
+    d.insert_into(ground, StitchPlace::at(p(0.0, -20.0)), &[dot]);
+    let long = d.add_object(blue, line(&[p(-30.0, 35.0), p(30.0, 35.0)]));
+    let small = d.add_object(
+        blue,
+        line(&[p(0.0, 38.0), p(4.0, 38.0), p(4.0, 42.0), p(0.0, 42.0), p(0.0, 38.0)]),
+    );
+    d.insert_into(long, StitchPlace::at(p(0.0, 35.0)), &[small]);
+    d
+}
+
+/// P26 Milestone 5: a flower of one color with a stem and leaves as columns,
+/// a pot and a center as fills, and veins as lines. Before the branching.
+pub fn flower_parts() -> Design {
+    let mut d = Design::new("");
+    let green = d.add_thread("Green", Rgb(40, 130, 60));
+    let round = |c: Point, r: f64| ObjectKind::Fill {
+        outer: Path::ellipse(c, r, r),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let column = |pts: &[Point], w: f64| ObjectKind::Satin {
+        geometry: SatinGeometry::from_centerline(
+            &pts[1..]
+                .iter()
+                .fold(Path::new().move_to(pts[0]), |path, q| path.line_to(*q)),
+            w,
+        ),
+        params: SatinParams::default(),
+    };
+    let line = |a: Point, b: Point| ObjectKind::Running {
+        path: Path::new().move_to(a).line_to(b),
+        params: RunningParams::default(),
+    };
+    // The pot, the stem, two branches, the flower with five petals.
+    let pot = ObjectKind::Fill {
+        outer: Path::polygon(&[p(-14.0, 30.0), p(14.0, 30.0), p(10.0, 50.0), p(-10.0, 50.0)]),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    d.add_object(green, column(&[p(0.0, 30.0), p(0.0, -11.0)], 3.0));
+    d.add_object(green, pot);
+    d.add_object(green, column(&[p(1.5, 15.0), p(18.0, 5.0)], 2.5));
+    d.add_object(green, column(&[p(-1.5, 8.0), p(-18.0, -2.0)], 2.5));
+    d.add_object(green, round(p(0.0, -20.0), 9.0));
+    for k in 0..5 {
+        let a = (k as f64 * 60.0 - 210.0).to_radians();
+        let (s, c) = (emb_geom::math::sin(a), emb_geom::math::cos(a));
+        let at = |r: f64| p(c * r, -20.0 + s * r);
+        d.add_object(green, column(&[at(9.5), at(22.0)], 5.0));
+    }
+    d.add_object(green, round(p(24.0, 2.0), 6.5));
+    // Three veins that touch, on the leaf.
+    d.add_object(green, line(p(19.0, 4.0), p(29.0, 0.0)));
+    d.add_object(green, line(p(23.0, 2.4), p(24.0, -2.0)));
+    d.add_object(green, line(p(25.0, 1.6), p(27.0, 5.0)));
+    d
+}
+
+fn branched_objects() -> Design {
+    let mut d = flower_parts();
+    let ids: Vec<_> = d.objects().iter().map(|o| o.id).collect();
+    d.branch_objects(&ids, 1.0).expect("a branched object");
+    d
+}
+
+/// P26: machine functions at stitches, a row for each. The kit of P26
+/// (`tools/make-sewout-kit-p26.py`) takes the objects by their names.
+fn stitch_functions() -> Design {
+    use emb_model::{FunctionKind, StitchFunction, StitchPlace};
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let red = d.add_thread("Red", Rgb(200, 40, 40));
+    let line = |a: Point, b: Point| ObjectKind::Running {
+        path: Path::new().move_to(a).line_to(b),
+        params: RunningParams {
+            stitch_length_mm: 3.0,
+            ..RunningParams::default()
+        },
+    };
+    let square = |c: Point, w: f64, h: f64| ObjectKind::Fill {
+        outer: Path::rect(emb_geom::BBox::new(c - p(w / 2.0, h / 2.0), c + p(w / 2.0, h / 2.0))),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let stop = |note: &str| FunctionKind::Stop { note: note.into() };
+    let empty = |count| FunctionKind::EmptyStitches { count };
+    let jumps = |count| FunctionKind::EmptyJumps { count };
+    let column = ObjectKind::Satin {
+        geometry: SatinGeometry::from_centerline(&Path::new().move_to(p(-20.0, -15.0)).line_to(p(20.0, -15.0)), 5.0),
+        params: SatinParams::default(),
+    };
+    let corner = ObjectKind::Running {
+        path: Path::new()
+            .move_to(p(-9.0, 50.0))
+            .line_to(p(-9.0, 40.0))
+            .line_to(p(9.0, 40.0))
+            .line_to(p(9.0, 50.0)),
+        params: RunningParams::default(),
+    };
+    #[allow(clippy::type_complexity)]
+    let objects: Vec<(&str, ObjectKind, Vec<(Point, FunctionKind)>)> = vec![
+        (
+            "1 stop",
+            square(p(0.0, -35.0), 40.0, 12.0),
+            vec![(p(0.0, -35.0), stop("Look at the thread, then start again"))],
+        ),
+        (
+            "2 color",
+            column,
+            vec![(p(0.0, -15.0), FunctionKind::Color { thread: red })],
+        ),
+        (
+            "3 trim",
+            line(p(-20.0, 0.0), p(20.0, 0.0)),
+            vec![(p(0.0, 0.0), FunctionKind::Trim)],
+        ),
+        (
+            "4 empty stitches",
+            line(p(-20.0, 10.0), p(20.0, 10.0)),
+            vec![
+                (p(-10.0, 10.0), empty(1)),
+                (p(0.0, 10.0), empty(3)),
+                (p(10.0, 10.0), empty(6)),
+            ],
+        ),
+        (
+            "5 empty jumps",
+            line(p(-20.0, 20.0), p(20.0, 20.0)),
+            vec![
+                (p(-10.0, 20.0), jumps(1)),
+                (p(0.0, 20.0), jumps(2)),
+                (p(10.0, 20.0), jumps(5)),
+            ],
+        ),
+        (
+            "6 needle out",
+            line(p(-20.0, 30.0), p(20.0, 30.0)),
+            vec![
+                (p(-8.0, 30.0), FunctionKind::NeedleOut),
+                (p(8.0, 30.0), FunctionKind::NeedleIn),
+            ],
+        ),
+        ("7 start", square(p(-14.0, 50.0), 10.0, 10.0), Vec::new()),
+        ("7 path", corner, vec![(p(-9.0, 50.0), FunctionKind::NeedleOut)]),
+        ("7 end", square(p(14.0, 50.0), 10.0, 10.0), Vec::new()),
+    ];
+    for (name, kind, functions) in objects {
+        let id = d.add_object(blue, kind);
+        if let Some(o) = d.object_mut(id) {
+            o.name = Some(name.into());
+            o.stitch_functions = functions
+                .into_iter()
+                .map(|(at, kind)| StitchFunction::new(StitchPlace::at(at), kind))
+                .collect();
+        }
+    }
+    d
+}
+
+/// P29: small appliqués with each kind of cover, a cutting line and stops
+/// with the frame out (ADR 0303 and 0304). `tools/make-sewout-kit-p29.py`
+/// makes a file of each number.
+fn applique_steps() -> Design {
+    const PLACE_MM: f64 = 45.0;
+    use emb_model::{AppliqueParams, AppliquePiece, Cover, CutLine};
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let red = d.add_thread("Red", Rgb(200, 40, 40));
+    // In the field of a small hoop too: the sew-out kit goes in one.
+    d.frame_out = Some(p(0.0, -PLACE_MM));
+    // A shield: corners, a point and round sides.
+    let shield = |c: Point| {
+        Path::new()
+            .move_to(c + p(-9.0, -10.0))
+            .line_to(c + p(9.0, -10.0))
+            .cubic_to(c + p(9.0, 2.0), c + p(7.0, 6.0), c + p(0.0, 10.0))
+            .cubic_to(c + p(-7.0, 6.0), c + p(-9.0, 2.0), c + p(-9.0, -10.0))
+            .close()
+    };
+    let of = |cover: Cover, change: &dyn Fn(&mut AppliqueParams)| {
+        let mut params = AppliqueParams {
+            fabric: Some(Rgb(240, 200, 90)),
+            ..AppliqueParams::default()
+        };
+        params.set_cover_kind(cover);
+        if params.cover_edge.is_some() {
+            params.cover_outside_mm = 0.4;
+        }
+        change(&mut params);
+        params
+    };
+    let at = |k: usize| p(-30.0 + 30.0 * (k % 3) as f64, -15.0 + 30.0 * (k / 3) as f64);
+    let parts: [(&str, AppliqueParams); 6] = [
+        ("1 frame out", of(Cover::Satin, &|a| a.frame_out = true)),
+        (
+            "2 cutting line",
+            of(Cover::EStitch, &|a| {
+                a.placement_outside_mm = 1.5;
+                a.cut_line = Some(CutLine::default());
+                a.frame_out = true;
+            }),
+        ),
+        ("3 blanket", of(Cover::Blanket, &|_| ())),
+        ("4 zigzag", of(Cover::Zigzag, &|_| ())),
+        ("5 raised", of(Cover::Raised, &|_| ())),
+        // The first stop is at the color change.
+        (
+            "6 color",
+            of(Cover::Satin, &|a| {
+                a.placement = false;
+                a.frame_out = true;
+            }),
+        ),
+    ];
+    let mut add = |thread, name: &str, kind| {
+        let id = d.add_object(thread, kind);
+        if let Some(o) = d.object_mut(id) {
+            o.name = Some(name.into());
+        }
+    };
+    for (k, (name, params)) in parts.into_iter().enumerate() {
+        let c = at(k);
+        if name.starts_with('6') {
+            // A line round the place of the fabric, in the color before.
+            let line = ObjectKind::Running {
+                path: shield(c),
+                params: RunningParams::default(),
+            };
+            add(blue, "6 line", line);
+        }
+        let pieces = vec![AppliquePiece::new(shield(c), Vec::new())];
+        let thread = if name.starts_with('6') { red } else { blue };
+        add(thread, name, ObjectKind::Applique { pieces, params });
+    }
+    d
+}
+
+/// P25: a patch for each setting of the stitch control, in a grid 25 mm
+/// apart (the row of the grid is the milestone).
+fn stitch_control() -> Design {
+    use emb_model::Corner;
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let at = |column: usize, row: usize| p(-75.0 + 25.0 * column as f64, -85.0 + 25.0 * row as f64);
+    // Milestone 1: circles of 3 mm and a wave whose stitches stay near the
+    // line, a bean stitch, and a sculpture run with its own pattern.
+    let run = |params: RunningParams, path: Path| ObjectKind::Running { path, params };
+    let base = RunningParams {
+        stitch_length_mm: 3.0,
+        ..RunningParams::default()
+    };
+    let wave = |c: Point| {
+        Path::new()
+            .move_to(c + p(-9.0, 6.0))
+            .cubic_to(c + p(-6.0, -20.0), c + p(-1.0, -6.0), c)
+            .cubic_to(c + p(1.0, 6.0), c + p(6.0, 20.0), c + p(9.0, -6.0))
+    };
+    let runs = [
+        (base.clone(), Path::ellipse(at(0, 0), 1.5, 1.5)),
+        (
+            RunningParams {
+                curve_gap_mm: 0.05,
+                ..base.clone()
+            },
+            Path::ellipse(at(0, 0) + p(6.0, 0.0), 1.5, 1.5),
+        ),
+        (base.clone(), wave(at(1, 0))),
+        (
+            RunningParams {
+                curve_gap_mm: 0.05,
+                ..base.clone()
+            },
+            wave(at(2, 0)),
+        ),
+        (
+            RunningParams {
+                repeats: 5,
+                ..base.clone()
+            },
+            wave(at(3, 0)),
+        ),
+        (
+            RunningParams {
+                style: emb_model::RunStyle::Sculpture,
+                sculpt: Some(emb_model::Sculpt {
+                    first: emb_model::SculptPart {
+                        stitch_mm: 3.0,
+                        times: 5,
+                        in_a_row: 1,
+                    },
+                    second: emb_model::SculptPart {
+                        stitch_mm: 1.5,
+                        times: 1,
+                        in_a_row: 2,
+                    },
+                }),
+                ..base
+            },
+            wave(at(4, 0)),
+        ),
+    ];
+    for (params, path) in runs {
+        d.add_object(blue, run(params, path));
+    }
+    // Milestone 2: a ring of rows with underlay for each section, and layers
+    // of the user on a fill and on a column (one past the edge).
+    let mut fill = |c: Point, hole: bool, params: FillParams| {
+        d.add_object(
+            blue,
+            ObjectKind::Fill {
+                outer: Path::rounded_rect(BBox::new(c + p(-10.0, -10.0), c + p(10.0, 10.0)), 3.0),
+                holes: if hole {
+                    vec![Path::ellipse(c, 4.0, 4.0)]
+                } else {
+                    Vec::new()
+                },
+                params,
+            },
+        );
+    };
+    fill(
+        at(0, 1),
+        true,
+        FillParams {
+            angle_deg: 20.0,
+            underlay_by_section: true,
+            ..FillParams::default()
+        },
+    );
+    fill(
+        at(1, 1),
+        false,
+        FillParams {
+            angle_deg: 0.0,
+            underlay: Underlay::Custom(vec![
+                UnderlayLayer::EdgeWalk {
+                    inset_mm: 0.8,
+                    stitch_mm: 2.0,
+                },
+                UnderlayLayer::tatami(-0.6, 1.5, 90.0),
+            ]),
+            ..FillParams::default()
+        },
+    );
+    // Milestone 3: the offsets of the rows, their random part and ends, and
+    // the pull compensation of each end.
+    let rows = FillParams {
+        angle_deg: 0.0,
+        ..FillParams::default()
+    };
+    let settings = [
+        FillParams {
+            row_offsets: Some(emb_model::RowOffsets::Step {
+                forward_percent: 50.0,
+                back_percent: 10.0,
+            }),
+            ..rows.clone()
+        },
+        FillParams {
+            row_offsets: Some(emb_model::RowOffsets::List {
+                offsets_percent: vec![0.0, 20.0, 40.0, 60.0, 40.0, 20.0],
+            }),
+            ..rows.clone()
+        },
+        FillParams {
+            row_random_percent: 100.0,
+            ..rows.clone()
+        },
+        FillParams {
+            row_ends: emb_model::RowEnds::Slanted,
+            ..rows.clone()
+        },
+        FillParams {
+            row_ends: emb_model::RowEnds::Staggered { short_mm: 0.6 },
+            ..rows.clone()
+        },
+        FillParams {
+            pull_compensation_mm: 0.1,
+            pull_b_mm: Some(0.4),
+            pull_percent: 1.0,
+            ..rows
+        },
+    ];
+    for (i, params) in settings.into_iter().enumerate() {
+        fill(at(i, 2), i == 3, params);
+    }
+    // Milestone 4: a wedge with the standard table of the auto spacing and
+    // one with a table of the user, a column that sews each stitch three
+    // times, a thick thread, and long short stitches on a tight curve.
+    let wedge = |c: Point| SatinGeometry {
+        rail_a: Path::new().move_to(c + p(-1.0, -10.0)).line_to(c + p(-4.0, 10.0)),
+        rail_b: Path::new().move_to(c + p(1.0, -10.0)).line_to(c + p(4.0, 10.0)),
+        rungs: Vec::new(),
+    };
+    let bend = |c: Point, width: f64| {
+        let line =
+            Path::new()
+                .move_to(c + p(-6.0, 8.0))
+                .cubic_to(c + p(-6.0, -12.0), c + p(6.0, -12.0), c + p(6.0, 8.0));
+        SatinGeometry::from_centerline(&line, width)
+    };
+    let step = |width_mm, percent| emb_model::DensityStep { width_mm, percent };
+    let base = SatinParams::default();
+    let columns = [
+        (
+            wedge(at(0, 3)),
+            SatinParams {
+                auto_spacing: true,
+                spacing_table: SatinParams::standard_table(),
+                ..base.clone()
+            },
+        ),
+        (
+            wedge(at(1, 3)),
+            SatinParams {
+                auto_spacing: true,
+                spacing_table: vec![step(2.0, 100.0), step(8.0, 250.0)],
+                ..base.clone()
+            },
+        ),
+        (
+            bend(at(2, 3), 2.0),
+            SatinParams {
+                repeats: 3,
+                spacing_mm: 1.0,
+                ..base.clone()
+            },
+        ),
+        (
+            bend(at(3, 3), 4.0),
+            SatinParams {
+                thread_percent: 183.0,
+                ..base.clone()
+            },
+        ),
+        (bend(at(4, 3), 6.0), base.clone()),
+        (
+            bend(at(5, 3), 6.0),
+            SatinParams {
+                short_distance_mm: 0.35,
+                short_percent: 30.0,
+                ..base
+            },
+        ),
+    ];
+    for (geometry, params) in columns {
+        d.add_object(blue, ObjectKind::Satin { geometry, params });
+    }
+    // Milestone 5: a sharp corner with a short, the standard and a long
+    // mitre, a cap at a blunt corner and a lap with a large overlap; two
+    // column fills with holes, one with an overlap of its parts.
+    let limits = emb_model::CornerLimits::default();
+    // `leg`: from the tip to the end of the second side.
+    let corner = |c: Point, leg: Point, width: f64, corner: Corner, limits| ObjectKind::Running {
+        path: Path::new()
+            .move_to(c + p(-leg.x, 8.0))
+            .line_to(c + p(0.0, 8.0 - leg.y))
+            .line_to(c + p(leg.x, 8.0)),
+        params: RunningParams {
+            border: Some(LineBorder {
+                corner,
+                limits,
+                ..LineBorder::new(width, ColumnPattern::Satin)
+            }),
+            ..RunningParams::default()
+        },
+    };
+    let mitre = |mitre| emb_model::CornerLimits { mitre, ..limits };
+    let wide = emb_model::CornerLimits {
+        lap_percent: 100.0,
+        ..limits
+    };
+    let blunt = emb_model::CornerLimits {
+        angle_deg: 30.0,
+        ..limits
+    };
+    for kind in [
+        // The whole point of this corner is 4.9 half widths long.
+        corner(at(0, 4), p(2.6, 12.5), 2.5, Corner::Mitre, mitre(1.0)),
+        corner(at(1, 4), p(2.6, 12.5), 2.5, Corner::Mitre, limits),
+        corner(at(2, 4), p(2.6, 12.5), 2.5, Corner::Mitre, mitre(5.0)),
+        corner(at(3, 4), p(6.0, 3.0), 4.0, Corner::Cap, blunt),
+        corner(at(4, 4), p(6.0, 10.0), 4.0, Corner::Lap, wide),
+    ] {
+        d.add_object(blue, kind);
+    }
+    for (i, section_overlap_mm) in [0.0, 1.5].into_iter().enumerate() {
+        let c = at(i, 5);
+        d.add_object(
+            blue,
+            ObjectKind::Fill {
+                outer: Path::ellipse(c, 10.0, 8.0),
+                holes: vec![Path::ellipse(c, 3.0, 3.0)],
+                params: FillParams {
+                    angle_deg: 0.0,
+                    section_overlap_mm,
+                    travel_margin_mm: if i == 0 { 0.0 } else { 1.0 },
+                    ..FillParams::default().with_pattern(FillPattern::Columns {
+                        column: ColumnPattern::Satin,
+                    })
+                },
+            },
+        );
+    }
+    let c = at(2, 5);
+    d.add_object(
+        blue,
+        ObjectKind::Fill {
+            outer: Path::polygon(&[
+                c + p(-10.0, -8.0),
+                c + p(10.0, -8.0),
+                c + p(10.0, -2.0),
+                c + p(-4.0, -2.0),
+                c + p(-4.0, 3.0),
+                c + p(10.0, 3.0),
+                c + p(10.0, 9.0),
+                c + p(-10.0, 9.0),
+            ]),
+            holes: Vec::new(),
+            params: FillParams {
+                section_overlap_mm: 1.0,
+                direction: Some(emb_model::DirectionLine {
+                    points: vec![c + p(-10.0, -5.0), c + p(10.0, -5.0)],
+                    angle_deg: 90.0,
+                    rest_angle_deg: Some(0.0),
+                }),
+                ..FillParams::default().with_pattern(FillPattern::Columns {
+                    column: ColumnPattern::Satin,
+                })
+            },
+        },
+    );
+    // Milestone 6: two squares with travel stitches of 5 mm between them,
+    // and two short lines with long lock stitches where no trim is.
+    let square = |c: Point| ObjectKind::Fill {
+        outer: Path::polygon(&[c + p(-3.0, -3.0), c + p(3.0, -3.0), c + p(3.0, 3.0), c + p(-3.0, 3.0)]),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let c = at(3, 5);
+    let a = d.add_object(blue, square(c + p(-6.0, 0.0)));
+    d.add_object(blue, square(c + p(6.0, 0.0)));
+    d.object_mut(a).unwrap().functions.trim = emb_model::TrimMode::Run;
+    d.travel_stitch_mm = Some(5.0);
+    let c = at(4, 5);
+    for i in 0..2 {
+        let y = f64::from(i) * 1.5;
+        let id = d.add_object(
+            blue,
+            ObjectKind::Running {
+                path: Path::new().move_to(c + p(-8.0, y)).line_to(c + p(8.0, y)),
+                params: RunningParams::default(),
+            },
+        );
+        d.object_mut(id).unwrap().functions.ties = emb_model::Ties {
+            when: emb_model::TieWhen::Always,
+            stitches: 6,
+            length_mm: 1.0,
+        };
     }
     d
 }

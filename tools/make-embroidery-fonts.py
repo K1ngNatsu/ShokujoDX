@@ -30,6 +30,13 @@
 #       (<google-fonts-folder>/ofl/<folder>/<file>.ttf; build emb-cli first:
 #       cargo build --release -p emb-cli; --jobs: the number of fonts that
 #       the tool makes at the same time, half of the processors if not given)
+#       python tools/make-embroidery-fonts.py special
+#       (the special fonts and their packages, from the fonts of the program)
+#       python tools/make-embroidery-fonts.py scripts
+#       (the fonts with Greek and Cyrillic letters and their package)
+#       python tools/make-embroidery-fonts.py hebrew <google-fonts-folder>
+#       (the fonts with Hebrew letters and their package; the commit is
+#       HEBREW_COMMIT)
 
 import concurrent.futures
 import os
@@ -286,12 +293,135 @@ FILL = {
 }
 
 
-def write_package(name, title, about):
+# The special fonts (P32, ADR 0342): (file name, family, font of the program
+# that they are made from, look of `emb-cli font-special`, package). The names
+# are new, and no Reserved Font Name is in them.
+SPECIAL = [
+    ("block-outline", "Block Outline", "block-sans", "outline", "outline"),
+    ("varsity-outline", "Varsity Outline", "varsity", "satin-outline", "outline"),
+    ("slab-outline", "Slab Outline", "slab-heavy", "satin-outline", "outline"),
+    ("varsity-two-color", "Varsity Two Color", "varsity", "edge", "outline"),
+    ("slab-two-color", "Slab Two Color", "slab-heavy", "edge", "outline"),
+    ("block-two-color", "Block Two Color", "archivo-black", "edge", "outline"),
+    ("poster-shadow", "Poster Shadow", "poster-bold", "shadow", "outline"),
+    ("retro-shadow", "Retro Shadow", "shrikhand", "shadow", "outline"),
+    ("varsity-shadow", "Varsity Shadow", "varsity", "shadow", "outline"),
+    ("block-foam", "Block Foam", "archivo-black", "foam", "foam"),
+    ("narrow-foam", "Narrow Foam", "anton", "foam", "foam"),
+    ("slab-applique", "Slab Applique", "slab-heavy", "applique", "foam"),
+    ("block-applique", "Block Applique", "archivo-black", "applique", "foam"),
+    ("round-monogram", "Round Monogram", "bebas-neue", "round", "monogram"),
+    ("diamond-monogram", "Diamond Monogram", "barlow-condensed", "diamond", "monogram"),
+]
+SPECIAL_PACKS = [
+    ("outline", "Outline and two-color fonts", "Letters as outlines, and letters with an edge or a shadow in a second thread."),
+    ("foam", "Foam and appliqué fonts", "Letters with wide columns for a sheet of foam, and letters of fabric."),
+    ("monogram", "Monogram fonts", "Capitals that make a circle or a diamond with three letters."),
+]
+
+
+# The fonts with the letters of more scripts (P32, ADR 0343): (file name,
+# family, font of the program that has the Latin letters, font file in
+# data/fonts, scripts).
+SCRIPTS = [
+    ("block-sans-international", "Block Sans International", "block-sans", "Lato-Bold.ttf", "greek,cyrillic"),
+    ("pacifico-cyrillic", "Pacifico Cyrillic", "pacifico", "Pacifico-Regular.ttf", "cyrillic"),
+]
+SCRIPT_PACK = (
+    "greek-cyrillic",
+    "Greek and Cyrillic fonts",
+    "Fonts with Latin letters and the letters of modern Greek and of the Slavic languages. The Greek and "
+    "Cyrillic letters are a test: people who read them have not checked them yet.",
+)
+
+
+def make_scripts(exe):
+    """Makes the fonts of SCRIPTS and their package."""
+    name, title, about = SCRIPT_PACK
+    folder = os.path.join(WORK, name)
+    os.makedirs(folder, exist_ok=True)
+    for slug, family, latin, ttf, sets in SCRIPTS:
+        more = os.path.join(WORK, slug + "-more.embfont")
+        out = os.path.join(folder, slug + ".embfont")
+        src = os.path.join(ROOT, "data", "fonts", ttf)
+        subprocess.run([exe, "font", src, more, "--name", family, "--sets", sets, "--extend", "--route"], check=True)
+        subprocess.run([exe, "font-merge", os.path.join(OUT, latin + ".embfont"), more, out, "--name", family], check=True)
+        with open(out, encoding="utf-8", newline="") as f:
+            text = f.read()
+        head = '"notes":' + (' "' if '"notes": "' in text else '"')
+        if text.count(head) != 1:
+            sys.exit("%s: no notes" % slug)
+        text = text.replace(head, head + "The letters of these scripts are a test: %s. " % sets.replace(",", ", "))
+        with open(out, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        shutil.copyfile(os.path.join(OUT, latin + "-OFL.txt"), os.path.join(folder, slug + "-OFL.txt"))
+    write_package(name, title, about, [(s[0], s[1], None, s[3], False, name) for s in SCRIPTS])
+
+
+# The fonts with Hebrew letters (P32, ADR 0343): (file name, family,
+# google/fonts folder, TTF file, smallest height). The sources have no
+# Reserved Font Name, but their files name a trademark, and Suez One is a font
+# of the package of serif fonts, so the names are new.
+# A Hebrew letter is lower than a capital, so the smallest height is more
+# than the converter finds for the Latin letters: at less than this, the
+# proof pictures of Pe, Tet and Shin have no clear holes.
+HEBREW_COMMIT = "d50d12f162efc7bde4ce60f64b03949c56c9f317"
+HEBREW = [
+    ("hebrew-sans", "Hebrew Sans", "secularone", "SecularOne-Regular.ttf", 8.0),
+    ("hebrew-slab", "Hebrew Slab", "suezone", "SuezOne-Regular.ttf", 10.0),
+]
+HEBREW_PACK = (
+    "hebrew",
+    "Hebrew fonts",
+    "Fonts with Hebrew letters (with the final forms, geresh, gershayim, maqaf and the shekel sign) and Latin "
+    "letters. They have no vowel points (niqqud). The Hebrew letters are a test: people who read them have not "
+    "checked them yet.",
+)
+
+
+def make_hebrew(exe, gfonts):
+    """Makes the fonts of HEBREW and their package."""
+    name, title, about = HEBREW_PACK
+    folder = os.path.join(WORK, name)
+    os.makedirs(folder, exist_ok=True)
+    for slug, family, source, ttf, smallest in HEBREW:
+        src = os.path.join(gfonts, "ofl", source, ttf)
+        out = os.path.join(folder, slug + ".embfont")
+        subprocess.run([exe, "font", src, out, "--name", family, "--sets", "latin,hebrew", "--extend", "--route"], check=True)
+        with open(out, encoding="utf-8", newline="") as f:
+            text = f.read()
+        text, n = re.subn(r'("notes":\s*")', lambda m: m[1] + (
+            "The Hebrew letters are a test. No vowel points. Source: https://github.com/google/fonts, commit %s, "
+            "ofl/%s/%s. " % (HEBREW_COMMIT, source, ttf)), text)
+        text, k = re.subn(r'("min_height_mm":\s*)[0-9.]+', lambda m: m[1] + str(smallest), text)
+        if (n, k) != (1, 1):
+            sys.exit("%s: no notes or no smallest height" % slug)
+        with open(out, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        shutil.copyfile(os.path.join(gfonts, "ofl", source, "OFL.txt"), os.path.join(folder, slug + "-OFL.txt"))
+    write_package(name, title, about, [(h[0], h[1], None, h[3], False, name) for h in HEBREW])
+
+
+def make_special(exe):
+    """Makes the special fonts and their packages from the fonts of the
+    program. It needs no other files."""
+    for slug, family, source, look, pack in SPECIAL:
+        folder = os.path.join(WORK, pack)
+        os.makedirs(folder, exist_ok=True)
+        src = os.path.join(OUT, source + ".embfont")
+        out = os.path.join(folder, slug + ".embfont")
+        subprocess.run([exe, "font-special", src, out, "--look", look, "--name", family], check=True)
+        shutil.copyfile(os.path.join(OUT, source + "-OFL.txt"), os.path.join(folder, slug + "-OFL.txt"))
+    for name, title, about in SPECIAL_PACKS:
+        write_package(name, title, about, [(f[0], f[1], None, f[2] + ".embfont", False, name) for f in SPECIAL if f[4] == name])
+
+
+def write_package(name, title, about, rows=None):
     """Writes the zip file of a package from the fonts in WORK. The same
     fonts give the same bytes (no dates, the files in the order of their
     names)."""
     folder = os.path.join(WORK, name)
-    rows = [f for f in FONTS if f[5] == name]
+    rows = rows or [f for f in FONTS if f[5] == name]
     missing = [f[0] for f in rows if not os.path.isfile(os.path.join(folder, f[0] + ".embfont"))]
     if missing:
         sys.exit("package %s: make these fonts first: %s" % (name, " ".join(missing)))
@@ -380,9 +510,18 @@ def main():
         at = args.index("--jobs")
         jobs = max(1, int(args[at + 1]))
         del args[at : at + 2]
+    exe = os.path.join(ROOT, "target", "release", "emb-cli.exe" if os.name == "nt" else "emb-cli")
+    if args == ["special"]:
+        make_special(exe)
+        return
+    if args == ["scripts"]:
+        make_scripts(exe)
+        return
+    if len(args) == 2 and args[0] == "hebrew":
+        make_hebrew(exe, args[1])
+        return
     gfonts = args[0]
     only = set(args[1:])
-    exe = os.path.join(ROOT, "target", "release", "emb-cli.exe" if os.name == "nt" else "emb-cli")
     rows = [f for f in FONTS if not only or f[0] in only]
     # The converter routes a font in 30 to 90 seconds, most of it on one
     # processor: some fonts at the same time.

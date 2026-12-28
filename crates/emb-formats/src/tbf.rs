@@ -60,7 +60,8 @@ pub fn write(design: &StitchDesign, label: &str) -> Vec<u8> {
 /// Writes a TBF file. `needles` has the needle of each color block (ADR
 /// 0063); a block with no needle in the list gets pyembroidery's needle.
 pub fn write_with(design: &StitchDesign, label: &str, needles: &[u8]) -> Vec<u8> {
-    let low = encode_with(design, MAX_DELTA, false, true);
+    let mut low = encode_with(design, MAX_DELTA, false, true);
+    crate::common::drop_empty_jumps(&mut low);
     let sets = low.iter().filter(|r| r.0 == Low::ColorChange).count();
     // Bounds of all records, as `EmbPattern.bounds`.
     let (mut min_x, mut min_y, mut max_x, mut max_y) = (0, 0, 0, 0);

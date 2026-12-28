@@ -467,6 +467,60 @@ enum View {
     Windows,
 }
 
+/// A small picture of a woven check fabric in the color `c`.
+pub(crate) fn cloth_picture(c: [u8; 3]) -> Vec<u8> {
+    let img = image::RgbaImage::from_fn(240, 240, |x, y| {
+        let dark = u32::from(x % 80 < 40) + u32::from(y % 80 < 40);
+        let dot = (x % 80).abs_diff(60).pow(2) + (y % 80).abs_diff(60).pow(2) < 90;
+        let v = c.map(|v| (u32::from(v) + (255 - u32::from(v)) * (2 - dark) * 3 / 8) as u8);
+        let v = if dot { [250, 245, 230] } else { v };
+        image::Rgba([v[0], v[1], v[2], 255])
+    });
+    emb_art::encode_png(&img).unwrap_or_default()
+}
+
+/// A design of two appliqué pieces with pictures of fabrics, on a fabric
+/// with a picture.
+pub(crate) fn applique_quilt(st: &mut AppState) {
+    use emb_geom::{BBox, Path, Point, Transform};
+    st.start_design(emb_model::Design::new("Quilt"));
+    let red = st
+        .add_fabric_bytes(&cloth_picture([190, 40, 60]), "Red check.png")
+        .unwrap_or(0);
+    let blue = st
+        .add_fabric_bytes(&cloth_picture([40, 80, 160]), "Blue check.png")
+        .unwrap_or(0);
+    let linen = st
+        .add_fabric_bytes(&cloth_picture([200, 190, 165]), "Linen.png")
+        .unwrap_or(0);
+    let ids = st.doc.edit("Quilt", |d| {
+        for p in &mut d.fabric_pictures {
+            p.width_mm = 30.0;
+        }
+        d.set_background_picture(Some(linen));
+        let t = d.add_thread("Cream", emb_model::Rgb(240, 220, 170));
+        [(red, -24.0), (blue, 24.0)].map(|(id, x)| {
+            let at = Point::new(x, 0.0);
+            let outer = Path::ellipse(at, 20.0, 25.0);
+            let hole = Path::rect(BBox::from_center_size(at, 10.0, 14.0));
+            let mut pc = emb_model::AppliquePiece::new(outer, vec![hole]);
+            pc.picture = Some(emb_model::FabricFit::new(id));
+            let kind = emb_model::ObjectKind::Applique {
+                pieces: vec![pc],
+                params: Default::default(),
+            };
+            d.add_object(t, kind)
+        })
+    });
+    st.doc.edit("Turn", |d| {
+        d.transform_objects(
+            &ids[1..],
+            &Transform::rotate_deg(30.0).then(Transform::translate(6.0, 0.0)),
+        )
+    });
+    st.selection.set(ids[1]);
+}
+
 /// Puts the program in the state of a scene.
 type Setup = Box<dyn Fn(&mut AppState, &egui::Context)>;
 
@@ -510,6 +564,108 @@ fn run_command(st: &mut AppState, ctx: &egui::Context, cmd: Cmd) {
     }
 }
 
+/// Objects with the settings of P25, for the pictures of their panels.
+fn stitch_control_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
+    use emb_model::{ObjectKind, RunStyle, RunningParams, Sculpt};
+    let p = emb_geom::Point::new;
+    let wave = emb_geom::Path::new()
+        .move_to(p(-30.0, 60.0))
+        .cubic_to(p(-10.0, 30.0), p(10.0, 90.0), p(30.0, 60.0));
+    let layers = |l: Vec<emb_model::UnderlayLayer>| emb_model::Underlay::Custom(l);
+    vec![
+        (
+            "run",
+            ObjectKind::Running {
+                path: wave.clone(),
+                params: RunningParams {
+                    style: RunStyle::Sculpture,
+                    sculpt: Some(Sculpt::default()),
+                    curve_gap_mm: 0.1,
+                    ..RunningParams::default()
+                },
+            },
+        ),
+        (
+            "fill underlay",
+            ObjectKind::Fill {
+                outer: emb_geom::Path::ellipse(p(0.0, 60.0), 25.0, 15.0),
+                holes: Vec::new(),
+                params: emb_model::FillParams {
+                    underlay: layers(vec![
+                        emb_model::UnderlayLayer::edge_walk(0.6),
+                        emb_model::UnderlayLayer::tatami(-0.4, 2.0, 90.0),
+                    ]),
+                    underlay_by_section: true,
+                    ..Default::default()
+                },
+            },
+        ),
+        (
+            "column",
+            ObjectKind::Satin {
+                geometry: emb_model::SatinGeometry::from_centerline(&wave, 5.0),
+                params: emb_model::SatinParams {
+                    auto_spacing: true,
+                    spacing_table: emb_model::SatinParams::standard_table(),
+                    repeats: 3,
+                    ..Default::default()
+                },
+            },
+        ),
+        (
+            "corners",
+            ObjectKind::Running {
+                path: emb_geom::Path::new()
+                    .move_to(p(-30.0, 75.0))
+                    .line_to(p(0.0, 45.0))
+                    .line_to(p(30.0, 75.0)),
+                params: RunningParams {
+                    border: Some(emb_model::LineBorder {
+                        corner: emb_model::Corner::Lap,
+                        ..emb_model::LineBorder::new(4.0, emb_model::ColumnPattern::Satin)
+                    }),
+                    ..RunningParams::default()
+                },
+            },
+        ),
+        (
+            "fill sections",
+            ObjectKind::Fill {
+                outer: emb_geom::Path::ellipse(p(0.0, 60.0), 25.0, 15.0),
+                holes: vec![emb_geom::Path::ellipse(p(0.0, 60.0), 8.0, 5.0)],
+                params: emb_model::FillParams {
+                    section_overlap_mm: 1.0,
+                    direction: Some(emb_model::DirectionLine {
+                        points: vec![p(-25.0, 60.0), p(-10.0, 50.0), p(10.0, 50.0), p(25.0, 60.0)],
+                        angle_deg: 90.0,
+                        rest_angle_deg: Some(20.0),
+                    }),
+                    ..emb_model::FillParams::default().with_pattern(emb_model::FillPattern::Columns {
+                        column: emb_model::ColumnPattern::Satin,
+                    })
+                },
+            },
+        ),
+        (
+            "fill rows",
+            ObjectKind::Fill {
+                outer: emb_geom::Path::ellipse(p(0.0, 60.0), 25.0, 15.0),
+                holes: Vec::new(),
+                params: emb_model::FillParams {
+                    row_offsets: Some(emb_model::RowOffsets::List {
+                        offsets_percent: vec![0.0, 50.0, 25.0, 75.0],
+                    }),
+                    row_random_percent: 30.0,
+                    row_ends: emb_model::RowEnds::Staggered { short_mm: 0.5 },
+                    pull_b_mm: Some(0.3),
+                    pull_percent: 1.0,
+                    ..Default::default()
+                },
+            },
+        ),
+    ]
+}
+
 /// All scenes: the ribbon tabs, the panels, the object kinds in Object
 /// Properties, the screens, and each command that can open a window.
 /// Lettering from shapes of the outlines of "Logo" in Lato Bold, added to
@@ -544,6 +700,118 @@ fn shapes_lettering(st: &mut AppState) -> Option<emb_model::ObjectId> {
     }))
 }
 
+/// An order with a table of colors and sizes, for the pictures of the
+/// windows and the sheets of a shop (P28).
+fn shop_order(st: &mut AppState) {
+    use emb_model::order::{DesignStatus, OrderInfo};
+    let mut o = OrderInfo {
+        number: "A-1042".into(),
+        customer: "Riverside FC".into(),
+        contact: "Ann Lee".into(),
+        sales_person: "Bo Hansen".into(),
+        reference: "PO-7731".into(),
+        ordered: "2026-10-12".into(),
+        due: "2026-11-02".into(),
+        garment: "Polo shirt".into(),
+        garment_color: "Navy".into(),
+        placement: "Left chest".into(),
+        ..OrderInfo::default()
+    };
+    o.quantity = 12;
+    o.start_colors();
+    for (size, a, b) in [("S", 12, 4), ("M", 20, 8), ("L", 15, 6), ("XL", 5, 2)] {
+        o.add_size(size);
+        let k = o.sizes.len() - 1;
+        o.colors[0].counts[k] = a;
+        o.colors[1].counts.resize(k + 1, 0);
+        o.colors[1].counts[k] = b;
+    }
+    o.colors[1].color = "White".into();
+    st.set_order(o);
+    st.set_status_and_tags(Some(DesignStatus::InReview), vec!["club".into(), "sport".into()]);
+    st.doc.edit("Parts", |d| {
+        for (t, part) in d.threads.iter_mut().zip(["leaves", "flower"]) {
+            t.part = part.into();
+        }
+    });
+    st.doc.end_merge();
+}
+
+/// A company with a logo, for the pictures of the sheets.
+fn shop_report(st: &mut AppState) {
+    let r = &mut st.settings.report;
+    r.company = "Stitch Works".into();
+    r.address = "Main Street 1\n12345 Example Town\nwww.example.org".into();
+    r.terms = "The price is good for 30 days. Changes after the approval cost extra.".into();
+    r.logo = "logo-picture.png".into();
+    let (w, h) = (120u32, 60u32);
+    let rgba = (0..w * h)
+        .flat_map(|i| {
+            let (x, y) = (f64::from(i % w) - 60.0, f64::from(i / w) * 2.0 - 60.0);
+            let inside = x.hypot(y) < 58.0;
+            if inside { [20, 90, 140, 255] } else { [255, 255, 255, 0] }
+        })
+        .collect();
+    let pic = emb_render::raster::Picture {
+        width: w,
+        height: h,
+        rgba,
+    };
+    st.report_logo = Some(("logo-picture.png".into(), Some(std::sync::Arc::new(pic))));
+}
+
+/// Designs with details in the library (no files).
+fn shop_library(st: &mut AppState) {
+    use emb_model::order::DesignStatus;
+    let entry = |k: usize| {
+        let name = ["Rose badge", "Lions 2026", "Harbor cafe", "Tulip"][k % 4];
+        emb_library::Entry {
+            path: format!("/Designs/{name}.dst").into(),
+            root: 0,
+            folder: "Orders".into(),
+            file: format!("{name}.dst"),
+            name: name.into(),
+            format: "dst".into(),
+            bytes: 9000,
+            modified: 1_780_000_000,
+            width_mm: 80.0 + k as f64 * 7.0,
+            height_mm: 60.0,
+            stitches: 8000 + 900 * k,
+            colors: 3 + k,
+            trims: 5,
+            threads: Vec::new(),
+            machine: None,
+            notes: String::new(),
+            thumb: None,
+            error: None,
+            details: Default::default(),
+        }
+    };
+    let index = emb_library::Index {
+        version: emb_library::INDEX_VERSION,
+        roots: vec!["/Designs".into()],
+        entries: (0..4).map(entry).collect(),
+    };
+    for (k, e) in index.entries.iter().enumerate().take(3) {
+        st.library.details.set(
+            &e.path,
+            emb_library::Details {
+                customer: ["Riverside FC", "Lakeside School", "Harbor Cafe"][k].into(),
+                number: format!("A-104{k}"),
+                due: format!("2026-11-{:02}", 5 + 6 * k),
+                status: Some(DesignStatus::ALL[k + 1]),
+                tags: vec!["club".into()],
+                ..Default::default()
+            },
+        );
+    }
+    st.library.selected = vec![index.entries[0].path.clone()];
+    st.settings.library_folders = vec!["/Designs".into()];
+    st.set_library_index(index);
+    // No scan: the folder is not on this computer.
+    st.library.started = true;
+}
+
 fn scenes() -> Vec<Scene> {
     let mut v = Vec::new();
     for &tab in RibbonTab::visible(false) {
@@ -552,10 +820,111 @@ fn scenes() -> Vec<Scene> {
         }));
     }
     v.push(Scene::new("ribbon Sketch", View::Screen, |st, _| st.start_sketch()));
+    // The copies of P30 Milestones 3 and 4.
+    v.push(Scene::new("arrangements rows", View::Screen, |st, _| {
+        st.select_all();
+        let w = &mut st.artwork.arrange;
+        w.open = true;
+        w.ways.shift_mm = 20.0;
+        w.ways.mirror_v = true;
+    }));
+    v.push(Scene::new("arrangements oval", View::Screen, |st, _| {
+        st.select_all();
+        let w = &mut st.artwork.arrange;
+        w.open = true;
+        w.kind = crate::arrangements::ArrangeKind::Wreath;
+        w.oval = true;
+    }));
+    v.push(Scene::new("reference line", View::Screen, |st, _| {
+        st.select_all();
+        st.open_ref_line(emb_geom::Point::new(-20.0, 0.0), emb_geom::Point::new(20.0, 10.0));
+        if let Some(r) = &mut st.ref_line {
+            r.angle_deg = 45.0;
+        }
+    }));
+    // Each page of the options.
+    for page in [
+        crate::workspace::OptionPage::Units,
+        crate::workspace::OptionPage::Mouse,
+        crate::workspace::OptionPage::Checks,
+    ] {
+        v.push(Scene::new(
+            format!("option page {page:?}"),
+            View::Windows,
+            move |st, ctx| {
+                st.options_page = page;
+                // The list of the warnings opens when one is off.
+                st.settings.quiet_checks = [crate::canvas_options::Check::ManyTrims].into();
+                st.run(Cmd::Options, ctx);
+            },
+        ));
+    }
+    // The tools and windows of P30 Milestone 5.
+    v.push(Scene::new("shape library", View::Screen, |st, _| {
+        st.set_tool(crate::draw::Tool::LibraryShape);
+        st.settings.defaults.library.shape = emb_model::shape_library::LibShape::Heart;
+    }));
+    v.push(Scene::new("line with sections", View::Screen, |st, _| {
+        use crate::sections::SectionType;
+        st.set_tool(crate::draw::Tool::Sections);
+        let at = |x: f64, y: f64| (emb_geom::Point::new(x, y), true);
+        st.draw.points = vec![at(-80.0, -60.0), at(-50.0, -90.0), at(-20.0, -60.0), at(20.0, -80.0)];
+        st.draw.points[0].1 = false;
+        st.settings.defaults.section = SectionType::Satin;
+        let last = st.draw.points.pop();
+        st.draw.end_section(&st.settings.defaults);
+        st.draw.points.extend(last);
+        st.settings.defaults.section = SectionType::EStitch;
+        st.settings.defaults.column_side = crate::sections::ColumnSide::Right;
+    }));
+    v.push(Scene::new("offsets beside", View::Screen, |st, _| {
+        let line = st.doc.design().objects()[2].id;
+        st.selection.set(line);
+        st.artwork.offsets = true;
+        st.artwork.beside = Some(emb_model::LineSides::Both);
+        st.artwork.spec.count = 3;
+    }));
+    v.push(Scene::new("offsets trimmed", View::Screen, |st, _| {
+        st.select_all();
+        st.artwork.offsets = true;
+        st.artwork.spec.together = emb_model::OffsetTogether::Trimmed;
+        st.artwork.spec.distance_mm = 6.0;
+    }));
     // The Sketch Keys window shows only in sketch mode (ADR 0232).
     v.push(Scene::new("sketch keys", View::Windows, |st, _| {
         st.start_sketch();
         st.toggle_sketch_keys();
+    }));
+    // Two designs side by side (ADR 0318), and a drag from one to the other
+    // one (ADR 0319).
+    for ask in [false, true] {
+        let name = if ask { "two designs touch" } else { "two designs" };
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            let mut d = emb_model::Design::new("Baumwolltasche Sommerfest");
+            for (k, c) in [(190, 40, 60), (30, 90, 160)].into_iter().enumerate() {
+                let th = d.add_thread(format!("Thread {k}"), emb_model::Rgb(c.0, c.1, c.2));
+                let at = emb_geom::Point::new(-25.0 + 30.0 * k as f64, -10.0);
+                d.add_object(
+                    th,
+                    emb_model::ObjectKind::Fill {
+                        outer: emb_geom::Path::rect(emb_geom::BBox::new(at, at + emb_geom::Point::new(24.0, 24.0))),
+                        holes: Vec::new(),
+                        params: Default::default(),
+                    },
+                );
+            }
+            st.start_design(d);
+            let i = st.active_tab;
+            st.switch_tab(0);
+            st.open_pair(i);
+            crate::carry::hang_for_pictures(st, ask);
+        }));
+    }
+    // The Change Shortcuts window that asks about a key (ADR 0310).
+    v.push(Scene::new("shortcuts ask", View::Windows, |st, _| {
+        st.toggle_shortcuts();
+        let k = crate::shortcuts::Keys::parse("Ctrl+D").expect("a key");
+        st.push_shortcut(crate::ribbon::Cmd::Group, k, false);
     }));
     // The pattern window of sketch mode and its preview (ADR 0231).
     for circular in [true, false] {
@@ -642,6 +1011,117 @@ fn scenes() -> Vec<Scene> {
     }));
     v.push(Scene::new("start page", View::Screen, |st, _| st.show_start_page()));
     v.push(Scene::new("lettering kiosk", View::Screen, |st, _| st.open_kiosk()));
+    // The settings of the kiosk, and the locked kiosk with the question for
+    // its password (P32, ADR 0347).
+    for locked in [false, true] {
+        let name = if locked {
+            "lettering kiosk locked"
+        } else {
+            "lettering kiosk settings"
+        };
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            st.set_kiosk_config(crate::kiosk_lock::KioskConfig {
+                password: Some(crate::kiosk_lock::Password::new("1234")),
+                banner: "Rose Garden Shop".into(),
+                max_letters: 12,
+                two_lines: true,
+                monograms: true,
+                ..Default::default()
+            });
+            st.open_kiosk();
+            if !locked {
+                st.unlock_kiosk("1234", std::time::Instant::now());
+            }
+            if let Some(k) = &mut st.kiosk {
+                k.choice.text = "Anna".into();
+                k.choice.initials = "AMK".into();
+                k.choice.monogram = locked.then_some(1);
+                k.settings = !locked;
+                if locked {
+                    k.ask = Some(Default::default());
+                }
+            }
+        }));
+    }
+    // The folded parts of the windows of P32.
+    for special in [true, false] {
+        let name = if special {
+            "unfolded special font"
+        } else {
+            "unfolded convert font"
+        };
+        v.push(Scene::new(name, View::Windows, move |st, ctx| {
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::kit::OPEN_PARTS), true));
+            st.run(Cmd::Fonts, ctx);
+            if special {
+                st.fonts_window
+                    .open_special(emb_model::FontRef::embroidery("Varsity", ""));
+            } else {
+                st.fonts_window.open_convert(emb_model::FontRef {
+                    family: "Lato".into(),
+                    style: "Bold".into(),
+                    kind: emb_model::FontKind::TrueType,
+                });
+            }
+        }));
+    }
+    for (name, cmd) in [
+        ("unfolded monogram", Cmd::Monogram),
+        ("unfolded team names", Cmd::TeamNames),
+        ("unfolded fonts", Cmd::Fonts),
+        ("unfolded alphabets", Cmd::Alphabets),
+        ("unfolded keyboard designs", Cmd::KeyboardDesigns),
+    ] {
+        let view = if cmd == Cmd::KeyboardDesigns {
+            View::Screen
+        } else {
+            View::Windows
+        };
+        v.push(Scene::new(name, view, move |st, ctx| {
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::kit::OPEN_PARTS), true));
+            // Data of the scene, not of the user.
+            let team = |name: &str, n: usize| crate::teams::Team {
+                name: name.into(),
+                columns: Vec::new(),
+                rows: vec![
+                    emb_model::TeamRow {
+                        values: Vec::new(),
+                        quantity: 1
+                    };
+                    n
+                ],
+            };
+            st.team_window.teams = Some(std::sync::Arc::new(vec![
+                ("a".into(), team("Bears U12", 14)),
+                ("b".into(), team("Lions", 22)),
+            ]));
+            if cmd == Cmd::KeyboardDesigns {
+                let mut all = crate::keyboard::collections();
+                let mut y = -45.0;
+                for (k, _) in &all {
+                    let (objs, _) =
+                        emb_letter::keyboard::type_text(k, "Abg", 20.0, 1.0, emb_geom::Point::new(-40.0, y));
+                    st.doc.edit("Keys", |d| {
+                        for (color, kind) in objs {
+                            let t = d.thread_for_color(color);
+                            d.add_object(t, kind);
+                        }
+                    });
+                    y += 38.0;
+                }
+                let mut own = all[2].clone();
+                own.0.name = "Mine".into();
+                own.1 = Some("mine.embkdc".into());
+                all.truncate(4);
+                all.push(own);
+                st.keyboard_window.cache = Some(std::sync::Arc::new(all));
+                st.keyboard_window.selected = 4;
+                st.keyboard_window.drawn_mm = Some(25.0);
+                st.show_thread_look = true;
+            }
+            st.run(cmd, ctx);
+        }));
+    }
     let design = base("en");
     for (i, o) in design.doc.design().objects().iter().enumerate() {
         let name = format!("object properties {i:02} {}", o.kind.type_name());
@@ -662,6 +1142,78 @@ fn scenes() -> Vec<Scene> {
             st.focus_tab = Some(Tab::Properties);
         },
     ));
+    // The settings of P27: a badge with a flourish and zigzag letters, and a
+    // text with a fixed length.
+    for (name, badge) in [("lettering control badge", true), ("lettering control fit", false)] {
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            let Some(font) = st.fonts.default_font() else { return };
+            let text = if badge { "NORTH\nStar\n1987" } else { "Alexandra" };
+            let mut l = emb_model::Lettering::new(text, font.source().font_ref(), 10.0, st.doc.design().hoop.center);
+            l.flourish = Some(Default::default());
+            if badge {
+                l.baseline = crate::lettering::badge_baseline(10.0);
+                l.satin = emb_model::SatinParams::with_pattern(emb_model::ColumnPattern::Zigzag);
+            } else {
+                l.fit = Some(emb_model::Fit {
+                    length_mm: 60.0,
+                    ..Default::default()
+                });
+            }
+            emb_letter::relayout(&mut l, font.source());
+            let id = st.doc.edit("Lettering", |d| {
+                let thread = d.objects()[0].thread;
+                d.add_object(thread, emb_model::ObjectKind::Lettering(Box::new(l)))
+            });
+            st.selection.set(id);
+        }));
+    }
+    // Letters in threads of their own (ADR 0297).
+    for (name, one) in [
+        ("lettering control colors", false),
+        ("lettering control one letter", true),
+    ] {
+        v.push(Scene::new(name, View::Screen, move |st, ctx| {
+            let Some(font) = st.fonts.default_font() else { return };
+            let mut l = emb_model::Lettering::new("Hanna", font.source().font_ref(), 15.0, st.doc.design().hoop.center);
+            l.flourish = Some(Default::default());
+            let id = st.doc.edit("Lettering", |d| {
+                let own = d.objects()[0].thread;
+                let red = d.add_thread("Red", emb_model::Rgb(200, 20, 40));
+                let gold = d.add_thread("Gold", emb_model::Rgb(230, 170, 30));
+                l.set_color_thread(emb_model::letter_colors::FLOURISH_COLOR, Some(gold));
+                emb_letter::relayout(&mut l, font.source());
+                crate::letter_control::color_in_turn(
+                    &mut l,
+                    own,
+                    &[own, red, gold],
+                    crate::letter_control::ColorEach::Letter,
+                );
+                d.add_object(own, emb_model::ObjectKind::Lettering(Box::new(l)))
+            });
+            st.selection.set(id);
+            st.focus_tab = Some(Tab::Properties);
+            if one {
+                // The fields of one letter, with its thread.
+                st.tool = crate::draw::Tool::Reshape;
+                st.reshape.letter = Some((id, 1));
+            } else {
+                crate::stitch_control::open_folded(ctx);
+            }
+        }));
+    }
+    // Lettering with its own underlay layers (ADR 0258).
+    v.push(Scene::new("stitch control lettering", View::Screen, |st, _| {
+        let Some(id) = shapes_lettering(st) else { return };
+        st.doc.edit("Underlay", |d| {
+            if let Some(emb_model::ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+                l.satin.underlay = emb_model::Underlay::Custom(vec![emb_model::UnderlayLayer::CENTER_WALK]);
+                l.fill.underlay = emb_model::Underlay::Custom(vec![emb_model::UnderlayLayer::tatami(0.5, 2.0, 90.0)]);
+                l.apply_params();
+            }
+        });
+        st.selection.set(id);
+        st.focus_tab = Some(Tab::Properties);
+    }));
     // The progress window of the letters (Lettering from Shapes and Make
     // Letters Again, ADR 0182, 0215): a job that does not end.
     for again in [false, true] {
@@ -695,6 +1247,67 @@ fn scenes() -> Vec<Scene> {
         }
         st.focus_tab = Some(Tab::Properties);
     }));
+    // Pictures of fabrics and the steps of appliqué (P29).
+    v.push(Scene::new("p29 fabric pictures", View::Screen, |st, _| {
+        applique_quilt(st);
+        st.show_fabric_pictures = true;
+    }));
+    v.push(Scene::new("p29 fabric pictures flat", View::Screen, |st, _| {
+        applique_quilt(st);
+        st.settings.look.three_d = false;
+        st.show_plan = false;
+    }));
+    v.push(Scene::new("p29 product size", View::Screen, |st, _| {
+        applique_quilt(st);
+        st.set_product(emb_model::ProductKind::TShirt);
+        let size = emb_model::ProductKind::TShirt.sizes().into_iter().nth(4);
+        let d = st.doc.design().clone();
+        st.edit_product("Size", None, |v| v.set_size(size, &d));
+        st.product_window = true;
+    }));
+    v.push(Scene::new("p29 product measures", View::Screen, |st, ctx| {
+        applique_quilt(st);
+        ctx.data_mut(|d| d.insert_temp(crate::kit::unfold_id(), true));
+        st.set_product(emb_model::ProductKind::TShirt);
+        st.product_window = true;
+    }));
+    v.push(Scene::new("p29 output details", View::Screen, |st, ctx| {
+        applique_quilt(st);
+        ctx.data_mut(|d| d.insert_temp(crate::kit::unfold_id(), true));
+        st.open_output_dialog();
+        if let Some(d) = &mut st.output {
+            d.folder = "/Designs/Output".into();
+        }
+    }));
+    v.push(Scene::new("p29 backdrops", View::Screen, |st, _| {
+        for (name, c) in [("leaf.png", [40, 120, 60]), ("rose.png", [190, 40, 70])] {
+            st.import_bitmap_bytes(cloth_picture(c), name);
+            st.edit_backdrop("Place", None, |b| {
+                b.width_mm = 40.0;
+                b.opacity = 1.0;
+                b.set_center(emb_geom::Point::new(if c[0] > 100 { 25.0 } else { -25.0 }, 0.0));
+            });
+        }
+        st.selection.clear();
+    }));
+    v.push(Scene::new("p29 applique steps", View::Screen, |st, _| {
+        applique_quilt(st);
+        let id = st.doc.design().objects()[0].id;
+        st.doc.edit("Steps", |d| {
+            if let Some(emb_model::ObjectKind::Applique { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
+                params.set_cover_kind(emb_model::Cover::ALL[3]);
+                // (No room for the line in the holes: the hint shows.)
+                params.cut_line = Some(emb_model::CutLine {
+                    outside_mm: 5.0,
+                    ..Default::default()
+                });
+                params.frame_out = true;
+            }
+            d.frame_out = Some(emb_geom::Point::new(0.0, -500.0));
+        });
+        st.selection.set(id);
+        st.focus_tab = Some(Tab::Properties);
+    }));
     // A closed line with a satin border: the corners and the corner turn
     // (ADR 0192).
     v.push(Scene::new("object properties border", View::Screen, |st, _| {
@@ -715,6 +1328,20 @@ fn scenes() -> Vec<Scene> {
         st.selection.set(id);
         st.focus_tab = Some(Tab::Properties);
     }));
+    // The settings of P25 (stitch control), with their parts open.
+    for (name, kind) in stitch_control_objects() {
+        v.push(Scene::new(
+            format!("stitch control {name}"),
+            View::Screen,
+            move |st, ctx| {
+                crate::stitch_control::open_folded(ctx);
+                let thread = st.doc.design().threads[0].id;
+                let id = st.doc.edit("Object", |d| d.add_object(thread, kind.clone()));
+                st.selection.set(id);
+                st.focus_tab = Some(Tab::Properties);
+            },
+        ));
+    }
     // A band of a column of bands, with a lean (ADR 0171).
     v.push(Scene::new("object properties band", View::Screen, |st, _| {
         let threads: Vec<_> = st.doc.design().threads.iter().take(2).map(|t| t.id).collect();
@@ -746,6 +1373,86 @@ fn scenes() -> Vec<Scene> {
     }));
     // Fix Stitches with the sample design opened as a machine file with no
     // trims (ADR 0172): long jumps with no trim.
+    // Functions at stitches of an object (P26), and their marks.
+    v.push(Scene::new("edit stitches", View::Screen, |st, _| {
+        // The design as the stitches of a machine file.
+        let plan = st.plan_view().plan.clone();
+        st.doc.edit("Stitches", |d| {
+            for id in d.objects().iter().map(|o| o.id).collect::<Vec<_>>() {
+                d.remove_object(id);
+            }
+            for (block, kind, _) in emb_model::objects_from_stitches(&plan.stitches) {
+                let t = plan.stitches.threads[block].id;
+                d.add_object(t, kind);
+            }
+        });
+        let id = st.doc.design().objects()[0].id;
+        st.selection.set(id);
+        st.set_tool(crate::draw::Tool::Reshape);
+        let nodes = (60..260).map(|idx| (0, emb_geom::nodes::NodeId { sub: 0, idx }));
+        st.select_nodes(nodes.collect());
+        st.stitch_edit.filter = true;
+        st.stitch_edit.to_mm = 1.0;
+        st.show_plan = true;
+        st.focus_tab = Some(Tab::StitchList);
+        st.stitch_count.open = true;
+    }));
+    v.push(Scene::new("branching", View::Screen, |st, _| {
+        let id = st.doc.design().objects()[0].id;
+        st.doc.edit("Column", |d| {
+            let t = d.object(id).unwrap().thread;
+            let line = emb_geom::Path::new()
+                .move_to(emb_geom::Point::new(29.0, 0.0))
+                .line_to(emb_geom::Point::new(80.0, 20.0));
+            d.add_object(
+                t,
+                emb_model::ObjectKind::Satin {
+                    geometry: emb_model::SatinGeometry::from_centerline(&line, 5.0),
+                    params: Default::default(),
+                },
+            );
+        });
+        st.select_all();
+        st.start_branching();
+    }));
+    v.push(Scene::new("stitch functions", View::Screen, |st, _| {
+        let id = st.doc.design().objects()[0].id;
+        st.selection.set(id);
+        for (part, c) in [
+            (2, crate::stitch_functions::AtStitch::Stop),
+            (4, crate::stitch_functions::AtStitch::Color),
+            (5, crate::stitch_functions::AtStitch::Trim),
+        ] {
+            let plan = st.plan_view().plan.clone();
+            let Some(s) = plan.spans.iter().find(|s| s.object == id) else {
+                return;
+            };
+            st.cursor = Some(s.records.start + s.records.len() * part / 7);
+            st.at_stitch(c);
+        }
+        // An object that sews inside it.
+        let plan = st.plan_view().plan.clone();
+        let other = st.doc.design().objects()[2].id;
+        if let Some(s) = plan.spans.iter().find(|s| s.object == id) {
+            st.cursor = Some(s.records.start + s.records.len() / 2);
+            st.selection.set(other);
+            st.at_stitch(crate::stitch_functions::AtStitch::Object);
+            st.selection.set(id);
+        }
+        st.doc.edit("Note", |d| {
+            if let Some(emb_model::FunctionKind::Stop { note }) = d
+                .object_mut(id)
+                .and_then(|o| o.stitch_functions.first_mut())
+                .map(|f| &mut f.kind)
+            {
+                *note = "Put on the foam".into();
+            }
+        });
+        st.show_plan = true;
+        st.focus_tab = Some(Tab::Properties);
+        st.toggle_player();
+        st.cursor = Some(st.plan_view().plan.stops[0].record);
+    }));
     v.push(Scene::new("fix stitches file", View::Windows, |st, _| {
         let mut s = st.plan_view().plan.stitches.clone();
         s.records.retain(|r| r.kind != emb_model::StitchKind::Trim);
@@ -825,6 +1532,109 @@ fn scenes() -> Vec<Scene> {
         if let Some(w) = st.wizard.as_mut() {
             w.step = crate::wizard::Step::Finish;
         }
+    }));
+    // The work of a shop (P28): the scenes have "shop" in their names.
+    v.push(Scene::new("shop order", View::Windows, |st, _| {
+        shop_order(st);
+        st.show_order = true;
+    }));
+    v.push(Scene::new("shop report", View::Windows, |st, _| {
+        shop_order(st);
+        shop_report(st);
+        st.show_report = true;
+    }));
+    v.push(Scene::new("shop threads", View::Screen, |st, ctx| {
+        shop_order(st);
+        run_command(st, ctx, Cmd::ThreadsPanel);
+    }));
+    v.push(Scene::new("shop sheet worksheet", View::Windows, |st, _| {
+        shop_order(st);
+        shop_report(st);
+        st.preview = Some(crate::output::Preview::default());
+    }));
+    v.push(Scene::new("shop sheet approval", View::Windows, |st, _| {
+        shop_order(st);
+        shop_report(st);
+        st.preview = Some(crate::output::Preview {
+            kind: crate::output::SheetKind::Approval,
+            page: 0,
+        });
+    }));
+    for (name, kind) in [
+        ("shop sheet colorways", crate::output::SheetKind::Colorways),
+        ("shop sheet films", crate::output::SheetKind::Films),
+    ] {
+        v.push(Scene::new(name, View::Windows, move |st, _| {
+            shop_order(st);
+            shop_report(st);
+            st.new_colorway();
+            st.doc.edit("Colors", |d| {
+                d.background = Some(emb_model::Rgb(30, 40, 75));
+                d.threads[0].color = emb_model::Rgb(20, 140, 90);
+                d.threads[0].name = "Green".into();
+            });
+            st.switch_colorway(0);
+            st.preview = Some(crate::output::Preview { kind, page: 0 });
+        }));
+    }
+    v.push(Scene::new("shop output", View::Windows, |st, _| {
+        shop_order(st);
+        st.settings.output.name_number = crate::output_names::NameNumber::After;
+        st.settings.output.name_prefix = "RF-".into();
+        st.save_profile("Topaz", None);
+        st.settings.output.csv = true;
+        let id = st.doc.design().objects()[0].id;
+        st.selection.set(id);
+        st.open_output_dialog();
+        if let Some(d) = &mut st.output {
+            d.folder = "/Designs/Output".into();
+            d.part = crate::parts::Part::Selection;
+        }
+    }));
+    v.push(Scene::new("shop picture", View::Screen, |st, _| {
+        st.toggle_save_picture();
+        st.save_picture.area = crate::save_picture::Area::Box;
+        st.save_picture.rect = Some(emb_geom::BBox::from_center_size(emb_geom::Point::ZERO, 60.0, 40.0));
+    }));
+    v.push(Scene::new("shop charts", View::Windows, |st, _| {
+        let c = st.charts.iter().find(|c| c.name == "Madeira Rayon").cloned();
+        if let Some(mut c) = c {
+            c.name = "Shop".into();
+            st.add_my_chart(c);
+        }
+        st.charts_window.open = true;
+    }));
+    v.push(Scene::new("shop compare", View::Windows, |st, _| {
+        shop_order(st);
+        st.settings.recent_machines = ["brother_pr1055x", "janome_mb7"].map(String::from).to_vec();
+        st.show_compare = true;
+    }));
+    v.push(Scene::new("shop library", View::Screen, |st, _| {
+        shop_library(st);
+        st.library.list_view = true;
+        st.focus_library = true;
+    }));
+    v.push(Scene::new("shop library details", View::Windows, |st, _| {
+        shop_library(st);
+        st.open_library_details();
+    }));
+    // Designs with different values, and the question of Output Hoopings.
+    v.push(Scene::new("shop library different", View::Windows, |st, _| {
+        shop_library(st);
+        let all: Vec<_> = st.library.index.entries.iter().map(|e| e.path.clone()).collect();
+        st.library.selected = all.into_iter().collect();
+        st.open_library_details();
+    }));
+    v.push(Scene::new("shop hoopings question", View::Windows, |st, _| {
+        let dir = std::env::temp_dir().join("emb-hoopings-question");
+        std::fs::create_dir_all(&dir).ok();
+        std::fs::write(dir.join("Untitled hoopings.pdf"), "other").ok();
+        st.auto_layout();
+        st.hoopings_ui.ask = Some(crate::hooping::HoopingOutput {
+            folder: dir,
+            name: "Untitled".into(),
+            replace: false,
+        });
     }));
     // The color box (ADR 0255), and new lettering with a text.
     v.push(Scene::new("color box", View::Screen, |st, ctx| {
@@ -919,6 +1729,115 @@ fn scenes() -> Vec<Scene> {
         st.doc = emb_model::Document::new(d);
         st.select_all();
         st.open_recognize_objects();
+    }));
+    // With the limits of the user (ADR 0330): the wide satin is a fill.
+    v.push(Scene::new("recognize objects with limits", View::Windows, |st, _| {
+        let plan = st.plan_view().plan.clone();
+        let d = emb_model::design_from_stitches(&plan.stitches, "sample");
+        st.doc = emb_model::Document::new(d);
+        st.select_all();
+        st.settings.recognize_limits.satin_max_mm = 3.0;
+        st.settings.recognize_limits.run_min_mm = 5.0;
+        st.open_recognize_objects();
+    }));
+    // The machine files of a machine (ADR 0333): a DST and a PES machine.
+    for id in ["tajima_tmex_c1201", "generic_pes"] {
+        let name = format!("machine files {id}");
+        v.push(Scene::new(
+            Box::leak(name.into_boxed_str()),
+            View::Windows,
+            move |st, _| {
+                let mut d = st.doc.design().clone();
+                d.machine = Some(id.into());
+                st.doc = emb_model::Document::new(d);
+                st.show_sew_times = true;
+                st.unfold_machine_files = Some(true);
+                st.set_machine_file(
+                    id,
+                    emb_model::FileSettings {
+                        no_trims: true,
+                        start_jumps: 2,
+                        ..Default::default()
+                    },
+                );
+            },
+        ));
+    }
+    // A format that is a test (ADR 0335).
+    v.push(Scene::new("export sew", View::Windows, |st, _| {
+        st.export = Some(crate::export::ExportDialog {
+            format: crate::export::Format::Sew,
+            part: crate::parts::Part::All,
+        });
+    }));
+    // The borer of a machine (ADR 0334): the kit and the settings.
+    v.push(Scene::new("cutwork borer", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
+        st.set_machine_file(
+            "tajima",
+            emb_model::FileSettings {
+                borer_needle: Some(15),
+                ..Default::default()
+            },
+        );
+        st.cutwork.open = true;
+    }));
+    // The kit on a machine with no borer, and a needle sequence with a stop.
+    v.push(Scene::new("cutwork no borer", View::Windows, |st, _| {
+        st.cutwork.borer = Some(true);
+        st.cutwork.open = true;
+    }));
+    v.push(Scene::new("needles borer stop", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| {
+            d.machine = Some("tajima".into());
+            let red = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let path = emb_geom::Path::ellipse(emb_geom::Point::ZERO, 3.0, 3.0);
+            let params = emb_model::RunningParams::default();
+            let hole = d.add_object(red, emb_model::ObjectKind::Running { path, params });
+            d.make_borer(&[hole], 1.0);
+        });
+        let file = emb_model::FileSettings {
+            borer_needle: Some(4),
+            start_stop: true,
+            ..Default::default()
+        };
+        st.set_machine_file("tajima", file);
+        st.show_needles = true;
+    }));
+    v.push(Scene::new("machine files borer", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
+        st.set_machine_file(
+            "tajima",
+            emb_model::FileSettings {
+                borer_needle: Some(15),
+                borer_offset_mm: 12.0,
+                ..Default::default()
+            },
+        );
+        st.show_sew_times = true;
+        st.unfold_machine_files = Some(true);
+    }));
+    // A hoop that turns by half a turn (ADR 0331): the editor, the canvas
+    // and the preview.
+    let turning = |st: &mut AppState| {
+        let mut d = emb_cli::corpus::build("multi-hoop").unwrap_or_else(|| emb_model::Design::new("sample"));
+        d.hooping = None;
+        d.hoop.selection = emb_model::HoopSelection::Preset {
+            id: "husqvarna_majestic_turn".into(),
+        };
+        st.doc = emb_model::Document::new(d);
+        st.set_hooping_mode(true);
+        st.fit_requested = true;
+    };
+    v.push(Scene::new("hoop that turns, form", View::Windows, |st, _| {
+        let h = st.hoops.get("husqvarna_majestic_turn").cloned();
+        st.hoop_windows.my_hoops = true;
+        st.hoop_windows.form = h.map(|h| (h, None));
+    }));
+    v.push(Scene::new("hoop that turns", View::Screen, move |st, _| turning(st)));
+    v.push(Scene::new("hoop that turns, preview", View::Windows, move |st, _| {
+        turning(st);
+        st.hoopings_ui.preview = true;
     }));
     // With the outlines of the design (ADR 0137).
     v.push(Scene::new("recognize objects with outlines", View::Windows, |st, _| {

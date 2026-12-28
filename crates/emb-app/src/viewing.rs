@@ -66,7 +66,9 @@ impl ViewFilter {
         if self.new_from.is_some_and(|n| o.id >= n) {
             return !self.hidden.contains(&o.id);
         }
-        self.threads.as_ref().is_none_or(|t| t.contains(&o.thread))
+        self.threads
+            .as_ref()
+            .is_none_or(|t| o.threads().iter().any(|x| t.contains(x)))
             && self.objects.as_ref().is_none_or(|ids| ids.contains(&o.id))
             && !self.hidden.contains(&o.id)
     }
@@ -81,7 +83,11 @@ impl ViewFilter {
     /// become the objects that show, with `o`, in place of the colors.
     pub fn show(&mut self, d: &emb_model::Design, o: &DesignObject) {
         self.hidden.remove(&o.id);
-        if self.threads.as_ref().is_some_and(|t| !t.contains(&o.thread)) {
+        if self
+            .threads
+            .as_ref()
+            .is_some_and(|t| !o.threads().iter().any(|x| t.contains(x)))
+        {
             let shown: BTreeSet<ObjectId> = d.objects().iter().filter(|x| self.shows(x)).map(|x| x.id).collect();
             self.threads = None;
             self.objects = Some(shown);
@@ -239,6 +245,9 @@ impl AppState {
             .map(|o| o.name.clone().unwrap_or_else(|| o.type_name().to_string()))
             .unwrap_or_else(|| tr("connection").into());
         let u = self.settings.units;
+        let kind = crate::stitch_functions::record_texts(&pv.plan, self.doc.design())
+            .remove(&i)
+            .unwrap_or_else(|| crate::functions::kind_name(r.kind).to_string());
         Some(crate::i18n::fill(
             "record {} of {} · stitch {} · color {} · {} at X {} Y {} · {}",
             &[
@@ -246,7 +255,7 @@ impl AppState {
                 &recs.len(),
                 &stitch,
                 &color,
-                &crate::functions::kind_name(r.kind),
+                &kind,
                 &u.fmt(r.pos.x),
                 &u.fmt(r.pos.y),
                 &what,
@@ -338,7 +347,8 @@ pub fn segments_where(st: &mut AppState, from: usize, only: Option<&[ObjectId]>)
                 thread += 1;
                 cut = true;
             }
-            StitchKind::Stop | StitchKind::End => {}
+            // The way of the frame out to the operator is not shown.
+            StitchKind::Stop | StitchKind::FrameOut | StitchKind::End => {}
         }
     }
     out
@@ -346,7 +356,13 @@ pub fn segments_where(st: &mut AppState, from: usize, only: Option<&[ObjectId]>)
 
 /// Draws the stitch cursor, needle points and function symbols.
 pub fn draw_overlay(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
-    if st.cursor.is_none() && !st.show_needle_points && !st.show_functions {
+    let own = st
+        .doc
+        .design()
+        .objects_of(st.selection.ids())
+        .iter()
+        .any(|o| !o.stitch_functions.is_empty());
+    if st.cursor.is_none() && !st.show_needle_points && !st.show_functions && !own {
         return;
     }
     let plan = st.shown_plan().plan.clone();
@@ -366,15 +382,34 @@ pub fn draw_overlay(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
     if st.show_functions {
         let font = egui::FontId::proportional(11.0);
         for r in recs {
-            let (text, color) = match r.kind {
-                StitchKind::Trim => ("✂", Color32::from_rgb(200, 60, 60)),
-                StitchKind::ColorChange => ("C", Color32::from_rgb(40, 120, 200)),
-                StitchKind::Stop => ("S", Color32::from_rgb(200, 140, 20)),
-                _ => continue,
+            let Some((text, color)) = crate::stitch_functions::mark(r.kind) else {
+                continue;
             };
             let p = to(r.pos);
             painter.circle_filled(p, 7.0, Color32::WHITE.gamma_multiply(0.85));
             painter.text(p, egui::Align2::CENTER_CENTER, text, font.clone(), color);
+        }
+    }
+    // The functions at stitches of the selected objects, also with the
+    // symbols off; with a ring, as they belong to the object.
+    for f in &plan.functions {
+        if !st.show_functions && !st.selection.contains(f.object) {
+            continue;
+        }
+        let made = st.doc.design().object(f.object);
+        if let Some(at) = plan.function_place(f)
+            && let Some(x) = made.and_then(|o| o.stitch_functions.get(f.index))
+        {
+            let (text, color) = crate::stitch_functions::mark_of(&x.kind);
+            let p = to(at);
+            painter.circle(p, 8.0, Color32::WHITE, Stroke::new(1.5, color));
+            painter.text(
+                p,
+                egui::Align2::CENTER_CENTER,
+                text,
+                egui::FontId::proportional(11.0),
+                color,
+            );
         }
     }
     if let Some(i) = st.cursor

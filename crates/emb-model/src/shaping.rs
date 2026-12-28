@@ -269,7 +269,10 @@ fn cut_pieces(pieces: &[AppliquePiece], regions: &[Region]) -> Vec<AppliquePiece
         };
         whole = region::union(&whole, &m);
         // A piece can touch only through another one: look again.
-        let same = |j: usize| (pieces[j].layer, pieces[j].fabric) == (pieces[i].layer, pieces[i].fabric);
+        let same = |j: usize| {
+            let (a, b) = (&pieces[j], &pieces[i]);
+            (a.layer, a.fabric, a.picture) == (b.layer, b.fabric, b.picture)
+        };
         while let Some((j, u)) = (0..rests.len()).filter(|j| same(*j)).find_map(|j| {
             let (r, _) = rests[j].as_ref()?;
             joined(&whole, r).map(|u| (j, u))
@@ -309,6 +312,7 @@ fn cut_pieces(pieces: &[AppliquePiece], regions: &[Region]) -> Vec<AppliquePiece
                 open_edges,
                 layer: p.layer,
                 fabric: p.fabric,
+                picture: p.picture,
                 ..AppliquePiece::new(outer, r.holes.iter().map(|h| ring_path(h)).collect())
             });
         }
@@ -472,7 +476,12 @@ impl Design {
             .into_iter()
             .map(|(o, r)| (o, rebuild(&parts[o].kind, &r, &fill)))
             .collect();
-        Ok(self.place(&parts, kinds, opts.keep_originals))
+        Ok(self.place(
+            &parts,
+            kinds,
+            opts.keep_originals,
+            matches!(op, ShapeOp::Weld | ShapeOp::Exclude),
+        ))
     }
 
     /// Remove overlaps: cuts the selected objects (with an area) out of the
@@ -564,7 +573,7 @@ impl Design {
         }
         // An object with nothing left has no result, so it goes.
         let results = results.into_iter().filter(|(_, k)| !k.is_empty()).collect();
-        let mut new = self.place(&targets, results, false);
+        let mut new = self.place(&targets, results, false, false);
         new.extend(done);
         Ok(new)
     }
@@ -630,7 +639,7 @@ impl Design {
                     .filter(|(_, r)| !r.is_empty())
                     .map(|(o, r)| (o, rebuild(&parts[o].kind, &r, &fill)))
                     .collect();
-                new = self.place(parts, results, opts.keep_originals);
+                new = self.place(parts, results, opts.keep_originals, false);
             }
         }
         // Each lettering that the results or the lettering in front of it
@@ -686,15 +695,34 @@ impl Design {
             }
             _ => return Err(ShapeError::CannotCombine),
         };
-        Ok(self.place(parts, vec![(0, vec![kind])], opts.keep_originals))
+        Ok(self.place(parts, vec![(0, vec![kind])], opts.keep_originals, true))
     }
 
     /// Puts the results in the design: in the place of their owner (the
     /// other parts go), or after the last part with `keep`. Each new
-    /// object takes the thread, group and functions of its owner.
-    fn place(&mut self, parts: &[Part], results: Vec<(usize, Vec<ObjectKind>)>, keep: bool) -> Vec<ObjectId> {
+    /// object takes the thread, group and functions of its owner; with
+    /// `join`, the functions at stitches of the other parts too.
+    fn place(
+        &mut self,
+        parts: &[Part],
+        results: Vec<(usize, Vec<ObjectKind>)>,
+        keep: bool,
+        join: bool,
+    ) -> Vec<ObjectId> {
         let owners: BTreeSet<usize> = results.iter().map(|(o, _)| *o).collect();
-        let template: Vec<_> = parts.iter().map(|p| self.object(p.id).cloned()).collect();
+        // One object is made of all (Weld, Combine): the functions at
+        // stitches of the others go along (ADR 0280). A copy has no objects
+        // in it: they sew one time.
+        if let (false, true, Some(&o)) = (keep, join, owners.first()) {
+            let gone: Vec<ObjectId> = parts.iter().map(|p| p.id).filter(|id| *id != parts[o].id).collect();
+            self.join_functions(parts[o].id, &gone);
+        }
+        let mut template: Vec<_> = parts.iter().map(|p| self.object(p.id).cloned()).collect();
+        if keep {
+            for t in template.iter_mut().flatten() {
+                t.stitch_functions.retain(|f| f.inserted().is_none());
+            }
+        }
         let mut at = if keep {
             parts
                 .iter()
@@ -710,6 +738,7 @@ impl Design {
             0
         };
         let mut new = Vec::new();
+        let mut made: Vec<Vec<ObjectId>> = vec![Vec::new(); parts.len()];
         let mut last_owner = None;
         for (o, kinds) in results {
             let Some(t) = template[o].as_ref() else { continue };
@@ -719,15 +748,24 @@ impl Design {
                 self.remove_object(t.id);
                 last_owner = Some(o);
             }
-            for kind in kinds {
-                let id = self.insert_object(at, t.thread, kind);
+            let refs: Vec<&ObjectKind> = kinds.iter().collect();
+            let shares = crate::function::share_functions(&t.stitch_functions, t.thread, &refs);
+            for (kind, (thread, stitch_functions)) in kinds.into_iter().zip(shares) {
+                let id = self.insert_object(at, thread, kind);
                 if let Some(obj) = self.object_mut(id) {
                     obj.group = t.group;
                     obj.functions = t.functions;
+                    obj.stitch_functions = stitch_functions;
                     obj.name = t.name.clone();
                 }
                 at += 1;
                 new.push(id);
+                made[o].push(id);
+            }
+        }
+        if !keep {
+            for (p, made) in parts.iter().zip(&made) {
+                self.replace_inserted(&[p.id], made);
             }
         }
         new

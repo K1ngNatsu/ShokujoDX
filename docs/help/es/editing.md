@@ -2,7 +2,7 @@
 id: editing
 title: Cambiar objetos
 group: design
-keywords: editar, copiar, cortar, pegar, pegado especial, pegar después, duplicar, eliminar, clipart, seleccionar, por color, por tipo, dividir, unir, separar, cuchilla, dividir en la aguja, agujero, quitar agujeros, rellenar agujeros, radio de esquina, agujero desde el contorno, marco, simplificar, nodos, continuar línea, redwork, ramificación, cerrar forma, invertir, intercambiar lados, funciones de máquina, parada, corte, remate inicial, remate final, puntada de remate
+keywords: editar, copiar, cortar, pegar, pegado especial, pegar después, duplicar, eliminar, clipart, seleccionar, por color, por tipo, dividir, unir, separar, cuchilla, dividir en la aguja, agujero, quitar agujeros, rellenar agujeros, radio de esquina, agujero desde el contorno, marco, simplificar, nodos, continuar línea, redwork, ramificación, cerrar forma, invertir, intercambiar lados, funciones de máquina, parada, corte, remate inicial, remate final, puntada de remate, parar en una puntada, cambio de color dentro, nota, objeto dentro de otro, insertar un objeto, bordar aquí, superposición, sin cortes, tipo de puntada
 ---
 # Cambiar objetos
 
@@ -14,7 +14,7 @@ ahora aparece atenuado.
 
 - **Copiar** (Ctrl+C), **Cortar** (Ctrl+X) y **Pegar** (Ctrl+V).
   Opciones > Edición define dónde pone Pegar las copias.
-- **Duplicar** (Ctrl+D) crea una copia un poco desplazada. Opciones define
+- **Duplicar** ([Ctrl+D](key:Duplicate)) crea una copia un poco desplazada. Opciones define
   la distancia.
 - **Pegar después de la selección** pone las copias justo después de los
   objetos seleccionados en el orden de bordado, no al final.
@@ -22,7 +22,7 @@ ahora aparece atenuado.
   lugar**, **Desplazado una distancia**, **Centrado en el bastidor**,
   **Centrado en el cursor de puntada** o **Primera puntada en el cursor de
   puntada**.
-- **Eliminar** (Supr) borra la selección.
+- **Eliminar** ([Supr](key:Delete)) borra la selección.
 
 ## Clipart
 
@@ -38,13 +38,14 @@ Vea [La biblioteca de diseños y los cliparts](library).
 
 ## Seleccionar
 
-- **Seleccionar todo** (Ctrl+A), **Siguiente** (Tab) y **Anterior**
-  (Mayús+Tab).
+- **Seleccionar todo** ([Ctrl+A](key:SelectAll)), **Siguiente** ([Tab](key:SelectNext)) y **Anterior**
+  ([Mayús+Tab](key:SelectPrev)).
 - **En el cursor de puntada** selecciona el objeto en el que está el
   cursor de puntada.
 - **Por color** selecciona todos los objetos de un hilo. **Por tipo**
-  selecciona todas las líneas rectas, todas las columnas de satén o todos
-  los rellenos.
+  selecciona todas las líneas de puntada recta, todas las columnas de
+  satén o todos los rellenos, o los objetos de un tipo de puntada: cada tipo de línea,
+  columna y relleno tiene su entrada, con el número de objetos del diseño.
 
 ## Dividir y unir
 
@@ -122,7 +123,14 @@ Vea [La biblioteca de diseños y los cliparts](library).
 - **Redwork**: una las líneas en un objeto. Cada línea se borda dos veces,
   y el objeto termina donde empieza. Bueno para contornos sin cortes.
 - **Ramificación**: una las líneas en un objeto, que se borda con el
-  mínimo de líneas bordadas dos veces.
+  mínimo de líneas bordadas dos veces. Si hay columnas de satén o rellenos en
+  la selección, una ventana pide la **Superposición**, y todos se bordan como
+  uno solo sin cortes: cada uno empieza y termina donde se une a otro. Pasan
+  a ser un grupo, y todavía puede cambiar cada uno. Una columna que se une por
+  su centro pasa a ser dos columnas que se encuentran allí. Los objetos a más
+  de 8 mm conservan su corte. Un objeto no se une si así un objeto no
+  seleccionado quedara debajo o encima de él, y el programa se lo dice. Si
+  cambia las formas, use Ramificación otra vez.
 - **Cerrar forma** cierra líneas abiertas, vectores y filas de piedras con
   una línea recta. **Cerrar con curva** los cierra con una curva que
   continúa los extremos.
@@ -165,3 +173,73 @@ mismo color recibe puntadas de desplazamiento donde los objetos que se
 bordan después cubren todo el camino) y **Bordar despacio** (solo los
 archivos U01 lo conservan). La lista de puntadas muestra cada función;
 vea [Comprobar un diseño](checking).
+
+**Cortar después** tiene dos opciones más para trayectos que usted conoce:
+**Puntadas de desplazamiento** (rectas al siguiente objeto del mismo color, a
+cualquier distancia) y **Salto** (el hilo queda suelto y usted lo corta a
+mano). Ninguna escribe un corte. Pero un salto largo en un archivo DST es
+una fila de saltos, y muchas máquinas cortan el hilo allí. Un archivo VP3 no
+tiene saltos: allí el trayecto es un solo movimiento largo hasta la
+siguiente puntada.
+
+La parte **Conexiones** dice cómo se sujeta y se desplaza el hilo:
+
+- **Puntadas de remate en**: **Cortes** (el ajuste normal), **Cortes y
+  trayectos largos** (también donde el trayecto al siguiente objeto es más
+  largo que la longitud indicada) o **Cada objeto** (en cada inicio y final
+  del objeto).
+- **Cantidad y longitud**: normalmente 4 puntadas de 0,5 mm.
+- **Puntadas de desplazamiento del diseño**: la longitud de las puntadas de
+  desplazamiento entre objetos, para todo el diseño.
+
+### En medio de un objeto
+
+Una parada, un corte o un cambio de color también puede estar en una
+puntada de un objeto, sin dividirlo. Active **Ver > Cursor de puntada**,
+mueva el cursor a la puntada y haga clic en el panel **Puntadas > En el
+cursor de puntada**:
+
+- **Parar aquí**: la máquina se para y después el objeto sigue. Escriba una
+  nota para el operario en las propiedades del objeto: la hoja de trabajo y
+  la lista de puntadas la muestran.
+- **Cortar aquí**: puntadas de remate y un corte. El objeto sigue en el
+  mismo lugar.
+- **Cambiar el color aquí**: el objeto sigue con otro hilo hasta su final o
+  hasta su siguiente cambio de color. El objeto siguiente tiene otra vez su
+  propio hilo.
+- **Puntadas vacías**: la aguja entra más veces en el mismo agujero, por
+  ejemplo para sujetar el hilo. El número está en las propiedades del objeto.
+- **Saltos vacíos**: saltos sin movimiento. Son una orden para algunas
+  máquinas industriales; muchas máquinas cortan el hilo con varios seguidos, a
+  menudo con 3.
+- **Aguja fuera** y **Aguja dentro**: entre las dos, el bastidor se mueve por
+  el objeto sin puntadas. Con **Aguja fuera** en la primera puntada y sin
+  **Aguja dentro**, todo el objeto es un camino para el bastidor, y la máquina
+  corta el hilo antes. En medio de un objeto, el hilo recibe puntadas de
+  remate donde la aguja sale y vuelve a entrar, pero no se corta: añada
+  **Cortar aquí** para eso.
+- **Bordar objetos aquí**: los objetos seleccionados se bordan dentro del
+  objeto que está en el cursor de puntada, y después ese objeto continúa.
+  Ponga primero el cursor y después seleccione los objetos.
+- **Quitar las funciones de aquí** las quita.
+
+Propiedades del objeto > **Funciones de máquina** muestra las funciones del
+objeto en el orden de costura. Haga clic en una para mover allí el cursor.
+Una función pertenece a su objeto y a su lugar en la tela: cuando mueve,
+gira o cambia la forma del objeto, o cambia sus puntadas, la función se
+queda en la puntada más cercana a ese lugar. Cuando corta un objeto en
+partes, cada parte conserva sus funciones. Cuando une objetos, los cambios
+de color que tienen dentro se quitan, y el programa se lo dice.
+
+Un diseño con una parada, un cambio de color, **Aguja fuera** u otro objeto en
+una puntada no se abre en una versión del programa que no los conoce, porque
+bordaría sin la parada, con el color equivocado, sobre el camino del bastidor
+o en otro orden.
+
+**Un objeto dentro de otro.** Con el mismo hilo, hasta 12 mm hay puntadas de
+desplazamiento hacia el objeto y de vuelta, así que no hay cortes de más. Si
+el camino es más largo, la máquina corta a la ida y a la vuelta; **Cortar
+después: Puntadas de desplazamiento** borda también ese camino. El objeto
+queda justo después del otro en la Secuencia, que muestra dentro de qué
+objeto se borda. **Por separado**, en Propiedades del objeto, lo saca otra
+vez.

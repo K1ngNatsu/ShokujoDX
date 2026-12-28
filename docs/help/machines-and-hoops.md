@@ -44,6 +44,26 @@ model.
   few short jumps tell the machine to cut the thread. Change **Jumps for
   a trim** and **Length of each jump** only if your machine does not cut,
   or cuts too often.
+- **Machine Files** (closed at first): what the files of this machine have.
+  Change it only if your machine needs it:
+  - **At the start**: a stop before the first stitch, **Empty jumps** (some
+    machines use them as a command) and **Empty stitches** (more needle
+    points in the first hole).
+  - **At the end**: **Empty jumps**, a stop before the end code, and for DST
+    the byte 1A after the end code.
+  - **No trims**: for a machine with no trimmer. You cut the threads by hand.
+    **But a trim at the end** keeps the last one.
+  - **Stop at a color change** (TBF and U01): a stop in place of the code that
+    changes the needle.
+  - **No codes for slow and fast** (U01).
+  - **Shortest stitch**: the program leaves out shorter ones on a line. The
+    lock stitches get this length. Narrow satin and cut lines keep their
+    stitches; Design Info tells you how many are shorter.
+
+  The stitches on the canvas, the time, the sheets and all the files follow.
+  The window does not show what the format of the machine cannot hold, and
+  says so in its last line: for example, the machine of a PES file trims at
+  each jump.
 - **Heads**, **Hoop one piece**, **Frame change** and **Hoop the next
   pieces while the machine sews**: for the run time of an order. See
   [Quotes and run times](quotes).
@@ -95,7 +115,8 @@ needle of the next color by itself. **Needles** (Hoop > Machine and Hoop) shows:
   the threads to change.
 - **Needle sequence**: the needle of each color in sew order. Type it on
   the machine for DST, TAP and EXP files; TBF and U01 files have the
-  needles.
+  needles. In DST, TAP and EXP files a stop has the code of a color change,
+  so it has an entry too: type its needle again.
 - **Keep these threads on the machine**: after you sew the design, its
   threads are on the needles. The next design uses them where it can, so
   you change fewer threads. **Clear the machine threads** forgets them.
@@ -150,7 +171,10 @@ that you have: Auto hoop and the hoop list use them first.
 (rectangle, rounded rectangle, oval or circle), the **Width** and
 **Height** of the field, and the **Corner Radius**. The size is the
 sewable field, not the frame. A multi-position hoop has **positions**: the
-center of each position from the hoop center. **Edit** and **Delete**
+center of each position from the hoop center. **Half turn** is for a hoop
+that goes on the machine turned by half a turn in that position. **Add
+turned position** makes the second side of such a hoop from the first
+one. **Edit** and **Delete**
 change your hoops.
 
 ## Hoop options

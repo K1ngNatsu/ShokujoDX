@@ -13,13 +13,15 @@ use std::sync::Arc;
 use eframe::egui::{self, Color32, Mesh, Pos2, Rect, TextureHandle, TextureOptions};
 use emb_geom::{BBox, Point};
 use emb_model::product::SWATCHES;
-use emb_model::{MergeKey, ProductExtra, ProductKind, ProductPicture, ProductView, Rgb, Side, Trim};
+use emb_model::{GarmentSize, MergeKey, ProductExtra, ProductKind, ProductPicture, ProductView, Rgb, Side, Trim};
 use emb_render::Segment;
+use emb_render::surface::Piece;
 use emb_stitch::{PlanOptions, StitchCache, build_plan};
 
 use crate::app::AppState;
 use crate::file::Notice;
 use crate::i18n::tr;
+use crate::workspace::Length;
 
 /// The color, the places and the template of a photo of the user's
 /// product (P16 Milestone 7).
@@ -120,6 +122,126 @@ fn templates_ui(ui: &mut egui::Ui, st: &mut AppState) {
     }
 }
 
+/// The size of the drawn product (P29 Milestone 2): the letters of a
+/// garment, and the width and the length that the user measures.
+fn size_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
+    let Some(flat) = v.kind.flat_size() else {
+        return;
+    };
+    let set = |st: &mut AppState, merge: Option<&str>, size: Option<GarmentSize>| {
+        let design = st.doc.design().clone();
+        st.edit_product(tr("Product size"), merge, |p| p.set_size(size, &design));
+    };
+    let garment = v.kind.turned().is_some();
+    ui.horizontal(|ui| {
+        crate::kit::field(ui, tr("Size")).on_hover_text(tr(
+            "The letters come from the body sizes for men of the standard EN 13402-3. They are examples: sizes \
+             differ between makers. Measure your garment, and set its width and its length.",
+        ));
+        let own = tr("My size");
+        let now = match &v.size {
+            None if garment => "M",
+            None => tr("Usual"),
+            Some(s) if s.name.is_empty() => own,
+            Some(s) => &s.name,
+        };
+        let mut pick = None;
+        egui::ComboBox::from_id_salt("product_size")
+            .selected_text(now)
+            .width(80.0)
+            .show_ui(ui, |ui| {
+                if !garment && ui.selectable_label(v.size.is_none(), tr("Usual")).clicked() {
+                    pick = Some(None);
+                }
+                for s in v.kind.sizes() {
+                    if ui.selectable_label(now == s.name, &s.name).clicked() {
+                        // M is the drawing as it is.
+                        pick = Some((s.name != "M").then_some(s));
+                    }
+                }
+            });
+        if let Some(size) = pick {
+            set(st, None, size);
+        }
+        let mut size = v.size.clone().unwrap_or(GarmentSize {
+            name: String::new(),
+            width_mm: flat.0,
+            length_mm: flat.1,
+        });
+        let mut changed = false;
+        for (value, range, name, tip) in [
+            (
+                &mut size.width_mm,
+                emb_model::garment_size::WIDTH_MM,
+                tr("Width"),
+                tr("Laid flat, from side to side. A garment: at the chest, under the arms."),
+            ),
+            (
+                &mut size.length_mm,
+                emb_model::garment_size::LENGTH_MM,
+                tr("Length"),
+                tr("Laid flat, from top to bottom. A garment: from the shoulder at the collar to the hem."),
+            ),
+        ] {
+            ui.label(name);
+            let r = ui.add(
+                crate::workspace::drag(value)
+                    .range(range)
+                    .clamp_existing_to_range(false)
+                    .speed(1.0)
+                    .length(),
+            );
+            changed |= r.on_hover_text(tip).changed();
+        }
+        if changed {
+            size.name.clear();
+            set(st, Some("size"), Some(size));
+        }
+    });
+}
+
+/// The measures from the lines of the product (the collar, a seam) to the
+/// design (P29 Milestone 2). A change of a measure moves the design on the
+/// product.
+fn measures_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
+    let measures = v.measures();
+    if measures.is_empty() || st.doc.design().view_extents().is_none() {
+        return;
+    }
+    let part = egui::CollapsingHeader::new(tr("Measure from the product")).open(crate::kit::unfold(ui.ctx()));
+    part.show(ui, |ui| {
+        egui::Grid::new("product_measures").num_columns(2).show(ui, |ui| {
+            for m in measures {
+                let design = st.doc.design();
+                let Some(mut value) = v.measured(design, &m) else {
+                    continue;
+                };
+                let tip = match (m.down, m.to_middle) {
+                    (_, true) => {
+                        tr("From this line to the middle of the design. Less than 0: to the left in the picture.")
+                    }
+                    _ => tr(
+                        "From this line to the nearest edge of the design. Less than 0: the design goes over the line.",
+                    ),
+                };
+                crate::kit::field(ui, tr(m.name)).on_hover_text(tip);
+                let r = ui.add(
+                    crate::workspace::drag(&mut value)
+                        .range(-3000.0..=3000.0)
+                        .speed(1.0)
+                        .length(),
+                );
+                if r.on_hover_text(tip).changed() {
+                    let design = design.clone();
+                    let key = format!("measure-{}", m.name);
+                    st.edit_product(tr("Product place"), Some(&key), |p| p.set_measured(&design, &m, value));
+                }
+                ui.end_row();
+            }
+        });
+    });
+}
+
 /// The trim color of the product and its trim parts (P16 Milestone 6).
 fn trim_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
     let names = v.kind.trims();
@@ -208,9 +330,6 @@ const TEXTURE_PX_PER_MM: f64 = 2.0;
 /// large design, so its side is at most `EXTRA_MAX_PX`).
 const EXTRA_PX_PER_MM: f64 = 8.0;
 const EXTRA_MAX_PX: f64 = 4096.0;
-/// Turn Product: show the other side of the garment.
-pub const TURN: egui::KeyboardShortcut =
-    egui::KeyboardShortcut::new(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::T);
 /// The thread width (mm) of the pictures of the designs.
 pub(crate) const THREAD_MM: f64 = 0.4;
 
@@ -221,9 +340,32 @@ pub struct Extras {
     looks: HashMap<u64, ExtraLook>,
 }
 
+/// The stitches and the appliqué fabric of a design (view mm).
+#[derive(Default)]
+pub(crate) struct Sewn {
+    pub segments: Vec<Segment>,
+    pub pieces: Vec<Piece>,
+}
+
+impl Sewn {
+    /// The same design moved by `to`.
+    pub fn at(&self, to: Point) -> Sewn {
+        let t = emb_geom::Transform::translate(to.x, to.y);
+        let moved = |s: &Segment| Segment {
+            a: s.a + to,
+            b: s.b + to,
+            ..*s
+        };
+        Sewn {
+            segments: self.segments.iter().map(moved).collect(),
+            pieces: self.pieces.iter().map(|p| p.transformed(&t)).collect(),
+        }
+    }
+}
+
 struct ExtraLook {
     /// The stitches (view mm) with the center of the design at (0, 0).
-    segments: Arc<Vec<Segment>>,
+    segments: Arc<Sewn>,
     /// The canvas picture, the area that it shows (same coordinates as the
     /// segments), and the look that it has.
     texture: Option<(TextureHandle, BBox, emb_render::raster::Look)>,
@@ -246,7 +388,7 @@ pub struct ProductTexture {
 
 /// What the texture of the product shows: the kind, the colors, the photo
 /// and its mask.
-type TextureKey = (ProductKind, Rgb, Option<Trim>, usize, usize, usize);
+type TextureKey = (ProductKind, Option<GarmentSize>, Rgb, Option<Trim>, usize, usize, usize);
 
 fn key(v: &ProductView) -> TextureKey {
     let (ptr, len, mask) = v.picture.as_ref().map_or((0, 0, 0), |p| {
@@ -256,7 +398,7 @@ fn key(v: &ProductView) -> TextureKey {
             p.mask.as_ref().map_or(0, |m| Arc::as_ptr(&m.runs) as usize),
         )
     });
-    (v.kind, v.color, v.trim.clone(), ptr, len, mask)
+    (v.kind, v.size.clone(), v.color, v.trim.clone(), ptr, len, mask)
 }
 
 /// The longest side (pixels) of the photo of the product on the canvas.
@@ -318,7 +460,9 @@ impl AppState {
         let Some(v) = self.doc.design().product.clone() else {
             return;
         };
-        let Some(p) = v.kind.placements().get(i) else { return };
+        let Some(p) = v.placements().get(i).copied() else {
+            return;
+        };
         let mut moved = v.clone();
         moved.put_design_at(self.doc.design(), p.at);
         let origin = moved.origin;
@@ -336,6 +480,9 @@ impl AppState {
         emb_art::decode_fit(&bytes, 64, crate::resources::decode_budget())
             .map_err(|e| format!("{name}: {}", crate::resources::decode_error(&e)))?;
         let pixels = emb_art::picture_size(&bytes).map_err(|e| format!("{name}: {e}"))?;
+        // The design file goes to other people: no place and time of a photo.
+        let bytes = emb_art::metadata::without_metadata(&bytes, crate::resources::decode_budget())
+            .map_err(|e| format!("{name}: {}", crate::resources::decode_error(&e)))?;
         let picture = ProductPicture {
             name: name.to_string(),
             data: Arc::new(bytes),
@@ -410,7 +557,10 @@ impl AppState {
     /// As [`AppState::decoration_picture`], at `px_per_mm`.
     pub fn decoration_picture_at(&mut self, px_per_mm: f64) -> Option<emb_render::raster::Picture> {
         let v = self.doc.design().product.clone()?;
-        let design: Vec<Segment> = self.plan_view().segments.iter().map(|(s, _)| *s).collect();
+        let design = Sewn {
+            segments: self.plan_view().segments.iter().map(|(s, _)| *s).collect(),
+            pieces: emb_render::product::fabric_of(self.doc.design()),
+        };
         let look = picture_look(&self.settings.look);
         Some(compose(&v, &design, &mut |e| self.extra_segments(e), &look, px_per_mm))
     }
@@ -529,7 +679,7 @@ impl AppState {
 
     /// The stitches of the other design `e` (view mm, its center at (0, 0)),
     /// made once for each design.
-    fn extra_segments(&mut self, e: &ProductExtra) -> Arc<Vec<Segment>> {
+    fn extra_segments(&mut self, e: &ProductExtra) -> Arc<Sewn> {
         if let Some(l) = self.product_extras.looks.get(&e.key) {
             return l.segments.clone();
         }
@@ -548,21 +698,23 @@ impl AppState {
     /// shows (view mm, its center at (0, 0)).
     fn extra_texture(&mut self, ctx: &egui::Context, e: &ProductExtra) -> Option<(TextureHandle, BBox)> {
         let look = picture_look(&self.settings.look);
-        let segments = self.extra_segments(e);
+        let sewn = self.extra_segments(e);
+        let (segments, pieces) = (&sewn.segments, &sewn.pieces);
         let l = self.product_extras.looks.get_mut(&e.key)?;
         if let Some((t, b, made)) = &l.texture
             && *made == look
         {
             return Some((t.clone(), *b));
         }
-        let b = BBox::from_points(segments.iter().flat_map(|s| [s.a, s.b]))?.expand(1.0);
+        let fabric = pieces.iter().flat_map(|p| p.rings.iter().flatten().copied());
+        let b = BBox::from_points(segments.iter().flat_map(|s| [s.a, s.b]).chain(fabric))?.expand(1.0);
         let px = EXTRA_PX_PER_MM.min(EXTRA_MAX_PX / b.width().max(b.height()).max(1.0));
         // The 3D look: the surface of the stitches in the light of the
         // product, with their shadows on it (ADR 0129); else the flat look.
         let (image, b) = match look.lighting {
             Some(l) => {
                 let b = b.expand(1.0);
-                let (pic, x0, y0) = emb_render::product::stitch_surface(&segments, b, px, &l)?;
+                let (pic, x0, y0) = emb_render::product::stitch_surface(segments, pieces, b, px, &l)?;
                 let min = Point::new(b.min.x + f64::from(x0) / px, b.min.y + f64::from(y0) / px);
                 let area = BBox::new(
                     min,
@@ -572,7 +724,9 @@ impl AppState {
                 (egui::ColorImage::from_rgba_premultiplied(size, &pic.rgba), area)
             }
             None => {
-                let pic = emb_render::raster::picture_at_look(&segments, &[], b, px, THREAD_MM, None, &look);
+                let mut pic = emb_render::raster::picture_at_look(&[], &[], b, px, THREAD_MM, None, &look);
+                emb_render::product::flat_fabric_onto(&mut pic, b, pieces, px);
+                emb_render::raster::stitches_onto_look(&mut pic, b, segments, px, THREAD_MM, None);
                 let size = [pic.width as usize, pic.height as usize];
                 (egui::ColorImage::from_rgba_unmultiplied(size, &pic.rgba), b)
             }
@@ -590,7 +744,7 @@ impl AppState {
             && t.key == k
             && t.shading
                 .as_ref()
-                .is_none_or(|s| s.fits(v.kind, TEXTURE_PX_PER_MM, &self.settings.look.light))
+                .is_none_or(|s| s.fits(&v, TEXTURE_PX_PER_MM, &self.settings.look.light))
         {
             return Some(t.texture.clone());
         }
@@ -599,7 +753,7 @@ impl AppState {
             .product_tex
             .as_ref()
             .and_then(|t| t.shading.clone())
-            .filter(|s| s.fits(v.kind, TEXTURE_PX_PER_MM, &light));
+            .filter(|s| s.fits(&v, TEXTURE_PX_PER_MM, &light));
         let mut photo = None;
         let image = match &v.picture {
             Some(p) => {
@@ -706,7 +860,7 @@ pub(crate) fn picture_look(settings: &crate::viewtools::LookSettings) -> emb_ren
 }
 
 /// The stitches of the other design `e` (view mm, its center at (0, 0)).
-pub(crate) fn stitch_extra(e: &ProductExtra, machines: &emb_model::MachineCatalog) -> Vec<Segment> {
+pub(crate) fn stitch_extra(e: &ProductExtra, machines: &emb_model::MachineCatalog) -> Sewn {
     let opts = e
         .design
         .machine
@@ -715,15 +869,16 @@ pub(crate) fn stitch_extra(e: &ProductExtra, machines: &emb_model::MachineCatalo
         .map_or_else(PlanOptions::default, PlanOptions::for_machine);
     let plan = build_plan(&e.design, &opts, &mut StitchCache::default());
     let back = e.design.from_hoop_transform();
-    let c = e.center();
-    emb_render::segments(&plan.stitches)
+    let segments = emb_render::segments(&plan.stitches)
         .into_iter()
         .map(|s| Segment {
-            a: back.apply(s.a) - c,
-            b: back.apply(s.b) - c,
+            a: back.apply(s.a),
+            b: back.apply(s.b),
             ..s
         })
-        .collect()
+        .collect();
+    let pieces = emb_render::product::fabric_of(&e.design);
+    Sewn { segments, pieces }.at(Point::ZERO - e.center())
 }
 
 /// The picture of the design (`design`: its stitches in view mm) on the
@@ -731,8 +886,8 @@ pub(crate) fn stitch_extra(e: &ProductExtra, machines: &emb_model::MachineCatalo
 /// side that shows, or both sides next to each other.
 fn compose(
     v: &ProductView,
-    design: &[Segment],
-    extra: &mut dyn FnMut(&ProductExtra) -> Arc<Vec<Segment>>,
+    design: &Sewn,
+    extra: &mut dyn FnMut(&ProductExtra) -> Arc<Sewn>,
     look: &emb_render::raster::Look,
     px_per_mm: f64,
 ) -> emb_render::raster::Picture {
@@ -751,8 +906,8 @@ fn compose(
 /// front and the back.
 fn compose_sides(
     v: &ProductView,
-    design: &[Segment],
-    extra: &mut dyn FnMut(&ProductExtra) -> Arc<Vec<Segment>>,
+    design: &Sewn,
+    extra: &mut dyn FnMut(&ProductExtra) -> Arc<Sewn>,
     look: &emb_render::raster::Look,
     px_per_mm: f64,
 ) -> Vec<(Side, emb_render::raster::Picture)> {
@@ -767,17 +922,15 @@ fn compose_sides(
     // One side of the product: the other designs of that side, then the
     // open design if it is on that side.
     let mut picture_of = |side: Side| {
-        let mut segments = Vec::new();
+        let (mut segments, mut pieces) = (Vec::new(), Vec::new());
         for e in v.extras.iter().filter(|e| e.visible && e.side == side) {
-            let to = v.origin + e.at;
-            segments.extend(extra(e).iter().map(|s| Segment {
-                a: s.a + to,
-                b: s.b + to,
-                ..*s
-            }));
+            let sewn = extra(e).at(v.origin + e.at);
+            segments.extend(sewn.segments);
+            pieces.extend(sewn.pieces);
         }
         if side == v.side() {
-            segments.extend_from_slice(design);
+            segments.extend_from_slice(&design.segments);
+            pieces.extend_from_slice(&design.pieces);
         }
         let kind = v.kind.on(side);
         // A cap curves the designs round its crown (not a photo).
@@ -786,9 +939,12 @@ fn compose_sides(
             for s in &mut segments {
                 (s.a, s.b) = (warp(s.a), warp(s.b));
             }
+            for q in pieces.iter_mut().flat_map(|p| p.rings.iter_mut().flatten()) {
+                *q = warp(*q);
+            }
         }
         let view = ProductView { kind, ..v.clone() };
-        emb_render::product::decoration(&view, photo.as_ref(), &segments, px_per_mm, THREAD_MM, look)
+        emb_render::product::decoration(&view, photo.as_ref(), &segments, &pieces, px_per_mm, THREAD_MM, look)
     };
     if v.both_sides && v.picture.is_none() && v.kind.turned().is_some() {
         return vec![
@@ -821,8 +977,12 @@ pub fn pictures_of_design(
             ..s
         })
         .collect();
+    let sewn = Sewn {
+        segments,
+        pieces: emb_render::product::fabric_of(design),
+    };
     let mut extra = |e: &ProductExtra| Arc::new(stitch_extra(e, machines));
-    compose_sides(v, &segments, &mut extra, &picture_look(look), px_per_mm)
+    compose_sides(v, &sewn, &mut extra, &picture_look(look), px_per_mm)
 }
 
 /// Draws the texture `tex` on the area `b` (view mm) of the canvas.
@@ -918,7 +1078,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
     if v.picture.is_none() && v.kind.turned().is_some() {
         let tip = crate::i18n::fill(
             "Turn the product ({}). The design goes to the same place on the other side.",
-            &[&ui.ctx().format_shortcut(&TURN)],
+            &[&crate::shortcuts::said(crate::ribbon::Cmd::TurnProduct)],
         );
         ui.horizontal(|ui| {
             ui.label(tr("Side"));
@@ -950,6 +1110,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
             st.edit_product("Product color", None, |p| p.color = c);
         }
         trim_ui(ui, st, &v);
+        size_ui(ui, st, &v);
         ui.add_space(4.0);
         ui.label(tr("Put the design at:"));
         let design = st.doc.design().clone();
@@ -957,7 +1118,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         let size = design.view_extents().map(|b| (b.width(), b.height()));
         let mut put = None;
         ui.horizontal_wrapped(|ui| {
-            for (i, p) in v.kind.placements().iter().enumerate() {
+            for (i, p) in v.placements().iter().enumerate() {
                 let tip = crate::i18n::fill(
                     "Usual largest design here: {}",
                     &[&crate::workspace::units().fmt_size(p.max.0, p.max.1, 0)],
@@ -974,6 +1135,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         if let Some(i) = put {
             st.put_design_at_placement(i);
         }
+        measures_ui(ui, st, &v);
         if let (Some(p), Some((w, h))) = (v.placement_of(&design), size)
             && (w > p.max.0 + 0.5 || h > p.max.1 + 0.5)
         {
@@ -1223,7 +1385,7 @@ pub(crate) mod tests {
         assert_eq!(v.extras[0].size(), Some((30.0, 20.0)));
         // Its stitches are centered on the place, in the picture on the product.
         let segs = h.st.extra_segments(&v.extras[0]);
-        let b = BBox::from_points(segs.iter().flat_map(|s| [s.a, s.b])).unwrap();
+        let b = BBox::from_points(segs.segments.iter().flat_map(|s| [s.a, s.b])).unwrap();
         assert!(b.center().distance(Point::ZERO) < 1.0, "{b:?}");
         let with = h.st.decoration_picture().unwrap();
         h.st.edit_extra("Show product design", None, 0, |e| e.visible = false);

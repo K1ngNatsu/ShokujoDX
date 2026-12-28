@@ -2,7 +2,7 @@
 id: canvas
 title: The canvas and the selection
 group: design
-keywords: dock, docked, command window, corner, canvas, zoom, pan, move, view, select, selection, crossing, box, lasso, nudge, arrow, handles, scale, hide, grid, guides, ruler marker, construction line, construction point, dashed, lock guide, guide color, intersection, rulers, snap, measure, views, split view, overview, other design, compare, side by side, panels, dark mode
+keywords: dock, docked, command window, corner, canvas, zoom, pan, move, view, select, selection, crossing, box, lasso, nudge, arrow, handles, scale, hide, grid, guides, ruler marker, construction line, construction point, dashed, lock guide, guide color, intersection, rulers, snap, measure, views, split view, overview, other design, compare, side by side, panels, dark mode, two designs, both designs, copy to another design, move to another design, drag to a tab
 ---
 # The canvas and the selection
 
@@ -19,7 +19,7 @@ back of the machine.
   mouse.
 - Double-click the mouse wheel to see all of the design, as large as it
   fits (**View > Zoom to Design**).
-- Push **Home** to see the hoop and all of the design (**View > Zoom
+- Push [Home](key:ZoomExtents) to see the hoop and all of the design (**View > Zoom
   Extents**).
 - **+** and **-** zoom in and out (**View > Zoom In**, **Zoom Out**).
   Options sets the zoom step.
@@ -32,13 +32,39 @@ back of the machine.
 
 - **View > Overview** shows a small window with all of the design. Drag
   in it to move the view.
-- **View > Views** has:
+- **View > Zoom > Views** has:
   - **Split View**: a second view next to the first, with its own zoom
     and the thread look. Use it to see the real size and a detail at the
     same time.
   - **New View**: up to three more views of the design.
-  - **Other Design**: another open design next to this one. Click **Edit
-    this design** to work on it.
+  - **Other Design**: another open design next to this one (see below).
+
+## Two designs side by side
+
+**View > Zoom > Views > Other Design** shows a second open design, and you can work
+on both. The same command, or the × over a view, goes back to one view.
+
+- The active design has a frame in color, a pencil and its name in bold. The
+  panels, the windows, the keys and Undo work on this design only.
+- Click in the other view to make its design the active one. This first click
+  does nothing else, but a drag of an object works at once. The mouse wheel
+  zooms the view under the pointer.
+- Each view has its own zoom, View options and stitch player, and each design
+  its own hoop and machine. The list over a view shows another open design
+  there. For two views of one design, use **New View**.
+- Drag objects to the other view: they are **copied** there. Hold **Shift** to
+  **move** them. A mark at the pointer says which. On a touch screen, buttons
+  ask after the drop. **Esc** ends the drag. A drop beside the views takes the
+  move back.
+- Drag objects to the tab of a design: they go there at the same place, also
+  when only one design shows.
+- The copies keep their size, and their thread colors come with them. As
+  with Paste, the link to a sketch and the original shapes of an appliqué do
+  not come along. The drag
+  is one undo step in each design that changes. To take back a move, use Undo
+  in both designs.
+- On a tall screen one view is over the other. On a small screen each view is
+  a tab. Drag the line between the views to change their size.
 
 ## Select objects
 
@@ -46,9 +72,9 @@ back of the machine.
   **Shift+click** selects all objects between two objects in the sew order.
 - Drag a box to the **right**: it selects the objects that are fully in the
   box. Drag a box to the **left**: it selects the objects that it touches.
-- **Tab** and **Shift+Tab** select the next and the previous object in the
+- [Tab](key:SelectNext) and [Shift+Tab](key:SelectPrev) select the next and the previous object in the
   sew order.
-- **Ctrl+A** selects all objects.
+- [Ctrl+A](key:SelectAll) selects all objects.
 - **Lasso**, **Poly Select** and **Line Select** (Digitize > Select)
   select with a line that you draw: the objects inside a freehand line,
   inside a polygon, or the objects that a line crosses.
@@ -71,17 +97,17 @@ back of the machine.
   height as numbers. **Keep proportions** keeps the shape. **Slant**
   leans the selection: ↔ moves the top to the right, ↕ moves the right
   side down (degrees).
-- **H** and **V** mirror the selection; **Ctrl+R** turns it 90°. See
+- [H](key:MirrorH) and [V](key:MirrorV) mirror the selection; [Ctrl+R](key:RotateCw) turns it 90°. See
   [Arranging and the sew order](arranging) for all the ways to turn,
   align and copy.
 - Right-click the selection for a menu of the edit and arrange commands.
 
 ## Hide and show
 
-- **Alt+V** hides the selected objects on the screen, to see what is under
-  them. They still sew. Alt+V with nothing selected shows all objects
+- [Alt+V](key:HideSelected) hides the selected objects on the screen, to see what is under
+  them. They still sew. [Alt+V](key:HideSelected) with nothing selected shows all objects
   again. In the Sequence panel, a hidden object has an eye with a line
-  through it: click the eye, or select the object and press Alt+V, to
+  through it: click the eye, or select the object and press [Alt+V](key:HideSelected), to
   show it again. While objects are hidden, the object menu (right-click)
   has **Show All**.
 - **View > Filter** shows only some objects: **Only These Colors**,
@@ -103,6 +129,12 @@ back of the machine.
   it on a ruler to delete it. Right-click a ruler (on a touch screen,
   push and hold it) for its menu: **Add Guide at** that place,
   **Construction Line**, **Construction Point** and **Remove Guides**.
+- The rulers, the grid and the X and Y fields count from the hoop center.
+  **View > Ruler Zero at Selection** moves this zero to the selected objects, or drag
+  from the corner where the rulers meet to a place on the canvas. A
+  double-click on the corner puts the zero back. The design keeps its zero.
+- **View > Crosshair** shows two lines through the pointer. **Snap in
+  X Only**, **Snap in Y Only** and **Scroll at Edge** are beside it.
 - Double-click a marker (or a guide line with the Select tool) to type the
   place of the guide, from the hoop center.
 - Right-click a marker (or a guide line or a construction mark with the

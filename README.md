@@ -81,7 +81,9 @@ ShokujoDX makes the stitches and writes the file for your machine.
 
 **[Lettering](docs/help/lettering.md)**
 - 108 embroidery fonts, each with a quality score, and more in font
-  packages; plus the TrueType and OpenType fonts of your computer.
+  packages (outline, two-color, foam, appliqué and monogram fonts, and
+  Greek, Cyrillic and Hebrew as a test); plus the TrueType and OpenType fonts of
+  your computer.
 - Text shaping: ligatures, the joined letters of script fonts, Arabic and
   Devanagari.
 - Japanese lettering: kana and kanji as satin columns that follow the
@@ -146,8 +148,8 @@ your own machine and share it.
 
 | | Formats |
 | --- | --- |
-| **Write** | DST, VP3, PES, PEC, EXP, JEF, XXX, TBF, TAP, U01 |
-| **Read** | All of the above, plus SEW, HUS, SHV, DSB, DSZ, 10O, 100, DAT and 22 more |
+| **Write** | DST, VP3, PES, PEC, EXP, JEF, XXX, TBF, TAP, U01; as a test HUS and SEW |
+| **Read** | All of the above, plus SHV, DSB, DSZ, 10O, 100, DAT and 22 more |
 | **Project** | `.embproj` (every object and setting, to change later) |
 | **Artwork** | SVG, PDF, AI, EPS, EMF and WMF in; SVG, EMF, DXF, PDF, PNG and CSV out |
 | **Ink/Stitch** | SVG files with Ink/Stitch settings in and out; its fonts in |
@@ -179,11 +181,10 @@ Get the file for your system from the
 | Debian, Ubuntu, Linux Mint | `ShokujoDX-…-linux-amd64.deb` | `sudo apt install ./ShokujoDX-…-linux-amd64.deb` |
 | Other Linux (64-bit) | `ShokujoDX-…-linux-x86_64.AppImage` | `chmod +x` the file, then start it. |
 
-The packages have no code signature yet, so the system can warn you the
-first time. On Windows, click **More info**, then **Run anyway**. On
-macOS, open **System Settings > Privacy & Security** and click **Open
-Anyway**. The project plans to apply again to the SignPath Foundation for
-free code signing of the Windows files: see the
+Code signing is in progress. The packages have no signature yet, so the
+system can warn you the first time. On Windows, click **More info**, then
+**Run anyway**. On macOS, open **System Settings > Privacy & Security**
+and click **Open Anyway**. See the
 [code signing policy](#code-signing-policy).
 
 ### Your first design
@@ -398,20 +399,11 @@ people asked her for skill in weaving and needlework. DX is for deluxe.
 
 ## Code signing policy
 
-**Now, the Windows files of the releases have no signature.** The
-project applied to the SignPath Foundation for free code signing. The
-Foundation did not accept the first application (2026-12-07): it
-accepts projects that have more users. The project will apply again.
-
-When the Foundation accepts the project: free code signing provided by
-[SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org). From the first release
-after that, the Windows files are signed: the program, the command-line tool `emb-cli`, the thumbnail handler and the
-installer. Until then, they have no signature. GitHub Actions builds
-each signed file from the source code in this repository
-(`.github/workflows/release.yml`), and each release is signed only after
-a manual approval. The macOS and Linux packages are not signed through
-SignPath.
+**Code signing is in progress.** The packages of the current releases
+have no signature yet. GitHub Actions builds each package from the source
+code in this repository (`.github/workflows/release.yml`), and each
+release has the checksums of its files (`SHA256SUMS.txt`), so you can
+check your download.
 
 Team roles:
 
@@ -420,7 +412,7 @@ Team roles:
   before it is merged. The code that Claude writes (see
   [Contributors](#contributors)) comes into the repository through the
   owner, under the direction of the owner.
-- Approvers: [K1ngNatsu](https://github.com/K1ngNatsu).
+- Approvers of the releases: [K1ngNatsu](https://github.com/K1ngNatsu).
 
 Privacy: This program will not transfer any information to other
 networked systems unless specifically requested by the user or the

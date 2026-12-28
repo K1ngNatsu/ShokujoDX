@@ -72,6 +72,55 @@ pub struct GlyphShapes {
     pub strokes: Strokes,
 }
 
+/// Makes each end of the column `g` that is in the letter (not on its edge:
+/// there another column goes on) longer by `part` of its width, if the longer
+/// end is in the letter.
+fn longer_inner_ends(g: &mut emb_model::SatinGeometry, fills: &[(Vec<Point>, Vec<Vec<Point>>)], part: f64) {
+    let inside = |p: Point| {
+        use emb_geom::region::ring_contains;
+        fills
+            .iter()
+            .any(|(o, holes)| ring_contains(o, p) && !holes.iter().any(|h| ring_contains(h, p)))
+    };
+    let line = |p: &emb_geom::Path| p.flatten(1.0).into_iter().next();
+    let (Some(mut a), Some(mut b)) = (line(&g.rail_a), line(&g.rail_b)) else {
+        return;
+    };
+    if a.closed || b.closed || a.points.len() < 2 || b.points.len() < 2 {
+        return;
+    }
+    let mut changed = false;
+    for _ in 0..2 {
+        a.points.reverse();
+        b.points.reverse();
+        let (a0, b0) = (a.points[0], b.points[0]);
+        let width = a0.distance(b0);
+        let Some(across) = (b0 - a0).normalized() else { continue };
+        // Out of the column: across the end, away from its other points.
+        let out = across.perp();
+        let back = a.points[1].midpoint(b.points[1]) - a0.midpoint(b0);
+        let out = if out.dot(back) > 0.0 { out * -1.0 } else { out };
+        let room = |len: f64| [0.1, 0.5, 0.9].iter().all(|&t| inside(a0.lerp(b0, t) + out * len));
+        // On the edge of the letter there is nothing to overlap.
+        if !room(0.05 * width) {
+            continue;
+        }
+        if let Some(len) = [part * width, 0.5 * part * width].into_iter().find(|&l| room(l)) {
+            a.points.insert(0, a0 + out * len);
+            b.points.insert(0, b0 + out * len);
+            changed = true;
+        }
+    }
+    if changed {
+        let path = |pts: &[Point]| {
+            pts[1..]
+                .iter()
+                .fold(emb_geom::Path::new().move_to(pts[0]), |p, q| p.line_to(*q))
+        };
+        (g.rail_a, g.rail_b) = (path(&a.points), path(&b.points));
+    }
+}
+
 impl GlyphShapes {
     pub fn new(rings: &[Vec<Point>], cap_height: f64) -> GlyphShapes {
         GlyphShapes::with_split(rings, cap_height, crate::stroke::Split::Off)
@@ -91,6 +140,17 @@ impl GlyphShapes {
         GlyphShapes::with_split_wide(rings, cap_height, split, false)
     }
 
+    /// [`GlyphShapes::with_split`] with the settings `f` of the converter
+    /// (P32, ADR 0341).
+    pub fn with_finder(
+        rings: &[Vec<Point>],
+        cap_height: f64,
+        split: crate::stroke::Split,
+        f: crate::stroke::Finder,
+    ) -> GlyphShapes {
+        GlyphShapes::made(rings, cap_height, split, false, f)
+    }
+
     /// [`GlyphShapes::with_split`], with `wide` also the wide bridges of
     /// shapes that are not letters (a wide stroke that ends on a thin one:
     /// Convert to Satin and lettering from shapes, the audit of P24). The
@@ -101,6 +161,16 @@ impl GlyphShapes {
         cap_height: f64,
         split: crate::stroke::Split,
         wide: bool,
+    ) -> GlyphShapes {
+        GlyphShapes::made(rings, cap_height, split, wide, Default::default())
+    }
+
+    fn made(
+        rings: &[Vec<Point>],
+        cap_height: f64,
+        split: crate::stroke::Split,
+        wide: bool,
+        finder: crate::stroke::Finder,
     ) -> GlyphShapes {
         use crate::stroke::{Optional, Split};
         let fills = regions(rings);
@@ -118,7 +188,7 @@ impl GlyphShapes {
         };
         let make = |with: Optional, wide: bool| {
             let (mut strokes, used, wide_used) =
-                crate::stroke::strokes_split_wide(rings, cap_height, split, with, wide);
+                crate::stroke::strokes_split_wide(rings, cap_height, split, with, wide, finder);
             add_missed_strokes(&fills, &mut strokes, cap_height, None);
             tune_ends(&fills, &mut strokes, cap_height);
             untangle(&mut strokes, cap_height);
@@ -158,6 +228,13 @@ impl GlyphShapes {
             let (without, _) = make(Optional { soft: false, ..with });
             if faults(&without) < faults(&strokes) {
                 strokes = without;
+            }
+        }
+        // A larger overlap (P32, ADR 0341): the pieces of a split only touch.
+        let more = finder.overlap - crate::stroke::Finder::default().overlap;
+        if more > 1e-9 {
+            for g in &mut strokes.satins {
+                longer_inner_ends(g, &fills, more);
             }
         }
         GlyphShapes { fills, strokes }

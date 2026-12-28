@@ -163,9 +163,19 @@ fn graph(pieces: Vec<Vec<Point>>) -> (Vec<Point>, Vec<Edge>) {
     (nodes, edges)
 }
 
+/// The stitches along the lines of a network.
+#[derive(Debug, Clone, Copy)]
+pub struct Stitches {
+    pub len_mm: f64,
+    /// The largest distance from the line (0: no limit; [`running::curve_points`]).
+    pub curve_gap_mm: f64,
+    /// The bean stitch of the first pass of each line.
+    pub repeats: u32,
+}
+
 /// Sews edge `e` from node `from` to the other node, each stitch `repeats`
 /// times (a bean stitch: forward, back, forward).
-fn sew_edge(e: &Edge, from: usize, stitch_len: f64, repeats: u32, out: &mut Vec<Point>) {
+fn sew_edge(e: &Edge, from: usize, st: &Stitches, repeats: u32, out: &mut Vec<Point>) {
     let mut pts = e.pts.clone();
     if e.a != from {
         pts.reverse();
@@ -174,7 +184,7 @@ fn sew_edge(e: &Edge, from: usize, stitch_len: f64, repeats: u32, out: &mut Vec<
         points: pts,
         closed: false,
     };
-    let sewn = running::bean(&running::running_points(&line, stitch_len), repeats);
+    let sewn = running::bean(&running::curve_points(&line, st.len_mm, st.curve_gap_mm, 1), repeats);
     for p in sewn {
         if out.last().is_none_or(|q| q.distance(p) > 1e-9) {
             out.push(p);
@@ -183,9 +193,8 @@ fn sew_edge(e: &Edge, from: usize, stitch_len: f64, repeats: u32, out: &mut Vec<
 }
 
 /// Needle paths for a network of lines (see the module comment).
-/// `branch` makes a branching walk, else a redwork walk. `repeats` is the
-/// bean stitch of the first pass of each line.
-pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, repeats: u32, branch: bool) -> Vec<Vec<Point>> {
+/// `branch` makes a branching walk, else a redwork walk.
+pub fn network_runs(lines: &[Polyline], entry: Point, st: &Stitches, branch: bool) -> Vec<Vec<Point>> {
     let lines: Vec<Vec<Point>> = lines
         .iter()
         .map(|l| {
@@ -250,9 +259,9 @@ pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, repeats: 
         if branch && let Some((start, walk)) = branch_walk(&nodes, &edges, &adj, &order, needle, &mut scratch) {
             let mut out = vec![nodes[start]];
             for (k, from) in walk {
-                let times = if sewn[k] { 1 } else { repeats };
+                let times = if sewn[k] { 1 } else { st.repeats };
                 sewn[k] = true;
-                sew_edge(&edges[k], from, stitch_len, times, &mut out);
+                sew_edge(&edges[k], from, st, times, &mut out);
             }
             needle = *out.last().unwrap_or(&needle);
             if out.len() >= 2 {
@@ -280,8 +289,7 @@ pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, repeats: 
             adj: &adj,
             parent: &parent,
             last_path: &last_path,
-            stitch_len,
-            repeats,
+            st,
         };
         tree.walk(root, &mut edge_done, &mut out);
         needle = *out.last().unwrap_or(&needle);
@@ -438,8 +446,7 @@ struct Tree<'a> {
     adj: &'a [Vec<usize>],
     parent: &'a [Option<usize>],
     last_path: &'a [bool],
-    stitch_len: f64,
-    repeats: u32,
+    st: &'a Stitches,
 }
 
 /// A node of the walk: the edges at it to sew (the last-path edge last),
@@ -478,7 +485,7 @@ impl Tree<'_> {
                 if let Some(k) = f.from
                     && !self.last_path[k]
                 {
-                    sew_edge(&edges[k], n, self.stitch_len, 1, out);
+                    sew_edge(&edges[k], n, self.st, 1, out);
                 }
                 stack.pop();
                 continue;
@@ -489,7 +496,7 @@ impl Tree<'_> {
             }
             done[k] = true;
             let m = other(k, n);
-            sew_edge(&edges[k], n, self.stitch_len, self.repeats, out);
+            sew_edge(&edges[k], n, self.st, self.st.repeats, out);
             if self.parent[m] == Some(k) {
                 stack.push(Frame {
                     node: m,
@@ -498,7 +505,7 @@ impl Tree<'_> {
                     from: Some(k),
                 });
             } else if !self.last_path[k] {
-                sew_edge(&edges[k], m, self.stitch_len, 1, out);
+                sew_edge(&edges[k], m, self.st, 1, out);
             }
         }
     }
@@ -507,6 +514,14 @@ impl Tree<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn st(len_mm: f64, repeats: u32) -> Stitches {
+        Stitches {
+            len_mm,
+            curve_gap_mm: 0.0,
+            repeats,
+        }
+    }
 
     fn line(pts: &[(f64, f64)]) -> Polyline {
         Polyline {
@@ -526,7 +541,7 @@ mod tests {
 
     #[test]
     fn redwork_sews_each_line_twice_and_returns() {
-        let runs = network_runs(&plus(), Point::new(-12.0, 0.0), 2.5, 1, false);
+        let runs = network_runs(&plus(), Point::new(-12.0, 0.0), &st(2.5, 1), false);
         assert_eq!(runs.len(), 1, "one needle path");
         let r = &runs[0];
         assert_eq!(r[0], Point::new(-10.0, 0.0));
@@ -537,7 +552,7 @@ mod tests {
 
     #[test]
     fn branching_does_not_return_on_the_longest_branch() {
-        let runs = network_runs(&plus(), Point::new(-12.0, 0.0), 2.5, 1, true);
+        let runs = network_runs(&plus(), Point::new(-12.0, 0.0), &st(2.5, 1), true);
         let r = &runs[0];
         // Start arm (10) + one arm out and back (20) + one arm out and back (20) + last arm (10).
         assert!((length(r) - 60.0).abs() < 1e-6, "{}", length(r));
@@ -549,14 +564,14 @@ mod tests {
     #[test]
     fn a_bean_stitch_sews_the_first_pass_of_each_line() {
         let entry = Point::new(-12.0, 0.0);
-        let once = network_runs(&plus(), entry, 2.5, 1, true);
-        let bean = network_runs(&plus(), entry, 2.5, 3, true);
+        let once = network_runs(&plus(), entry, &st(2.5, 1), true);
+        let bean = network_runs(&plus(), entry, &st(2.5, 3), true);
         // Branching: four arms of 10 mm, two of them out and back. With the
         // bean: each arm two more times (40 mm more).
         assert!((length(&once[0]) - 60.0).abs() < 1e-6, "{}", length(&once[0]));
         assert!((length(&bean[0]) - 140.0).abs() < 1e-6, "{}", length(&bean[0]));
         // Redwork: each arm out (three times) and back (one time).
-        let red = network_runs(&plus(), entry, 2.5, 3, false);
+        let red = network_runs(&plus(), entry, &st(2.5, 3), false);
         assert!((length(&red[0]) - 160.0).abs() < 1e-6, "{}", length(&red[0]));
         assert_eq!(red[0][0], *red[0].last().unwrap(), "ends where it starts");
     }
@@ -571,7 +586,7 @@ mod tests {
             line(&[(10.0, 10.0), (0.0, 10.0)]),
             line(&[(0.0, 10.0), (0.0, 0.0)]),
         ];
-        let runs = network_runs(&square, Point::new(-1.0, -1.0), 2.5, 1, true);
+        let runs = network_runs(&square, Point::new(-1.0, -1.0), &st(2.5, 1), true);
         assert_eq!(runs.len(), 1);
         assert!((length(&runs[0]) - 40.0).abs() < 1e-6, "{}", length(&runs[0]));
         assert_eq!(runs[0][0], *runs[0].last().unwrap());
@@ -580,7 +595,7 @@ mod tests {
         // ends at the corner.
         let mut tailed = square.clone();
         tailed.push(line(&[(0.0, 0.0), (-5.0, -5.0)]));
-        let runs = network_runs(&tailed, Point::new(-6.0, -6.0), 2.5, 1, true);
+        let runs = network_runs(&tailed, Point::new(-6.0, -6.0), &st(2.5, 1), true);
         let tail = 50f64.sqrt();
         assert!((length(&runs[0]) - (40.0 + tail)).abs() < 1e-6, "{}", length(&runs[0]));
         assert_eq!(runs[0][0], Point::new(-5.0, -5.0));
@@ -594,7 +609,7 @@ mod tests {
             line(&[(0.0, 0.2), (0.0, 10.0)]),
             line(&[(50.0, 0.0), (60.0, 0.0)]),
         ];
-        let runs = network_runs(&lines, Point::ZERO, 3.0, 1, false);
+        let runs = network_runs(&lines, Point::ZERO, &st(3.0, 1), false);
         assert_eq!(runs.len(), 2);
         assert!((length(&runs[0]) - 2.0 * 29.8).abs() < 0.5, "{}", length(&runs[0]));
     }

@@ -206,6 +206,11 @@ impl Design {
                 }
                 original.thread = piece.thread;
                 original.functions = piece.functions;
+                // The functions at stitches of all its pieces.
+                original.stitch_functions = (cut.pieces.iter())
+                    .filter_map(|id| self.object(*id))
+                    .flat_map(|o| o.stitch_functions.iter().cloned())
+                    .collect();
                 // Also what the user gave the piece: its group (a border
                 // trace of the piece puts it in a group), name and lock.
                 original.group = piece.group;
@@ -215,6 +220,9 @@ impl Design {
             for id in &cut.pieces {
                 self.remove_object(*id);
             }
+            // (An object that the pieces sew in has the original there, until
+            // it has the new pieces.)
+            self.replace_inserted(&cut.pieces, &[original.id]);
             if self.object(original.id).is_none() {
                 let at = first
                     .or_else(|| next.and_then(|n| self.index_of(n)))
@@ -260,6 +268,9 @@ impl Design {
             .filter(|o| o.applique == original.id)
             .cloned()
             .collect();
+        // (As they are now: an object in it can have new pieces already.)
+        let functions = self.object(original.id).map(|o| o.stitch_functions.clone());
+        let functions = functions.unwrap_or_else(|| original.stitch_functions.clone());
         self.remove_object(original.id);
         self.applique_origins.extend(origins);
         let free_ids: Vec<ObjectId> = reuse
@@ -269,17 +280,22 @@ impl Design {
             .collect();
         let mut free = free_ids.into_iter();
         let mut new = Vec::new();
-        for (k, kind) in kinds.into_iter().enumerate() {
+        let refs: Vec<&ObjectKind> = kinds.iter().collect();
+        let shares = crate::function::share_functions(&functions, original.thread, &refs);
+        for (k, (kind, (thread, stitch_functions))) in kinds.into_iter().zip(shares).enumerate() {
             let id = free.next().unwrap_or_else(|| self.next_object_id().max(floor));
             let obj = DesignObject {
                 id,
                 revision: crate::object::fresh_revision(),
                 kind,
+                thread,
+                stitch_functions,
                 ..original.clone()
             };
             self.objects.insert((at + k).min(self.objects.len()), Arc::new(obj));
             new.push(id);
         }
+        self.replace_inserted(&[original.id], &new);
         new
     }
 
@@ -672,6 +688,21 @@ impl Design {
                 .find(|t| t.id == id)
                 .map(|t| self.trace_key(t)),
             Record::Shape(id) => self.shape_links.iter().find(|l| l.id == id).map(|l| self.link_key(l)),
+        }
+    }
+
+    /// Adds the records of copied objects (`copies`): their objects are made
+    /// already, so nothing is made again.
+    pub(crate) fn add_copied_links(&mut self, traces: Vec<crate::BorderTrace>, links: Vec<ShapeLink>) {
+        let records: Vec<Record> = (traces.iter().map(|t| Record::Trace(t.id)))
+            .chain(links.iter().map(|l| Record::Shape(l.id)))
+            .collect();
+        self.border_traces.extend(traces);
+        self.shape_links.extend(links);
+        for r in records {
+            if let Some(key) = self.record_key(r) {
+                self.links_seen.insert(r, key);
+            }
         }
     }
 

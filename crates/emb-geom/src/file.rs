@@ -51,6 +51,109 @@ pub fn write(path: &Path, bytes: impl AsRef<[u8]>) -> Result<()> {
     r
 }
 
+/// Writes all of `files` or none of them: first each one goes to a temporary
+/// file, then they take their places. If one cannot, the old files come back.
+/// The error has the file that is at fault.
+pub fn write_all(files: &[(&Path, &[u8])]) -> std::result::Result<(), (PathBuf, Error)> {
+    struct Ready {
+        target: PathBuf,
+        tmp: PathBuf,
+        /// The old file under another name.
+        old: Option<PathBuf>,
+        done: bool,
+    }
+    let clear = |ready: &[Ready]| {
+        for r in ready {
+            std::fs::remove_file(&r.tmp).ok();
+            match &r.old {
+                Some(old) if r.done => {
+                    let back = std::fs::rename(old, &r.target).is_ok();
+                    // A file that cannot be replaced takes its bytes back. If it
+                    // was never written, the copy is not needed.
+                    if !back && (std::fs::copy(old, &r.target).is_ok() || same(old, &r.target)) {
+                        std::fs::remove_file(old).ok();
+                    }
+                }
+                Some(old) => {
+                    std::fs::remove_file(old).ok();
+                }
+                None if r.done => {
+                    std::fs::remove_file(&r.target).ok();
+                }
+                None => {}
+            }
+        }
+    };
+    let mut ready: Vec<Ready> = Vec::new();
+    for (path, bytes) in files {
+        // A link stays a link: its target gets the bytes.
+        let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let there = std::fs::metadata(&target).ok();
+        let made = (|| -> Result<Ready> {
+            let no = || Error::from(ErrorKind::PermissionDenied);
+            if there.as_ref().is_some_and(|m| m.permissions().readonly() || m.is_dir()) {
+                return Err(no());
+            }
+            let tmp = temporary(&target).ok_or_else(no)?;
+            let mut r = Ready {
+                target,
+                tmp,
+                old: None,
+                done: false,
+            };
+            let filled = fill(&r.tmp, bytes).and_then(|()| {
+                if there.is_some() {
+                    let old = temporary(&r.target).ok_or_else(no)?;
+                    // A copy, not a second name: a second name of a file that
+                    // another program holds cannot go again.
+                    let kept = std::fs::copy(&r.target, &old);
+                    r.old = Some(old);
+                    kept?;
+                }
+                Ok(())
+            });
+            if let Err(e) = filled {
+                clear(std::slice::from_ref(&r));
+                return Err(e);
+            }
+            if let Some(m) = &there {
+                std::fs::set_permissions(&r.tmp, m.permissions()).ok();
+            }
+            Ok(r)
+        })();
+        match made {
+            Ok(r) => ready.push(r),
+            Err(e) => {
+                clear(&ready);
+                return Err((path.to_path_buf(), e));
+            }
+        }
+    }
+    for (i, (path, bytes)) in files.iter().enumerate() {
+        let r = &ready[i];
+        // Where the file cannot be replaced, the bytes go into it.
+        let put = std::fs::rename(&r.tmp, &r.target).or_else(|_| std::fs::write(&r.target, bytes));
+        let failed = put.err();
+        ready[i].done = true;
+        if let Some(e) = failed {
+            // A write that failed can have left a part of the bytes.
+            clear(&ready);
+            return Err((path.to_path_buf(), e));
+        }
+    }
+    for r in &ready {
+        std::fs::remove_file(&r.tmp).ok();
+        if let Some(old) = &r.old {
+            std::fs::remove_file(old).ok();
+        }
+    }
+    Ok(())
+}
+
+fn same(a: &Path, b: &Path) -> bool {
+    matches!((std::fs::read(a), std::fs::read(b)), (Ok(a), Ok(b)) if a == b)
+}
+
 /// The temporary file for `path`, in the same folder.
 fn temporary(path: &Path) -> Option<PathBuf> {
     path.file_name()?;
@@ -69,6 +172,59 @@ fn fill(path: &Path, bytes: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_files_or_none() {
+        let dir = std::env::temp_dir().join(format!("emb-geom-files-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = |n: &str| dir.join(n);
+        let text = |n: &str| std::fs::read_to_string(p(n)).ok();
+        std::fs::write(p("a"), "old a").unwrap();
+        std::fs::write(p("c"), "old c").unwrap();
+        // A folder is in the way of the last one.
+        std::fs::create_dir_all(p("d").join("in")).unwrap();
+        let (a, b, c, d) = (p("a"), p("b"), p("c"), p("d"));
+        let all: Vec<(&Path, &[u8])> = vec![(&a, b"new a"), (&b, b"new b"), (&c, b"new c"), (&d, b"new d")];
+        assert_eq!(write_all(&all).unwrap_err().0, d);
+        assert_eq!(
+            (text("a"), text("b"), text("c")),
+            (Some("old a".into()), None, Some("old c".into()))
+        );
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3, "no other file stays");
+        write_all(&all[..3]).unwrap();
+        assert_eq!(
+            (text("a"), text("b"), text("c")),
+            (Some("new a".into()), Some("new b".into()), Some("new c".into()))
+        );
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 4);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A file that another program holds open cannot be replaced: the files
+    /// before it come back.
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_file_gives_the_old_files_back() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("emb-geom-locked-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        std::fs::write(&a, "old a").unwrap();
+        std::fs::write(&b, "old b").unwrap();
+        // Others can read it, and not write or delete it.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(&b).unwrap();
+        for _ in 0..20 {
+            let r = write_all(&[(&a, b"new a"), (&b, b"new b")]);
+            assert_eq!(r.unwrap_err().0, b);
+        }
+        drop(held);
+        assert_eq!(std::fs::read_to_string(&a).unwrap(), "old a");
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), "old b");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn a_write_replaces_the_file_and_leaves_no_other_file() {

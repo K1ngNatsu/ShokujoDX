@@ -2,7 +2,7 @@
 id: arranging
 title: Arranging and the sew order
 group: design
-keywords: arrange, rotate, turn, mirror, flip, skew, slant, reference points, center, align, space evenly, distribute, same size, copies, arrangement, mirror merge, array, wreath, kaleidoscope, reflect, group, ungroup, lock, unlock, sew order, sequence, color changes, shortest order, cap order, closest join, click order, quicker to sew, merge threads, small details, trim distance, gaps
+keywords: arrange, rotate, turn, mirror, flip, skew, slant, reference points, center, align, space evenly, distribute, same size, copies, arrangement, copy again, copy with drag, reference line, mirror merge, array, rows, oval, wreath, kaleidoscope, reflect, group, ungroup, lock, unlock, sew order, sequence, color changes, shortest order, cap order, closest join, click order, quicker to sew, merge threads, small details, trim distance, gaps, join while drawing
 ---
 # Arranging and the sew order
 
@@ -11,7 +11,7 @@ they sew.
 
 ## Transform
 
-- **Rotate 90° Left**, **Rotate 90° Right** (Ctrl+R) and **Rotate 180°**
+- **Rotate 90° Left**, **Rotate 90° Right** ([Ctrl+R](key:RotateCw)) and **Rotate 180°**
   turn the selection.
 - **Mirror Left-Right** (H) and **Mirror Up-Down** (V) mirror it.
 - **Center in Hoop** moves the selection to the hoop center.
@@ -19,6 +19,10 @@ they sew.
   about it. Hold **Ctrl** to keep the original.
 - **Ref Points**: click two points on the selection, then the places
   where they go. The selection moves, turns and scales to fit.
+- **Ref Line**: click the two ends of a line on the selection, then
+  type the length and the angle that the line must have. The first end
+  stays. With **Scale the objects to the length** off, the objects only
+  turn.
 - **Rotate** turns the selection by the angle in the field next to it
   (clockwise). **Skew** slants it by the X and Y angles.
 
@@ -37,13 +41,26 @@ the others follow.
 
 ## Copies
 
-- **Arrangements** opens a window that makes copies of the selection:
-  - **Mirror-merge**: a mirror copy to the right, below, or both, with a
-    gap.
-  - **Array**: rows and columns of copies, with a gap across and down.
-  - **Wreath and kaleidoscope**: copies round a center below the
-    selection, at a radius. A kaleidoscope has a mirror copy in each
-    part.
+- **Copy with a drag**: hold **Ctrl** or **Alt** while you drag objects, or
+  their turn handle. The objects stay, and a copy goes with the pointer. On
+  a touch screen, turn on **Arrange > Copy with Drag**.
+- **Copy Again** ([Ctrl+Shift+D](key:CopyAgain)) makes the last copy one more
+  time, at the same distance and turn. A move, a turn or a scale of the copy
+  counts. For a row of ten copies, drag one copy
+  and press the keys nine times.
+- **Arrangements** opens a window that makes copies of the selection. The
+  canvas shows the copies while you change the values, and **Make Copies**
+  makes them.
+  - **Mirror**: a mirror copy to the right, below, or both, with a gap.
+  - **Rows and columns**: rows and columns of copies. The distance counts between the
+    edges, or from center to center. Every second row can start more to the
+    right (**Half** makes bricks), and can be mirrored.
+  - **Wreath**: copies round a center below the selection, at a radius.
+    With **Oval**, the radius across is another one. **Copies stay upright**
+    keeps the copies from turning.
+  - **Kaleidoscope**: a wreath with a mirror copy in each part.
+  - **Merge copies that touch**: fills that overlap become one fill, and
+    lines and columns whose ends meet become one.
 - **Mirror Right**, **Mirror Below** and **Mirror Both** add mirror copies
   at once.
 - **Reflect**: click two points of a line; a mirror copy of the selection
@@ -97,6 +114,8 @@ trim takes time.
   trims and how much travel it saved.
 - **Closest Join**: each object ends at the point nearest to the next
   one, which starts there. Short gaps then get travel stitches, not trims.
+  With **Join While Drawing** on, each object that you draw joins the object
+  before it like this, if both have the same thread.
 - **Quicker to Sew** does four things in one window, each on or off: **Merge
   similar threads** (threads whose colors differ by the value or less become
   the thread that sews more), **Remove small details** (fills, satin columns

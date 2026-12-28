@@ -7,6 +7,7 @@
 //!   new column starts where a rung has no part, or where its part does not
 //!   touch the part of the rung before it.
 //! - A line keeps its parts outside the cut.
+//! - Fabric (appliqué) keeps its area outside the cut (P32).
 //!
 //! A letter with no part left does not sew.
 
@@ -100,7 +101,7 @@ pub fn knocked_out(l: &Lettering) -> Option<Lettering> {
             // tuning of the part that it comes from.
             let (mut parts, mut tuning) = (Vec::new(), Vec::new());
             for (k, p) in letter.parts.iter().enumerate() {
-                let rest = cut_part(p, &cut);
+                let rest = cut_part(p, &cut, l);
                 if let Some(t) = letter.tuning.get(k) {
                     tuning.extend(rest.iter().map(|_| t.clone()));
                 }
@@ -120,7 +121,7 @@ pub fn knocked_out(l: &Lettering) -> Option<Lettering> {
 }
 
 /// The parts of one letter part outside the cut.
-fn cut_part(part: &ObjectKind, cut: &Cut) -> Vec<ObjectKind> {
+fn cut_part(part: &ObjectKind, cut: &Cut, l: &Lettering) -> Vec<ObjectKind> {
     if !part.control_bbox().is_some_and(|b| b.intersects(&cut.all)) {
         return vec![part.clone()];
     }
@@ -159,6 +160,18 @@ fn cut_part(part: &ObjectKind, cut: &Cut) -> Vec<ObjectKind> {
             }
             vec![ObjectKind::Running {
                 path: Path::joined(&lines),
+                params: params.clone(),
+            }]
+        }
+        // The fabric leaves out the cut area, and its lines and its cover go
+        // along the new edge.
+        ObjectKind::Applique { pieces, params } => {
+            let pieces = l.applique_params().unwrap_or(params).cut_pieces(pieces, &cut.regions);
+            if pieces.is_empty() {
+                return Vec::new();
+            }
+            vec![ObjectKind::Applique {
+                pieces,
                 params: params.clone(),
             }]
         }
@@ -353,7 +366,9 @@ mod tests {
             holes: Vec::new(),
             params: Default::default(),
         };
-        let [ObjectKind::Fill { outer, .. }] = &cut_part(&fill, &cut)[..] else {
+        let [ObjectKind::Fill { outer, .. }] =
+            &cut_part(&fill, &cut, &Lettering::new("", Default::default(), 10.0, Point::ZERO))[..]
+        else {
             panic!("one fill");
         };
         assert_eq!(outer.subpaths().len(), 2);
@@ -361,7 +376,9 @@ mod tests {
             path: Path::new().move_to(p(0.0, 0.0)).line_to(p(20.0, 0.0)),
             params: Default::default(),
         };
-        let [ObjectKind::Running { path, .. }] = &cut_part(&line, &cut)[..] else {
+        let [ObjectKind::Running { path, .. }] =
+            &cut_part(&line, &cut, &Lettering::new("", Default::default(), 10.0, Point::ZERO))[..]
+        else {
             panic!("one line");
         };
         assert_eq!(path.subpaths().len(), 2);
@@ -369,7 +386,10 @@ mod tests {
             geometry: column(),
             params: SatinParams::default(),
         };
-        assert_eq!(cut_part(&satin, &cut).len(), 2);
+        assert_eq!(
+            cut_part(&satin, &cut, &Lettering::new("", Default::default(), 10.0, Point::ZERO)).len(),
+            2
+        );
     }
 
     #[test]

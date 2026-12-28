@@ -42,8 +42,9 @@ example "dense" or "long". Put the pointer on the name of a setting to
 see what it does.
 
 Select more objects to change them all. **Stitch settings** shows the
-settings of the first object of a kind (runs, satin columns, fills or
-appliqués), and a change goes to all the selected objects of that kind.
+settings of the first object of a kind (runs, satin columns, fills,
+appliqués or lettering), and a change goes to all the selected objects of
+that kind. Each text keeps its words, its baseline and its place.
 Each object keeps its other settings and its places (for example the
 center of a radial fill). With objects of more kinds, **Settings of**
 selects the kind. **Stitch type** makes the selected objects again as
@@ -97,7 +98,21 @@ the top stitches.
 | Double | Two layers that cross: two zigzags on columns, two tatami layers on fills. |
 | Lace | For free-standing lace: a run along the edge two times, then a zigzag or rows across it. |
 | None | No underlay. Use it for small text and thin details. |
-| Custom | Underlay layers set one by one. |
+| Own layers | You select the layers, their spacing, angle and distance from the edge. |
+
+**Own layers** starts with the layers that the object sews now, so its
+stitches stay the same until you change a layer. In lettering, all letters
+get one list: that of most of the letters. Where narrow and wide letters
+have different layers, the other letters change. The list
+shows the layers in the order to sew: change the kind of a layer, move it,
+remove it, or add one. A column has center runs, edge runs and zigzags; a
+fill has edge runs and rows. A negative distance from the edge puts the
+layer past the edge, for example to hold a high pile round the object.
+Make a style of the object to use its layers on other objects.
+
+**Underlay for each section** (fills with straight rows): each part of the
+fill sews its underlay and then its rows. Use it when a large fill with
+holes or arms moves the fabric before its rows sew.
 
 The fabric of the design (Hoop > Fabric) changes the underlay of the
 objects that have automatic underlay.
@@ -132,6 +147,40 @@ sews:
   wider columns, and a pull of its own for side B.
 - **Trapunto**: travel goes along the edge, not across the inside, so the
   inside can be padded.
+
+## Corners of a line with a width
+
+Below **Corners** there are more settings for the kind of corner:
+
+- **Longest point** (**Mitre**): how far a sharp point goes out, in half
+  widths of the column. A longer point is cut off flat. With 1 the corners
+  are flat; with 5 also a very sharp corner keeps its point.
+- **Corners from** (**Cap** and **Lap**): the line has a corner where it
+  turns more than this angle. At a smaller turn the column goes round.
+- **Overlap** (**Lap**): how far each part goes past the corner. 50 % fills
+  a square corner.
+
+## Density and repeats of columns
+
+The part **Density and repeats** of Object Properties has more settings for
+satin columns and for lines with a width:
+
+- **Repeat each stitch**: each top stitch sews 3 or 5 times on the same
+  needle points, for thick lines (also for E stitch and the other types).
+  Use a larger spacing with it.
+- **Spacing for the thread**: the spacing in percent. **From the thread**
+  takes it from the weight of the thread: about 82 % for a 60 weight
+  thread, 183 % for a 12 weight thread.
+- **Own table for auto spacing** (with **Auto spacing** on): the spacing at
+  each width of the column. The first table gives the stitches of **Auto
+  spacing** without a table.
+- **Short stitches below** and **Shorter by** (with **Short stitches at
+  curves** on): how near the needle points of a side are where the short
+  stitches start, and how much shorter they are. The normal values are
+  0.25 mm and 15 %.
+
+A style keeps these settings for other objects, and **Make Current** gives
+them to the next objects that you draw.
 
 ## The current properties
 

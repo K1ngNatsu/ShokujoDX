@@ -10,7 +10,7 @@ keywords: glossary, words, terms, meaning, definition, what does, appliqué, bac
 |---|---|
 | Appliqué | A piece of fabric sewn onto the design: a placement line, a tack-down and a cover satin. |
 | Backing | A stabilizer under the fabric. Cut-away for knits, tear-away for woven fabric. |
-| Bean stitch | A running stitch with each stitch sewn three times (Triple), for a heavier line. |
+| Bean stitch | A running stitch with each stitch sewn three times or more (3× to 9×), for a heavier line. |
 | Bobbin | The thread under the fabric. It locks with the top thread at each needle point. |
 | Border trace | A border or a gap round objects, cut out of the objects under them. |
 | Color change | The machine stops, or goes to another needle, to sew another thread. |

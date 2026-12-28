@@ -9,7 +9,7 @@
 
 use emb_geom::path::PathCmd;
 use emb_geom::{BBox, Path, Point, Polyline, Transform, text};
-use emb_model::{Design, Lettering, ObjectId, ObjectKind, SatinGeometry, Underlay};
+use emb_model::{Corner, Design, Lettering, ObjectId, ObjectKind, SatinGeometry, SatinParams, Underlay};
 
 use crate::layout::relayout;
 use crate::source::LetterSource;
@@ -43,6 +43,22 @@ pub enum SwatchSetting {
     Lean,
     /// The overlap of the bands of a column of bands (ADR 0171).
     BandOverlap,
+    /// The distance of a run from its line on curves (ADR 0257).
+    CurveGap,
+    /// The random part of the needle points of a fill, percent (ADR 0259).
+    RowRandom,
+    /// The pull compensation of a fill in percent of its rows (ADR 0259).
+    PullPercent,
+    /// The overlap of the parts of a satin fill (ADR 0261).
+    PartOverlap,
+    /// The spacing of a column for its thread, percent (ADR 0260).
+    ThreadSpacing,
+    /// How much shorter the short stitches of a column are, percent (ADR 0260).
+    ShortStitches,
+    /// The longest mitre of a line with a width, half widths (ADR 0261).
+    LongestPoint,
+    /// The overlap of the lap corners of a line with a width, percent (ADR 0261).
+    LapOverlap,
 }
 
 /// The underlay of each copy for [`SwatchSetting::Underlay`].
@@ -55,7 +71,7 @@ pub const UNDERLAYS: [Underlay; 5] = [
 ];
 
 impl SwatchSetting {
-    pub const ALL: [SwatchSetting; 8] = [
+    pub const ALL: [SwatchSetting; 16] = [
         SwatchSetting::Spacing,
         SwatchSetting::StitchLength,
         SwatchSetting::PullCompensation,
@@ -64,6 +80,14 @@ impl SwatchSetting {
         SwatchSetting::Underlay,
         SwatchSetting::Lean,
         SwatchSetting::BandOverlap,
+        SwatchSetting::CurveGap,
+        SwatchSetting::RowRandom,
+        SwatchSetting::PullPercent,
+        SwatchSetting::PartOverlap,
+        SwatchSetting::ThreadSpacing,
+        SwatchSetting::ShortStitches,
+        SwatchSetting::LongestPoint,
+        SwatchSetting::LapOverlap,
     ];
 
     /// The name (English; the program shows it with `tr`).
@@ -77,15 +101,32 @@ impl SwatchSetting {
             SwatchSetting::Underlay => "Underlay",
             SwatchSetting::Lean => "Lean",
             SwatchSetting::BandOverlap => "Band overlap",
+            SwatchSetting::CurveGap => "Distance from the curve",
+            SwatchSetting::RowRandom => "Random rows",
+            SwatchSetting::PullPercent => "Pull in percent",
+            SwatchSetting::PartOverlap => "Overlap of the parts",
+            SwatchSetting::ThreadSpacing => "Spacing for the thread",
+            SwatchSetting::ShortStitches => "Short stitches",
+            SwatchSetting::LongestPoint => "Longest point",
+            SwatchSetting::LapOverlap => "Corner overlap",
         }
     }
 
     /// The values are lengths, in mm.
     pub fn is_length(self) -> bool {
-        !matches!(
-            self,
-            SwatchSetting::Angle | SwatchSetting::Underlay | SwatchSetting::Lean
-        )
+        self.unit() == " mm"
+    }
+
+    /// The unit of the values, as it goes after a number.
+    pub fn unit(self) -> &'static str {
+        use SwatchSetting::*;
+        match self {
+            Angle | Lean => "°",
+            Underlay => "",
+            RowRandom | PullPercent | ThreadSpacing | ShortStitches | LapOverlap => " %",
+            LongestPoint => "×",
+            _ => " mm",
+        }
     }
 
     /// The range of the values that make sense, for the fields of the window.
@@ -98,7 +139,14 @@ impl SwatchSetting {
             SwatchSetting::Angle => (-180.0, 180.0),
             SwatchSetting::Underlay => (0.0, (UNDERLAYS.len() - 1) as f64),
             SwatchSetting::Lean => (-emb_model::object::MAX_LEAN_DEG, emb_model::object::MAX_LEAN_DEG),
-            SwatchSetting::BandOverlap => (0.0, 1.0),
+            SwatchSetting::BandOverlap | SwatchSetting::CurveGap => (0.0, 1.0),
+            SwatchSetting::RowRandom => (0.0, 100.0),
+            SwatchSetting::PullPercent => (0.0, 10.0),
+            SwatchSetting::PartOverlap => (0.0, 3.0),
+            SwatchSetting::ThreadSpacing => (50.0, 200.0),
+            SwatchSetting::ShortStitches => (5.0, 40.0),
+            SwatchSetting::LongestPoint => (1.0, 5.0),
+            SwatchSetting::LapOverlap => (0.0, 150.0),
         }
     }
 
@@ -119,7 +167,7 @@ impl SwatchSetting {
             (BandOverlap, ObjectKind::Satin { params, .. }) => {
                 params.band.filter(|b| b.count > 1).map(|b| b.overlap_mm)
             }
-            (StitchLength, ObjectKind::Running { params, .. }) if params.border.is_none() => {
+            (StitchLength, ObjectKind::Running { params, .. }) if params.has_stitch_length() => {
                 Some(params.stitch_length_mm)
             }
             (Width, ObjectKind::Running { params, .. }) => params.border.as_ref().map(|b| b.width_mm),
@@ -131,6 +179,32 @@ impl SwatchSetting {
                 params.border.as_ref().and_then(|b| underlay_index(&b.column.underlay))
             }
             (Lean, ObjectKind::Running { params, .. }) => params.border.as_ref().map(|b| b.column.lean_deg),
+            (CurveGap, ObjectKind::Running { params, .. }) if params.has_curve_gap() => Some(params.curve_gap_mm),
+            (RowRandom, ObjectKind::Fill { params, .. }) if params.pattern.has_row_offsets() => {
+                Some(params.row_random_percent)
+            }
+            (PullPercent, ObjectKind::Fill { params, .. }) if params.pattern.has_rows() => Some(params.pull_percent),
+            (PartOverlap, ObjectKind::Fill { params, .. })
+                if matches!(params.pattern, emb_model::FillPattern::Columns { .. }) =>
+            {
+                Some(params.section_overlap_mm)
+            }
+            (ThreadSpacing | ShortStitches, _) => {
+                let c = column(kind).filter(|c| c.pattern.has_satin_top())?;
+                Some(match self {
+                    ThreadSpacing => c.thread_percent,
+                    _ if c.short_percent > 0.0 => c.short_percent,
+                    _ => emb_stitch::satin::SHORT_INSET * 100.0,
+                })
+            }
+            (LongestPoint | LapOverlap, ObjectKind::Running { params, .. }) => {
+                let b = params.border.as_ref()?;
+                match (self, b.corner) {
+                    (LongestPoint, Corner::Mitre) => Some(b.limits.mitre),
+                    (LapOverlap, Corner::Lap) => Some(b.limits.lap_percent),
+                    _ => None,
+                }
+            }
             (Spacing, ObjectKind::Lettering(l)) => Some(l.satin.spacing_mm),
             (PullCompensation, ObjectKind::Lettering(l)) => Some(l.satin.pull_compensation_mm),
             (Underlay, ObjectKind::Lettering(l)) => underlay_index(&l.satin.underlay),
@@ -142,6 +216,9 @@ impl SwatchSetting {
     /// Sets the setting of `kind` to `v`. `false` if `kind` does not have it.
     pub fn set(self, kind: &mut ObjectKind, v: f64) -> bool {
         use SwatchSetting::*;
+        if self.is_of_p25() {
+            return self.value_in(kind).is_some() && self.set_p25(kind, v);
+        }
         let underlay = || UNDERLAYS[(v.round().max(0.0) as usize).min(UNDERLAYS.len() - 1)].clone();
         match (self, kind) {
             (Spacing, ObjectKind::Fill { params, .. }) => params.spacing_mm = v,
@@ -163,7 +240,7 @@ impl SwatchSetting {
                 Some(b) if b.count > 1 => b.overlap_mm = v.max(0.0),
                 _ => return false,
             },
-            (StitchLength, ObjectKind::Running { params, .. }) if params.border.is_none() => {
+            (StitchLength, ObjectKind::Running { params, .. }) if params.has_stitch_length() => {
                 params.stitch_length_mm = v;
             }
             (Width | Spacing | PullCompensation | Underlay | Lean, ObjectKind::Running { params, .. }) => {
@@ -199,6 +276,66 @@ impl SwatchSetting {
             _ => return false,
         }
         true
+    }
+}
+
+impl SwatchSetting {
+    /// The settings of phase P25 (stitch control).
+    fn is_of_p25(self) -> bool {
+        SwatchSetting::ALL[8..].contains(&self)
+    }
+
+    /// [`SwatchSetting::set`] for a setting that `kind` has.
+    fn set_p25(self, kind: &mut ObjectKind, v: f64) -> bool {
+        use SwatchSetting::*;
+        match (self, kind) {
+            (CurveGap, ObjectKind::Running { params, .. }) => params.curve_gap_mm = v,
+            (RowRandom, ObjectKind::Fill { params, .. }) => params.row_random_percent = v,
+            (PullPercent, ObjectKind::Fill { params, .. }) => params.pull_percent = v,
+            (PartOverlap, ObjectKind::Fill { params, .. }) => params.section_overlap_mm = v,
+            (LongestPoint | LapOverlap, ObjectKind::Running { params, .. }) => {
+                let Some(b) = params.border.as_mut() else {
+                    return false;
+                };
+                if self == LongestPoint {
+                    b.limits.mitre = v;
+                } else {
+                    b.limits.lap_percent = v;
+                }
+            }
+            (ThreadSpacing | ShortStitches, kind) => {
+                let c = match kind {
+                    ObjectKind::Satin { params, .. } => params,
+                    ObjectKind::Running { params, .. } => match params.border.as_mut() {
+                        Some(b) => &mut b.column,
+                        None => return false,
+                    },
+                    ObjectKind::Lettering(l) => &mut l.satin,
+                    _ => return false,
+                };
+                if self == ThreadSpacing {
+                    c.thread_percent = v;
+                } else {
+                    c.short_percent = v;
+                    c.short_stitches = true;
+                }
+                if let ObjectKind::Lettering(l) = kind {
+                    l.apply_params();
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+}
+
+/// The settings of the satin column of `kind`, if it has one.
+fn column(kind: &ObjectKind) -> Option<&SatinParams> {
+    match kind {
+        ObjectKind::Satin { params, .. } => Some(params),
+        ObjectKind::Running { params, .. } => params.border.as_ref().map(|b| &b.column),
+        ObjectKind::Lettering(l) => Some(&l.satin),
+        _ => None,
     }
 }
 
@@ -337,6 +474,8 @@ pub fn label_text(setting: SwatchSetting, v: f64, length: &dyn Fn(f64) -> String
             })
             .to_string()
         }
+        SwatchSetting::LongestPoint => format!("{v:.1}"),
+        s if !s.is_length() => format!("{v:.0}%"),
         _ => length(v),
     }
 }
@@ -424,7 +563,11 @@ pub fn swatches(
     out.fabric_mix = design.fabric_mix;
     out.no_topping = design.no_topping;
     out.background = design.background;
+    out.background_picture = design.background_picture;
+    out.fabric_pictures.clone_from(&design.fabric_pictures);
     out.trim_gap_mm = design.trim_gap_mm;
+    out.travel_stitch_mm = design.travel_stitch_mm;
+    out.frame_out = design.frame_out;
     let center = design.hoop.center;
     let origin = Point::new(center.x - size.0 / 2.0, center.y - size.1 / 2.0);
     let label_thread = objects[0].thread;
@@ -442,8 +585,13 @@ pub fn swatches(
         // A group of the copy (the bands of a column, the layers of a
         // tartan) is a new group of its own.
         let mut groups = std::collections::BTreeMap::new();
+        let mut ids = std::collections::HashMap::new();
         for o in &objects {
             let mut kind = o.kind.clone();
+            let mut stitch_functions = o.stitch_functions.clone();
+            for f in &mut stitch_functions {
+                f.place.at = move_copy.apply(f.place.at);
+            }
             spec.setting.set(&mut kind, v);
             kind.transform(&move_copy);
             copy_box = match (copy_box, kind.control_bbox()) {
@@ -451,9 +599,11 @@ pub fn swatches(
                 (a, b) => a.or(b),
             };
             let id = out.add_object(o.thread, kind);
+            ids.insert(o.id, id);
             if let Some(new) = out.object_mut(id) {
                 new.name = o.name.clone();
                 new.functions = o.functions;
+                new.stitch_functions = stitch_functions;
             }
             if let Some(g) = o.group {
                 let group = *groups.entry(g).or_insert_with(|| out.new_group_id());
@@ -462,6 +612,7 @@ pub fn swatches(
                 }
             }
         }
+        out.settle_copies(&ids);
         copy_boxes.extend(copy_box);
         if let Some(l) = l
             && let Some(b) = label_box(&l)
@@ -494,7 +645,7 @@ pub fn swatches(
 
 #[cfg(test)]
 mod tests {
-    use emb_model::{FillParams, Rgb, SatinParams};
+    use emb_model::{FillParams, Rgb, RunningParams};
 
     use super::*;
 
@@ -523,6 +674,168 @@ mod tests {
             [-45.0, -22.5, 0.0]
         );
         assert_eq!(spec(SwatchSetting::Spacing, 0.4, 0.4).values(), [0.4, 0.4, 0.4]);
+    }
+
+    /// The settings of P25: an object that has one gives its value back
+    /// after a change, the label font has the signs of the label, and the
+    /// stitches change.
+    #[test]
+    fn the_settings_of_stitch_control() {
+        use emb_model::{ColumnPattern, FillPattern, LineBorder};
+        use emb_stitch::{PlanOptions, StitchCache, build_plan};
+        let line = Path::new()
+            .move_to(Point::new(0.0, 20.0))
+            .line_to(Point::new(5.0, 0.0))
+            .line_to(Point::new(10.0, 20.0));
+        let running = |path: Path, border| ObjectKind::Running {
+            path,
+            params: RunningParams {
+                border,
+                ..RunningParams::default()
+            },
+        };
+        let border = |corner| {
+            Some(LineBorder {
+                corner,
+                ..LineBorder::new(4.0, ColumnPattern::Satin)
+            })
+        };
+        let ring = |params| ObjectKind::Fill {
+            outer: Path::ellipse(Point::ZERO, 12.0, 10.0),
+            holes: vec![Path::ellipse(Point::ZERO, 4.0, 4.0)],
+            params,
+        };
+        let satin_fill = FillParams::default().with_pattern(FillPattern::Columns {
+            column: ColumnPattern::Satin,
+        });
+        let bend = SatinGeometry::from_centerline(&Path::ellipse(Point::ZERO, 4.0, 4.0), 5.0);
+        let column = ObjectKind::Satin {
+            geometry: bend,
+            params: SatinParams::default(),
+        };
+        let cases = [
+            (
+                SwatchSetting::CurveGap,
+                running(Path::ellipse(Point::ZERO, 3.0, 3.0), None),
+                0.05,
+            ),
+            (SwatchSetting::RowRandom, ring(FillParams::default()), 60.0),
+            (SwatchSetting::PullPercent, ring(FillParams::default()), 8.0),
+            (SwatchSetting::PartOverlap, ring(satin_fill), 2.0),
+            (SwatchSetting::ThreadSpacing, column.clone(), 150.0),
+            (SwatchSetting::ShortStitches, column, 35.0),
+            (
+                SwatchSetting::LongestPoint,
+                running(line.clone(), border(Corner::Mitre)),
+                1.0,
+            ),
+            (SwatchSetting::LapOverlap, running(line, border(Corner::Lap)), 120.0),
+        ];
+        let font = label_font();
+        for (setting, kind, v) in cases {
+            assert!(setting.is_of_p25() && setting.value_in(&kind).is_some(), "{setting:?}");
+            let mut d = Design::new("t");
+            let t = d.add_thread("Red", Rgb(200, 30, 30));
+            let id = d.add_object(t, kind);
+            let plan = |d: &Design| build_plan(d, &PlanOptions::default(), &mut StitchCache::default()).stitches;
+            let before = plan(&d);
+            assert!(setting.set(&mut d.object_mut(id).unwrap().kind, v));
+            assert_eq!(setting.value_in(&d.object(id).unwrap().kind), Some(v));
+            assert_ne!(plan(&d), before, "{setting:?}");
+            for c in label_text(setting, v, &mm).chars().filter(|c| !c.is_whitespace()) {
+                assert!(font.letters.contains_key(&c), "{setting:?}: {c:?}");
+            }
+        }
+        // An object with no such setting stays as it is.
+        let mut plain = ring(FillParams::default());
+        assert!(!SwatchSetting::PartOverlap.set(&mut plain, 1.0));
+        assert!(!SwatchSetting::LapOverlap.set(&mut plain, 1.0));
+    }
+
+    /// The audit of P25: a setting that the swatches offer for an object
+    /// changes its stitches.
+    #[test]
+    fn each_setting_that_is_offered_changes_the_stitches() {
+        use emb_model::{ColumnPattern, LineBorder, RunPass, RunStyle, Sculpt};
+        let path = Path::ellipse(Point::ZERO, 4.0, 4.0);
+        let run = |params| ObjectKind::Running {
+            path: path.clone(),
+            params,
+        };
+        let base = RunningParams::default();
+        let mut kinds = vec![
+            run(RunningParams {
+                cording: true,
+                ..base.clone()
+            }),
+            run(RunningParams {
+                motif: Some(emb_model::MotifRun::new(emb_model::Motif::default())),
+                ..base.clone()
+            }),
+            run(RunningParams {
+                style: RunStyle::Sculpture,
+                sculpt: Some(Sculpt::default()),
+                ..base.clone()
+            }),
+            run(RunningParams {
+                pass: RunPass::Redwork,
+                style: RunStyle::Manual,
+                ..base.clone()
+            }),
+        ];
+        for style in [
+            RunStyle::Run,
+            RunStyle::Backstitch,
+            RunStyle::Sculpture,
+            RunStyle::Manual,
+        ] {
+            kinds.push(run(RunningParams { style, ..base.clone() }));
+        }
+        for pattern in ColumnPattern::ALL {
+            let column = SatinParams {
+                underlay: Underlay::None,
+                ..SatinParams::with_pattern(pattern)
+            };
+            kinds.push(ObjectKind::Satin {
+                geometry: SatinGeometry::from_centerline(&path, 5.0),
+                params: column.clone(),
+            });
+            kinds.push(run(RunningParams {
+                border: Some(LineBorder {
+                    column,
+                    ..LineBorder::new(5.0, pattern)
+                }),
+                ..base.clone()
+            }));
+        }
+        let sew = |kind: &ObjectKind| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Red", Rgb(200, 30, 30));
+            d.add_object(t, kind.clone());
+            let options = emb_stitch::PlanOptions::default();
+            emb_stitch::build_plan(&d, &options, &mut emb_stitch::StitchCache::default()).stitches
+        };
+        let settings = [
+            (SwatchSetting::CurveGap, [0.0, 0.02]),
+            (SwatchSetting::StitchLength, [1.5, 4.0]),
+            (SwatchSetting::ThreadSpacing, [80.0, 150.0]),
+            (SwatchSetting::ShortStitches, [10.0, 35.0]),
+        ];
+        let mut offered = 0;
+        for kind in &kinds {
+            for (setting, values) in settings {
+                let copies = values.map(|v| {
+                    let mut k = kind.clone();
+                    setting.set(&mut k, v).then(|| sew(&k))
+                });
+                assert_eq!(copies[0].is_some(), setting.value_in(kind).is_some());
+                if copies[0].is_some() {
+                    offered += 1;
+                    assert_ne!(copies[0], copies[1], "{setting:?}: {kind:?}");
+                }
+            }
+        }
+        assert!(offered > 12, "{offered}");
     }
 
     fn label_font() -> crate::embfont::EmbFont {
@@ -721,6 +1034,36 @@ mod tests {
             for c in &s.copies {
                 assert!(!l.intersects(c), "{l:?} {c:?}"); // now the 12 mm copy touches its label
             }
+        }
+    }
+
+    /// In each swatch, the copy of an object with another one in it has the
+    /// copy of that one in it.
+    #[test]
+    fn objects_in_objects_stay_in_their_swatch() {
+        let mut d = Design::new("t");
+        let t = d.add_thread("Red", Rgb(200, 30, 30));
+        let square = |r: f64| ObjectKind::Fill {
+            outer: Path::rect(BBox::new(Point::new(-r, -r), Point::new(r, r))),
+            holes: Vec::new(),
+            params: FillParams::default(),
+        };
+        let ids = [d.add_object(t, square(10.0)), d.add_object(t, square(3.0))];
+        d.insert_into(ids[0], emb_model::StitchPlace::at(Point::ZERO), &[ids[1]]);
+        let spec = SwatchSpec {
+            setting: SwatchSetting::PullCompensation,
+            from: 0.0,
+            to: 0.4,
+            copies: 3,
+            field: None,
+        };
+        let made = swatches(&d, &ids, &spec, None, &mm).unwrap().design;
+        let inside = made.inserted();
+        assert_eq!(inside.len(), 3);
+        for (guest, i) in &inside {
+            let of = |id| made.object(id).unwrap().control_bbox().unwrap();
+            let (g, h) = (of(*guest), of(i.host));
+            assert!(g.center().distance(h.center()) < 0.01 && g.width() < h.width());
         }
     }
 }

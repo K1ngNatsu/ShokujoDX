@@ -100,6 +100,7 @@ impl AppState {
             .and_then(|id| self.machines.get(id))
             .map(PlanOptions::for_machine)
             .unwrap_or_default()
+            .with_hoop(self.doc.design(), &self.hoops)
     }
 
     /// The stitch plan for the current design state. It waits for a plan

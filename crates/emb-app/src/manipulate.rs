@@ -114,8 +114,10 @@ pub enum DragOp {
         current: Pos2,
         additive: bool,
     },
-    /// Moves the unlocked backdrop picture.
+    /// Moves an unlocked backdrop picture (its place in the list), which is
+    /// the current one then.
     Backdrop {
+        picture: usize,
         start: Point,
         origin: Point,
         key: MergeKey,
@@ -131,12 +133,32 @@ pub enum DragOp {
         original: emb_geom::Path,
         key: MergeKey,
     },
+    /// Reshape tool: moves the selected nodes together.
+    ReshapeNodes {
+        id: ObjectId,
+        nodes: std::sync::Arc<std::collections::HashSet<(usize, emb_geom::nodes::NodeId)>>,
+        /// The paths of the nodes at drag start.
+        originals: std::sync::Arc<Vec<(usize, emb_geom::Path)>>,
+        start: Point,
+        key: MergeKey,
+    },
+    /// Reshape tool: a box that selects nodes.
+    ReshapeBox {
+        start: Pos2,
+        current: Pos2,
+        additive: bool,
+    },
     /// Moves a guide (index in `Design::guides`). `marker`: the drag
     /// started on the marker of the guide on its ruler.
     Guide {
         index: usize,
         key: MergeKey,
         marker: bool,
+    },
+    /// Moves the zero of the rulers from their corner to a place (view
+    /// coordinates).
+    RulerZero {
+        at: Option<Point>,
     },
     /// Reshape tool: moves one end of a satin stitch angle line (rung).
     ReshapeRung {
@@ -164,10 +186,12 @@ pub enum DragOp {
         key: MergeKey,
     },
     /// Reshape tool on lettering: the radius handle of an arc or circle
-    /// baseline (`node` is `None`), or a node of a path baseline.
+    /// baseline (`node` is `None`; `side`: the one at the side of an oval),
+    /// or a node of a path baseline.
     Baseline {
         id: ObjectId,
         node: Option<emb_geom::nodes::NodeId>,
+        side: bool,
         original: Box<emb_model::Lettering>,
         key: MergeKey,
     },
@@ -304,7 +328,9 @@ pub fn begin_drag(st: &mut AppState, map: &ViewMap, press: Pos2, mods: Modifiers
     match canvas::pick(st, map.view.to_mm(map.rect, press)) {
         Some(id) => {
             if !st.selection.contains(id) {
-                if mods.command || mods.shift {
+                // Ctrl copies (ADR 0313): only this object, and not the
+                // selection too.
+                if mods.shift {
                     st.selection.toggle(id);
                 } else {
                     st.selection.set(id);
@@ -316,9 +342,10 @@ pub fn begin_drag(st: &mut AppState, map: &ViewMap, press: Pos2, mods: Modifiers
                 key: new_key(st, "move"),
             });
         }
-        None if crate::backdrop::grabs(st, map.to_design(press)) => {
-            let origin = st.doc.design().backdrop.as_ref().map_or(Point::ZERO, |b| b.origin);
+        None if let Some(picture) = crate::backdrop::grabs(st, map.to_design(press)) => {
+            let origin = st.doc.design().backdrops()[picture].origin;
             st.drag = Some(DragOp::Backdrop {
+                picture,
                 start: map.to_design(press),
                 origin,
                 key: new_key(st, "backdrop"),
@@ -430,7 +457,13 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
                     d.x = 0.0;
                 }
             }
-            apply(st, "Move", key, originals, &Transform::translate(d.x, d.y));
+            let t = Transform::translate(d.x, d.y);
+            if st.drag_copies(mods) {
+                st.drag_copy(key, originals, &t);
+            } else {
+                st.end_drag_copy(key);
+                apply(st, "Move", key, originals, &t);
+            }
         }
         DragOp::Scale {
             originals,
@@ -457,18 +490,33 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
                 a = (a / ROTATE_SNAP_DEG).round() * ROTATE_SNAP_DEG;
             }
             *angle = a;
-            apply(st, "Rotate", key, originals, &rotate_about(*center, a));
+            let t = rotate_about(*center, a);
+            if st.drag_copies(mods) {
+                st.drag_copy(key, originals, &t);
+            } else {
+                st.end_drag_copy(key);
+                apply(st, "Rotate", key, originals, &t);
+            }
         }
         DragOp::Marquee { current, .. } => *current = pos,
         DragOp::ReshapeNode { .. }
+        | DragOp::ReshapeNodes { .. }
+        | DragOp::ReshapeBox { .. }
         | DragOp::ReshapeMarker { .. }
         | DragOp::ReshapeRung { .. }
         | DragOp::Letter { .. }
         | DragOp::Baseline { .. }
+        | DragOp::RulerZero { .. }
         | DragOp::Guide { .. } => {}
-        DragOp::Backdrop { start, origin, key } => {
+        DragOp::Backdrop {
+            picture,
+            start,
+            origin,
+            key,
+        } => {
             let to = *origin + (p - *start);
             st.doc.edit_merged(tr("Move backdrop"), key.clone(), |d| {
+                d.set_current_backdrop(*picture);
                 if let Some(b) = d.backdrop.as_mut() {
                     b.origin = to;
                 }
@@ -488,12 +536,13 @@ impl DragOp {
             | DragOp::Rotate { key, .. }
             | DragOp::Backdrop { key, .. }
             | DragOp::ReshapeNode { key, .. }
+            | DragOp::ReshapeNodes { key, .. }
             | DragOp::Guide { key, .. }
             | DragOp::ReshapeRung { key, .. }
             | DragOp::ReshapeMarker { key, .. }
             | DragOp::Letter { key, .. }
             | DragOp::Baseline { key, .. } => Some(key),
-            DragOp::Marquee { .. } => None,
+            DragOp::Marquee { .. } | DragOp::ReshapeBox { .. } | DragOp::RulerZero { .. } => None,
         }
     }
 }
@@ -503,27 +552,34 @@ impl DragOp {
 /// drag of the first finger was not meant (the audit of 2026-12-08: the
 /// move stayed).
 pub fn cancel_drag(st: &mut AppState) {
+    st.beside.carrying.now = None;
     let Some(op) = st.drag.take() else { return };
     if let Some(key) = op.key() {
         st.doc.cancel_merge(key);
     }
     st.drag_step = None;
+    st.dragged_copy = None;
 }
 
 /// Ends the drag.
 pub fn end_drag(st: &mut AppState, map: &ViewMap) {
     let Some(op) = st.drag.take() else { return };
     match op {
-        DragOp::Move { .. }
-        | DragOp::Scale { .. }
-        | DragOp::Rotate { .. }
+        DragOp::Move { .. } | DragOp::Rotate { .. } => {
+            st.doc.end_merge();
+            st.drag_ended();
+        }
+        DragOp::Scale { .. }
         | DragOp::Backdrop { .. }
         | DragOp::ReshapeNode { .. }
+        | DragOp::ReshapeNodes { .. }
         | DragOp::ReshapeMarker { .. }
         | DragOp::ReshapeRung { .. }
         | DragOp::Letter { .. }
         | DragOp::Baseline { .. }
         | DragOp::Guide { .. } => st.doc.end_merge(),
+        DragOp::RulerZero { .. } => {}
+        DragOp::ReshapeBox { .. } => {}
         DragOp::Marquee {
             start,
             current,
@@ -657,7 +713,7 @@ pub fn hover_cursor(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<CursorIco
         });
     }
     let Some(id) = canvas::pick(st, map.view.to_mm(map.rect, pos)) else {
-        return crate::backdrop::grabs(st, map.to_design(pos)).then_some(CursorIcon::Grab);
+        return crate::backdrop::grabs(st, map.to_design(pos)).map(|_| CursorIcon::Grab);
     };
     st.selection.contains(id).then_some(CursorIcon::Move)
 }

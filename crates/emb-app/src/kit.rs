@@ -333,6 +333,19 @@ fn close_button(ui: &mut egui::Ui, at: egui::Pos2) -> egui::Response {
     r
 }
 
+/// A folded part of a window for more settings.
+pub fn folded(ui: &egui::Ui, title: impl Into<egui::WidgetText>) -> egui::CollapsingHeader {
+    let open = ui
+        .ctx()
+        .data(|d| d.get_temp(egui::Id::new(OPEN_PARTS)))
+        .unwrap_or(false);
+    egui::CollapsingHeader::new(title).default_open(open)
+}
+
+/// The mark in the memory of egui that opens the parts of [`folded`] (the
+/// pictures of the windows).
+pub const OPEN_PARTS: &str = "open the folded parts";
+
 /// The screen reader and a lesson see if the part of the header `r` is open:
 /// a click on a part that is open folds it (the step `unfold`).
 pub fn tell_open(ui: &egui::Ui, r: &egui::Response) {
@@ -390,6 +403,17 @@ pub fn option_row(ui: &mut egui::Ui, icon: &str, name: &str, text: &str) -> egui
     p.galley(egui::pos2(rect.left() + 50.0, top), head, strong);
     p.galley(egui::pos2(rect.left() + 50.0, top + h1 + 2.0), line, weak);
     resp
+}
+
+/// The place of [`unfold`] in the memory of the window.
+pub fn unfold_id() -> egui::Id {
+    egui::Id::new("unfold the folded parts")
+}
+
+/// `Some(true)`: a folded part is open. The pictures of the windows set it,
+/// to show what is in the part; else the user opens and closes it.
+pub fn unfold(ctx: &egui::Context) -> Option<bool> {
+    ctx.data(|d| d.get_temp(unfold_id()))
 }
 
 #[cfg(test)]

@@ -7,6 +7,8 @@ use crate::actions::Align;
 use crate::app::AppState;
 use crate::draw::Tool;
 use crate::i18n::tr;
+use crate::ribbon::Cmd;
+use crate::shortcuts::item;
 
 impl AppState {
     pub fn arrange_menu(&mut self, ui: &mut egui::Ui) {
@@ -20,18 +22,24 @@ impl AppState {
                 (tr("Centers Up-Down"), Align::CenterY),
                 (tr("Bottom"), Align::Bottom),
             ] {
-                if ui.add_enabled(n > 1, egui::Button::new(label)).clicked() {
+                if ui.add_enabled(n > 1, item(label, Cmd::Align(a))).clicked() {
                     self.align(a);
                     ui.close();
                 }
             }
         });
         ui.menu_button(tr("Space Evenly"), |ui| {
-            if ui.add_enabled(n > 2, egui::Button::new(tr("Left to Right"))).clicked() {
+            if ui
+                .add_enabled(n > 2, item(tr("Left to Right"), Cmd::Space(true)))
+                .clicked()
+            {
                 self.space_evenly(true);
                 ui.close();
             }
-            if ui.add_enabled(n > 2, egui::Button::new(tr("Top to Bottom"))).clicked() {
+            if ui
+                .add_enabled(n > 2, item(tr("Top to Bottom"), Cmd::Space(false)))
+                .clicked()
+            {
                 self.space_evenly(false);
                 ui.close();
             }
@@ -43,7 +51,7 @@ impl AppState {
                 (tr("Height"), false, true),
                 (tr("Width and Height"), true, true),
             ] {
-                if ui.add_enabled(n > 1, egui::Button::new(label)).clicked() {
+                if ui.add_enabled(n > 1, item(label, Cmd::SameSize(w, h))).clicked() {
                     self.make_same_size(w, h);
                     ui.close();
                 }
@@ -83,7 +91,7 @@ impl AppState {
         });
         self.arrange_values = (sx, sy, rot);
         if ui
-            .button(tr("Mirror about a line…"))
+            .add(item(tr("Mirror about a line…"), Cmd::Tool(Tool::MirrorLine)))
             .on_hover_text(Tool::MirrorLine.tooltip())
             .clicked()
         {
@@ -91,7 +99,7 @@ impl AppState {
             ui.close();
         }
         if ui
-            .button(tr("Transform by reference points…"))
+            .add(item(tr("Transform by reference points…"), Cmd::Tool(Tool::RefPoints)))
             .on_hover_text(Tool::RefPoints.tooltip())
             .clicked()
         {
@@ -99,18 +107,18 @@ impl AppState {
             ui.close();
         }
         ui.separator();
-        if ui.add_enabled(n > 1, egui::Button::new(tr("Group"))).clicked() {
+        if ui.add_enabled(n > 1, item(tr("Group"), Cmd::Group)).clicked() {
             self.group_selection();
         }
-        if ui.add_enabled(n > 0, egui::Button::new(tr("Ungroup"))).clicked() {
+        if ui.add_enabled(n > 0, item(tr("Ungroup"), Cmd::Ungroup)).clicked() {
             self.ungroup_selection();
         }
-        if ui.add_enabled(n > 0, egui::Button::new(tr("Lock"))).clicked() {
+        if ui.add_enabled(n > 0, item(tr("Lock"), Cmd::Lock)).clicked() {
             self.lock_selection();
         }
         let any_locked = self.doc.design().objects().iter().any(|o| o.locked);
         if ui
-            .add_enabled(any_locked, egui::Button::new(tr("Unlock All")))
+            .add_enabled(any_locked, item(tr("Unlock All"), Cmd::UnlockAll))
             .clicked()
         {
             self.unlock_all();
@@ -131,7 +139,7 @@ pub fn edit_items(ui: &mut egui::Ui, st: &mut AppState) {
     } = crate::ribbon::SelInfo::of(st);
     ui.menu_button(tr("Edit Objects"), |ui| {
         if ui
-            .button(tr("Break Apart"))
+            .add(item(tr("Break Apart"), Cmd::BreakApart))
             .on_hover_text(tr("One object per separate part"))
             .clicked()
         {
@@ -139,7 +147,7 @@ pub fn edit_items(ui: &mut egui::Ui, st: &mut AppState) {
             ui.close();
         }
         if ui
-            .add(egui::Button::new(tr("Join")).shortcut_text(ui.ctx().format_shortcut(&crate::join::JOIN)))
+            .add(item(tr("Join"), Cmd::Join))
             .on_hover_text(tr("One object from the selected objects of one kind and color"))
             .clicked()
         {
@@ -147,25 +155,32 @@ pub fn edit_items(ui: &mut egui::Ui, st: &mut AppState) {
             ui.close();
         }
         if ui
-            .add_enabled(lines + vectors > 0, egui::Button::new(tr("Close Gaps…")))
+            .add_enabled(lines + vectors > 0, item(tr("Close Gaps…"), Cmd::CloseGaps))
             .on_hover_text(tr("Join the ends of the selected lines where they are near"))
             .clicked()
         {
             st.open_close_gaps();
             ui.close();
         }
-        if ui.button(tr("Knife…")).on_hover_text(Tool::Knife.tooltip()).clicked() {
+        if ui
+            .add(item(tr("Knife…"), Cmd::Tool(Tool::Knife)))
+            .on_hover_text(Tool::Knife.tooltip())
+            .clicked()
+        {
             st.set_tool(Tool::Knife);
             ui.close();
         }
         ui.separator();
         let open = st.selected_count(crate::editing::has_open_part) > 0;
-        if ui.add_enabled(open, egui::Button::new(tr("Close Shape"))).clicked() {
+        if ui
+            .add_enabled(open, item(tr("Close Shape"), Cmd::CloseShape(false)))
+            .clicked()
+        {
             st.close_shapes(false);
             ui.close();
         }
         if ui
-            .add_enabled(open, egui::Button::new(tr("Close with Curve")))
+            .add_enabled(open, item(tr("Close with Curve"), Cmd::CloseShape(true)))
             .clicked()
         {
             st.close_shapes(true);
@@ -173,32 +188,40 @@ pub fn edit_items(ui: &mut egui::Ui, st: &mut AppState) {
         }
         let reversible = st.selected_count(crate::editing::reversible) > 0;
         if ui
-            .add_enabled(reversible, egui::Button::new(tr("Reverse Direction")))
+            .add_enabled(reversible, item(tr("Reverse Direction"), Cmd::Reverse))
             .clicked()
         {
             st.reverse_selection();
             ui.close();
         }
         let satins = st.selected_count(|k| matches!(k, emb_model::ObjectKind::Satin { .. })) > 0;
-        if ui.add_enabled(satins, egui::Button::new(tr("Swap Sides"))).clicked() {
+        if ui.add_enabled(satins, item(tr("Swap Sides"), Cmd::SwapSides)).clicked() {
             st.swap_sides();
             ui.close();
         }
-        if st.selected_count(crate::editing::stone_pattern) > 0 && ui.button(tr("To Single Stones")).clicked() {
+        if st.selected_count(crate::editing::stone_pattern) > 0
+            && ui.add(item(tr("To Single Stones"), Cmd::ToSingleStones)).clicked()
+        {
             st.make_single_stones();
             ui.close();
         }
         ui.separator();
-        if ui.add_enabled(fills == 1, egui::Button::new(tr("Add Hole…"))).clicked() {
+        if ui
+            .add_enabled(fills == 1, item(tr("Add Hole…"), Cmd::Tool(Tool::AddHole)))
+            .clicked()
+        {
             st.set_tool(Tool::AddHole);
             ui.close();
         }
-        if ui.add_enabled(holes, egui::Button::new(tr("Remove Holes"))).clicked() {
+        if ui
+            .add_enabled(holes, item(tr("Remove Holes"), Cmd::RemoveHoles))
+            .clicked()
+        {
             st.remove_holes();
             ui.close();
         }
         if ui
-            .add_enabled(holes, egui::Button::new(tr("Fill Holes")))
+            .add_enabled(holes, item(tr("Fill Holes"), Cmd::FillHoles))
             .on_hover_text(tr("A new fill object in each hole"))
             .clicked()
         {
@@ -206,14 +229,17 @@ pub fn edit_items(ui: &mut egui::Ui, st: &mut AppState) {
             ui.close();
         }
         if ui
-            .add_enabled(single_shape, egui::Button::new(tr("Stitch Angle…")))
+            .add_enabled(single_shape, item(tr("Stitch Angle…"), Cmd::Tool(Tool::StitchAngle)))
             .clicked()
         {
             st.set_tool(Tool::StitchAngle);
             ui.close();
         }
         if ui
-            .add_enabled(single_shape, egui::Button::new(tr("Direction Line…")))
+            .add_enabled(
+                single_shape,
+                item(tr("Direction Line…"), Cmd::Tool(Tool::DirectionLine)),
+            )
             .on_hover_text(tr("Stitches across a line that you draw through the shape"))
             .clicked()
         {
@@ -222,14 +248,14 @@ pub fn edit_items(ui: &mut egui::Ui, st: &mut AppState) {
         }
         ui.separator();
         if ui
-            .add_enabled(single_line, egui::Button::new(tr("Continue Line")))
+            .add_enabled(single_line, item(tr("Continue Line"), Cmd::ContinueLine))
             .clicked()
         {
             st.continue_line();
             ui.close();
         }
         if ui
-            .add_enabled(lines > 0, egui::Button::new(tr("Redwork")))
+            .add_enabled(lines > 0, item(tr("Redwork"), Cmd::Redwork))
             .on_hover_text(tr(
                 "Join the lines into one object; each line is sewn two times and it ends where it starts",
             ))
@@ -239,17 +265,17 @@ pub fn edit_items(ui: &mut egui::Ui, st: &mut AppState) {
             ui.close();
         }
         if ui
-            .add_enabled(lines > 0, egui::Button::new(tr("Branching")))
+            .add_enabled(lines > 0, item(tr("Branching"), Cmd::Branching))
             .on_hover_text(tr(
                 "Join the lines into one object, sewn with the fewest lines sewn two times",
             ))
             .clicked()
         {
-            st.make_network(RunPass::Branch);
+            st.start_branching();
             ui.close();
         }
         if ui
-            .button(tr("Closest Join"))
+            .add(item(tr("Closest Join"), Cmd::ClosestJoin))
             .on_hover_text(tr(
                 "Each object ends at the point nearest to the next one, which starts there",
             ))

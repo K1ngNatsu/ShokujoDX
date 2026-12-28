@@ -234,6 +234,36 @@ fn f6_puts_the_keyboard_focus_on_the_ribbon() {
     assert_ne!(first, next);
 }
 
+/// The list of the commands says that a command is on a tab: then its button,
+/// or the menu that has it, is drawn there (the review of P30: Previous View
+/// was in the list and had no button).
+#[test]
+fn each_command_of_a_tab_is_drawn() {
+    let mut r = Rib::new();
+    r.width = 6000.0;
+    let mut missing = Vec::new();
+    for tab in RibbonTab::ALL {
+        r.st.settings.ribbon_tab = tab;
+        if tab == RibbonTab::Sketch {
+            r.st.start_sketch();
+        }
+        r.frame(vec![]);
+        r.frame(vec![]);
+        for (c, t, panel) in all_commands() {
+            // (Reset the Panels is in the open list of Panels.)
+            if t != tab || QUICK.contains(&c) || c == Cmd::ResetPanels {
+                continue;
+            }
+            let label = c.meta().1;
+            let menu = format!("{MORE_KEY}{label}");
+            if !RECTS.with(|x| x.borrow().iter().any(|(l, _)| l == label || *l == menu)) {
+                missing.push(format!("{tab:?} > {panel}: {c:?} {label}"));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "{missing:#?}");
+}
+
 #[test]
 fn every_tab_fits_a_laptop_screen_in_every_language() {
     // Longer German labels fold more panels, but every tab still fits.
@@ -899,4 +929,37 @@ fn each_command_of_the_sketch_tab_can_have_a_key() {
         assert!(keys::parse(k).is_some(), "{k}");
     }
     assert!(keys::shadowed(&keys::default_map()).is_empty());
+}
+
+/// On a full HD screen, the panels that showed their names in English
+/// before P30 still do: a new command must not take the names of the others.
+/// (Group and Lock had no room before.)
+#[test]
+fn the_names_show_on_a_full_hd_screen() {
+    for (tab, no_room) in [(RibbonTab::Arrange, "Group and Lock"), (RibbonTab::Digitize, "")] {
+        let mut r = Rib::new();
+        r.wide = false;
+        r.width = 1920.0;
+        r.st.settings.ribbon_tab = tab;
+        // The first frame measures the panels.
+        for _ in 0..3 {
+            r.frame(vec![]);
+        }
+        let mut fit = Vec::new();
+        let mut out = r.ctx.clone().run_ui(RawInput::default(), |ui| {
+            // The ribbon has a margin of 8 on each side.
+            fit = widgets::fit_panels(ui, &r.st, tab, 1904.0);
+        });
+        out.textures_delta.clear();
+        let full: f32 = (0..fit.len())
+            .map(|i| r.st.ribbon_widths[&(tab, i, widgets::Fit::Full)])
+            .sum();
+        for (p, f) in tab.panels().iter().zip(fit) {
+            assert!(
+                f == widgets::Fit::Full || p.title == no_room,
+                "{}: {f:?}, all names need {full}",
+                p.title
+            );
+        }
+    }
 }

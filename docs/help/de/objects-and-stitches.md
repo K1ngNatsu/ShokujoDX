@@ -45,8 +45,8 @@ Sie den Zeiger auf den Namen einer Einstellung, um zu sehen, was sie tut.
 
 Wählen Sie mehrere Objekte aus, um alle zu ändern. **Sticheinstellungen**
 zeigt die Einstellungen des ersten Objekts einer Art (Steppstiche,
-Satinsäulen, Füllungen oder Applikationen), und eine Änderung gilt für
-alle ausgewählten Objekte dieser Art. Jedes Objekt behält seine anderen
+Satinsäulen, Füllungen, Applikationen oder Schrift), und eine Änderung gilt für
+alle ausgewählten Objekte dieser Art. Jeder Text behält seine Wörter, seine Grundlinie und seinen Platz. Jedes Objekt behält seine anderen
 Einstellungen und seine Stellen (zum Beispiel die Mitte einer radialen
 Füllung). Bei Objekten mehrerer Arten wählt **Einstellungen von** die
 Art. **Stichart** erstellt die ausgewählten Objekte neu als Füllungen,
@@ -103,7 +103,24 @@ und die oberen Stiche anheben.
 | Doppelt | Zwei Lagen, die sich kreuzen: zwei Zickzacks bei Säulen, zwei Tatamilagen bei Füllungen. |
 | Spitze | Für freistehende Spitze: ein Steppstich zweimal entlang der Kante, dann ein Zickzack oder Reihen quer darüber. |
 | Keine | Keine Unterlage. Benutzen Sie es für kleine Schrift und feine Details. |
-| Benutzerdefiniert | Unterlagslagen, eine nach der anderen festgelegt. |
+| Eigene Lagen | Sie wählen die Lagen, ihren Abstand, ihren Winkel und ihre Entfernung vom Rand. |
+
+**Eigene Lagen** beginnt mit den Lagen, die das Objekt jetzt stickt; seine
+Stiche bleiben gleich, bis Sie eine Lage ändern. Bei Schrift bekommen alle
+Buchstaben eine Liste: die der meisten Buchstaben. Wo schmale und breite
+Buchstaben verschiedene Lagen haben, ändern sich die übrigen. Die
+Liste zeigt die Lagen in der Stickreihenfolge: Ändern Sie die Art einer
+Lage, verschieben oder entfernen Sie sie, oder fügen Sie eine hinzu. Eine
+Säule hat Mittellinien, Kantenläufe und Zickzacks; eine Füllung hat
+Kantenläufe und Reihen. Ein negativer Abstand vom Rand legt die Lage über
+den Rand hinaus, zum Beispiel um einen hohen Flor um das Objekt zu halten.
+Machen Sie aus dem Objekt einen Stil, um seine Lagen für andere Objekte zu
+benutzen.
+
+**Unterlage für jeden Abschnitt** (Füllungen mit geraden Reihen): Jeder
+Teil der Füllung stickt seine Unterlage und dann seine Reihen. Benutzen Sie
+es, wenn eine große Füllung mit Löchern oder Armen den Stoff verschiebt,
+bevor ihre Reihen gestickt werden.
 
 Der Stoff des Designs (Rahmen > Stoff) ändert die Unterlage der Objekte
 mit automatischer Unterlage.
@@ -140,6 +157,41 @@ gestickt wird:
   Säulen und einen eigenen Zug für Seite B.
 - **Trapunto**: Verbindungen gehen entlang der Kante, nicht quer durch das
   Innere, damit das Innere gepolstert werden kann.
+
+## Ecken einer Linie mit Breite
+
+Unter **Ecken** gibt es weitere Einstellungen für die Art der Ecke:
+
+- **Längste Spitze** (**Gehrung**): wie weit eine scharfe Spitze
+  hinausgeht, in halben Breiten der Säule. Eine längere Spitze wird flach
+  abgeschnitten. Mit 1 sind die Ecken flach; mit 5 behält auch eine sehr
+  scharfe Ecke ihre Spitze.
+- **Ecken ab** (**Gerade** und **Überlappen**): Die Linie hat eine Ecke, wo
+  sie stärker als dieser Winkel abknickt. Bei einem kleineren Knick geht die
+  Säule herum.
+- **Überlappung** (**Überlappen**): wie weit jeder Teil über die Ecke
+  hinausgeht. 50 % füllt eine rechtwinklige Ecke.
+
+## Dichte und Wiederholungen von Säulen
+
+Der Teil **Dichte und Wiederholungen** der Objekteigenschaften hat weitere
+Einstellungen für Satinsäulen und für Linien mit einer Breite:
+
+- **Jeden Stich wiederholen**: Jeder Deckstich wird 3- oder 5-mal auf
+  denselben Einstichen gestickt, für dicke Linien (auch für den E-Stich und
+  die anderen Arten). Benutzen Sie dabei einen größeren Abstand.
+- **Abstand für das Garn**: der Abstand in Prozent. **Vom Garn** nimmt ihn
+  von der Stärke des Garns: etwa 82 % für Garn der Stärke 60, 183 % für
+  Garn der Stärke 12.
+- **Eigene Tabelle für automatischen Abstand** (wenn **Automatischer
+  Abstand** an ist): der Abstand für jede Breite der Säule. Die erste
+  Tabelle ergibt die Stiche des automatischen Abstands ohne Tabelle.
+- **Kurze Stiche unter** und **Kürzer um** (mit kurzen Stichen in Kurven):
+  wie nah die Einstiche einer Seite liegen, wo die kurzen Stiche beginnen,
+  und wie viel kürzer sie sind. Die normalen Werte sind 0,25 mm und 15 %.
+
+Ein Stil behält diese Einstellungen für andere Objekte, und die aktuellen
+Eigenschaften geben sie den nächsten Objekten, die Sie zeichnen.
 
 ## Die aktuellen Eigenschaften
 

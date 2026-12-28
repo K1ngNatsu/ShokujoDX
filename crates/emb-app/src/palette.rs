@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use eframe::egui::{self, Key, KeyboardShortcut, Modifiers};
+use eframe::egui::{self, Key, Modifiers};
 use emb_model::HoopSelection;
 
 use crate::app::AppState;
@@ -15,7 +15,6 @@ use crate::dock::FitScreen;
 use crate::i18n::tr;
 use crate::ribbon::{Cmd, RibbonTab, SelInfo};
 
-pub const FIND_COMMAND: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::K);
 /// Most commands in the list.
 const MAX_SHOWN: usize = 14;
 
@@ -343,7 +342,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     _ => None,
                 };
                 let why = cmd.and_then(|c| st.why_not(c, &sel));
-                let keys = cmd.and_then(|c| c.shortcut_text(ctx)).unwrap_or_default();
+                let keys = cmd.and_then(|c| c.keys(ctx)).unwrap_or_default();
                 let resp = row(ui, e, &keys, why, k == pal.selected);
                 if resp.clicked() || (enter && k == pal.selected) {
                     match why {

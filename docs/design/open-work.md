@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-24 (made current by the audit of 2026-12-23 and the preparation of v0.9.0) · Status:
+Date: 2026-12-24 (made current by the audit of 2026-12-23 and the release v0.9.0) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -12,7 +12,7 @@ audits). The owner selects the work. Each audit makes this list current.
 The program is done in software for phases P1 to P14, P16, P17 (not
 Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
 lessons) and for touch in the desktop program (ADR 0186). All of it is
-in the release v0.8.4 (2026-12-22): P24 (the reports of 2026-12-09) and
+in the release v0.9.0 (2026-12-24): P24 (the reports of 2026-12-09) and
 the work after it (Border Trace, picture tools on logos, travel; ADR 0192
 to 0214), each with its audit, were in v0.8.0 (2026-12-11), the work
 after v0.8.0 (Make Letters Again, lettering from shapes for agents and
@@ -32,10 +32,10 @@ of the testers (ADR 0241 to 0244), side panels in columns and icon bars
 the wheel (ADR 0248) and lettering that keeps its middle (ADR 0249), with
 its audit (2026-12-17).
 The work after v0.8.3 is the review of the whole project of 2026-12-21
-(ADR 0250, 0251; "The work after v0.8.3" in the roadmap). It is in
-v0.8.4. The work after v0.8.4 is the review of the windows (ADR 0253 to
+(ADR 0250, 0251; "The work after v0.8.3" in the roadmap). It was in
+v0.8.4 (2026-12-22). The work after v0.8.4 is the review of the windows (ADR 0253 to
 0255), the lessons that help the user (ADR 0256) and their audit; it is
-for v0.9.0.
+in v0.9.0.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -52,7 +52,7 @@ a sew-out is extra proof: it does not stop other work.
 | P18 part 2: the 3D view | Milestones 4 and 6: compare the view with photos. Milestone 8: check a design with the low light, the tilt view and a check view | "Audit of P18"; `docs/design/p18-view-m*-report.md` |
 | P17 Milestone 1 | The update notice with a real release (a computer with an earlier version) | "Audit of P17" |
 | Icon | The license of the logo (its maker and the owner) | ADR 0140 |
-| Code signing | The SignPath Foundation did not accept the first application (2026-12-07): it accepts projects with more attention (stars and recognition). Apply again when the project has more. The code signing policy is in the README. The Microsoft Store signs its own package (ADR 0238): Milestone 1 of `docs/design/store-plan.md` is the Partner Center account of the owner | ADR 0062, 0238, `docs/design/code-signing-steps.md` |
+| Code signing | The SignPath Foundation did not accept the first application (2026-12-07): it accepts projects with more attention (stars and recognition). Apply again when the project has more. The README says that code signing is in progress and does not name the Foundation (the owner, 2026-12-24): put its sentence back before the application. The Microsoft Store signs its own package (ADR 0238): Milestone 1 of `docs/design/store-plan.md` is the Partner Center account of the owner | ADR 0062, 0238, `docs/design/code-signing-steps.md` |
 
 ## 2. Sew-outs (extra proof)
 
@@ -80,6 +80,8 @@ Tajima, a worksheet and a picture of each).
 | Satin letters at the largest size of their columns and 15 % above it, as fills (ADR 0120) | Long split satin stitches: are they loose? Is the change to fill letters at the right size? | `out/p17-sewout/large` |
 | The ten fill fonts at their smallest size, and Slab Heavy Fill at 100 mm (ADR 0117) | The rough edge of a small fill letter; the puckers of a large fill | `out/p17-sewout/fill` (`embroidery-fonts-8`, `slab-heavy-fill large`) |
 | The satin lean and the overlap of bands, on a knit and on a woven fabric (P22 Milestones 3 and 4) | Square stitches that sink in a knit; a gap or a ridge between bands. The values of the program come from pictures | `out/p22-sewout` |
+| The seven small DST files of machine functions (P26 Milestone 2) | Does the Tajima sew empty stitches, take empty jumps and move with the needle out with no trim? | `tools/make-sewout-kit-p26.py` makes them with a checklist |
+| The six small DST files of appliqué (P29 Milestones 3 and 4) | Does the Tajima move the frame out before each stop, and come back to the exact place? Do the covers hold the cut edge of the fabric? | `tools/make-sewout-kit-p29.py` makes them with a checklist |
 
 ### When the owner wants it (a choice by eye)
 
@@ -138,6 +140,7 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
+| The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | P25 to P33 accepted (2026-12-26), P34 to P36 proposed | P25 to P36, `docs/design/parity-plan.md` |
 | Windows: the program in the Microsoft Store (an MSIX package that the Store signs; the packages on GitHub stay as they are) | Accepted (2026-12-16): five milestones; Milestone 1 (the Partner Center account and the name) is the owner's | ADR 0238, `docs/design/store-plan.md` |
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
 | Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
@@ -149,7 +152,7 @@ tests below are still open.
 | Lettering of more than one line in a font: each line sews from its left end, so after a line the needle goes back across the design. A letter of one column sews the nearer way (ADR 0220), and the lines of lettering from shapes go back and forth (ADR 0221); a line of a font from the right needs the letters routed for that way (the font files have the routes from left to right) | Done for lettering from shapes; not made for fonts | ADR 0220, 0221 |
 | Picture to Design: a word of one or two letters with no line of text of its color is not lettering (a monogram alone) | Not made: two hair strands of a drawing pass the same tests; the word sews as satins or a fill. Joined script is not lettering either, but it sews as routed columns of Convert to Satin, the same steps (ADR 0194) | ADR 0203 |
 | Picture to Design: trims between the pieces of one color in a busy drawing (anime drawing of the testers: 77 of 93 trims, now that its line art sews as one network, ADR 0213, and a run of the route of a satin area can go along the edge of a sewn column, ADR 0214). Of the 67 trims between two areas of one color, only 3 have another area that could start within the trim distance of where the needle stops: an order of the areas does not help (a nearest-neighbor order of the areas gave 119 trims). Inside the routes of the satin areas, 11 of the 25 links that were trims have no way under the columns that sew later or along the edges of the sewn columns either (a wider beam search of the order gave at most 3 fewer in an area). A color order for hidden travel gave 124 of 130 trims with the look kept; fewer only where details or letters are not on top any more. Measured again with the tatami travel of ADR 0210: the order of the trial gives 81 of 93 trims only because the skin sews last and the eyes, the mouth and the shades of the face are holes in it; with each detail kept on top, 92 of 93 (on the other tester pictures, at most one trim fewer) | Not adopted (a trial on the branch `trial/travel-order`). A Finish check that compares the plan of another order is not made: one trim fewer is not worth a second stitch step (about 5 s on the drawing). No next idea: the other trims have no hidden way in the picture; fewer small areas or less detail (the Finish check of many trims) give fewer trims. Measured on 2026-12-11 | ADR 0082, 0199, 0208, 0209, 0213, 0214 |
-| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
+| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0, about 57 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
@@ -180,6 +183,130 @@ idea is not in the phase:
 
 The audits found these and left them. The details are in the audits of
 the roadmap.
+
+### Lettering control (P27)
+
+- The column type and the fill type are for all the letters of a text, not
+  for one letter (ADR 0295).
+- Right to left has fewer trims than the text order over all the test words
+  (4,899 and 5,002), but 43 of the 648 words have more, 27 of them by one:
+  most are in script fonts (ADR 0294).
+- Column types that are not a full satin have more trims, because no travel
+  hides under them (ADR 0295).
+- The length of a fit is for the letters: a flourish is outside of it (ADR
+  0292, 0296).
+- An object inside a text (or a color change) at the last stitch of a color:
+  only the stitch plan knows that no stitch of that color comes after it, so
+  the number of blocks of `Design::threads_in_a_row` can be one too high. The
+  number of changes that a command takes away is right.
+- The Sequence panel lists an object under its own thread, also when its
+  first letters have another one (dots show its other threads).
+- On the sharp end of an oval, the letters of a badge line get one space for
+  all of them (ADR 0298).
+- After a scale, a new layout can move letters by a small distance: the
+  limits of a made bold, of a flourish and of a line near the center of an
+  arc are in mm. A turn and a mirror change nothing.
+
+### Faster daily work (P30)
+
+- A copy of a monogram is letters and shapes in a group. The Monogram window
+  does not know it as a monogram, as before with Duplicate.
+- A column to one side has no object when the line turns tighter than half the
+  width at its start or its end, or for longer than the column can go round
+  (ADR 0315).
+- A column along a shape of the library is narrower where the shape has no
+  room. Sharp inner corners still get more layers of thread than a side, as for
+  each satin column.
+- Two designs side by side (ADR 0318, 0319): a job of the design in the other
+  view (a new plan is not one) gives its result when that design is the active
+  one. A drag that moves many objects of a design of 100,000 stitches takes
+  about 40 ms for each frame, as with one design. A move between designs is
+  one undo step in each design, not one for both. The link to a sketch and the
+  original shapes of an appliqué do not go to another design, as with Paste.
+- A merge of copies that has started runs to its end on its thread, also when
+  the values change (ADR 0314).
+
+### Fonts, monograms and names (P32)
+
+- Greek, Cyrillic and Hebrew letters are a test until people who read them
+  agree. The Hebrew fonts have no vowel points (ADR 0343).
+- The letters of an appliqué font in two threads are two appliqués, each with
+  its stops (ADR 0340).
+- All in one design has one part, as before, with a hoop that has more than
+  one position and with no hoop (ADR 0345).
+- A monogram font has the forms of the letters A to Z. With another letter
+  (Ä, a digit), the initials have the plain letters.
+- The shadow fonts have about 25 trims in "HAMBURG" above the size of the fill
+  letters (Poster Shadow and Retro Shadow at 40 mm): travel under a fill shows
+  (ADR 0342).
+- The letters of an appliqué font have a fabric color, and no fabric picture
+  (ADR 0340).
+- The lock of the kiosk does not close the system: the task manager and the
+  files of the computer stay open to a person who can get to them (ADR 0347).
+
+### Machine files (P33, second part)
+
+- **Borer** (ADR 0334, a test): a tester with a borer must check the place of
+  the holes with both ways of the offset, the change to the needle bar, and
+  that the machine does not start its trimmer at the long jumps of a DST file.
+  The program checks the moved cuts against the field of the hoop, not against
+  the field of the frame of the machine.
+- **Shortest stitch of the user** (ADR 0333): narrow satin and cut lines keep
+  shorter stitches. The check names them; the fix does not remove them.
+- The settings of a machine that the user deletes in version 0.9.0 stay in the
+  settings file. They do nothing.
+- **HUS and SEW** (ADR 0335, a test): no machine and no program of a maker has
+  read a file. Not known: 12 values in the header of SEW (0 here), the jump
+  from which a SEW machine trims, and if a machine wants back-references in the
+  streams of HUS.
+- `emb-cli` and the server for agents have no way to set the file settings of a
+  machine: they use the standard ones of the library.
+- A PES, PEC, JEF or SEW machine trims at the jumps: "No trims" is not possible
+  there (ADR 0333).
+
+### Hoopings (P33, first part)
+
+- The join overlap of a cut satin column has two layers of the column and
+  of its underlay over its length (1 mm as standard): about 6 layers of
+  thread, as a satin on a fill (ADR 0332).
+- The part of a stitch object of a file in the later hooping starts its
+  underlay at the cut, so a stitch or a tie of about 1 mm can lie on the
+  satin of the earlier hooping.
+- Cross stitch in the middle of three hoopings has a cut on two sides: on
+  one of them the turn of each row goes along a cell side and shows.
+- A puff column that is cut has its foam caps at the cut too.
+- Export (one file with the name of the user) writes the plain design of a
+  layout, with a warning that names Output Hoopings (ADR 0331).
+- `emb-cli` knows only the built-in hoops: a layout with a hoop of the user
+  is an error there.
+- The centers of the fields of the built-in hoops with several positions
+  come from the sizes and from symmetry (ADR 0331): a sew-out must prove
+  them.
+
+### Pictures and appliqué (P29)
+
+- Two pieces of an appliqué that share a line have a cover each, so there are
+  two covers on the line. Merge Fabric Pieces makes one piece of them; open
+  edges (Partial appliqué) take one cover away (ADR 0305).
+- The place where the frame goes out to is right only with the hoop of the
+  design on the machine. The program and the help say so (ADR 0304).
+- PES, PEC and VP3 files cannot have the move of the frame before a stop
+  (ADR 0304). HUS and SEW files have jumps, but they do not have the move until a
+  machine shows how it puts a design in the hoop.
+- `emb-cli` knows only the built-in hoops: with a hoop of the user, the frame
+  stays in the box of the design there.
+- The letters of the garment sizes come from a standard for bodies, and the
+  lengths are examples (ADR 0302).
+- The pattern sheet shows the pieces from the front. There is no mirrored
+  sheet to draw on the back of the fabric (ADR 0306).
+- An older program opens a design with more pictures and leaves the new ones
+  out; when it saves the design, they are gone (ADR 0281, 0300).
+- A design file of before ADR 0307 keeps the place and the time of its
+  backdrop photo until the user replaces the picture.
+- A backup and a save write all pictures again. With hundreds of megabytes of
+  pictures that takes some seconds (`p29_probe.rs` measures it).
+- The Ink/Stitch writer gives an E stitch cover as a satin column with the E
+  stitch method. Its stitches there were not compared with ours (ADR 0303).
 
 ### Letter shapes (after P21)
 
@@ -374,6 +501,55 @@ the roadmap.
   of its record makes the piece again from its original (ADR 0026). The
   probe of random edits finds only this (and an undo to such a design).
 
+### Stitch control (P25, 2026-12-26)
+
+- The travel of a fill of columns crosses parts that are sewn where there is
+  no better way with no more trims, and in very large fills (the limit of
+  the work, ADR 0261). A fill with an overlap, a
+  travel margin or an own angle of its parts gets the trim (ADR 0261).
+- The travel of a fill along its edge, 0.3 mm inside, lies on top of the
+  turns of rows that are sewn. The measure of design info does not count it,
+  but a thin line can be seen in the 3D view (ADR 0167, ADR 0210).
+- Lettering that is turned or mirrored: a later change of its settings
+  applies the turn to the angle of its fills again (seen in the code in the
+  audit of P25, not tested; it is older than P25).
+- A turning fill is one column: it has no parts, no overlap and no travel
+  (ADR 0261). A shape that needs two columns is two objects.
+- A satin column keeps no middle line, so its corners do not change later;
+  a line with a width does that (ADR 0261).
+- Ink/Stitch files have no place for the offset list, the random rows, the
+  underlay for each section, the repeats of satin, the corner limits and the
+  number and length of lock stitches. The writer names what it leaves out.
+- The lock stitches that Fix Stitches adds to machine files are the standard
+  ones (ADR 0262).
+
+### Machine functions and stitch editing (P26, 2026-12-27)
+
+- A machine that trims at a number of jumps can trim on a path with the
+  needle out, and PES and PEC machines always do. VP3 files have the path as
+  one straight move. The export says so (ADR 0282).
+- A JEF file cannot have a trim at one stitch (ADR 0282).
+- Empty jumps do not come back from a machine file, and the empty stitches of
+  a file go when it opens: a stitch object has no second needle point in the
+  same hole (ADR 0282).
+- Ink/Stitch files have no functions at a stitch and no objects in objects:
+  the writer names them, and such an object sews at its place in the list.
+- The way to an object inside another one, and back, can show where neither
+  of the two covers it, up to 12 mm (ADR 0284).
+- Branching: fills whose rows are curves (contour, circular and others) do
+  not end at a given place, so a trim can stay after them. In about 1 of 100
+  random trees one or two trims stay. The message tells how many (ADR 0285).
+- Branching does not follow a later change of the shapes: use it again (ADR
+  0285).
+- A column of bands is a group of columns: Branching joins them as single
+  columns.
+- Branching and Redwork leave an object out when another object that is not
+  selected lies between it and the others (ADR 0285).
+- Merge Colors and Quicker to Sew (`emb_model::sequence`) look at the thread of
+  each object only, not at its color changes or at the objects inside it.
+- A PES or PEC file has a needle point at the end of a path with the needle
+  out when a stop or a color change comes right after it (ADR 0282).
+
 ### The machine library (2026-12-16)
 
 - Melco (16 needles) and ZSK (18 needles) have no profile: a profile has
@@ -393,6 +569,46 @@ the roadmap.
   and SAPPHIRE 85), the mm of the Brother 7 x 12 and 8 x 14 in fields (a
   dealer).
 
+### Shop, orders and the library (the audit of P28)
+
+- An older version of the program drops the new order fields, the status,
+  the tags and the names of the color blocks when it saves a file. The
+  version number of the file did not change.
+- The details of a machine file are in the library, by the path of the
+  file: a file that moves or gets a new name loses them (ADR 0273).
+- The designs in a zip file can be read, not changed. Archives with a
+  password and zip64 archives are not read (ADR 0274).
+- `emb-cli` has no company, no logo and no choice of sections, and uses
+  the standard part of the bobbin thread.
+- Compare Machines counts the stitches of the design as it is. It makes
+  no new plan with the trims of each machine (ADR 0278).
+- The Thread Charts window has no undo. A chart with no threads is not
+  saved: the threads of its file come back at the next start (the window
+  says it). A GIMP palette keeps the names and the colors, not the kind
+  and the weight (ADR 0277).
+- Send to USB replaces a file with the same name and says it after that
+  (ADR 0036). `emb-cli output` writes over machine files; only the project
+  of another design stays (ADR 0250).
+- A picture of an area has at most 8,192 pixels on a side.
+- A count of more than six digits in the table of colors and sizes stands
+  close to the next one.
+
+- The key that a system or a text field needs (Ctrl+C in a field, Alt+F4)
+  cannot run another command (ADR 0310).
+- Snap in one direction works on the directions of the screen. The marks of
+  the snap to objects do not say that only one direction holds (ADR 0311).
+- Machine files, sheets and messages count from the hoop center, also with a
+  moved ruler zero (ADR 0311).
+- A copy of an appliqué does not keep the record of Back to Original (ADR
+  0313).
+- Copies that merge: only fills, lines and columns of one object with its own
+  copies join. A fill that turns, and other kinds, stay copies (ADR 0314).
+- A column to one side does not follow a turn that is tighter than its width:
+  it cuts the corner (ADR 0315).
+- The sections of a line are objects of a group. When the user reshapes one,
+  the next one does not follow (ADR 0315).
+- Lines beside a satin column go beside its middle line (ADR 0317).
+
 ## 6. Not planned
 
 These have no public description, or the owner decided against them.
@@ -404,11 +620,13 @@ The inventory has a note for each.
   and the other multi-decoration formats; CDR artwork (a message says to
   save as SVG, PDF or EPS); the native format of the reference product.
   More formats to write only when a tester has a machine that needs one.
-- **Machine functions:** penetrations, borers, empty stitches and empty
-  jumps: no format with a public description has them.
+- **Machine functions:** nothing. Empty stitches and empty jumps are done
+  (P26). The borer is done as a test for DST, TBF and U01 (ADR 0334): no
+  public description has a code for it, so it is a color block on the needle
+  bar of the borer. Other formats wait for a public description.
 - **Connections:** sending to machines over a network (no maker publishes
   a protocol; for the Brother Skitch, see "Ideas from zigzag"), the
   scanner (the operating system scans), the runtime setup of a machine.
-- **Workspace:** two groups of editable design tabs and toolbars (the
-  split view, the views, the ribbon and the quick access buttons do the
+- **Workspace:** more than two designs side by side (two are done, ADR
+  0318) and toolbars (the split view, the views, the ribbon and the quick access buttons do the
   job); WMF export (EMF and SVG do the job).

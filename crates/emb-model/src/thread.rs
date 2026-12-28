@@ -136,6 +136,15 @@ pub struct Thread {
     /// The weight number of the thread (ADR 0123).
     #[serde(default = "default_weight", skip_serializing_if = "is_default_weight")]
     pub weight: u16,
+    /// The part of the design that this color sews, for example "leaves"
+    /// (P28 Milestone 1, ADR 0270). It is not a part of the look: all the
+    /// colorways have the same name. Empty: no name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub part: String,
+    /// The color is not a thread: the borer of the machine makes its needle
+    /// points (P33 Milestone 2, ADR 0334). Not a part of the look.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub borer: bool,
 }
 
 impl Default for Thread {
@@ -149,6 +158,8 @@ impl Default for Thread {
             code: None,
             kind: ThreadKind::default(),
             weight: DEFAULT_WEIGHT,
+            part: String::new(),
+            borer: false,
         }
     }
 }

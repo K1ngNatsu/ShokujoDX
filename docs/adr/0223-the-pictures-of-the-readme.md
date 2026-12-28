@@ -52,7 +52,9 @@ picture from other software and no AI picture: the program sews it.
   to the four issue forms, and a folded list answers the questions that
   people ask. The code signing policy says first that the files have no
   signature; the sentence that the SignPath Foundation asks for follows
-  "When the Foundation accepts the project".
+  "When the Foundation accepts the project". (Since 2026-12-24 the
+  README says only that code signing is in progress, and does not name
+  the Foundation: the owner.)
 
 ## Consequences
 

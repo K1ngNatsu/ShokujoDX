@@ -5,7 +5,7 @@ use eframe::egui::{self, Rect, Shape};
 use emb_model::{Anchor, MergeKey, RepeatSpec, StartEnd};
 
 use crate::app::AppState;
-use crate::canvas::{MeshLook, fitted_mesh};
+use crate::canvas::{MeshLook, fitted_mesh_with};
 use crate::i18n::tr;
 
 impl AppState {
@@ -91,7 +91,15 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
     // With a limit of the size: a hundred copies of a large design make a
     // mesh that the graphics card does not take.
     let table = emb_render::thread3d::ShadeTable::new(st.settings.look.light);
-    let (mesh, _) = fitted_mesh(rect, &st.view, &segs, false, MeshLook::Stitches, &table);
+    let (mesh, _) = fitted_mesh_with(
+        rect,
+        &st.view,
+        &segs,
+        false,
+        MeshLook::Stitches,
+        &table,
+        st.mesh_limit(),
+    );
     painter.add(Shape::mesh(mesh));
 }
 

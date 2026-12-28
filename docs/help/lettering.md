@@ -2,7 +2,7 @@
 id: lettering
 title: Lettering and monograms
 group: design
-keywords: lettering, text, name, font, knockout, overlap, overlapping text, embroidery font, truetype, opentype, size range, small text, height, letter spacing, line spacing, kerning, align, baseline, arc, circle, line, envelope, lettering art, sew order, trims, jumps, letter, reshape, alphabet, bitmap font, monogram, initials, team names, names list, csv, keyboard designs, kiosk, shop, mitre, mitre corners, corner, bold, italic, underline, style, vertical, stacked, text direction, test sheet, font test, letter correction, correct a letter, stroke order, arabic, devanagari, hindi, right to left, ligature, shaping, tajawal, poppins
+keywords: lettering, text, name, font, knockout, overlap, overlapping text, embroidery font, truetype, opentype, size range, small text, height, letter spacing, line spacing, kerning, align, baseline, arc, circle, line, envelope, lettering art, sew order, trims, jumps, letter, reshape, alphabet, bitmap font, monogram, initials, team names, names list, csv, keyboard designs, kiosk, shop, mitre, mitre corners, corner, bold, italic, underline, style, vertical, stacked, text direction, test sheet, font test, letter correction, correct a letter, stroke order, arabic, devanagari, hindi, right to left, ligature, shaping, tajawal, poppins, special font, outline font, two colors, foam, applique, greek, cyrillic, merge fonts, team library, file name, password, lock, banner
 ---
 # Lettering and monograms
 
@@ -131,6 +131,39 @@ underlay, the pull compensation and the fill angle of each part; the
 lettering object sets the spacing. After the conversion, a note shows the
 license of the font. Check that the license lets you use the font.
 
+### Special fonts
+
+More font packages have fonts with a special look:
+
+- **Outline and two-color fonts**: outlines, letters with an edge and
+  letters with a shadow. A two-color font brings its second thread; you change
+  it in Object Properties.
+- **Foam and appliqué fonts**: wide columns for a sheet of foam, and letters
+  of fabric. The letters of an appliqué font sew as one appliqué: the machine
+  stops one time for the fabric and one time to cut it. Small parts such as
+  accents are stitches, not fabric.
+- **Monogram fonts**: three letters make a circle or a diamond. Use them in
+  the Monogram window.
+- **Greek and Cyrillic**: two fonts with these letters. They are a test:
+  people who read these scripts have not checked them yet. Look at the test
+  sheet before you sew.
+- **Hebrew**: Hebrew Sans (from 8 mm) and Hebrew Slab (from 10 mm), with the
+  final forms, geresh, gershayim, maqaf and the shekel sign, and with Latin
+  letters. The text goes from right to left. The letters are a test too. The
+  fonts have no vowel points (niqqud): the program shows which characters do
+  not sew.
+
+**Make a Special Font…** in the font list makes such a font from an
+embroidery font. It is a font of yours; the first font stays as it is.
+
+**Convert to embroidery font** has more settings in closed parts:
+
+- **Also the letters of**: Greek, Cyrillic or Hebrew letters, if the font has
+  them (a test too).
+- **Strokes**: how the letters become columns: the serifs, the angle where a
+  stroke breaks, the corners, and how far the columns overlap. The standard
+  settings are right for most fonts.
+
 ## Arabic, Devanagari and ligatures
 
 With a TrueType or OpenType font, the program shapes the text as a word
@@ -211,6 +244,99 @@ Select the lettering. Object Properties has:
   setting joins a corner only where its two strokes sew one after the
   other, so some corners stay a stop and a start.
 
+## Spacing, width and slant
+
+Open **Spacing and Shape** in Object Properties:
+
+- **Letter width** makes the letters narrower or wider, and **Slant**
+  leans them to the right or to the left. The height stays.
+- **Space by number of letters** is a table: short words get more space
+  between their letters, long words less.
+
+**Lettering > Kerning** opens the table of the pairs of a font, for example
+A and V. A change is for all lettering in the font. It is in a file of
+yours: the font does not change. **Take from Lettering** makes pairs from
+the letters that you moved with the Reshape tool, and **Copy from Font**
+takes the table of another font. The letters of that text stay where they
+are.
+
+**Align > Justified** makes all lines as long as the longest one.
+
+## Fit a text in a length
+
+**Fit to Length > Each line has a fixed length** keeps each line as long as
+**Length** when the text changes. **Change first** says what changes: the
+**Spacing**, the **Width** or the **Size**. When the letters touch or get
+too narrow, the size changes too. With **Only text that is too long**,
+short names stay as they are. Object Properties shows a warning when the
+letters get smaller than the size range of the font.
+
+## Text round an oval and badges
+
+**Baseline** has two ovals. Set **Oval width**, **Oval height** and
+**Tilt**. The Reshape tool has handles for the sides and for the tilt.
+On a curve or a slope, the letters can also stand upright.
+
+**Lettering > Badge Lettering** makes a badge: a top text on an arc, a
+text in the middle, and a bottom text that reads the right way up. It is
+one object. Each text keeps its place when you change another one.
+
+## The order of the letters
+
+**Sew Order** has two more orders for text:
+
+- **Right to left** sews each line from its last letter, and each letter
+  from its right side.
+- **Line order**: **From the top**, **From the bottom** or **Back and
+  forth**.
+
+**Join letters along the baseline** joins the letters of a word with run
+stitches on the baseline, with no trim. Use it where these stitches may
+show, or where a border covers them.
+
+## Stitch types of the letters
+
+Under **Satin**, **Column type** gives the letters another stitch: zigzag,
+E stitch, motifs, contour and more. Under **Fill**, **Fill type** does the
+same for letters with fills. **Jagged edge** makes the edges uneven, as
+fur. The text stays text: you can type in it. Open types have more trims
+than satin, because no stitches hide the way of the needle.
+
+## Characters that are not on the keyboard
+
+**Lettering > Characters** shows all characters of the font. Type a letter
+to see it with its accents, a name such as heart, or a code such as U+20AC.
+A click puts the character in the text at the cursor.
+
+## Letters in more than one color
+
+**Colors** in Object Properties gives the threads of the design to the
+letters in turn: **Each letter**, **Each word** or **Each line**. Click a
+thread in the row to take it out. **One thread** gives all letters the
+thread of the object again. For one letter, select it with the Reshape tool
+and set its **Thread**; **Word** and **Line of text** give the thread to
+the letters round it. The flourish and the underline can have a thread too.
+
+The program sews the letters of a thread together, with the fewest color
+changes. Letters that overlap, as in script fonts, keep their order, so they
+need more changes.
+
+A letter of an alphabet that you make from objects of two or more threads
+keeps its colors: **Color 2 of the font** and so on choose their threads.
+
+Programs of an earlier version cannot open a design with such letters, or
+with text on an oval or a badge, with a fit, a flourish, a slant or a width of
+its own, or with letters that sew from right to left.
+
+A color change at a stitch ends at the next letters that have a thread of
+their own.
+
+## Flourishes
+
+**Flourish** (under the **Style** buttons) adds an ornament at the ends of
+each line of text or under it: a swash, curls or leaves. It changes with
+the text, the font and the height. Set its place and its size.
+
 ## Bold, italic and underline
 
 The **Style** buttons are in **Object Properties** of the lettering:
@@ -276,6 +402,17 @@ the letters go under the objects in front.
 .fon). **Export** writes the alphabet. **Rename** and **Delete** change
 it.
 
+The colors of the objects stay: a letter from objects with two threads has two
+colors in the font. An appliqué object makes a letter of fabric.
+
+**From height** makes another version of a letter for large lettering, for
+example with more detail. With 0, the letter is for all heights. The list
+under the letters shows the versions; click one to delete it.
+
+**Merge fonts** makes a new alphabet from two embroidery fonts, for example a
+font and the accents of another one. The letters get the height of the first
+font. The two fonts stay as they are.
+
 ## Correct a letter of a font
 
 You can change a letter of an embroidery font, also of a font that comes
@@ -321,6 +458,15 @@ border and ornaments.
 
 With a monogram selected, the window changes it.
 
+Closed parts of the window have more:
+
+- **Stitches of the initials**: another stitch type for the letters.
+- **More borders**: up to four borders, one round the other, each with its
+  own shape, stitch, color and space.
+- **Single ornaments**: up to eight, each with its own place, size, color and
+  stitch. **From the Selected Objects** and **From a File…** make an ornament
+  from a design of yours.
+
 ## Team names
 
 **Lettering > Team Names** makes one design with many names (and
@@ -335,7 +481,28 @@ numbers):
    wide.
 4. **Save each name** writes one machine file for each name, in a folder.
    **All in one design** puts all names in one design (a new tab), color
-   by color, for one hooping.
+   by color, and as
+   many hoopings as the names need. **Output Hoopings** writes a file for
+   each hooping (see [Designs larger than the hoop](hooping)). In a hoop
+   with more than one position, and with no hoop, the names stay in one
+   part.
+
+A thread of a letter goes to the names by its place: with a blue first
+letter, each name has a blue first letter. A word or a line with one thread
+gives it to all of the word or the line, and threads in turn go on in turn.
+A letter past the end of the text of the design gets the thread of the
+object. Other changes of one letter (its kerning, its turn) stay only where
+the name has the same letter at that place.
+
+**Add a column for the file name** makes a column that is not sewn: its
+values go in the name of the file of each name, for example the number of an
+order. Characters that a file system does not take become "_". **Save each
+name** never writes over a file that is not from the names of this design.
+
+**My teams** keeps lists to use them again: type the **Name of the team** and
+click **Save Team**. **Use** puts the names of a team in the list of the
+design. The teams are files in the `teams` folder next to the settings of the
+program. The program sends them nowhere.
 
 ## Keyboard designs
 
@@ -345,11 +512,45 @@ for each key (for example a collection of small pictures). Select the
 and click **Add to the Design**. To make your own collection, select
 objects and click **Map the selection to this key**.
 
+The program has four collections: letters with a shadow, toy blocks, medals
+and letters with a flower. For a key of your own collection:
+
+- **Drawn for the capital height**: the design keeps its size next to the
+  other keys, for example a small letter. With this off, the height of the
+  design becomes the height of a capital.
+- **Distance to the next key** and **Below the baseline** set the place of
+  the design. Click **Save the Place**.
+
 ## The lettering kiosk
 
 **Lettering > Lettering Kiosk** is one large screen for a shop: a
 product, a name, a font and a thread color, then save, output or send to
 USB. See [Tutorial: a name on an arc](tutorial-lettering).
+
+**Kiosk settings** in the kiosk has the settings for the owner of the shop:
+a **Banner** (for example the name of the shop), the **Most letters** of a
+text, **Two lines**, **Monograms**, and a **Password**.
+Visitors see the embroidery fonts of the program and of its font packages.
+**Fonts** in the settings selects other ones, also fonts that you made. If a
+text has more letters than the limit, or than a monogram takes, the kiosk
+shows which letters do not sew. **Save the Design** waits until all letters
+sew and the design fits in the hoop.
+
+With a password, the kiosk opens locked. A visitor can make a name and click
+**Save the Design**: the project and the machine file go in the folder of the
+**Orders**, and no file is written over. **Exit kiosk** and the close button
+of the window ask for the password. The program starts in the locked kiosk
+again, until you exit it with the password.
+
+The lock keeps visitors in the kiosk. It is not a protection of the computer:
+a person who can use the other programs or the files of the computer can end
+the program or take the password away. For a computer that is alone with
+visitors, use the kiosk mode of its system too.
+
+**You do not know the password?** End the program with the task manager of the
+computer. Delete the file `kiosk.json` in the settings folder of the program
+(Windows: `%APPDATA%\ShokujoDX`). The kiosk then has no password. Its other
+settings go too; your designs, fonts and teams stay.
 
 ## Tips
 

@@ -35,6 +35,20 @@ impl AppState {
             });
     }
 
+    /// Changes the status and the tags of the open design (one undo step
+    /// until `doc.end_merge`).
+    pub fn set_status_and_tags(&mut self, status: Option<emb_model::order::DesignStatus>, tags: Vec<String>) {
+        let d = self.doc.design();
+        if d.status == status && d.tags == tags {
+            return;
+        }
+        self.doc
+            .edit_merged(tr("Order Details"), emb_model::MergeKey::new("design-status"), |d| {
+                d.status = status;
+                d.tags = tags;
+            });
+    }
+
     /// The price list of the order: the list of its name, else the first
     /// list.
     pub fn price_list(&self) -> PriceList {

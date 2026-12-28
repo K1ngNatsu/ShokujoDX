@@ -2,7 +2,7 @@
 id: digitizing
 title: Dibujar objetos
 group: design
-keywords: dibujar, digitalizar, línea, manual, a mano alzada, forma, relleno, relleno complejo, forma libre, columna, satén, columna por pares, columna c, rectángulo, rectángulo redondeado, elipse, estrella, anillo, giratorio, curva, esquina, clic derecho, barra de propiedades, remodelar, nodo, tirador, punto de inicio, punto final, ángulo, longitud escrita, mayúsculas, 15 grados, ajustar, punto medio, centro, borde, alinear, arrastrar tirador, línea de dirección, dirección de puntada, agujero, cuchilla, bordes, ojales, mezclas
+keywords: biblioteca de formas, corazón, flecha, secciones, un lado, dibujar, digitalizar, línea, manual, a mano alzada, forma, relleno, relleno complejo, forma libre, columna, satén, columna por pares, columna c, rectángulo, rectángulo redondeado, elipse, estrella, anillo, giratorio, curva, esquina, clic derecho, barra de propiedades, remodelar, nodo, tirador, punto de inicio, punto final, ángulo, longitud escrita, mayúsculas, 15 grados, ajustar, punto medio, centro, borde, alinear, arrastrar tirador, línea de dirección, dirección de puntada, agujero, cuchilla, bordes, ojales, mezclas
 ---
 # Dibujar objetos
 
@@ -59,13 +59,17 @@ táctiles](canvas)).
 - **Dibujo inteligente**: arrastre para dibujar. Un trazo cercano a una
   recta, un rectángulo, un triángulo, un círculo o una elipse se vuelve
   esa forma limpia (una línea o un rectángulo horizontal si está casi
-  horizontal). Los demás trazos quedan como se dibujaron. **Ctrl+Z** quita
+  horizontal). Los demás trazos quedan como se dibujaron. [Ctrl+Z](key:Undo) quita
   la forma.
+- **Línea con secciones**: una línea con puntadas diferentes. Elija el tipo de
+  la **Siguiente sección** en la barra de propiedades en cualquier momento
+  mientras dibuja: recta, recta triple, satén, zigzag, puntada E o sin
+  puntadas. Las secciones se unen por sus extremos y son un grupo.
 
 La barra de propiedades de una línea tiene el tipo de recta (**Recta**,
 **Pespunte**, **Punto de tallo**, **Recta escultura**, **Manual**),
-**Triple** (cada puntada tres veces, una puntada de frijol), la longitud de
-puntada y la pasada: **Una vez**, **Ida y vuelta** (adelante y atrás),
+la puntada de frijol (**1×** a **9×**: cuántas veces se borda cada
+puntada), la longitud de puntada y la pasada: **Una vez**, **Ida y vuelta** (adelante y atrás),
 **Repetir** (dos veces), **Redwork** o **Ramificación** (todas las líneas
 del objeto como una red). Vea [Tipos de puntada](stitch-types).
 
@@ -80,7 +84,8 @@ del objeto como una red). Vea [Tipos de puntada](stitch-types).
   contorno.
 - **Giratorio**: un relleno cuyas puntadas giran. Haga clic en el
   contorno, Intro; después haga clic en líneas de ángulo de puntada a
-  través de la forma (dos clics cada una); Intro.
+  través de la forma (dos clics cada una); Intro. Con una línea o ninguna
+  obtiene un relleno con filas rectas.
 - **Relleno inteligente**: haga clic dentro de un área que las líneas o
   los contornos de otros objetos cierran por completo. El área se vuelve
   un relleno, con agujeros para las formas dentro de ella. Las líneas
@@ -96,7 +101,11 @@ del objeto como una red). Vea [Tipos de puntada](stitch-types).
   punto correspondiente del otro lado, par a par. Cada par define allí la
   dirección de las puntadas. Intro: terminar.
 - **Columna de ancho fijo**: una columna de ancho fijo a lo largo de una
-  línea. La barra de propiedades define el ancho.
+  línea. La barra de propiedades define el ancho y las esquinas. Con las
+  esquinas **Recto** o **Solapar** obtiene una línea con ancho, y las
+  propiedades del objeto pueden cambiar sus esquinas. Con el **Lado de la
+  línea** en **Izquierda** o **Derecha**, la línea que dibuja es el borde de la columna.
+  El círculo en el puntero muestra el ancho.
 - **Anillo**: un anillo de satén. Arrastre de esquina a esquina. La barra
   de propiedades define el ancho.
 
@@ -111,6 +120,12 @@ formas rellenas. Arrastre de esquina a esquina. **Ctrl** hace lados
 iguales (un cuadrado o un círculo); **Alt** dibuja desde el centro. La
 barra de propiedades define el radio de las esquinas de un rectángulo
 redondeado y el número de puntas de una estrella.
+
+La **Biblioteca de formas** tiene corazones, flechas, estrellas, hojas,
+insignias y más formas. Elija en la ventana una forma y en qué se convierte:
+un **Relleno**, una **Línea**, una **Columna** a lo largo de su contorno, o
+**Arte**. Después arrastre un cuadro en el lienzo, o haga clic para el tamaño
+estándar. **Ctrl** conserva las proporciones de la forma.
 
 ## Decorar
 
@@ -134,6 +149,10 @@ vez. El programa borda una línea de colocación, se detiene, borda una
 fijación, se detiene para que pueda cortar la tela, y borda un satén de
 cubierta. Vea [Tutorial: un aplique](tutorial-applique).
 
+**Rellenar con tela** convierte un área entre líneas en una pieza de tela de
+aplique: haga clic dentro. Cada clic añade una pieza al aplique
+seleccionado.
+
 ## Cambiar la forma: Remodelar
 
 1. Seleccione el objeto y haga clic en **Remodelar** (Digitalizar >
@@ -155,6 +174,13 @@ cubierta. Vea [Tutorial: un aplique](tutorial-applique).
 Con un objeto de letras, Remodelar selecciona una letra: muévala, gírela
 o escálela. Con un objeto de puntadas (de un archivo de máquina),
 Remodelar mueve, añade y borra puntos de aguja sueltos.
+
+**Varios nodos a la vez.** Arrastre un recuadro desde un lugar libre
+alrededor de los nodos para seleccionarlos; con **Mayús** o **Ctrl**, el
+recuadro y un clic añaden nodos. Arrastre uno de los nodos seleccionados
+para moverlos todos, o use las teclas de flecha. **Supr** los elimina. Cada
+acción es un solo paso para deshacer. Así también se mueve o se elimina un
+grupo de puntos de aguja de un objeto de puntadas.
 
 ## Ángulos de puntada, agujeros y cortes
 

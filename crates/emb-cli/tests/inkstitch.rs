@@ -84,7 +84,7 @@ fn an_inkstitch_file_opens_with_its_objects_kinds_and_colors() {
         panic!()
     };
     assert_eq!(geometry.rungs.len(), 1);
-    assert_eq!(params.underlay, Underlay::Custom(vec![UnderlayLayer::CenterWalk]));
+    assert_eq!(params.underlay, Underlay::Custom(vec![UnderlayLayer::CENTER_WALK]));
     let ObjectKind::Running { params, .. } = &o[5].kind else {
         panic!()
     };
@@ -146,11 +146,6 @@ fn expected(d: &emb_model::Design) -> Vec<(&'static str, emb_model::Rgb)> {
                 let n = path.subpaths().iter().filter(|s| s.cmds.len() > 1).count();
                 out.extend(std::iter::repeat_n(("run", color), n));
             }
-            ObjectKind::Lettering(l) => {
-                for p in l.parts() {
-                    add(p, color, out);
-                }
-            }
             // A vector object has its own colors.
             ObjectKind::Vector { style, .. } => {
                 if let Some(c) = style.fill.or(style.stroke) {
@@ -163,7 +158,15 @@ fn expected(d: &emb_model::Design) -> Vec<(&'static str, emb_model::Rgb)> {
     let mut out = Vec::new();
     for o in d.objects() {
         let color = d.thread(o.thread).map_or(emb_model::Rgb(0, 0, 0), |t| t.color);
-        add(&o.kind, color, &mut out);
+        // The parts of lettering come as they sew: with their threads, and in
+        // the sew order of the letters (the review of P27, ADR 0298).
+        for (t, part) in emb_stitch::object::sewn_parts(o) {
+            let color = d.thread(t).map_or(color, |t| t.color);
+            add(&part, color, &mut out);
+        }
+        if !matches!(o.kind, ObjectKind::Lettering(_)) {
+            add(&o.kind, color, &mut out);
+        }
     }
     out
 }
@@ -184,7 +187,11 @@ fn corpus_designs_written_for_inkstitch_open_with_the_same_objects() {
     let mut total = 0;
     for name in emb_cli::corpus::NAMES {
         let d = emb_cli::corpus::build(name).expect("corpus design");
-        let w = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+        let w = emb_formats::inkstitch::write::write_inkstitch(
+            &d,
+            &emb_stitch::object::underlay_layers,
+            &emb_stitch::object::sewn_parts,
+        );
         let back = match emb_formats::inkstitch::import_inkstitch(w.svg.as_bytes()) {
             Ok(b) => b,
             Err(e) => {
@@ -198,9 +205,11 @@ fn corpus_designs_written_for_inkstitch_open_with_the_same_objects() {
             .objects
             .iter()
             .filter(|o| {
-                !o.name
-                    .as_deref()
-                    .is_some_and(|n| [" placement", " tack-down", " cover"].iter().any(|s| n.ends_with(s)))
+                !o.name.as_deref().is_some_and(|n| {
+                    [" placement", " cutting line", " tack-down", " cover"]
+                        .iter()
+                        .any(|s| n.ends_with(s))
+                })
             })
             .map(|o| (category(&o.kind), o.color))
             .collect();
@@ -237,7 +246,11 @@ fn corpus_designs_written_for_inkstitch_open_with_the_same_objects() {
 fn written_fills_and_columns_keep_their_settings() {
     for name in ["satin-column", "fill-with-holes", "curved-fills", "outline-types"] {
         let d = emb_cli::corpus::build(name).expect("corpus design");
-        let w = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+        let w = emb_formats::inkstitch::write::write_inkstitch(
+            &d,
+            &emb_stitch::object::underlay_layers,
+            &emb_stitch::object::sewn_parts,
+        );
         let back = emb_formats::inkstitch::import_inkstitch(w.svg.as_bytes()).unwrap();
         let mut read = back.objects.iter();
         for o in d.objects() {
@@ -282,14 +295,18 @@ fn written_fills_and_columns_keep_their_settings() {
 #[test]
 fn an_applique_is_written_as_placement_tack_down_and_cover() {
     let d = emb_cli::corpus::build("applique-patch").expect("corpus design");
-    let w = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+    let w = emb_formats::inkstitch::write::write_inkstitch(
+        &d,
+        &emb_stitch::object::underlay_layers,
+        &emb_stitch::object::sewn_parts,
+    );
     let back = emb_formats::inkstitch::import_inkstitch(w.svg.as_bytes()).unwrap();
     let steps: Vec<(&str, bool, &str)> = back
         .objects
         .iter()
         .filter_map(|o| {
             let n = o.name.as_deref()?;
-            let step = [" placement", " tack-down", " cover"]
+            let step = [" placement", " cutting line", " tack-down", " cover"]
                 .into_iter()
                 .find(|s| n.ends_with(s))?;
             Some((step, o.functions.stop, category(&o.kind)))

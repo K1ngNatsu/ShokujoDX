@@ -73,9 +73,19 @@ pub struct Colorway {
     pub looks: BTreeMap<ThreadId, ThreadLook>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<Rgb>,
+    /// The picture of the fabric (`Design::background_picture`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_picture: Option<u32>,
+    /// The background of before the picture: it comes back when the picture
+    /// goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_before: Option<crate::fabric_picture::PlainBackground>,
     /// The second color of the fabric (`Design::fabric_mix`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fabric_mix: Option<Rgb>,
+    /// The colorway is not on the sheets of the colorways (ADR 0271).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_sheet: bool,
 }
 
 impl Design {
@@ -86,7 +96,10 @@ impl Design {
                 name: "Colorway 1".into(),
                 looks: BTreeMap::new(),
                 background: None,
+                background_picture: None,
+                background_before: None,
                 fabric_mix: None,
+                no_sheet: false,
             });
             self.colorway = 0;
             self.store_colorway();
@@ -96,10 +109,13 @@ impl Design {
     /// Writes the current thread looks and background into the current colorway.
     fn store_colorway(&mut self) {
         let looks = self.threads.iter().map(|t| (t.id, ThreadLook::of(t))).collect();
-        let (background, mix) = (self.background, self.fabric_mix);
+        let (background, picture, mix) = (self.background, self.background_picture, self.fabric_mix);
+        let before = self.background_before;
         if let Some(c) = self.colorways.get_mut(self.colorway) {
             c.looks = looks;
             c.background = background;
+            c.background_picture = picture;
+            c.background_before = before;
             c.fabric_mix = mix;
         }
     }
@@ -119,6 +135,8 @@ impl Design {
             }
         }
         self.background = c.background;
+        self.background_picture = c.background_picture;
+        self.background_before = c.background_before;
         self.fabric_mix = c.fabric_mix;
         true
     }
@@ -152,6 +170,8 @@ impl Design {
                 }
             }
             self.background = c.background;
+            self.background_picture = c.background_picture;
+            self.background_before = c.background_before;
             self.fabric_mix = c.fabric_mix;
         } else if i < current {
             self.colorway = current - 1;
@@ -213,8 +233,10 @@ impl Design {
     pub fn used_threads(&self) -> Vec<ThreadId> {
         let mut used = Vec::new();
         for o in &self.objects {
-            if !used.contains(&o.thread) {
-                used.push(o.thread);
+            for t in o.threads() {
+                if !used.contains(&t) {
+                    used.push(t);
+                }
             }
         }
         used
@@ -225,12 +247,15 @@ impl Design {
     /// cuts, and the borders of the traces.
     fn kept_threads(&mut self) -> Vec<&mut ThreadId> {
         fn of_trace(t: &mut crate::BorderTrace) -> impl Iterator<Item = &mut ThreadId> {
-            std::iter::once(&mut t.spec.thread)
-                .chain(t.cuts.iter_mut().map(|c| &mut Arc::make_mut(&mut c.original).thread))
+            std::iter::once(&mut t.spec.thread).chain(
+                t.cuts
+                    .iter_mut()
+                    .flat_map(|c| Arc::make_mut(&mut c.original).threads_mut()),
+            )
         }
         let mut out: Vec<&mut ThreadId> = Vec::new();
         for o in &mut self.applique_origins {
-            out.extend(o.originals.iter_mut().map(|x| &mut Arc::make_mut(x).thread));
+            out.extend(o.originals.iter_mut().flat_map(|x| Arc::make_mut(x).threads_mut()));
             out.extend(o.traces.iter_mut().flat_map(of_trace));
         }
         out.extend(self.border_traces.iter_mut().flat_map(of_trace));
@@ -238,7 +263,7 @@ impl Design {
             self.shape_links
                 .iter_mut()
                 .flat_map(|l| l.cuts.iter_mut())
-                .map(|c| &mut Arc::make_mut(&mut c.original).thread),
+                .flat_map(|c| Arc::make_mut(&mut c.original).threads_mut()),
         );
         out
     }
@@ -246,16 +271,29 @@ impl Design {
     /// Gives the objects of thread `gone`, also the ones that the design
     /// keeps to put back, the thread `stays`.
     pub(crate) fn merge_thread_into(&mut self, gone: ThreadId, stays: ThreadId) {
-        let ids: Vec<ObjectId> = self.objects.iter().filter(|o| o.thread == gone).map(|o| o.id).collect();
+        let ids: Vec<ObjectId> = (self.objects.iter())
+            .filter(|o| o.uses_thread(gone))
+            .map(|o| o.id)
+            .collect();
         for id in ids {
             if let Some(o) = self.object_mut(id) {
-                o.thread = stays;
+                for t in o.threads_mut().filter(|t| **t == gone) {
+                    *t = stays;
+                }
             }
         }
         for t in self.kept_threads() {
             if *t == gone {
                 *t = stays;
             }
+        }
+        // The name of the part goes with the objects, if the thread that
+        // stays has none.
+        if let Some(part) = self.thread(gone).map(|t| t.part.clone())
+            && let Some(t) = self.threads.iter_mut().find(|t| t.id == stays)
+            && t.part.is_empty()
+        {
+            t.part = part;
         }
     }
 
@@ -264,7 +302,17 @@ impl Design {
     /// without it, the design could not be saved after that (the review of
     /// 2026-12-21). Returns how many.
     pub fn remove_unused_threads(&mut self) -> usize {
+        self.remove_unused(|_| true)
+    }
+
+    /// As [`Design::remove_unused_threads`], only the threads of `ids`.
+    pub fn remove_unused_of(&mut self, ids: &[ThreadId]) -> usize {
+        self.remove_unused(|t| ids.contains(&t))
+    }
+
+    fn remove_unused(&mut self, take: impl Fn(ThreadId) -> bool) -> usize {
         let mut used = self.used_threads();
+        used.extend(self.threads.iter().map(|t| t.id).filter(|t| !take(*t)));
         used.extend(self.kept_threads().into_iter().map(|t| *t));
         let before = self.threads.len();
         self.threads.retain(|t| used.contains(&t.id));
@@ -280,7 +328,9 @@ impl Design {
     /// look of the next used thread, and the last gets the look of the first.
     /// Returns `false` if fewer than two threads are used.
     pub fn cycle_used_colors(&mut self) -> bool {
-        let used = self.used_threads();
+        let mut used = self.used_threads();
+        // The borer keeps its color: it is no thread.
+        used.retain(|id| self.thread(*id).is_some_and(|t| !t.borer));
         if used.len() < 2 {
             return false;
         }
@@ -302,9 +352,11 @@ impl Design {
     pub fn split_thread(&mut self, ids: &[ObjectId]) -> Option<ThreadId> {
         let first = self.object(*ids.first()?)?.thread;
         let look = ThreadLook::of(self.thread(first)?);
+        let borer = self.thread(first)?.borer;
         let new = self.add_thread(look.name.clone(), look.color);
         if let Some(t) = self.threads.iter_mut().find(|t| t.id == new) {
             look.apply(t);
+            t.borer = borer;
         }
         for c in &mut self.colorways {
             if let Some(l) = c.looks.get(&first).cloned() {
@@ -323,7 +375,7 @@ impl Design {
     /// The brand is the chart name.
     pub fn match_threads(&mut self, chart: &ThreadChart, ids: &[ThreadId]) {
         for t in &mut self.threads {
-            if !ids.contains(&t.id) {
+            if !ids.contains(&t.id) || t.borer {
                 continue;
             }
             if let Some(k) = chart.nearest(t.color) {
@@ -408,6 +460,27 @@ mod tests {
         assert_eq!(d.background, Some(Rgb(0, 0, 0)));
         assert_eq!(d.colorway_name(), Some("Dark"));
         assert!(!d.switch_colorway(5));
+    }
+
+    #[test]
+    fn the_name_of_a_part_is_the_same_in_all_colorways() {
+        let (mut d, red, blue) = two_colors();
+        d.add_colorway("B");
+        d.threads[0].part = "leaves".into();
+        d.threads[0].color = Rgb(1, 2, 3);
+        d.switch_colorway(0);
+        assert_eq!(d.threads[0].part, "leaves");
+        assert_eq!(d.threads[0].color, Rgb(200, 0, 0));
+        // It goes with the objects to a thread with no name.
+        d.merge_thread_into(red, blue);
+        assert_eq!(d.thread(blue).unwrap().part, "leaves");
+        // A design of before has no field in its file.
+        let (d, _, _) = two_colors();
+        let s = serde_json::to_string(&d).unwrap();
+        assert!(
+            !s.contains("part") && !s.contains("status") && !s.contains("tags"),
+            "{s}"
+        );
     }
 
     #[test]

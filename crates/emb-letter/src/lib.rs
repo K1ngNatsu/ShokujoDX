@@ -12,6 +12,7 @@
 //! - [`teamnames`]: the design of each name of a team names list, and all in one.
 //! - [`keyboard`]: keyboard design collections (a design for each key).
 //! - [`monogram`]: the objects of a monogram (initials, ornaments, border).
+//! - [`special`]: outline, two-color, foam, appliqué and monogram fonts.
 //! - [`bundled`]: the fonts that come with the app (SIL Open Font License).
 //!
 //! The engine crates do not read font files; the app gives the bytes.
@@ -19,35 +20,42 @@
 #![forbid(unsafe_code)]
 
 pub mod bitmap;
+pub mod characters;
 pub mod correction;
 pub mod embfont;
+pub mod flourish;
 pub mod font;
+mod gaps;
 pub mod glyph;
 pub mod grid;
 pub mod inkstitch;
 pub mod japanese;
+pub mod kerning;
 pub mod keyboard;
 pub mod layout;
 pub mod monogram;
 pub mod quality;
 pub mod route;
 pub mod satin_columns;
+pub mod scripts;
 pub mod shape;
 pub mod shape_letters;
 pub mod shape_objects;
 pub mod sheet;
 pub mod source;
+pub mod special;
 mod split;
 pub mod stroke;
 pub mod style;
 pub mod swatch;
 pub mod teamnames;
 pub mod tune;
+pub mod turned;
 
 pub use embfont::{EmbFont, EmbLetter};
 pub use font::{Font, FontError, RouteMode, RouteStore, face_count, face_names};
 pub use glyph::GlyphShapes;
-pub use layout::{layout, layout_with_box, relayout, relayout_shapes};
+pub use layout::{Laid, lay_out, layout, relayout, relayout_shapes};
 pub use source::{AnyFont, LetterSource};
 
 /// The fonts in `data/fonts/`, under the SIL Open Font License (the license
@@ -582,6 +590,62 @@ pub mod bundled {
     /// had more than 85 after P21, and the owner brought them back
     /// ([`P21_EMBROIDERY`]).
     pub const EARLIER: [&str; 1] = ["Great Vibes"];
+
+    /// The families of the font packages of the project (`data/font-packages`;
+    /// a test of the app compares them). The kiosk shows them to visitors, and
+    /// not the fonts that the user made (P32, ADR 0347).
+    pub const PACKAGED: [&str; 50] = [
+        "Allura",
+        "Angular Sans",
+        "Block Applique",
+        "Block Foam",
+        "Block Outline",
+        "Block Sans International",
+        "Block Two Color",
+        "Bold Script Two",
+        "Bouncy Brush",
+        "Candy Sans",
+        "Citrus Round",
+        "Compact Heavy",
+        "Diamond Monogram",
+        "Display Heavy",
+        "Fast Sans",
+        "Funky Slab",
+        "Galada",
+        "Giant Round",
+        "Great Vibes",
+        "Heavy Sans",
+        "Hebrew Sans",
+        "Hebrew Slab",
+        "Loop Script",
+        "Narrow Foam",
+        "Norican",
+        "Noto Sans JP",
+        "Pacifico Cyrillic",
+        "Pattaya",
+        "Pen Script",
+        "Petal Script",
+        "Playball",
+        "Poster Hand",
+        "Poster Heavy",
+        "Poster Shadow",
+        "Retro Shadow",
+        "Round Monogram",
+        "Rubik Mono One",
+        "Sign Script",
+        "Slab Applique",
+        "Slab Outline",
+        "Slab Two Color",
+        "Speed Sans",
+        "Suez One",
+        "Swash Serif",
+        "Varsity Outline",
+        "Varsity Shadow",
+        "Varsity Two Color",
+        "Wave Script",
+        "Zen Maru Gothic",
+        "Zilla Slab",
+    ];
 
     /// The quality scores of the fonts of [`EMBROIDERY`], from their files
     /// (`build.rs` makes the table).

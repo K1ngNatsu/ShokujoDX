@@ -30,9 +30,23 @@ pub struct Design {
     /// A bitmap under the design, for tracing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backdrop: Option<Backdrop>,
+    /// The other pictures under the design, from the bottom to the top
+    /// (P29, ADR 0300; see `fabric_picture`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<Backdrop>,
+    /// The place of `backdrop` between them (0: at the bottom).
+    #[serde(default, skip_serializing_if = "no_place")]
+    pub backdrop_at: usize,
+    /// The pictures of the fabrics of the design (P29, ADR 0301).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fabric_pictures: Vec<crate::FabricPicture>,
     /// Guide lines for snapping, in view coordinates (after the design rotation).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guides: Vec<Guide>,
+    /// The zero of the rulers that the user set, in view coordinates
+    /// (ADR 0311). `None`: the hoop center.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ruler_zero: Option<Point>,
     /// Construction lines and points (ADR 0089), in view coordinates. They
     /// do not sew.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -41,6 +55,15 @@ pub struct Design {
     /// normal canvas color.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<Rgb>,
+    /// The number of the picture of the fabric behind the design, in the
+    /// current colorway (P29, ADR 0301). It shows with a background color
+    /// only, which is then its mean color.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_picture: Option<u32>,
+    /// The background of before the picture: it comes back when the picture
+    /// goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_before: Option<crate::fabric_picture::PlainBackground>,
     /// Color versions of the design (see `colorway`). Empty: only the
     /// current colors.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -120,12 +143,31 @@ pub struct Design {
     /// garment, sizes, placement, due date. `None`: no order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<crate::order::OrderInfo>,
+    /// Where the work on the design is (P28 Milestone 1, ADR 0270).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<crate::order::DesignStatus>,
+    /// Words that the library finds the design by (P28 Milestone 1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// The trim distance of the design (P22 Milestone 2, ADR 0169): a gap
     /// to the next part of the same color up to this length gets a travel
     /// stitch, a longer gap a trim. `None`: the trim distance of the
     /// machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trim_gap_mm: Option<f64>,
+    /// The length of the travel stitches between the objects (P25
+    /// Milestone 6, ADR 0262). `None`: one stitch over a gap up to the trim
+    /// distance, and 2.5 mm on longer ways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub travel_stitch_mm: Option<f64>,
+    /// Where the frame goes out to for the operator (P29 Milestone 4,
+    /// ADR 0304): the place of the needle on the machine, in mm from the
+    /// middle of the hoop (Y down: the back of the machine is less than 0).
+    /// `None`: the middle of the back of the hoop. The stitch plan moves a
+    /// place outside the hoop to the nearest one in it. An appliqué uses it
+    /// with `AppliqueParams::frame_out`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_out: Option<Point>,
     /// For each lettering with a knockout, the revisions of the objects
     /// that cut it at the last `settle_knockouts` (ADR 0093). Not saved.
     #[serde(skip)]
@@ -236,6 +278,10 @@ pub struct HoopPlacement {
     /// design. `false`: manual placement.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_center: bool,
+}
+
+fn no_place(v: &usize) -> bool {
+    *v == 0
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -349,6 +395,9 @@ impl Default for Design {
 }
 
 impl Design {
+    /// The limits of [`Design::travel_stitch_mm`].
+    pub const TRAVEL_STITCHES_MM: std::ops::RangeInclusive<f64> = 0.5..=12.0;
+
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -358,9 +407,15 @@ impl Design {
             machine: None,
             rotation: Rotation::Deg0,
             backdrop: None,
+            pictures: Vec::new(),
+            backdrop_at: 0,
+            fabric_pictures: Vec::new(),
             guides: Vec::new(),
+            ruler_zero: None,
             marks: Vec::new(),
             background: None,
+            background_picture: None,
+            background_before: None,
             colorways: Vec::new(),
             colorway: 0,
             notes: String::new(),
@@ -384,10 +439,19 @@ impl Design {
             template_marks: None,
             needles: Vec::new(),
             order: None,
+            status: None,
+            tags: Vec::new(),
             trim_gap_mm: None,
+            travel_stitch_mm: None,
+            frame_out: None,
             knockout_seen: Default::default(),
             links_seen: Default::default(),
         }
+    }
+
+    /// An appliqué asks for the frame to go out before its stops.
+    pub fn frame_goes_out(&self) -> bool {
+        self.objects.iter().any(|o| o.kind.frame_goes_out())
     }
 
     /// Objects in sew order.
@@ -441,6 +505,7 @@ impl Design {
             group: None,
             locked: false,
             functions: Default::default(),
+            stitch_functions: Vec::new(),
             kind,
         };
         self.objects.insert(index.min(self.objects.len()), Arc::new(obj));
@@ -449,26 +514,44 @@ impl Design {
 
     /// Puts objects of `kinds` in the place of object `id` in the sew order.
     /// They keep its thread, group and machine functions; only the last one
-    /// keeps a stop. Returns the new ids (none if there is no object `id`).
+    /// keeps a stop, and each function at a stitch goes to the object that is
+    /// nearest to it (`function::share_functions`). Returns the new ids (none
+    /// if there is no object `id`).
     pub fn replace_with(&mut self, id: ObjectId, kinds: Vec<ObjectKind>) -> Vec<ObjectId> {
+        let Some(thread) = self.object(id).map(|o| o.thread) else {
+            return Vec::new();
+        };
+        self.replace_with_parts(id, kinds.into_iter().map(|k| (thread, k)).collect())
+    }
+
+    /// As [`Design::replace_with`], each new object with its thread.
+    pub fn replace_with_parts(&mut self, id: ObjectId, parts: Vec<(ThreadId, ObjectKind)>) -> Vec<ObjectId> {
         let Some(i) = self.index_of(id) else { return Vec::new() };
         let Some(old) = self.remove_object(id) else {
             return Vec::new();
         };
-        let n = kinds.len();
-        kinds
+        let n = parts.len();
+        let (own, kinds): (Vec<ThreadId>, Vec<ObjectKind>) = parts.into_iter().unzip();
+        let refs: Vec<&ObjectKind> = kinds.iter().collect();
+        let shares = crate::function::share_functions_of(&old.stitch_functions, &own, &refs);
+        let new: Vec<ObjectId> = kinds
             .into_iter()
+            .zip(shares)
             .enumerate()
-            .map(|(k, kind)| {
-                let new = self.insert_object(i + k, old.thread, kind);
+            .map(|(k, (kind, (thread, stitch_functions)))| {
+                let new = self.insert_object(i + k, thread, kind);
                 if let Some(o) = self.object_mut(new) {
                     o.group = old.group;
                     o.functions = old.functions;
+                    o.stitch_functions = stitch_functions;
                     o.functions.stop = old.functions.stop && k + 1 == n;
                 }
                 new
             })
-            .collect()
+            .collect();
+        // An object that sews inside another one: its parts do too.
+        self.replace_inserted(&[id], &new);
+        new
     }
 
     /// Returns the object for a change, and gives it a new revision.
@@ -507,7 +590,7 @@ impl Design {
 
     /// The first thread with this color, or a new thread named after the color.
     pub fn thread_for_color(&mut self, color: Rgb) -> ThreadId {
-        if let Some(t) = self.threads.iter().find(|t| t.color == color) {
+        if let Some(t) = self.threads.iter().find(|t| t.color == color && !t.borer) {
             return t.id;
         }
         let n = self.threads.len() + 1;
@@ -522,6 +605,7 @@ impl Design {
         let best = self
             .threads
             .iter()
+            .filter(|t| !t.borer)
             .map(|t| (t.id, crate::Lab::of(t.color).distance(lab)))
             .min_by(|a, b| a.1.total_cmp(&b.1));
         match best {
@@ -616,10 +700,13 @@ impl Design {
     }
 
     /// As [`Design::color_blocks`], for the objects that sew: vectors (ADR
-    /// 0024) are left out, so they do not split a color block.
+    /// 0024) are left out, so they do not split a color block; and those that
+    /// sew inside another object (ADR 0284).
     pub fn sewn_color_blocks(&self) -> Vec<(ThreadId, Vec<ObjectId>)> {
         let mut blocks: Vec<(ThreadId, Vec<ObjectId>)> = Vec::new();
-        for o in self.objects.iter().filter(|o| o.kind.sews()) {
+        let inside = self.inserted();
+        let own = |o: &DesignObject| o.kind.sews() && !inside.contains_key(&o.id);
+        for o in self.objects.iter().filter(|o| own(o)) {
             match blocks.last_mut() {
                 Some((t, ids)) if *t == o.thread => ids.push(o.id),
                 _ => blocks.push((o.thread, vec![o.id])),
@@ -641,6 +728,11 @@ impl Design {
         blocks
     }
 
+    /// The zero of the rulers in view coordinates (ADR 0311).
+    pub fn ruler_origin(&self) -> Point {
+        self.ruler_zero.unwrap_or(self.hoop.center)
+    }
+
     /// Compares all saved fields. Revisions are not compared.
     pub fn same_content(&self, o: &Design) -> bool {
         self.name == o.name
@@ -648,10 +740,15 @@ impl Design {
             && self.hoop == o.hoop
             && self.machine == o.machine
             && self.rotation == o.rotation
-            && self.backdrop == o.backdrop
+            && self.backdrops() == o.backdrops()
+            && self.current_backdrop() == o.current_backdrop()
+            && self.fabric_pictures == o.fabric_pictures
             && self.guides == o.guides
+            && self.ruler_zero == o.ruler_zero
             && self.marks == o.marks
             && self.background == o.background
+            && self.background_picture == o.background_picture
+            && self.background_before == o.background_before
             && self.colorways == o.colorways
             && self.colorway == o.colorway
             && self.notes == o.notes
@@ -660,6 +757,8 @@ impl Design {
             && self.no_topping == o.no_topping
             && self.needles == o.needles
             && self.order == o.order
+            && self.status == o.status
+            && self.tags == o.tags
             && self.current == o.current
             && self.styles == o.styles
             && self.monograms == o.monograms
@@ -676,6 +775,8 @@ impl Design {
             && self.repeat == o.repeat
             && self.template_marks == o.template_marks
             && self.trim_gap_mm == o.trim_gap_mm
+            && self.travel_stitch_mm == o.travel_stitch_mm
+            && self.frame_out == o.frame_out
             && self.objects.len() == o.objects.len()
             && self.objects.iter().zip(&o.objects).all(|(a, b)| a.same_content(b))
     }

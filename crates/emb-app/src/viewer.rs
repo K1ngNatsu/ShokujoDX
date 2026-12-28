@@ -326,7 +326,7 @@ impl AppState {
         self.show_split && self.split.compare_from.is_some()
     }
 
-    /// Closes the split view (its ×, View > Views > Split View, or Compare
+    /// Closes the split view (its ×, View > Zoom > Views > Split View, or Compare
     /// 3D again). After Compare 3D, the canvas gets back its thread look and
     /// the split view its own place. (A tester could not close the split
     /// view of Compare 3D: it had no ×, and Compare 3D only opened it.)
@@ -365,6 +365,7 @@ pub fn draw_before_after(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect,
     let table = emb_render::thread3d::ShadeTable::new(st.settings.look.light);
     let Some(b) = st.before_after.as_ref() else { return };
     let (doc, state, design, plan, segments) = (b.doc, b.state, b.design.clone(), b.plan.clone(), b.segments.clone());
+    let limit = st.mesh_limit();
     let mut drawn = false;
     if look == crate::canvas::MeshLook::Thread3d && st.settings.look.surface {
         let ground = st.ground_of(&design);
@@ -383,7 +384,7 @@ pub fn draw_before_after(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect,
         };
         if let Some(frame) = st.stitch_tiles.draw(ui.ctx(), rect, &view, &scene) {
             if let Some(missing) = frame.missing.iter().copied().reduce(|a, b| a.union(b)) {
-                let mesh = crate::canvas::fitted_mesh(rect, &view, &segments, false, look, &table).0;
+                let mesh = crate::canvas::fitted_mesh_with(rect, &view, &segments, false, look, &table, limit).0;
                 clip.with_clip_rect(missing.intersect(clip.clip_rect()))
                     .add(Shape::mesh(mesh));
             }
@@ -392,7 +393,7 @@ pub fn draw_before_after(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect,
         }
     }
     if !drawn {
-        let mesh = crate::canvas::fitted_mesh(rect, &view, &segments, false, look, &table).0;
+        let mesh = crate::canvas::fitted_mesh_with(rect, &view, &segments, false, look, &table, limit).0;
         clip.add(Shape::mesh(mesh));
     }
     // The line and its handle.
@@ -537,7 +538,7 @@ mod tests {
         assert!(!h.st.is_on(Cmd::Compare3d));
         assert!(!h.st.show_split && !h.st.split.follow);
         assert!(h.st.show_thread_look, "the look of the canvas comes back");
-        // View > Views > Split View closes it the same way.
+        // View > Zoom > Views > Split View closes it the same way.
         h.st.run(Cmd::Compare3d, &h.ctx);
         h.st.run(Cmd::Toggle(Flag::SplitView), &h.ctx);
         assert!(!h.st.show_split && h.st.show_thread_look);

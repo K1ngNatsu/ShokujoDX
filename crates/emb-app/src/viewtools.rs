@@ -243,7 +243,7 @@ impl LookSettings {
     /// on `fabric` (`AppState::fabric_look`).
     pub fn picture_look(&self, fabric: Option<emb_render::fabric::FabricLook>) -> emb_render::raster::Look {
         if !self.three_d {
-            return emb_render::raster::Look::default();
+            return emb_render::raster::Look::flat(fabric);
         }
         // The pictures have all of the surface, at each quality.
         emb_render::raster::Look {
@@ -251,7 +251,8 @@ impl LookSettings {
                 shadows: true,
                 ..self.light
             }),
-            fabric: fabric.filter(|_| self.fabric),
+            // A picture of a fabric shows always.
+            fabric: fabric.filter(|f| self.fabric || f.cloth.is_some()),
         }
     }
 }
@@ -367,10 +368,16 @@ impl AppState {
     }
 }
 
-/// The fabric of the canvas (ADR 0127): one repeat of its relief in the
+/// The fabric of the canvas (ADR 0127, 0350): its relief in the
 /// light of the 3D look, and its texture at each zoom level that showed.
 pub struct FabricTexture {
-    pub key: (emb_render::fabric::FabricLook, Rgb, emb_render::thread3d::Lighting),
+    /// The fabric, its color, the light, and if it lies over a picture.
+    pub key: (
+        emb_render::fabric::FabricLook,
+        Rgb,
+        emb_render::thread3d::Lighting,
+        bool,
+    ),
     shade: emb_render::fabric::Shade,
     textures: Vec<Option<egui::TextureHandle>>,
 }
@@ -382,17 +389,32 @@ pub struct FabricTexture {
 /// default light is the background color.
 pub fn draw_fabric(painter: &egui::Painter, ctx: &egui::Context, rect: egui::Rect, st: &mut AppState) {
     let look = st.settings.look;
-    if !(st.show_plan && st.show_thread_look && look.three_d && look.fabric) {
-        return;
-    }
     let d = st.doc.design();
     let Some(bg) = d.background else { return };
     // Lace has no fabric: the stabilizer washes away (ADR 0128).
     if st.fabrics.of(d).is_lace() {
         return;
     }
-    let fabric = st.fabric_look(d);
-    let key = (fabric, bg, look.light);
+    let mut fabric = st.fabric_look(d);
+    // The picture of the fabric shows in each look; its weave goes on it
+    // as light and shade.
+    let cloth = fabric.cloth.take();
+    if let Some(map) = &cloth {
+        let texture = st.cloth_textures.of(ctx, &map.cloth);
+        let to_out = st.doc.design().hoop_transform();
+        for pts in fabric_field(rect, st) {
+            let uv = |p: Pos2| {
+                let (u, v) = map.uv(to_out.apply(st.view.to_mm(rect, p)));
+                Pos2::new(u as f32, v as f32)
+            };
+            fill_field(painter, &pts, texture.id(), uv);
+        }
+    }
+    if !(st.show_plan && st.show_thread_look && look.three_d && look.fabric) {
+        return;
+    }
+    let bg = if cloth.is_some() { WEAVE_GRAY } else { bg };
+    let key = (fabric.clone(), bg, look.light, cloth.is_some());
     if st.fabric_tex.as_ref().is_none_or(|t| t.key != key) {
         let shade = fabric.fabric().shade(&look.light);
         let textures = vec![None; shade.levels()];
@@ -400,18 +422,51 @@ pub fn draw_fabric(painter: &egui::Painter, ctx: &egui::Context, rect: egui::Rec
     }
     let Some(tex) = st.fabric_tex.as_mut() else { return };
     let level = tex.shade.level_for(st.view.scale() * f64::from(ctx.pixels_per_point()));
-    let repeat = tex.shade.repeat;
+    let repeat = tex.shade.span();
     let texture = match &tex.textures[level] {
         Some(t) => t.clone(),
         None => {
-            let p = tex.shade.picture(level, bg, fabric.mix);
+            let mut p = tex.shade.picture(level, bg, fabric.mix);
+            if cloth.is_some() {
+                weave_layer(&mut p);
+            }
             let image = egui::ColorImage::from_rgba_unmultiplied([p.width as usize, p.height as usize], &p.rgba);
             let t = ctx.load_texture(format!("fabric-{level}"), image, egui::TextureOptions::LINEAR_REPEAT);
             tex.textures[level] = Some(t.clone());
             t
         }
     };
-    let polygons: Vec<Vec<Pos2>> = match st.hoop_outline(0.0) {
+    for pts in fabric_field(rect, st) {
+        let uv = |p: Pos2| {
+            let mm = st.view.to_mm(rect, p);
+            Pos2::new((mm.x / repeat.0) as f32, (mm.y / repeat.1) as f32)
+        };
+        fill_field(painter, &pts, texture.id(), uv);
+    }
+}
+
+/// The gray that the weave over a picture of a fabric is made in.
+const WEAVE_GRAY: Rgb = Rgb(150, 150, 150);
+
+/// Changes the weave `p` in [`WEAVE_GRAY`] to a clear layer: black where
+/// the fabric is darker than its color, white where it is lighter.
+fn weave_layer(p: &mut emb_render::raster::Picture) {
+    let mid = f64::from(WEAVE_GRAY.0);
+    for px in p.rgba.as_chunks_mut::<4>().0 {
+        let v = f64::from(px[1]);
+        let (c, a) = if v < mid {
+            (0, 1.0 - v / mid)
+        } else {
+            (255, (v - mid) / (255.0 - mid))
+        };
+        *px = [c, c, c, (a * 255.0).round() as u8];
+    }
+}
+
+/// Where the fabric shows on the canvas (screen): the hoop field, or the
+/// whole canvas in open field.
+fn fabric_field(rect: egui::Rect, st: &AppState) -> Vec<Vec<Pos2>> {
+    match st.hoop_outline(0.0) {
         Some(path) => crate::canvas::screen_polylines(&path, &emb_geom::Transform::IDENTITY, rect, &st.view)
             .into_iter()
             .map(|(pts, _)| pts)
@@ -422,26 +477,62 @@ pub fn draw_fabric(painter: &egui::Painter, ctx: &egui::Context, rect: egui::Rec
             rect.right_bottom(),
             rect.left_bottom(),
         ]],
-    };
-    let tint = Color32::WHITE;
-    for pts in polygons {
-        if pts.len() < 3 {
-            continue;
+    }
+}
+
+/// Fills the convex field `pts` with a texture that repeats.
+fn fill_field(painter: &egui::Painter, pts: &[Pos2], texture: egui::TextureId, uv: impl Fn(Pos2) -> Pos2) {
+    if pts.len() < 3 {
+        return;
+    }
+    let mut mesh = egui::Mesh::with_texture(texture);
+    for p in pts {
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos: *p,
+            uv: uv(*p),
+            color: Color32::WHITE,
+        });
+    }
+    // Hoop fields are convex.
+    for k in 1..pts.len() as u32 - 1 {
+        mesh.add_triangle(0, k, k + 1);
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+/// The textures of the pictures of fabrics (P29, ADR 0301), for all the
+/// tabs: one for each decoded picture.
+#[derive(Default)]
+pub struct ClothTextures {
+    list: Vec<(std::sync::Arc<emb_render::cloth::Cloth>, egui::TextureHandle)>,
+}
+
+impl ClothTextures {
+    /// More textures than this at one time: the one not used for the
+    /// longest time goes.
+    const MAX: usize = 2 * emb_model::fabric_picture::MAX_FABRIC_PICTURES;
+
+    /// The texture of `cloth`, which repeats.
+    pub fn of(&mut self, ctx: &egui::Context, cloth: &std::sync::Arc<emb_render::cloth::Cloth>) -> egui::TextureHandle {
+        if let Some(i) = self.list.iter().position(|(c, _)| std::sync::Arc::ptr_eq(c, cloth)) {
+            let e = self.list.remove(i);
+            let t = e.1.clone();
+            self.list.push(e);
+            return t;
         }
-        let mut mesh = egui::Mesh::with_texture(texture.id());
-        for p in &pts {
-            let mm = st.view.to_mm(rect, *p);
-            mesh.vertices.push(egui::epaint::Vertex {
-                pos: *p,
-                uv: Pos2::new((mm.x / repeat.0) as f32, (mm.y / repeat.1) as f32),
-                color: tint,
-            });
+        let side = u32::try_from(crate::resources::max_texture_side(ctx)).unwrap_or(u32::MAX);
+        let p = cloth.picture(side);
+        let image = egui::ColorImage::from_rgba_unmultiplied([p.width as usize, p.height as usize], &p.rgba);
+        let options = egui::TextureOptions {
+            mipmap_mode: Some(egui::TextureFilter::Linear),
+            ..egui::TextureOptions::LINEAR_REPEAT
+        };
+        let t = ctx.load_texture("cloth", image, options);
+        self.list.push((cloth.clone(), t.clone()));
+        if self.list.len() > Self::MAX {
+            drop(self.list.remove(0));
         }
-        // Hoop fields are convex.
-        for k in 1..pts.len() as u32 - 1 {
-            mesh.add_triangle(0, k, k + 1);
-        }
-        painter.add(egui::Shape::mesh(mesh));
+        t
     }
 }
 

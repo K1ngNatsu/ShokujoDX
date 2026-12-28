@@ -32,8 +32,21 @@ Die Steppstichart (Eigenschaftsleiste und Objekteigenschaften):
 | Skulpturstich | Dreifache und einfache Stiche im Wechsel, damit die Linie wie eine Perlenschnur aussieht. |
 | Manuell | Die Punkte der Linie sind die Einstichpunkte. |
 
-**Dreifach** stickt jeden Stich dreimal (ein Bohnenstich), für eine
-kräftigere Linie. Die Umrissarten einer Linie sind außerdem:
+**3×** bis **9×** in der Liste neben der Art des Steppstichs stickt
+jeden Stich so oft (ein Bohnenstich), für eine kräftigere Linie.
+
+**Eigenes Muster** (für einen Skulpturstich) stellt seine zwei
+Sticharten ein: die Länge, wie oft jeder Stich gestickt wird und wie
+viele davon **in Folge** kommen. Die Stiche werden etwas länger oder
+kürzer, damit zwischen zwei Ecken eine ganze Zahl von Stichen passt.
+
+**Kürzere Stiche in Kurven** (in **Effekte**) hält jeden Stich nahe an
+seiner Linie: Wo die Linie sich biegt, werden die Stiche kürzer, damit
+kein Stich weiter von der Linie entfernt ist als der Abstand, den Sie
+einstellen. 0,1 mm ist ein guter Anfang. Gerade Teile behalten die
+eingestellte Länge. Es gilt für Linien, Wellen, Redwork und Verzweigung.
+
+Die Umrissarten einer Linie sind außerdem:
 
 - **Motivlinie**: ein Motiv, das sich entlang der Linie wiederholt. Legen
   Sie **Motivlänge**, **Motivhöhe** und **Lücke** fest.
@@ -105,6 +118,41 @@ radialer und kreisförmiger Füllungen, die **Kacheln** eines Mäanders, die
 **3D-Verzerrung (Kugel)** einer Motivfüllung und die **Prägestempel**
 (Formen, die in ein Tatami gedrückt werden: Die Reihen bekommen
 Einstichpunkte entlang ihrer Linien).
+
+## Die Reihen einer Füllung
+
+Der Teil **Reihen** in den Objekteigenschaften hat weitere Einstellungen
+für Füllungen mit geraden Reihen (Tatami, Verlauf, Programmsplit und
+eigene Teilung):
+
+- **Reihenversatz**: wo die Einstiche jeder Reihe gegenüber der Reihe
+  davor liegen, in Prozent der Stichlänge. **Zwei Schritte** hat eine Zahl
+  nach einer Reihe vorwärts und eine nach einer Reihe rückwärts; **Liste**
+  hat eine Zahl für jede Reihe. 50 % und 50 % ergibt ein Ziegelmuster;
+  kleine gleiche Schritte ergeben schräge Linien.
+- **Zufällig** verschiebt die Einstiche in den Reihen ein wenig, damit eine
+  große Füllung keine Linien zeigt. Dasselbe Objekt bekommt immer dieselben
+  Stiche.
+- **Reihenenden**: **Gerade Enden** haben zwei Einstiche an jeder Wende.
+  **Schräge Enden** haben einen: weniger Garn und weniger Löcher am Rand,
+  gut unter einem Rahmen. Bei **Versetzten Enden** endet jede zweite Reihe
+  kurz vor dem Rand.
+- **Zug in Prozent** macht lange Reihen länger als kurze (höchstens 2 mm an
+  jedem Ende). **Anderer Zug am fernen Ende** gibt dem Ende, zu dem der
+  Winkel zeigt, einen eigenen Zugausgleich.
+
+## Die Teile einer Satinfüllung
+
+Eine Satinfüllung einer Form mit einem Loch oder einer Bucht wird in Teilen
+gestickt. Der Teil **Abschnitte und Verbindung** der Objekteigenschaften hat
+ihre Einstellungen:
+
+- **Überlappung der Teile**: wie viel weiter ein Teil unter den nächsten
+  geht. Benutzen Sie sie, wenn zwischen zwei Teilen Stoff zu sehen ist.
+- **Eigener Winkel abseits der Linie** (mit einer Richtungslinie): der
+  Stichwinkel der Teile, die die Linie nicht erreicht.
+- **Verbindung ab Rand**: wie weit vom Rand die Stiche von einem Teil zum
+  nächsten liegen. Diese Einstellung gibt es auch für die anderen Füllungen.
 
 ## Füllungen mit Linien: Führungslinien und Teilungslinien
 

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::canvas::CanvasView;
+use crate::canvas_options::SnapAxes;
 use crate::dock::FitScreen;
 use crate::draw::Tool;
 use crate::i18n::tr;
@@ -661,6 +662,18 @@ pub fn slider<Num: egui::emath::Numeric>(
 pub struct Defaults {
     /// Width of a new Column C satin and of a new ring.
     pub column_width_mm: f64,
+    /// The corners of a new Column C: with cap and lap corners it is a line
+    /// with a width (ADR 0261).
+    pub column_corner: emb_model::Corner,
+    /// The side of the drawn line that it is on (ADR 0315).
+    #[serde(skip_serializing_if = "crate::sections::ColumnSide::is_center")]
+    pub column_side: crate::sections::ColumnSide,
+    /// The stitch type of the next section of a line with sections.
+    #[serde(skip_serializing_if = "crate::sections::SectionType::is_run")]
+    pub section: crate::sections::SectionType,
+    /// The next shape of the shape library.
+    #[serde(skip_serializing_if = "crate::shapes_window::LibraryChoice::is_standard")]
+    pub library: crate::shapes_window::LibraryChoice,
     /// Corner radius of a new rounded rectangle.
     pub corner_radius_mm: f64,
     /// Points of a new star.
@@ -676,10 +689,26 @@ pub struct Defaults {
     pub direction_angle_deg: f64,
 }
 
+impl Defaults {
+    /// The width of a new column. A wrong value of a settings file becomes a
+    /// width that sews.
+    pub fn safe_width_mm(&self) -> f64 {
+        if self.column_width_mm.is_finite() {
+            self.column_width_mm.clamp(0.5, 100.0)
+        } else {
+            Defaults::default().column_width_mm
+        }
+    }
+}
+
 impl Default for Defaults {
     fn default() -> Self {
         Defaults {
             column_width_mm: 3.0,
+            column_corner: emb_model::Corner::Mitre,
+            column_side: Default::default(),
+            section: Default::default(),
+            library: Default::default(),
             corner_radius_mm: 5.0,
             star_points: 5,
             cross_cell_mm: emb_model::cross::DEFAULT_CELL_MM,
@@ -721,6 +750,11 @@ pub struct Settings {
     pub ribbon_collapsed: bool,
     /// Which files Output design makes.
     pub output: crate::output::OutputProfile,
+    /// The saved output profiles, the name of the one that is chosen
+    /// (empty: none), and the folder of the last output (ADR 0275).
+    pub output_profiles: Vec<crate::output_names::SavedProfile>,
+    pub output_profile: String,
+    pub output_folder: Option<std::path::PathBuf>,
     /// The template that New uses (a name in the templates folder). `None`:
     /// the built-in settings.
     pub template: Option<String>,
@@ -754,6 +788,8 @@ pub struct Settings {
     pub my_hoops: Vec<String>,
     /// The folders of the design library (the Library tab).
     pub library_folders: Vec<std::path::PathBuf>,
+    /// The library does not look inside zip files (ADR 0274).
+    pub library_no_zips: bool,
     /// The Library tab showed (not the canvas) when the program ended; it
     /// shows again at the next start.
     pub library_open: bool,
@@ -795,6 +831,9 @@ pub struct Settings {
     /// `machine_list::RECENT`). The Machine list shows them with the
     /// user's machines (ADR 0239).
     pub recent_machines: Vec<String>,
+    /// The characters that the user took last from the Characters window,
+    /// the last one first (P27 Milestone 7).
+    pub recent_characters: String,
     /// Endless pan: during a pan drag, the pointer goes to the other side
     /// of the canvas at an edge (v0.3 plan, Stage 3).
     pub endless_pan: bool,
@@ -807,6 +846,10 @@ pub struct Settings {
     /// Open makes objects with stitch types of the stitches of a machine
     /// file at once (Recognize Objects; P18 Milestone 4). Off by default.
     pub recognize_on_open: bool,
+    /// The limits of Recognize Objects that the user set last (ADR 0330),
+    /// also for `recognize_on_open`.
+    #[serde(skip_serializing_if = "standard_limits")]
+    pub recognize_limits: emb_art::parts::Limits,
     /// The check for a new version (ADR 0109).
     pub updates: crate::update::UpdateSettings,
     /// The start page shows when the program starts.
@@ -818,6 +861,14 @@ pub struct Settings {
     pub before_lesson: Option<crate::lesson::keep::BeforeLesson>,
     /// The trims of DST and TAP files that the user set, by machine id.
     pub trims: std::collections::BTreeMap<String, crate::setup::TrimSettings>,
+    /// The settings of the machine files that the user set, by machine id, also
+    /// for the user's own machines (ADR 0333). Each machine is read alone: a
+    /// wrong value does not take the settings of the others.
+    #[serde(
+        skip_serializing_if = "std::collections::BTreeMap::is_empty",
+        deserialize_with = "machine_files"
+    )]
+    pub machine_files: std::collections::BTreeMap<String, emb_model::FileSettings>,
     /// The needles of each multi-needle machine and the threads on them,
     /// by machine id (ADR 0063).
     pub needles: std::collections::BTreeMap<String, emb_model::NeedleSetup>,
@@ -834,8 +885,12 @@ pub struct Settings {
     pub thread_height_limit_mm: f64,
     /// The prices of the thread, for the cost in Design info.
     pub thread_prices: emb_model::thread_use::ThreadPrices,
+    /// The part of the bobbin thread, by fabric and by machine (ADR 0278).
+    pub bobbin_shares: emb_model::thread_use::BobbinShares,
     /// The price lists of the Quote window (ADR 0064).
     pub price_lists: Vec<emb_model::quote::PriceList>,
+    /// The company, the logo and the sections of the sheets (ADR 0271).
+    pub report: emb_render::report::ReportSettings,
     /// The threads of the shop (Output > Thread Stock, ADR 0066).
     pub thread_stock: emb_model::stock::ThreadStock,
     /// The point of the selection that scaling keeps in place (Object
@@ -851,6 +906,30 @@ pub struct Settings {
     /// (`sketch::keys::KEYED`). `None`: the defaults (ADR 0232).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sketch_keys: Option<std::collections::BTreeMap<String, String>>,
+    /// The snap, the grid, the pointer and the wheel of the canvas (ADR 0311).
+    #[serde(skip_serializing_if = "crate::canvas_options::CanvasOptions::is_standard")]
+    pub canvas: crate::canvas_options::CanvasOptions,
+    /// The checks whose warnings are switched off (ADR 0312).
+    #[serde(skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub quiet_checks: std::collections::BTreeSet<crate::canvas_options::Check>,
+    /// The keys that the user gave to the commands (ADR 0310).
+    #[serde(skip_serializing_if = "crate::shortcuts::ShortcutSettings::is_standard")]
+    pub shortcuts: crate::shortcuts::ShortcutSettings,
+}
+
+/// The limits of Recognize Objects are the standard ones (they are not in
+/// the settings file then).
+fn standard_limits(l: &emb_art::parts::Limits) -> bool {
+    *l == Default::default()
+}
+
+/// The file settings of the machines, without those with a wrong value.
+fn machine_files<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<std::collections::BTreeMap<String, emb_model::FileSettings>, D::Error> {
+    let all = std::collections::BTreeMap::<String, serde_json::Value>::deserialize(d)?;
+    let one = |(id, v)| Some((id, serde_json::from_value(v).ok()?));
+    Ok(all.into_iter().filter_map(one).collect())
 }
 
 impl Default for Settings {
@@ -871,6 +950,9 @@ impl Default for Settings {
             ribbon_tab: Default::default(),
             ribbon_collapsed: false,
             output: Default::default(),
+            output_profiles: Vec::new(),
+            output_profile: String::new(),
+            output_folder: None,
             template: None,
             backup_minutes: 2,
             restore_tabs: true,
@@ -884,6 +966,7 @@ impl Default for Settings {
             recent: Vec::new(),
             my_hoops: Vec::new(),
             library_folders: Vec::new(),
+            library_no_zips: false,
             library_open: false,
             send_targets: Default::default(),
             editing: Default::default(),
@@ -899,27 +982,35 @@ impl Default for Settings {
             machine: None,
             hoop: None,
             recent_machines: Vec::new(),
+            recent_characters: String::new(),
             endless_pan: true,
             wheel_fields: true,
             hoop_turns_design: true,
             recognize_on_open: false,
+            recognize_limits: Default::default(),
             updates: Default::default(),
             start_page: true,
             simple_mode: false,
             before_lesson: None,
             trims: Default::default(),
+            machine_files: Default::default(),
             needles: Default::default(),
             my_stones: Vec::new(),
             density_limit: emb_render::density::DEFAULT_LIMIT,
             show_through_limit: emb_render::check::DEFAULT_SHOW_LIMIT,
             thread_height_limit_mm: emb_render::check::DEFAULT_HEIGHT_MM,
             thread_prices: Default::default(),
+            bobbin_shares: Default::default(),
             price_lists: vec![Default::default()],
+            report: Default::default(),
             thread_stock: Default::default(),
             scale_from: Default::default(),
             lessons: Default::default(),
             lesson_states: Default::default(),
             sketch_keys: None,
+            canvas: Default::default(),
+            quiet_checks: Default::default(),
+            shortcuts: Default::default(),
         }
     }
 }
@@ -1110,6 +1201,16 @@ fn part_not_read() -> String {
 }
 
 impl Settings {
+    /// The settings of a new user, but what the user made stays: the tool
+    /// values and the keyboard shortcuts.
+    pub fn reset(&self) -> Settings {
+        Settings {
+            defaults: self.defaults.clone(),
+            shortcuts: self.shortcuts.clone(),
+            ..Settings::default()
+        }
+    }
+
     /// Reads the settings file. A missing file gives the defaults, and so
     /// does each part of the file that the program cannot read.
     pub fn load() -> Settings {
@@ -1166,10 +1267,16 @@ impl Settings {
     /// A part (a value at the top) that is not right gets its start value,
     /// and the other parts stay.
     fn from_bytes(bytes: &[u8]) -> (Settings, bool) {
-        if let Ok(s) = serde_json::from_slice(bytes) {
-            return (s, true);
+        let whole = serde_json::from_slice::<serde_json::Value>(bytes);
+        if let Ok(s) = serde_json::from_slice::<Settings>(bytes) {
+            // The settings of a machine with a wrong value are left out.
+            let files = whole
+                .ok()
+                .and_then(|v| Some(v.get("machine_files")?.as_object()?.len()));
+            let all = files.is_none_or(|n| n == s.machine_files.len());
+            return (s, all);
         }
-        let Ok(serde_json::Value::Object(parts)) = serde_json::from_slice(bytes) else {
+        let Ok(serde_json::Value::Object(parts)) = whole else {
             return (Settings::default(), false);
         };
         let good: serde_json::Map<String, serde_json::Value> = parts
@@ -1363,16 +1470,40 @@ impl AppState {
                 align: [None; 2],
             };
         }
+        let hit = self.snap_both(map, p, drawn);
+        // The snap in one direction (ADR 0311): the other place is the one
+        // of the pointer, so the point is not on the part it was near.
+        let axes = self.settings.canvas.snap_axes;
+        if axes == SnapAxes::Both || hit.at == p {
+            return hit;
+        }
+        let rot = self.doc.design().rotation_transform();
+        let (raw, v) = (rot.apply(p), rot.apply(hit.at));
+        let (v, align) = match axes {
+            SnapAxes::X => (Point::new(v.x, raw.y), [None, hit.align[1]]),
+            _ => (Point::new(raw.x, v.y), [hit.align[0], None]),
+        };
+        SnapHit {
+            at: rot.inverse().map_or(p, |i| i.apply(v)),
+            kind: None,
+            align,
+        }
+    }
+
+    /// The snap in both directions (see [`AppState::snap_hit`]).
+    fn snap_both(&self, map: &ViewMap, p: Point, drawn: &[Point]) -> SnapHit {
         let s = &self.settings;
         let d = self.doc.design();
         let tol = f64::from(s.snap_px) / map.view.scale();
         if s.snap_objects {
             // A part of an object that is not selected (a moved object does
-            // not snap to itself). Distances do not change with the rotation.
+            // not snap to itself, and the copy of a drag neither). Distances
+            // do not change with the rotation.
+            let copy = self.dragged_copy.as_deref().unwrap_or_default();
             let objs = d
                 .objects()
                 .iter()
-                .filter(|o| !self.selection.contains(o.id))
+                .filter(|o| !self.selection.contains(o.id) && !copy.contains(&o.id))
                 .map(|o| &**o);
             if let Some((kind, q)) = object_snap(objs, p, tol) {
                 return SnapHit {
@@ -1396,10 +1527,8 @@ impl AppState {
             };
         }
         let mut v = raw;
-        if s.snap_grid && s.grid_mm > 0.0 {
-            let c = d.hoop.center;
-            let g = s.grid_mm;
-            v = Point::new(c.x + ((v.x - c.x) / g).round() * g, c.y + ((v.y - c.y) / g).round() * g);
+        if s.snap_grid {
+            v = self.on_grid(v);
         }
         if s.snap_guides {
             for g in &d.guides {
@@ -1409,7 +1538,7 @@ impl AppState {
                     v.y = g.pos;
                 }
             }
-            if let Some(q) = crate::guides::snap_line(d, raw, tol) {
+            if let Some(q) = crate::guides::snap_line(d, raw, tol, s.canvas.snap_axes) {
                 v = q;
             }
         }
@@ -1465,7 +1594,9 @@ impl AppState {
             crate::canvas::set_calibration(s.screen_calibration);
             if s.sew_times != self.settings.sew_times
                 || s.density_limit != self.settings.density_limit
+                || s.quiet_checks != self.settings.quiet_checks
                 || s.thread_prices != self.settings.thread_prices
+                || s.bobbin_shares != self.settings.bobbin_shares
                 || s.needles != self.settings.needles
                 || s.thread_stock != self.settings.thread_stock
             {
@@ -1474,8 +1605,12 @@ impl AppState {
                 // of the thread.
                 self.info_cache = None;
             }
+            let files = s.machine_files != self.settings.machine_files || s.needles != self.settings.needles;
             self.settings = s;
             self.settings_changed = true;
+            if files {
+                self.use_machine_files();
+            }
         }
     }
 
@@ -1507,7 +1642,8 @@ fn ruler_step(units: Units, scale: f64, min_px: f64) -> f64 {
     1000.0
 }
 
-/// Draws the rulers along the top and left edges. Labels are measured from the hoop center.
+/// Draws the rulers along the top and left edges. Labels are measured from the zero of
+/// the rulers.
 pub fn draw_rulers(painter: &egui::Painter, rect: Rect, st: &AppState, dark: bool) {
     if !st.settings.show_rulers {
         return;
@@ -1524,7 +1660,7 @@ pub fn draw_rulers(painter: &egui::Painter, rect: Rect, st: &AppState, dark: boo
     let left = Rect::from_min_max(rect.min, Pos2::new(rect.min.x + RULER, rect.max.y));
     painter.rect_filled(top, 0.0, bg);
     painter.rect_filled(left, 0.0, bg);
-    let origin = st.doc.design().hoop.center;
+    let origin = st.ruler_origin();
     let step = ruler_step(units, scale, 60.0);
     let minor = step / 5.0;
     let font = FontId::monospace(9.0);
@@ -1596,25 +1732,34 @@ fn label(u: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
-/// Draws the grid with the spacing from the settings, relative to the hoop center.
+/// Draws the grid with the spacing from the settings, from the zero of the
+/// rulers.
 pub fn draw_grid(painter: &egui::Painter, rect: Rect, st: &AppState, dark: bool) {
     let s = &st.settings;
-    if !s.show_grid || s.grid_mm <= 0.0 {
+    if !s.show_grid {
         return;
     }
     let view = st.view;
     let scale = view.scale();
     let major_every = s.grid_major.max(1);
     // Too dense to see: show only the major lines, or nothing.
-    let (step, every) = if s.grid_mm * scale >= 6.0 {
-        (s.grid_mm, major_every)
-    } else if s.grid_mm * f64::from(major_every) * scale >= 6.0 {
-        (s.grid_mm * f64::from(major_every), 1)
-    } else {
+    let lines = |mm: f64| {
+        if mm <= 0.0 {
+            None
+        } else if mm * scale >= 6.0 {
+            Some((mm, major_every))
+        } else if mm * f64::from(major_every) * scale >= 6.0 {
+            Some((mm * f64::from(major_every), 1))
+        } else {
+            None
+        }
+    };
+    let (gx, gy) = st.grid_step();
+    let (Some((step, every)), Some((step_y, every_y))) = (lines(gx), lines(gy)) else {
         return;
     };
     let (minor_c, major_c) = s.display.grid(dark);
-    let o = st.doc.design().hoop.center;
+    let o = st.ruler_origin();
     let vis = view.visible(rect);
     let mut k = ((vis.min.x - o.x) / step).floor() as i64;
     while o.x + k as f64 * step <= vis.max.x {
@@ -1630,10 +1775,10 @@ pub fn draw_grid(painter: &egui::Painter, rect: Rect, st: &AppState, dark: bool)
         );
         k += 1;
     }
-    let mut k = ((vis.min.y - o.y) / step).floor() as i64;
-    while o.y + k as f64 * step <= vis.max.y {
-        let y = view.to_screen(rect, Point::new(0.0, o.y + k as f64 * step)).y;
-        let c = if k.rem_euclid(i64::from(every)) == 0 {
+    let mut k = ((vis.min.y - o.y) / step_y).floor() as i64;
+    while o.y + k as f64 * step_y <= vis.max.y {
+        let y = view.to_screen(rect, Point::new(0.0, o.y + k as f64 * step_y)).y;
+        let c = if k.rem_euclid(i64::from(every_y)) == 0 {
             major_c
         } else {
             minor_c
@@ -1682,6 +1827,9 @@ fn guide_at(st: &AppState, rect: Rect, p: Pos2) -> Option<usize> {
 pub fn guide_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) -> bool {
     let rect = response.rect;
     let view: CanvasView = st.view;
+    if crate::canvas_options::corner_input(ui, response, st) {
+        return true;
+    }
     let on_ruler = |p: Pos2| st.settings.show_rulers && (in_top_ruler(rect, p) || in_left_ruler(rect, p));
     // A right click (a long press on a touch screen) on a ruler: the menu
     // of the guide of the marker there, else the menu of the ruler at that
@@ -1871,6 +2019,9 @@ pub fn zoom_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) {
         if let Some(bb) = BBox::from_points([a, b])
             && bb.width().max(bb.height()) * st.view.scale() > 4.0
         {
+            if st.picture_area_waits() {
+                return st.end_picture_area(Some(bb));
+            }
             st.push_view();
             st.view.fit(rect, bb);
         }
@@ -1878,6 +2029,9 @@ pub fn zoom_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) {
     if response.clicked()
         && let Some(p) = response.interact_pointer_pos()
     {
+        if st.picture_area_waits() {
+            return;
+        }
         let f = if ui.input(|i| i.modifiers.shift) { 0.5 } else { 2.0 };
         st.push_view();
         st.view.zoom_at(rect, p, f);
@@ -2038,9 +2192,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                         ui.checkbox(&mut s.snap_grid, tr("Snap to grid"));
                     });
                     ui.end_row();
-                    ui.label(tr("Grid spacing"));
-                    length_value(ui, &mut s.grid_mm, s.units, 0.5, 100.0);
-                    ui.end_row();
+                    crate::canvas_options::grid_rows(ui, &mut s);
                     ui.label(tr("Major line every"));
                     ui.add(drag(&mut s.grid_major).range(1..=20).clamp_existing_to_range(false).suffix(format!(" {}", tr("lines"))));
                     ui.end_row();
@@ -2074,6 +2226,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                             "During a pan with the middle or right button, the pointer goes to the other side of the canvas at an edge, so the pan does not stop.",
                         ));
                     ui.end_row();
+                    crate::canvas_options::mouse_rows(ui, &mut s);
                     ui.label(tr("Number fields"));
                     ui.checkbox(&mut s.wheel_fields, tr("Mouse wheel changes the value"))
                         .on_hover_text(tr(
@@ -2085,6 +2238,13 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.end_row();
                     ui.label(tr("Shift + arrow nudge"));
                     length_value(ui, &mut s.nudge_large_mm, s.units, 0.1, 100.0);
+                    ui.end_row();
+                    ui.label(tr("Keyboard"));
+                    let cmd = crate::ribbon::Cmd::ChangeShortcuts;
+                    if ui.button(cmd.button_text()).on_hover_text(cmd.meta().2).clicked() {
+                        st.shortcuts_window.draft = None;
+                        st.toggle_shortcuts();
+                    }
                     ui.end_row();
                         });
                     side_by_side(ui, |ui| {
@@ -2155,6 +2315,8 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     crate::editing::options_ui(ui, &mut s.editing, units);
                 }
                 OptionPage::Checks => {
+                    crate::canvas_options::warnings_ui(ui, &mut s.quiet_checks);
+                    ui.separator();
                     crate::density::options_ui(ui, &mut s);
                     ui.separator();
                     crate::checks::options_ui(ui, &mut s);
@@ -2164,10 +2326,11 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
             ui.separator();
             // Wrapped: the note is long in a translation.
             ui.horizontal_wrapped(|ui| {
-                if ui.button(tr("Reset to defaults")).clicked() {
-                    let defaults = s.defaults.clone();
-                    s = Settings::default();
-                    s.defaults = defaults;
+                let reset = ui.button(tr("Reset to defaults")).on_hover_text(tr(
+                    "Your keyboard shortcuts stay: Change Shortcuts has the standard keys.",
+                ));
+                if reset.clicked() {
+                    s = s.reset();
                 }
                 ui.weak(tr("Changes apply at once and are saved for the next start."));
             });
@@ -2298,7 +2461,8 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
             }
             Tool::Applique => {
                 p.applique.cover_width_mm = bar_length(ui, tr("Cover width"), p.applique.cover_width_mm, u, 1.0, 8.0);
-                p.applique.cover_satin.spacing_mm = bar_param(
+                if p.applique.cover_edge.is_none() {
+                    p.applique.cover_satin.spacing_mm = bar_param(
                     ui,
                     tr("Density"),
                     p.applique.cover_satin.spacing_mm,
@@ -2306,8 +2470,26 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                     (0.2, 1.5),
                     (words::density, tr(words::DENSITY_HELP)),
                 );
+                }
                 ui.checkbox(&mut p.applique.placement, tr("Placement line"));
                 ui.checkbox(&mut p.applique.trim_stop, tr("Stop to cut"));
+            }
+            Tool::Sections => {
+                if let Some(next) = crate::sections::combo(ui, d.section) {
+                    st.draw.end_section(d);
+                    d.section = next;
+                }
+                if d.section.is_column() {
+                    d.column_width_mm = bar_length(ui, tr("Width"), d.column_width_mm, u, 0.5, 15.0);
+                    crate::sections::side_combo(ui, &mut d.column_side);
+                }
+            }
+            Tool::LibraryShape => {
+                ui.label(tr(d.library.shape.name()));
+                crate::shapes_window::make_combo(ui, &mut d.library.make);
+                if d.library.make == emb_model::shape_library::ShapeMake::Column {
+                    d.column_width_mm = bar_length(ui, tr("Width"), d.column_width_mm, u, 0.5, 15.0);
+                }
             }
             t if t.makes_satin() => {
                 p.satin.spacing_mm = bar_param(
@@ -2321,7 +2503,11 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 if matches!(t, Tool::ColumnC | Tool::Ring) {
                     d.column_width_mm = bar_length(ui, tr("Width"), d.column_width_mm, u, 0.5, 15.0);
                 }
-                crate::panels::underlay_combo(ui, "bar_satin_underlay", &mut p.satin.underlay);
+                if t == Tool::ColumnC {
+                    crate::sections::side_combo(ui, &mut d.column_side);
+                    crate::stitch_control::corner_combo(ui, &mut d.column_corner);
+                }
+                crate::panels::underlay_combo(ui, "bar_satin_underlay", &mut p.satin.underlay, None);
             }
             Tool::Lettering => {
                 crate::lettering::font_picker(ui, st, &mut letter.0, "bar");
@@ -2352,7 +2538,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                         .clamp_existing_to_range(false)
                         .suffix("°"),
                 );
-                crate::panels::underlay_combo(ui, "bar_fill_underlay", &mut p.fill.underlay);
+                crate::panels::underlay_combo(ui, "bar_fill_underlay", &mut p.fill.underlay, None);
                 if t == Tool::RoundRect {
                     d.corner_radius_mm = bar_length(ui, tr("Corner Radius"), d.corner_radius_mm, u, 0.0, 100.0);
                 }
@@ -2979,6 +3165,7 @@ mod tests {
             units: Units::Inch,
             defaults: Defaults {
                 column_width_mm: 4.5,
+                column_corner: emb_model::Corner::Lap,
                 ..Defaults::default()
             },
             ..Settings::default()
@@ -2998,6 +3185,15 @@ mod tests {
         let back: Settings = serde_json::from_str(&serde_json::to_string(&edit).unwrap()).unwrap();
         assert_eq!(back.ribbon_tab, crate::ribbon::RibbonTab::Digitize);
         assert!(back.ribbon_collapsed, "the folded ribbon stays");
+        // A file setting of a machine that only a later version has.
+        let later = r#"{"machine_files":{"tajima":{"later":1,"no_trims":true}}}"#;
+        let later: Settings = serde_json::from_str(later).unwrap();
+        assert!(later.machine_files["tajima"].no_trims);
+        // A wrong value takes only the settings of its own machine away, and
+        // the program says that a part was not read.
+        let bad = br#"{"machine_files":{"a":{"no_trims":true},"b":{"start_jumps":"x"},"c":{"end_stop":true}}}"#;
+        let (bad, all) = Settings::from_bytes(bad);
+        assert!(!all && bad.machine_files.keys().eq(["a", "c"]));
         let old: Settings = serde_json::from_str(r#"{"ribbon_tab":"Edit"}"#).unwrap();
         assert_eq!(old.ribbon_tab, crate::ribbon::RibbonTab::Digitize);
     }

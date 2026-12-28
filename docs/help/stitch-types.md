@@ -30,8 +30,21 @@ The run type (property bar and Object Properties):
 | Sculpture run | Triple and single stitches in turn, so the line looks like a string of beads. |
 | Manual | The points of the line are the needle points. |
 
-**Triple** sews each stitch three times (a bean stitch), for a heavier
-line. The outline types of a line are also:
+**3×** to **9×** in the list beside the run type sews each stitch that
+many times (a bean stitch), for a heavier line.
+
+**Own pattern** (for a sculpture run) sets its two kinds of stitches:
+the length, how many times each stitch sews, and how many of them come
+**in a row**. The stitches get a little longer or shorter, so that a
+whole number of them fits between two corners.
+
+**Shorter stitches on curves** (in **Effects**) keeps each stitch near
+its line: where the line bends, the stitches get shorter, so no stitch
+is farther from the line than the distance that you set. 0.1 mm is a
+good start. Straight parts keep the set length. It works for lines,
+ripples, redwork and branching.
+
+The outline types of a line are also:
 
 - **Motif run**: a motif repeated along the line. Set the **Motif
   length**, **Motif height** and **Gap**.
@@ -100,6 +113,38 @@ and **Pattern size** of the split types, the **Center** of radial and
 circular fills, the **Tiles** of a meander, **3D warp (ball)** of a motif
 fill, and **Carving stamps** (shapes pressed into a tatami: the rows get
 needle points along their lines).
+
+## The rows of a fill
+
+The part **Rows** in Object Properties has more settings for fills with
+straight rows (tatami, gradient, program split and user split):
+
+- **Offset of the rows**: where the needle points of each row are against
+  the row before, in percent of the stitch length. **Two steps** has one
+  number after a forward row and one after a back row; **List** has one
+  number for each row. 50 % and 50 % makes a brick pattern; small equal
+  steps make slanted lines.
+- **Random** moves the needle points in the rows a little, so a large fill
+  shows no lines. The same object always gets the same stitches.
+- **Row ends**: **Square ends** have two needle points at each turn.
+  **Slanted ends** have one: less thread and fewer holes at the edge, good
+  below a border. With **Staggered ends** each second row ends a little
+  before the edge.
+- **Pull in percent** makes long rows longer than short rows (at most 2 mm
+  at each end). **Other pull at the far end** gives the end that the angle
+  points to a pull compensation of its own.
+
+## The parts of a satin fill
+
+A satin fill of a shape with a hole or a bay sews in parts. The part
+**Sections and travel** in Object Properties has their settings:
+
+- **Overlap of the parts**: how much more one part goes under the next. Use
+  it when fabric shows between two parts.
+- **Own angle away from the line** (with a direction line): the stitch
+  angle of the parts that the line does not reach.
+- **Travel from the edge**: how far from the edge the stitches from one part
+  to the next go. This setting is there for the other fills too.
 
 ## Fills with lines: guide lines and split lines
 

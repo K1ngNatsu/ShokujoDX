@@ -52,6 +52,8 @@ windows! {
     decor: crate::decor::DecorWindows,
     quilting: crate::quilting::QuiltingWindow,
     alphabets_window: crate::alphabets::AlphabetsWindow,
+    kerning_window: crate::kerning::KerningWindow,
+    characters_window: crate::characters::CharactersWindow,
     font_sheet_window: crate::font_sheet::FontSheetWindow,
     cutwork: crate::cutwork::CutworkWindow,
     monogram_window: crate::monogram::MonogramWindow,
@@ -65,6 +67,9 @@ windows! {
     show_needles: bool,
     show_quote: bool,
     show_order: bool,
+    show_report: bool,
+    show_compare: bool,
+    show_fabric_pictures: bool,
     product_window: bool,
 }
 
@@ -425,6 +430,17 @@ impl Lesson {
         if self.away {
             if let Some(i) = self.doc.and_then(|d| tab_of(st, d)) {
                 st.switch_tab(i);
+            }
+            // The other tab came before the marked step began, and a window
+            // ends at a change of the design (ADR 0318): its command again.
+            let in_window = self.current().is_some_and(|s| {
+                s.choose.is_some() || s.set.is_some() || s.field.is_some() || s.button.is_some() || s.unfold.is_some()
+            });
+            if in_window
+                && self.place().is_none()
+                && let Some(to) = self.opener()
+            {
+                self.go_back_to(st, to);
             }
             return;
         }

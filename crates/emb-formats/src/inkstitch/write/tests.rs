@@ -33,6 +33,13 @@ fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-3
 }
 
+fn letters(o: &emb_model::DesignObject) -> Vec<(ThreadId, ObjectKind)> {
+    match &o.kind {
+        ObjectKind::Lettering(l) => l.parts().map(|p| (o.thread, p.clone())).collect(),
+        _ => Vec::new(),
+    }
+}
+
 fn add(d: &mut Design, color: Rgb, kind: ObjectKind) -> emb_model::ObjectId {
     let t = d.thread_for_color(color);
     d.add_object(t, kind)
@@ -45,7 +52,7 @@ fn thread(d: &mut Design, color: Rgb) -> ThreadId {
 /// Writes and reads again, and moves the objects back to the design
 /// coordinates (the writer puts the design on a page with a margin).
 fn round_trip(d: &Design) -> (Written, crate::svg::SvgImport) {
-    let w = write_inkstitch(d, &layers);
+    let w = write_inkstitch(d, &layers, &letters);
     let back = import_inkstitch(w.svg.as_bytes()).unwrap_or_else(|e| panic!("{e}\n{}", w.svg));
     (w, back)
 }
@@ -58,11 +65,13 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
             inset_mm: 0.5,
             spacing_mm: 2.0,
             angle_deg: 90.0,
+            stitch_mm: 2.4,
         },
         UnderlayLayer::Tatami {
             inset_mm: 0.5,
             spacing_mm: 2.0,
             angle_deg: 0.0,
+            stitch_mm: 2.4,
         },
     ]);
     let fill = |pattern, angle, underlay: Underlay| ObjectKind::Fill {
@@ -126,12 +135,14 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
             UnderlayLayer::Tatami {
                 inset_mm: 0.5,
                 spacing_mm: 2.0,
-                angle_deg: 90.0
+                angle_deg: 90.0,
+                stitch_mm: 2.4
             },
             UnderlayLayer::Tatami {
                 inset_mm: 0.5,
                 spacing_mm: 2.0,
-                angle_deg: 0.0
+                angle_deg: 0.0,
+                stitch_mm: 2.4
             },
         ])
     );
@@ -160,6 +171,54 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
     assert!(w.warnings.iter().any(|t| t.contains("String")), "{:?}", w.warnings);
 }
 
+/// P25 Milestone 3: equal steps of the rows are the setting `staggers`; the
+/// writer says which other settings of the rows the file does not have.
+#[test]
+fn row_settings_come_back() {
+    let mut d = Design::new("rows");
+    let step = |a: f64, b: f64| {
+        Some(emb_model::RowOffsets::Step {
+            forward_percent: a,
+            back_percent: b,
+        })
+    };
+    let fill = |params: FillParams| ObjectKind::Fill {
+        outer: square(0.0, 0.0, 20.0),
+        holes: Vec::new(),
+        params,
+    };
+    add(
+        &mut d,
+        Rgb(1, 2, 3),
+        fill(FillParams {
+            row_offsets: step(50.0, 50.0),
+            pull_percent: 1.5,
+            ..FillParams::default()
+        }),
+    );
+    let (w, back) = round_trip(&d);
+    let ObjectKind::Fill { params, .. } = &back.objects[0].kind else {
+        panic!()
+    };
+    assert_eq!(params.row_offsets, step(50.0, 50.0));
+    assert!(close(params.pull_percent, 1.5));
+    assert!(w.warnings.is_empty(), "{:?}", w.warnings);
+    let mut d = Design::new("rows");
+    add(
+        &mut d,
+        Rgb(1, 2, 3),
+        fill(FillParams {
+            row_offsets: step(50.0, 20.0),
+            row_random_percent: 10.0,
+            row_ends: emb_model::RowEnds::Slanted,
+            pull_b_mm: Some(0.3),
+            ..FillParams::default()
+        }),
+    );
+    let (w, _) = round_trip(&d);
+    assert_eq!(w.warnings.len(), 4, "{:?}", w.warnings);
+}
+
 #[test]
 fn columns_come_back_with_their_rails_rungs_and_underlay() {
     let mut d = Design::new("columns");
@@ -176,9 +235,14 @@ fn columns_come_back_with_their_rails_rungs_and_underlay() {
             pull_b_mm: Some(0.3),
             split_mm: 6.0,
             pattern,
+            short_percent: 20.0,
+            short_distance_mm: 0.3,
             underlay: Underlay::Custom(vec![
-                UnderlayLayer::CenterWalk,
-                UnderlayLayer::EdgeWalk { inset_mm: 0.3 },
+                UnderlayLayer::CenterWalk { stitch_mm: 1.5 },
+                UnderlayLayer::EdgeWalk {
+                    inset_mm: 0.3,
+                    stitch_mm: 2.5,
+                },
                 UnderlayLayer::Zigzag {
                     inset_mm: 0.2,
                     spacing_mm: 2.5,
@@ -222,11 +286,17 @@ fn columns_come_back_with_their_rails_rungs_and_underlay() {
         assert!(close(params.spacing_mm, 0.45) && close(params.split_mm, 6.0));
         assert!(close(params.pull_compensation_mm, 0.2));
         assert!(close(params.pull_b_mm.unwrap(), 0.3));
+        if params.short_stitches {
+            assert!(close(params.short_percent, 20.0) && close(params.short_distance_mm, 0.3));
+        }
         assert_eq!(
             params.underlay,
             Underlay::Custom(vec![
-                UnderlayLayer::CenterWalk,
-                UnderlayLayer::EdgeWalk { inset_mm: 0.3 },
+                UnderlayLayer::CenterWalk { stitch_mm: 1.5 },
+                UnderlayLayer::EdgeWalk {
+                    inset_mm: 0.3,
+                    stitch_mm: 2.5
+                },
                 UnderlayLayer::Zigzag {
                     inset_mm: 0.2,
                     spacing_mm: 2.5
@@ -354,6 +424,7 @@ fn functions_points_stitches_vectors_and_gradients_come_back() {
         o.functions.trim = TrimMode::Always;
         o.functions.stop = true;
         o.functions.tie_off = false;
+        o.functions.ties.when = emb_model::TieWhen::Always;
         o.start = Some(Point::new(0.0, 0.0));
         o.end = Some(Point::new(10.0, 10.0));
         o.name = Some("Leaf & stem".into());
@@ -402,6 +473,7 @@ fn functions_points_stitches_vectors_and_gradients_come_back() {
     let o = &back.objects[0];
     assert_eq!(o.functions.trim, TrimMode::Always);
     assert!(o.functions.stop && o.functions.tie_in && !o.functions.tie_off);
+    assert_eq!(o.functions.ties.when, emb_model::TieWhen::Always);
     assert!(near(o.start.unwrap() - shift, Point::ZERO));
     assert!(near(o.end.unwrap() - shift, Point::new(10.0, 10.0)));
     assert_eq!(o.name.as_deref(), Some("Leaf & stem"));
@@ -487,4 +559,137 @@ fn the_bands_of_a_column_are_columns_with_the_rails_of_their_band() {
     assert!(close(pull_a1, 0.0) && close(pull_b1, 0.2), "{pull_a1} {pull_b1}");
     // Ink/Stitch has no lean.
     assert!(w.warnings.iter().any(|t| t.contains("Lean")), "{:?}", w.warnings);
+}
+
+/// P25 Milestone 1: the curve gap and the pattern of a sculpture run.
+#[test]
+fn run_settings_come_back() {
+    use emb_model::{Sculpt, SculptPart};
+    let mut d = Design::new("runs");
+    let line = |y: f64| Path::new().move_to(Point::new(0.0, y)).line_to(Point::new(40.0, y));
+    let part = |stitch_mm, times, in_a_row| SculptPart {
+        stitch_mm,
+        times,
+        in_a_row,
+    };
+    let own = Sculpt {
+        first: part(3.0, 5, 2),
+        second: part(1.5, 1, 3),
+    };
+    let same_length = Sculpt {
+        first: part(2.0, 3, 1),
+        second: part(2.0, 1, 2),
+    };
+    for (y, sculpt, gap) in [(0.0, Some(own), 0.15), (5.0, Some(same_length), 0.0), (10.0, None, 0.0)] {
+        add(
+            &mut d,
+            Rgb(0, 0, 0),
+            ObjectKind::Running {
+                path: line(y),
+                params: RunningParams {
+                    style: RunStyle::Sculpture,
+                    sculpt,
+                    curve_gap_mm: gap,
+                    ..RunningParams::default()
+                },
+            },
+        );
+    }
+    let (w, back) = round_trip(&d);
+    assert!(w.warnings.is_empty() && back.warnings.is_empty(), "{:?}", back.warnings);
+    for (o, b) in d.objects().iter().zip(&back.objects) {
+        let (ObjectKind::Running { params: a, .. }, ObjectKind::Running { params: b, .. }) = (&o.kind, &b.kind) else {
+            panic!("a line");
+        };
+        assert_eq!((a.style, a.sculpt, a.curve_gap_mm), (b.style, b.sculpt, b.curve_gap_mm));
+    }
+}
+
+/// The audit of P25: what the file cannot have gives a message, and the
+/// spacing for the thread is only in the column types that have it.
+#[test]
+fn stitch_control_that_is_lost_gives_a_message() {
+    let warnings = |kind: ObjectKind| {
+        let mut d = Design::new("t");
+        add(&mut d, Rgb(200, 0, 0), kind);
+        let w = write_inkstitch(&d, &layers, &letters);
+        (w.warnings.join("\n"), w.svg)
+    };
+    let fill = |params| ObjectKind::Fill {
+        outer: square(0.0, 0.0, 20.0),
+        holes: Vec::new(),
+        params,
+    };
+    let satin = |params| ObjectKind::Satin {
+        geometry: SatinGeometry::from_centerline(&Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0)), 4.0),
+        params,
+    };
+    let gradient = FillPattern::Gradient {
+        line: None,
+        stops: vec![0.0, 1.0],
+        color: 0,
+    };
+    let mut rows = FillParams::default().with_pattern(gradient);
+    assert!(!warnings(fill(rows.clone())).0.contains("Offset of the rows"));
+    rows.row_offsets = Some(emb_model::RowOffsets::Step {
+        forward_percent: 50.0,
+        back_percent: 10.0,
+    });
+    assert!(warnings(fill(rows)).0.contains("Offset of the rows"));
+
+    let two = |a, b| {
+        let row = |stitch_mm| UnderlayLayer::Tatami {
+            inset_mm: 0.5,
+            spacing_mm: 2.0,
+            angle_deg: 90.0,
+            stitch_mm,
+        };
+        fill(FillParams {
+            underlay: Underlay::Custom(vec![row(a), row(b)]),
+            ..FillParams::default()
+        })
+    };
+    let lengths = "other stitch lengths";
+    assert!(warnings(two(2.0, 3.0)).0.contains(lengths));
+    assert!(!warnings(two(2.0, 2.0)).0.contains(lengths));
+    let walks = |a, b| {
+        satin(SatinParams {
+            underlay: Underlay::Custom(vec![
+                UnderlayLayer::CenterWalk { stitch_mm: a },
+                UnderlayLayer::CenterWalk { stitch_mm: b },
+            ]),
+            ..SatinParams::default()
+        })
+    };
+    assert!(warnings(walks(0.0, 3.0)).0.contains(lengths));
+    assert!(!warnings(walks(3.0, 3.0)).0.contains(lengths));
+
+    let zigzag = |repeats| ObjectKind::Running {
+        path: Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0)),
+        params: RunningParams {
+            border: Some(LineBorder {
+                column: SatinParams {
+                    repeats,
+                    ..SatinParams::with_pattern(ColumnPattern::Zigzag)
+                },
+                ..LineBorder::new(4.0, ColumnPattern::Zigzag)
+            }),
+            ..RunningParams::default()
+        },
+    };
+    assert!(warnings(zigzag(3)).0.contains("Repeat each stitch"));
+    assert!(!warnings(zigzag(1)).0.contains("Repeat each stitch"));
+
+    let spaced = |pattern| {
+        warnings(satin(SatinParams {
+            pattern,
+            spacing_mm: 1.0,
+            thread_percent: 150.0,
+            ..SatinParams::default()
+        }))
+        .1
+    };
+    assert!(spaced(ColumnPattern::Satin).contains("zigzag_spacing_mm=\"1.5\""));
+    assert!(spaced(ColumnPattern::Zigzag).contains("zigzag_spacing_mm=\"1\""));
+    assert!(spaced(ColumnPattern::EStitch).contains("zigzag_spacing_mm=\"1\""));
 }

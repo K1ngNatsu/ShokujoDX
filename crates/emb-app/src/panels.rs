@@ -241,7 +241,10 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
         crate::sketch::made_from_sketch_ui(ui, st, id);
     });
     part(ui, tr("Machine Functions"), "functions", kind, true, |ui| {
-        crate::functions::section(ui, st)
+        crate::functions::section(ui, st);
+        if obj.kind.sews() {
+            crate::stitch_functions::section(ui, st, id);
+        }
     });
     part(ui, tr("Position and size"), "transform", kind, false, |ui| {
         transform_section(ui, st, &[id])
@@ -258,28 +261,33 @@ pub(crate) fn stitch_settings(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId
             outline_type_ui(ui, st, id, params);
             if let Some(r) = &params.ripple {
                 ripple_section(ui, st, id, r, params.stitch_length_mm);
+                crate::stitch_control::curve_gap_ui(ui, st, id, params);
             } else if let Some(r) = &params.motif {
                 motif_run_section(ui, st, id, r, params.stitch_length_mm);
             } else {
                 match &params.border {
                     None => {
-                        param_slider(
-                            ui,
-                            st,
-                            id,
-                            Param {
-                                key: "len",
-                                label: tr("Stitch length"),
-                                range: 1.0..=7.0,
-                                word: (words::length, tr(words::LENGTH_HELP)),
-                            },
-                            params.stitch_length_mm,
-                            |k, v| {
-                                if let ObjectKind::Running { params, .. } = k {
-                                    params.stitch_length_mm = v;
-                                }
-                            },
-                        );
+                        // The pattern of a sculpture run has its own lengths.
+                        let own = params.style == emb_model::RunStyle::Sculpture && params.sculpt.is_some();
+                        if !own {
+                            param_slider(
+                                ui,
+                                st,
+                                id,
+                                Param {
+                                    key: "len",
+                                    label: tr("Stitch length"),
+                                    range: 1.0..=7.0,
+                                    word: (words::length, tr(words::LENGTH_HELP)),
+                                },
+                                params.stitch_length_mm,
+                                |k, v| {
+                                    if let ObjectKind::Running { params, .. } = k {
+                                        params.stitch_length_mm = v;
+                                    }
+                                },
+                            );
+                        }
                         let mut p = params.clone();
                         let changed = ui.horizontal(|ui| crate::draw::run_type_combo(ui, &mut p)).inner;
                         if changed {
@@ -290,6 +298,7 @@ pub(crate) fn stitch_settings(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId
                                 }
                             });
                         }
+                        crate::stitch_control::sculpt_ui(ui, st, id, params);
                         crate::effects_ui::running_effects(ui, st, id, params);
                     }
                     Some(border) => {
@@ -341,16 +350,23 @@ pub(crate) fn stitch_settings(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId
 
 fn underlay_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Underlay) {
     let mut value = current.clone();
-    if underlay_combo(ui, "props_underlay", &mut value) {
-        st.doc.edit(tr("Change underlay"), |d| {
-            let Some(o) = d.object_mut(id) else { return };
-            if let ObjectKind::Fill { params, .. } = &mut o.kind {
-                params.underlay = value;
-            } else if let Some(c) = column_params(&mut o.kind) {
-                c.underlay = value;
-            }
-        });
-    }
+    let kind = st.doc.design().object(id).map(|o| o.kind.clone());
+    let fill = matches!(kind, Some(ObjectKind::Fill { .. }));
+    let mut f = crate::stitch_control::Fields::default();
+    f.click(underlay_combo(
+        ui,
+        "props_underlay",
+        &mut value,
+        Some(&|u| crate::stitch_control::start_layers(u, fill, kind.as_ref())),
+    ));
+    f.join(crate::stitch_control::layers_fields(ui, &mut value, fill));
+    crate::stitch_control::keep(st, id, tr("Change underlay"), "underlay", f, |k| {
+        if let ObjectKind::Fill { params, .. } = k {
+            params.underlay = value;
+        } else if let Some(c) = column_params(k) {
+            c.underlay = value;
+        }
+    });
 }
 
 /// The outline type of a line: a plain run, or a column type with a width.
@@ -551,7 +567,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
 }
 
 /// The motif of an object, and a button to the Motifs window.
-fn motif_row(ui: &mut egui::Ui, st: &mut AppState, m: &emb_model::Motif) {
+pub(crate) fn motif_row(ui: &mut egui::Ui, st: &mut AppState, m: &emb_model::Motif) {
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("Motif")).on_hover_text(tr(words::MOTIF_HELP));
         crate::motifs::preview(ui, m, Vec2::new(60.0, 22.0), ui.visuals().text_color());
@@ -924,6 +940,7 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
         }
     }
     crate::effects_ui::column_effects(ui, st, id, params);
+    crate::stitch_control::column_ui(ui, st, id, params);
     if params.active_band().is_some_and(|b| !b.sews_underlay()) {
         ui.weak(tr("The first band sews the underlay of the whole column."));
     } else {
@@ -931,9 +948,14 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
     }
 }
 
-/// A labeled list of the underlay settings. Returns `true` if the user
+/// The layers that **Own layers** starts with, for the underlay setting that
+/// was selected before.
+pub type StartLayers<'a> = &'a dyn Fn(&Underlay) -> Vec<emb_model::UnderlayLayer>;
+
+/// A labeled list of the underlay settings; with `own`, also **Own layers**
+/// (the caller shows their fields). Returns `true` if the user
 /// selected another one. Custom layers show only when the value has them.
-pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay) -> bool {
+pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay, own: Option<StartLayers<'_>>) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("Underlay")).on_hover_text(tr(words::UNDERLAY_HELP));
@@ -947,7 +969,11 @@ pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay) -> bo
                     Underlay::Double,
                     Underlay::Lace,
                     Underlay::None,
+                    Underlay::Custom(Vec::new()),
                 ] {
+                    if own.is_none() && matches!(u, Underlay::Custom(_)) {
+                        continue;
+                    }
                     let on = std::mem::discriminant(value) == std::mem::discriminant(&u);
                     if ui
                         .selectable_label(on, words::underlay(&u))
@@ -955,7 +981,10 @@ pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay) -> bo
                         .clicked()
                         && !on
                     {
-                        *value = u;
+                        *value = match (&u, own) {
+                            (Underlay::Custom(_), Some(own)) => Underlay::Custom(own(value)),
+                            _ => u,
+                        };
                         changed = true;
                     }
                 }
@@ -1053,7 +1082,7 @@ pub fn box_fields(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId], bar: b
     let Some(b) = design.bbox_of(ids) else { return };
     let rot = design.rotation_transform();
     let inv = rot.inverse().unwrap_or(Transform::IDENTITY);
-    let hoop_c = design.hoop.center;
+    let hoop_c = design.ruler_origin();
     let quarter = matches!(
         design.rotation,
         emb_model::Rotation::Deg90 | emb_model::Rotation::Deg270
@@ -1842,7 +1871,10 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         stamps_ui(ui, st, id, params);
     }
     crate::effects_ui::fill_effects(ui, st, id, params);
+    crate::stitch_control::rows_ui(ui, st, id, params);
+    crate::stitch_control::sections_ui(ui, st, id, params);
     underlay_ui(ui, st, id, &params.underlay);
+    crate::stitch_control::by_section_ui(ui, st, id, params);
 }
 
 /// The program-split pattern and its scale, of a fill (or of a column).

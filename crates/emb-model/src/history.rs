@@ -55,6 +55,8 @@ pub struct Document {
     /// Identifies the current design state. Each edit gives a new value.
     state: u64,
     saved_state: Option<u64>,
+    /// The reason is in the pictures of the design.
+    refused_pictures: bool,
     /// Why the last change was not made (`take_refused`).
     refused: Option<String>,
 }
@@ -79,6 +81,7 @@ impl Document {
             state,
             saved_state: Some(state),
             refused: None,
+            refused_pictures: false,
         }
     }
 
@@ -110,7 +113,19 @@ impl Document {
     /// (`project::out_of_range`), or gave it a number that is not a real
     /// number. The design did not change, and the history has no new step.
     pub fn take_refused(&mut self) -> Option<String> {
+        self.refused_pictures = false;
         self.refused.take()
+    }
+
+    /// `true` if the last change was not made (`take_refused` gives why).
+    pub fn is_refused(&self) -> bool {
+        self.refused.is_some()
+    }
+
+    /// `true` if the last change was not made because of the pictures of the
+    /// design: too many of them, or too large.
+    pub fn is_refused_for_pictures(&self) -> bool {
+        self.is_refused() && self.refused_pictures
     }
 
     /// Ends a change of the design: makes the parts that follow the objects
@@ -121,9 +136,11 @@ impl Document {
         self.design.settle_links(&before);
         self.design.settle_knockouts();
         self.design.settle_hoop();
+        self.design.settle_inserted();
         match crate::project::out_of_range(&self.design, Some(&before)) {
             None => Some(before),
             Some(why) => {
+                self.refused_pictures = self.design.wrong_pictures() == Some(why.as_str());
                 self.design = before;
                 self.refused = Some(why);
                 None
@@ -143,7 +160,9 @@ impl Document {
         work.settle_links(&self.design);
         work.settle_knockouts();
         work.settle_hoop();
+        work.settle_inserted();
         if let Some(why) = crate::project::out_of_range(&work, Some(&self.design)) {
+            self.refused_pictures = work.wrong_pictures() == Some(why.as_str());
             self.refused = Some(why);
             return Ok(r);
         }
@@ -304,6 +323,20 @@ impl Document {
         self.state
     }
 
+    /// Gives each state of the document a new [`Document::state_id`], with no
+    /// change of the design: what depends on the design and on something else
+    /// (the stitch plan on the settings of the machine) is made again.
+    pub fn refresh_states(&mut self) {
+        let saved = self.saved_state.take();
+        let entries = self.undo.iter_mut().chain(&mut self.redo).chain(&mut self.merge_redo);
+        for state in entries.map(|e| &mut e.state).chain([&mut self.state]) {
+            let old = std::mem::replace(state, fresh_state());
+            if saved == Some(old) {
+                self.saved_state = Some(*state);
+            }
+        }
+    }
+
     pub fn undo_len(&self) -> usize {
         self.undo.len()
     }
@@ -414,6 +447,25 @@ mod tests {
         if let ObjectKind::Running { params, .. } = &mut d.object_mut(id).unwrap().kind {
             params.stitch_length_mm = v;
         }
+    }
+
+    #[test]
+    fn new_states_keep_the_design_the_steps_and_the_saved_state() {
+        let (mut doc, id) = doc_with_object();
+        doc.mark_saved();
+        let saved = doc.state_id();
+        doc.edit("a", |d| set_stitch_len(d, id, 3.0));
+        let now = doc.state_id();
+        doc.refresh_states();
+        assert!(doc.is_modified() && doc.state_id() != now);
+        doc.undo();
+        assert!(!doc.is_modified(), "the saved state is still the saved one");
+        assert_ne!(doc.state_id(), saved, "but no cache can have it");
+        doc.refresh_states();
+        assert!(!doc.is_modified());
+        doc.redo();
+        assert_eq!(stitch_len(&doc, id), 3.0);
+        assert!(doc.is_modified());
     }
 
     #[test]

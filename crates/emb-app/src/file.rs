@@ -223,6 +223,22 @@ impl AppState {
         self.message = tr("New design").into();
     }
 
+    /// Opens a file from outside of the window: a drop, or a second start of
+    /// the program. Not in a locked kiosk (ADR 0347).
+    pub fn open_from_outside(&mut self, p: &Path) {
+        // A file dropped on the page of the browser: its bytes are there.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(bytes) = crate::web::take_dropped(p) {
+            if !self.kiosk_locked() {
+                self.open_upload(&p.to_string_lossy(), bytes);
+            }
+            return;
+        }
+        if !self.kiosk_locked() {
+            self.open_any(p);
+        }
+    }
+
     /// Opens a file of any kind that the program reads (from the command
     /// line, a double-click in the file manager or a drop on the window):
     /// artwork is imported into the design, a picture becomes the backdrop,
@@ -334,7 +350,7 @@ impl AppState {
                 let mut d = emb_model::design_from_stitches(&s, &stem);
                 // TBF and U01 files have the needle of each color: keep them
                 // as pins (ADR 0063).
-                let needles = crate::dialog::read(path)
+                let needles = read_design_file(path)
                     .map(|b| emb_formats::read_needles(ext, &b))
                     .unwrap_or_default();
                 d.pin_block_needles(&needles);
@@ -362,9 +378,11 @@ impl AppState {
         let recognized = self
             .settings
             .recognize_on_open
-            .then(|| crate::recognize_objects::recognize_all(&mut d));
+            .then(|| crate::recognize_objects::recognize_all(&mut d, &self.settings.recognize_limits));
         self.start_design(d);
-        self.add_recent(path);
+        if emb_library::zip::split(path).is_none() {
+            self.add_recent(path);
+        }
         self.message = match recognized {
             Some((made, with_type)) => crate::i18n::fill(
                 "Opened {} as {} objects ({} with a stitch type). Save it to keep it as a project.",
@@ -512,13 +530,21 @@ impl AppState {
     /// Shows a notice if the document did not make the last change: the
     /// change put an object out of the range of a project file (ADR 0139).
     pub fn show_refused_change(&mut self) {
+        let pictures = self.doc.is_refused_for_pictures();
         if let Some(why) = self.doc.take_refused() {
+            use emb_model::fabric_picture::{MAX_BACKDROPS, MAX_PICTURE_BYTES};
+            let more = if pictures {
+                let mb = MAX_PICTURE_BYTES / (1024 * 1024);
+                crate::i18n::fill(
+                    "A design has at most {} backdrop pictures, and {} MB of pictures. Remove one, or use a smaller one.",
+                    &[&MAX_BACKDROPS, &mb],
+                )
+            } else {
+                tr("All parts of a design must be less than 1 km from its center.").to_string()
+            };
             self.notice = Some(Notice {
                 title: "The change was not made".into(),
-                lines: vec![
-                    why,
-                    tr("All parts of a design must be less than 1 km from its center.").to_string(),
-                ],
+                lines: vec![why, more],
             });
         }
     }
@@ -694,6 +720,25 @@ pub fn read_stitches(path: &Path) -> Result<emb_model::StitchDesign, String> {
         let bytes = crate::dialog::read(path).map_err(|e| e.to_string())?;
         emb_formats::read_machine(&ext, &bytes)
     }
+}
+
+/// The bytes of a design file of a dialog (also a file in a zip file), or in
+/// the browser of the upload.
+pub fn read_design_file(path: &Path) -> Result<Vec<u8>, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return emb_library::zip::read_file(path);
+    #[cfg(target_arch = "wasm32")]
+    crate::dialog::read(path).map_err(|e| e.to_string())
+}
+
+/// The project file of a dialog, or in the browser of the upload.
+pub fn load_project(path: &Path) -> Result<Design, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return project::load(path).map_err(|e| e.to_string());
+    #[cfg(target_arch = "wasm32")]
+    crate::dialog::read_to_string(path)
+        .map_err(|e| e.to_string())
+        .and_then(|t| project::from_str(&t).map_err(|e| e.to_string()))
 }
 
 /// An existing thread with this color, or a new one.

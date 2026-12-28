@@ -25,7 +25,7 @@ Cuando cambia la tela:
 - Los objetos nuevos siempre reciben los ajustes de la tela.
 - La ventana pregunta por los objetos existentes: cada objeto conserva sus
   propios ajustes, cambiados según la diferencia entre las dos telas. Los
-  objetos sin base o con una base personalizada conservan su base.
+  objetos sin base o con capas propias conservan su base.
 - La **Entretela** y el **Recubrimiento** van a la hoja de trabajo.
   Desmarque **Recubrimiento** en el panel Estilos para un bordado sin
   recubrimiento: en una toalla o un forro polar, el aspecto de hilo 3D
@@ -41,8 +41,11 @@ relleno, una columna de satén, una línea o letras) y haga clic en
 **Producción > Imprimir > Muestras de prueba**.
 
 - **Ajuste**: el ajuste que cambia de una copia a otra: espaciado, largo
-  de puntada, compensación de tiro, ancho, ángulo, base, inclinación o
-  superposición de bandas. La lista
+  de puntada, compensación de tiro, ancho, ángulo, base, inclinación,
+  superposición de bandas y los ajustes de las partes plegadas: distancia a
+  la curva, filas al azar, tiro en porcentaje, superposición de las partes,
+  separación para el hilo, puntadas cortas, punta más larga y superposición
+  de esquinas. La lista
   muestra solo los ajustes que tienen los objetos seleccionados.
 - **Desde**, **Hasta** y **Copias**: los valores de la primera y de la
   última copia, y el número de copias. Los pasos entre ellas son iguales.

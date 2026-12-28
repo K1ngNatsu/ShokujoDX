@@ -69,19 +69,30 @@ impl AppState {
     /// Asks for a chart file (GIMP palette or CSV), copies it to the user
     /// chart folder and shows it.
     pub fn import_chart_dialog(&mut self) {
-        let Some(p) = crate::dialog::FileDialog::new()
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Import thread chart"))
             .add_filter(tr("Thread charts (GIMP palette, CSV)"), &["gpl", "csv"])
-            .set_directory(self.dialog_dir())
-            .pick_file()
-        else {
-            return;
-        };
-        self.import_chart_file(&p);
+            .set_directory(self.dialog_dir());
+        crate::dialog::open_then(dialog, self, |st, p| st.import_chart_file(&p));
     }
 
     pub fn import_chart_file(&mut self, p: &std::path::Path) {
-        let chart = match ThreadChart::load(p) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let read = ThreadChart::load(p).map_err(|e| e.to_string());
+        // In the browser: the upload.
+        #[cfg(target_arch = "wasm32")]
+        let read = crate::dialog::read_to_string(p)
+            .map_err(|e| e.to_string())
+            .and_then(|t| {
+                let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("Chart");
+                if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) {
+                    ThreadChart::parse_csv(&t, stem)
+                } else {
+                    ThreadChart::parse_gpl(&t, stem)
+                }
+                .map_err(|e| e.to_string())
+            });
+        let chart = match read {
             Ok(c) => c,
             Err(e) => {
                 self.notice = Some(Notice {
@@ -91,28 +102,23 @@ impl AppState {
                 return;
             }
         };
-        if self.save_settings
-            && let Some(dir) = user_chart_dir()
-            && let Some(name) = p.file_name()
+        // The chart is there already: it shows.
+        let same = |c: &ThreadChart| c.name == chart.name && c.threads == chart.threads;
+        if let Some(i) = self.charts.iter().position(same) {
+            self.message = crate::i18n::fill("Thread chart \"{}\" is there already.", &[&chart.name]);
+            self.chart_index = i;
+            return;
+        }
+        // It becomes a chart of the user with its own file. A chart with its
+        // name or a file with its name stays (the audit of P28).
+        self.message.clear();
+        self.add_my_chart(chart);
+        // Else the message says why the chart is not saved.
+        if self.message.is_empty()
+            && let Some((name, n)) = self.chart().map(|c| (c.name.clone(), c.threads.len()))
         {
-            let copied = std::fs::create_dir_all(&dir).and_then(|_| std::fs::copy(p, dir.join(name)));
-            if let Err(e) = copied {
-                self.message = crate::i18n::fill("Chart is open, but not saved for the next start: {}", &[&e]);
-            }
+            self.message = crate::i18n::fill("Thread chart \"{}\" imported ({} threads)", &[&name, &n]);
         }
-        let n = chart.threads.len();
-        let name = chart.name.clone();
-        match self.charts.iter().position(|c| c.name == chart.name) {
-            Some(i) => {
-                self.charts[i] = chart;
-                self.chart_index = i;
-            }
-            None => {
-                self.charts.push(chart);
-                self.chart_index = self.charts.len() - 1;
-            }
-        }
-        self.message = crate::i18n::fill("Thread chart \"{}\" imported ({} threads)", &[&name, &n]);
     }
 
     /// Gives all used threads the look of the nearest thread of the current chart.
@@ -302,6 +308,19 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
                 );
             }
         });
+        if names.len() > 1 {
+            let mut on = st.doc.design().colorways.get(current).is_none_or(|c| !c.no_sheet);
+            let r = ui.checkbox(&mut on, tr("On the sheets")).on_hover_text(tr(
+                "The sheet of the colorways has this colorway (Output > Report Settings, Output > Print Preview).",
+            ));
+            if r.changed() {
+                st.doc.edit(tr("Colorway on the sheets"), |d| {
+                    if let Some(c) = d.colorways.get_mut(current) {
+                        c.no_sheet = !on;
+                    }
+                });
+            }
+        }
     }
     ui.horizontal(|ui| {
         ui.label(tr("Background"));
@@ -310,14 +329,14 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
         if let Some(c) = swatch_picker(ui, shown, tip) {
             st.doc
                 .edit_merged(tr("Background color"), MergeKey::new("background"), |d| {
-                    d.background = Some(c)
+                    d.set_background_color(Some(c))
                 });
         }
         if ui
             .add_enabled(background.is_some(), egui::Button::new(tr("None")))
             .clicked()
         {
-            st.doc.edit(tr("Background color"), |d| d.background = None);
+            st.doc.edit(tr("Background color"), |d| d.set_background_color(None));
         }
     });
     // The second color of the fabric (ADR 0127).
@@ -331,7 +350,10 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
         if let Some(c) = swatch_picker(ui, mix.unwrap_or(Rgb(255, 255, 255)), tip) {
             st.doc
                 .edit_merged(tr("Second fabric color"), MergeKey::new("fabric_mix"), |d| {
-                    d.fabric_mix = Some(c)
+                    d.fabric_mix = Some(c);
+                    // The two colors take the place of a picture.
+                    d.background_picture = None;
+                    d.background_before = None;
                 });
         }
         if ui
@@ -349,7 +371,7 @@ fn threads_section(ui: &mut egui::Ui, st: &mut AppState) {
     let threads = d.threads.clone();
     let colorways: Vec<String> = d.colorways.iter().map(|c| c.name.clone()).collect();
     let current_cw = d.colorway;
-    let uses = |id: ThreadId| d.objects().iter().filter(|o| o.thread == id).count();
+    let uses = |id: ThreadId| d.objects().iter().filter(|o| o.uses_thread(id)).count();
     let counts: Vec<usize> = threads.iter().map(|t| uses(t.id)).collect();
     let current = st.current_thread_id();
     let stock = st.settings.thread_stock.clone();
@@ -476,6 +498,32 @@ fn threads_section(ui: &mut egui::Ui, st: &mut AppState) {
 /// that is not 40 a note says how to change the density.
 fn kind_and_weight(ui: &mut egui::Ui, st: &mut AppState, t: &emb_model::Thread, n: usize) {
     use emb_model::thread::{COMMON_WEIGHTS, DEFAULT_WEIGHT, ThreadKind, width_factor};
+    ui.horizontal(|ui| {
+        ui.label(tr("Part"));
+        let mut part = t.part.clone();
+        let r = ui
+            .add(
+                egui::TextEdit::singleline(&mut part)
+                    .char_limit(emb_model::order::MAX_FIELD_CHARS)
+                    .hint_text(tr("For example leaves"))
+                    .desired_width(160.0),
+            )
+            .on_hover_text(tr(
+                "What this color sews. The Sequence panel, the worksheet and the approval sheet show the name, in all colorways.",
+            ));
+        if r.changed() {
+            let id = t.id;
+            st.doc
+                .edit_merged(tr("Name of the part"), MergeKey::new(format!("thread-part-{}", id.0)), |d| {
+                    if let Some(t) = d.threads.iter_mut().find(|t| t.id == id) {
+                        t.part = part;
+                    }
+                });
+        }
+        if r.lost_focus() {
+            st.doc.end_merge();
+        }
+    });
     ui.horizontal_wrapped(|ui| {
         ui.label(tr("Kind"));
         let mut kind = t.kind;
@@ -562,6 +610,13 @@ fn chart_section(ui: &mut egui::Ui, st: &mut AppState) {
             .clicked()
         {
             st.import_chart_dialog();
+        }
+        if ui
+            .button(tr("Edit…"))
+            .on_hover_text(tr("Make and change your own thread charts, and write them to files."))
+            .clicked()
+        {
+            st.open_thread_charts();
         }
     });
     let mut only = st.stock_only();
@@ -729,6 +784,42 @@ mod tests {
         assert_eq!(st.doc.design().thread(red).unwrap().color, changed);
         st.delete_colorway();
         assert_eq!(st.doc.design().colorways.len(), 1);
+    }
+
+    /// Finding 2 of the audit of P28: the import keeps the charts of the
+    /// user, one with the same file name and one with the same name.
+    #[test]
+    fn an_import_keeps_the_charts_of_the_user() {
+        let root = std::env::temp_dir().join(format!("emb-chart-keep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mine = root.join("threads");
+        std::fs::create_dir_all(&mine).unwrap();
+        let own = "code,name,color,brand,kind,weight,chart\n1,Snow,#fafafa,,,,Winter\n";
+        std::fs::write(mine.join("shop.csv"), own).unwrap();
+        let mut st = state();
+        st.charts_window.test_dir = Some(mine.clone());
+        st.charts.push(ThreadChart::load(&mine.join("shop.csv")).unwrap());
+        // The same file name.
+        let p = root.join("shop.csv");
+        std::fs::write(&p, "9,Coal,#101010\n").unwrap();
+        st.import_chart_file(&p);
+        assert_eq!(std::fs::read_to_string(mine.join("shop.csv")).unwrap(), own);
+        assert_eq!(st.chart().unwrap().name, "shop");
+        // The same name.
+        let p = root.join("Winter.csv");
+        std::fs::write(&p, "9,Coal,#101010\n").unwrap();
+        st.import_chart_file(&p);
+        assert_eq!(st.chart().unwrap().name, "Winter 2");
+        assert_eq!(std::fs::read_to_string(mine.join("shop.csv")).unwrap(), own);
+        let mut names: Vec<String> = crate::thread_charts::files_in(&mine).into_keys().collect();
+        names.sort();
+        assert_eq!(names, ["Winter", "Winter 2", "shop"], "after the next start");
+        // The same chart again: no third one.
+        let n = st.charts.len();
+        std::fs::write(&p, own).unwrap();
+        st.import_chart_file(&p);
+        assert_eq!((st.charts.len(), st.chart().unwrap().name.as_str()), (n, "Winter"));
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

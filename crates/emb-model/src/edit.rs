@@ -1,7 +1,7 @@
 //! Object edits: move, rotate, scale, mirror, duplicate and copy.
 //!
 //! A transform changes the geometry and also every direction parameter
-//! (fill angle, tatami underlay angle), so the stitches turn with the shape.
+//! (the fill angle; the angles of underlay layers are relative to it), so the stitches turn with the shape.
 //! Spacing and stitch length do not scale: they are thread properties, not
 //! shape properties.
 
@@ -11,7 +11,7 @@ use std::sync::Arc;
 use emb_geom::{BBox, Point, Transform, math};
 
 use crate::object::fresh_revision;
-use crate::{Design, DesignObject, FillPattern, ObjectId, ObjectKind, Underlay, UnderlayLayer};
+use crate::{Design, DesignObject, FillParams, FillPattern, ObjectId, ObjectKind, ThreadId, Underlay, UnderlayLayer};
 
 /// Returns the stitch angle after the transform, in degrees in [0, 180).
 ///
@@ -29,13 +29,55 @@ pub fn transform_angle(deg: f64, t: &Transform) -> f64 {
     if a >= 180.0 { a - 180.0 } else { a }
 }
 
-fn transform_underlay(u: &mut Underlay, t: &Transform) {
+/// Turns the row layers of the underlay of a fill at `from` degrees, which
+/// goes to `to` degrees. Their angles are relative to the rows of the fill,
+/// so a turn of the fill leaves them as they are, and a mirror turns them
+/// the other way.
+fn transform_underlay(u: &mut Underlay, from: f64, to: f64, t: &Transform) {
     if let Underlay::Custom(layers) = u {
         for layer in layers {
             if let UnderlayLayer::Tatami { angle_deg, .. } = layer {
-                *angle_deg = transform_angle(*angle_deg, t);
+                let turned = (transform_angle(from + *angle_deg, t) - to).rem_euclid(180.0);
+                let r = turned.round();
+                let turned = if (turned - r).abs() < 1e-9 { r } else { turned };
+                // The same line, near the angle of before.
+                if (turned - *angle_deg)
+                    .rem_euclid(180.0)
+                    .min((*angle_deg - turned).rem_euclid(180.0))
+                    > 1e-9
+                {
+                    *angle_deg = if turned > 90.0 { turned - 180.0 } else { turned };
+                }
             }
         }
+    }
+}
+
+/// Turns and mirrors the settings of the rows of a fill that have a
+/// direction: the angle, the row layers of the underlay, the pull of each
+/// end and the offsets of the rows.
+fn transform_rows(p: &mut FillParams, t: &Transform) {
+    let from = p.angle_deg;
+    p.angle_deg = transform_angle(from, t);
+    transform_underlay(&mut p.underlay, from, p.angle_deg, t);
+    let dir = |deg: f64| {
+        let (s, c) = math::sin_cos_deg(deg);
+        Point::new(c, s)
+    };
+    // The angle now points the other way along the rows.
+    let along = t.apply_vector(dir(from)).dot(dir(p.angle_deg)) < 0.0;
+    if along && let Some(b) = p.pull_b_mm {
+        // The ends of the rows change places.
+        p.pull_b_mm = Some(p.pull_compensation_mm);
+        p.pull_compensation_mm = b;
+    }
+    if let Some(o) = &mut p.row_offsets {
+        // The rows are counted at a right angle to the angle.
+        let (x, y) = (
+            t.apply_vector(Point::new(1.0, 0.0)),
+            t.apply_vector(Point::new(0.0, 1.0)),
+        );
+        o.mirror(along != (x.cross(y) < 0.0), along);
     }
 }
 
@@ -52,22 +94,20 @@ impl ObjectKind {
                     }
                 }
             }
-            ObjectKind::Satin { geometry, params } => {
+            ObjectKind::Satin { geometry, .. } => {
                 geometry.rail_a = geometry.rail_a.transformed(t);
                 geometry.rail_b = geometry.rail_b.transformed(t);
                 for (a, b) in &mut geometry.rungs {
                     *a = t.apply(*a);
                     *b = t.apply(*b);
                 }
-                transform_underlay(&mut params.underlay, t);
             }
             ObjectKind::Fill { outer, holes, params } => {
                 *outer = outer.transformed(t);
                 for h in holes.iter_mut() {
                     *h = h.transformed(t);
                 }
-                params.angle_deg = transform_angle(params.angle_deg, t);
-                transform_underlay(&mut params.underlay, t);
+                transform_rows(params, t);
                 match &mut params.pattern {
                     FillPattern::Radial { center: Some(c) } | FillPattern::Circular { center: Some(c) } => {
                         *c = t.apply(*c)
@@ -105,6 +145,7 @@ impl ObjectKind {
                     if x.cross(y) < 0.0 {
                         dir.angle_deg = 180.0 - dir.angle_deg;
                     }
+                    dir.rest_angle_deg = dir.rest_angle_deg.map(|a| transform_angle(a, t));
                 }
                 // Stamps move, turn and scale with the fill.
                 let scale = t.apply_vector(Point::new(1.0, 0.0)).length();
@@ -127,11 +168,14 @@ impl ObjectKind {
                     for h in p.holes.iter_mut() {
                         *h = h.transformed(t);
                     }
+                    if let Some(f) = &mut p.picture {
+                        f.transform(t);
+                    }
                 }
             }
             ObjectKind::Lettering(l) => {
                 l.placement = l.placement.then(*t);
-                l.fill.angle_deg = transform_angle(l.fill.angle_deg, t);
+                transform_rows(&mut l.fill, t);
                 for part in l.parts_mut() {
                     part.transform(t);
                 }
@@ -147,12 +191,15 @@ impl ObjectKind {
 }
 
 impl DesignObject {
-    /// Applies the transform to the geometry, the direction parameters and the
-    /// start and end points.
+    /// Applies the transform to the geometry, the direction parameters, the
+    /// start and end points and the places of the functions.
     pub fn transform(&mut self, t: &Transform) {
         self.kind.transform(t);
         self.start = self.start.map(|p| t.apply(p));
         self.end = self.end.map(|p| t.apply(p));
+        for f in &mut self.stitch_functions {
+            f.place.at = t.apply(f.place.at);
+        }
     }
 
     pub fn transformed(&self, t: &Transform) -> DesignObject {
@@ -315,10 +362,23 @@ impl Design {
 
     /// Puts `copies` at the end of the sew order with the ids from `first`
     /// (`next_object_id`, which reads all objects: one time for all).
-    fn push_copies(&mut self, first: ObjectId, copies: impl IntoIterator<Item = DesignObject>) -> Vec<ObjectId> {
+    pub(crate) fn push_copies(
+        &mut self,
+        first: ObjectId,
+        copies: impl IntoIterator<Item = DesignObject>,
+    ) -> Vec<ObjectId> {
         let mut ids = Vec::new();
+        let copies: Vec<DesignObject> = copies.into_iter().collect();
+        // The copy of an object with an object in it has the copy of that
+        // one; an object sews one time, so with no copy it has none.
+        let new: std::collections::HashMap<ObjectId, ObjectId> = copies
+            .iter()
+            .enumerate()
+            .map(|(k, o)| (o.id, ObjectId(first.0 + k as u64)))
+            .collect();
         for (k, mut copy) in copies.into_iter().enumerate() {
             copy.id = ObjectId(first.0 + k as u64);
+            crate::function::functions_of_copy(&mut copy.stitch_functions, &new);
             copy.revision = fresh_revision();
             ids.push(copy.id);
             self.objects.push(Arc::new(copy));
@@ -327,19 +387,10 @@ impl Design {
     }
 
     /// Copies the objects (in sew order) to the end of the sew order, moved
-    /// by `offset`. Returns the new ids.
+    /// by `offset`. Returns the new ids. See [`Design::copies_of`].
     pub fn duplicate_objects(&mut self, ids: &[ObjectId], offset: Point) -> Vec<ObjectId> {
         let t = Transform::translate(offset.x, offset.y);
-        let ids: HashSet<ObjectId> = ids.iter().copied().collect();
-        let copies: Vec<DesignObject> = self
-            .objects
-            .iter()
-            .filter(|o| ids.contains(&o.id))
-            .map(|o| o.transformed(&t))
-            .collect();
-        let ids = self.push_copies(self.next_object_id(), copies);
-        self.regroup(&ids);
-        ids
+        self.copies_of(ids, &[t]).pop().unwrap_or_default()
     }
 
     /// A group number that no object has, and no record of a group (a
@@ -374,35 +425,79 @@ impl Design {
     /// Adds copies of objects from a clipboard. Threads that are not in this
     /// palette (by id and color) are added. Returns the new ids.
     pub fn paste_objects(&mut self, objects: &[DesignObject], threads: &[crate::Thread]) -> Vec<ObjectId> {
+        self.paste_objects_with(objects, threads, &[])
+    }
+
+    /// As [`Design::paste_objects`], with the pictures of the fabrics of the
+    /// objects (`Design::fabric_pictures_of`).
+    pub fn paste_objects_with(
+        &mut self,
+        objects: &[DesignObject],
+        threads: &[crate::Thread],
+        fabrics: &[crate::FabricPicture],
+    ) -> Vec<ObjectId> {
         let mut copies = Vec::with_capacity(objects.len());
         for obj in objects {
             let mut o = obj.clone();
-            let src = threads.iter().find(|t| t.id == obj.thread);
-            let same = |t: &crate::Thread| src.is_some_and(|s| s.color == t.color && s.name == t.name);
-            o.thread = match self.threads.iter().find(|t| same(t)) {
-                Some(t) => t.id,
-                None => match src {
-                    Some(s) => {
-                        let id = self.add_thread(s.name.clone(), s.color);
-                        if let Some(t) = self.threads.iter_mut().find(|t| t.id == id) {
-                            t.brand = s.brand.clone();
-                            t.code = s.code.clone();
-                        }
-                        id
-                    }
-                    // Unknown source thread: keep the id if it exists here, else use the first thread.
-                    None if self.thread(o.thread).is_some() => o.thread,
-                    None => match self.threads.first() {
-                        Some(t) => t.id,
-                        None => self.add_thread("Thread 1", crate::Rgb(0, 0, 0)),
-                    },
-                },
-            };
+            for t in o.threads_mut() {
+                *t = self.thread_like(*t, threads);
+            }
             copies.push(o);
         }
+        self.take_fabrics(&mut copies, fabrics);
         let ids = self.push_copies(self.next_object_id(), copies);
         self.regroup(&ids);
         ids
+    }
+
+    /// The thread of this design with the color and the name of `s`.
+    fn same_thread(&self, s: &crate::Thread) -> Option<&crate::Thread> {
+        self.threads
+            .iter()
+            .find(|t| s.color == t.color && s.name == t.name && s.borer == t.borer)
+    }
+
+    /// The number of the threads of `objects` (their numbers are of
+    /// `palette`) that have another brand or another code in this design,
+    /// when the objects come here ([`Design::paste_objects_with`]).
+    pub fn threads_of_other_brand(&self, objects: &[DesignObject], palette: &[crate::Thread]) -> usize {
+        let mut used = std::collections::BTreeSet::new();
+        for o in objects {
+            used.extend(o.threads());
+        }
+        (palette.iter())
+            .filter(|s| used.contains(&s.id))
+            .filter(|s| {
+                self.same_thread(s)
+                    .is_some_and(|t| (&t.brand, &t.code) != (&s.brand, &s.code))
+            })
+            .count()
+    }
+
+    /// The thread of this design for thread `id` of another palette: the one
+    /// with its color and its name, else a copy of it.
+    pub(crate) fn thread_like(&mut self, id: ThreadId, palette: &[crate::Thread]) -> ThreadId {
+        let src = palette.iter().find(|t| t.id == id);
+        match src.and_then(|s| self.same_thread(s)) {
+            Some(t) => t.id,
+            None => match src {
+                Some(s) => {
+                    let id = self.add_thread(s.name.clone(), s.color);
+                    if let Some(t) = self.threads.iter_mut().find(|t| t.id == id) {
+                        t.brand = s.brand.clone();
+                        t.code = s.code.clone();
+                        t.borer = s.borer;
+                    }
+                    id
+                }
+                // Unknown source thread: keep the id if it exists here, else use the first thread.
+                None if self.thread(id).is_some() => id,
+                None => match self.threads.first() {
+                    Some(t) => t.id,
+                    None => self.add_thread("Thread 1", crate::Rgb(0, 0, 0)),
+                },
+            },
+        }
     }
 
     /// Moves the objects so that the center of their bounding box is at `target`.
@@ -489,6 +584,7 @@ mod tests {
                 direction: Some(crate::DirectionLine {
                     points: vec![Point::new(0.0, 5.0), Point::new(10.0, 5.0)],
                     angle_deg: 60.0,
+                    rest_angle_deg: None,
                 }),
                 ..Default::default()
             },
@@ -530,6 +626,96 @@ mod tests {
             ObjectKind::Fill { params, .. } => params.angle_deg,
             _ => unreachable!(),
         }
+    }
+
+    /// The angle of a layer is relative to the rows of its fill: it turned
+    /// two times with the fill before P25 (ADR 0258).
+    #[test]
+    fn underlay_layers_turn_with_their_fill() {
+        let turned = |layer: f64, t: Transform| {
+            let mut k = ObjectKind::Fill {
+                outer: emb_geom::Path::ellipse(Point::ZERO, 10.0, 10.0),
+                holes: Vec::new(),
+                params: crate::FillParams {
+                    angle_deg: 30.0,
+                    underlay: Underlay::Custom(vec![UnderlayLayer::tatami(0.5, 2.0, layer)]),
+                    ..Default::default()
+                },
+            };
+            k.transform(&t);
+            let ObjectKind::Fill { params, .. } = k else {
+                unreachable!()
+            };
+            let Underlay::Custom(l) = params.underlay else {
+                unreachable!()
+            };
+            let UnderlayLayer::Tatami { angle_deg, .. } = l[0] else {
+                unreachable!()
+            };
+            (params.angle_deg, angle_deg)
+        };
+        assert_eq!(turned(90.0, Transform::rotate_deg(45.0)), (75.0, 90.0));
+        assert_eq!(turned(-45.0, Transform::rotate_deg(170.0)), (20.0, -45.0));
+        assert_eq!(turned(90.0, Transform::scale(-1.0, 1.0)), (150.0, 90.0));
+        assert_eq!(turned(20.0, Transform::scale(-1.0, 1.0)), (150.0, -20.0));
+    }
+
+    /// The audit of P25: two mirrors give the offsets of before, and a
+    /// mirror turns the steps of the rows the other way.
+    #[test]
+    fn row_offsets_mirror() {
+        use crate::RowOffsets;
+        let step = |f, b| RowOffsets::Step {
+            forward_percent: f,
+            back_percent: b,
+        };
+        let list = |v: &[f64]| RowOffsets::List {
+            offsets_percent: v.to_vec(),
+        };
+        let mirrored = |o: &RowOffsets, t: Transform| {
+            let mut p = FillParams {
+                angle_deg: 0.0,
+                row_offsets: Some(o.clone()),
+                ..FillParams::default()
+            };
+            transform_rows(&mut p, &t);
+            p.row_offsets.unwrap()
+        };
+        let (left, down) = (Transform::scale(-1.0, 1.0), Transform::scale(1.0, -1.0));
+        assert_eq!(mirrored(&step(30.0, 10.0), down), step(70.0, 90.0));
+        assert_eq!(
+            mirrored(&step(30.0, 10.0), Transform::rotate_deg(180.0)),
+            step(30.0, 10.0)
+        );
+        assert_eq!(mirrored(&list(&[0.0, 20.0, 50.0]), down), list(&[50.0, 20.0, 0.0]));
+        for o in [step(30.0, 10.0), list(&[0.0, 20.0, 50.0, 33.3])] {
+            for t in [left, down] {
+                assert_eq!(mirrored(&mirrored(&o, t), t), o);
+            }
+            assert_eq!(mirrored(&o, Transform::translate(5.0, 5.0)), o);
+        }
+        // The standard offsets are no setting, and stay none.
+        let mut p = FillParams::default();
+        transform_rows(&mut p, &left);
+        assert_eq!(p.row_offsets, None);
+    }
+
+    /// The audit of P25: the layers of the underlay of lettering mirror with
+    /// it, so new letters have the layers of the mirrored ones.
+    #[test]
+    fn the_underlay_of_lettering_mirrors() {
+        let layers = |angle| Underlay::Custom(vec![UnderlayLayer::tatami(0.5, 2.0, angle)]);
+        let mut l = crate::Lettering::new("A", Default::default(), 10.0, Point::ZERO);
+        l.fill.underlay = layers(30.0);
+        let mut k = ObjectKind::Lettering(Box::new(l));
+        k.transform(&Transform::rotate_deg(40.0));
+        let underlay = |k: &ObjectKind| match k {
+            ObjectKind::Lettering(l) => l.fill.underlay.clone(),
+            _ => unreachable!(),
+        };
+        assert_eq!(underlay(&k), layers(30.0));
+        k.transform(&Transform::scale(-1.0, 1.0));
+        assert_eq!(underlay(&k), layers(-30.0));
     }
 
     #[test]

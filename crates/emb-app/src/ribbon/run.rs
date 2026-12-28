@@ -2,6 +2,7 @@
 //! and does: `AppState::can`, `is_on` and `run`.
 
 use super::*;
+use crate::canvas_options::SnapAxes;
 
 /// What the selection holds. It sets which commands are available.
 pub struct SelInfo {
@@ -61,7 +62,8 @@ impl AppState {
     pub fn can(&self, cmd: Cmd, s: &SelInfo) -> bool {
         let d = self.doc.design();
         match cmd {
-            Cmd::Tool(Tool::Knife | Tool::MirrorLine | Tool::RefPoints) => s.n > 0,
+            Cmd::Tool(Tool::Knife | Tool::MirrorLine | Tool::RefPoints | Tool::RefLine) => s.n > 0,
+            Cmd::CopyAgain => self.can_copy_again(),
             Cmd::Tool(Tool::CropRect | Tool::CropEllipse | Tool::CropPolygon | Tool::ClickStitch) => {
                 d.backdrop.as_ref().is_some_and(|b| b.visible)
             }
@@ -104,7 +106,7 @@ impl AppState {
             Cmd::PictureTools | Cmd::EditPictureOutside => d.backdrop.is_some(),
             Cmd::SendByEmail => !d.objects().is_empty(),
             Cmd::NewView => self.views.iter().filter(|v| v.is_some()).count() < crate::views::MAX_VIEWS,
-            Cmd::OtherDesign => self.tab_count() > 1,
+            Cmd::OtherDesign => self.tab_count() > 1 && self.lesson.is_none(),
             Cmd::PictureWizard => true,
             Cmd::TracePicture | Cmd::ClickAs(_) => d.backdrop.as_ref().is_some_and(|b| b.visible),
             Cmd::Unlink => {
@@ -113,6 +115,7 @@ impl AppState {
                 self.selection.ids().iter().any(|id| d.is_linked(*id) || made(id))
             }
             Cmd::ToVector => s.n > s.vectors,
+            Cmd::ToCenterLine => s.columns > 0,
             Cmd::VectorToSketch => s.vectors > 0,
             Cmd::RecognizeOutlines | Cmd::RecognizeObjects => s.stitches > 0,
             Cmd::ExportOutlines | Cmd::ExportInkstitch => !d.objects().is_empty(),
@@ -122,8 +125,10 @@ impl AppState {
             Cmd::SplitLines | Cmd::GuideLines => s.fills == 1 && s.lines > 0 && s.n == 1 + s.lines,
             Cmd::Tartan | Cmd::Gradient | Cmd::ColumnBands => true,
             Cmd::FixStitches => d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Stitches { .. })),
+            Cmd::StitchCount => s.stitches > 0 || (s.n == 0 && !self.stitch_objects().is_empty()),
             Cmd::RippleGuide => s.n == 2 && s.lines == 2,
-            Cmd::Redwork | Cmd::Branching => s.lines > 0,
+            Cmd::Redwork => s.lines > 0,
+            Cmd::Branching => s.lines > 0 || self.branch_objects().len() > 1,
             Cmd::LetteringFromShapes => {
                 self.shapes_job.is_none()
                     && (s.fills + s.vectors > 0 || self.selected_count(|k| matches!(k, ObjectKind::Satin { .. })) > 0)
@@ -155,6 +160,8 @@ impl AppState {
             Cmd::UnlockAll => d.objects().iter().any(|o| o.locked),
             Cmd::ShowAll => self.view_filter.is_active(),
             Cmd::RemoveGuides => !d.guides.is_empty() || !d.marks.is_empty(),
+            Cmd::RulerZeroAtSelection => s.n > 0,
+            Cmd::ResetRulerZero => d.ruler_zero.is_some(),
             Cmd::Cut
             | Cmd::Copy
             | Cmd::Duplicate
@@ -181,10 +188,11 @@ impl AppState {
             | Cmd::SplitThread => s.n > 0,
             Cmd::DeleteColorway => d.colorways.len() > 1,
             Cmd::Func(_) => s.n > 0,
-            Cmd::SplitAtNeedle => self.cursor.is_some(),
+            Cmd::AtStitch(crate::stitch_functions::AtStitch::Object) => self.cursor.is_some() && s.n > 0,
+            Cmd::SplitAtNeedle | Cmd::AtStitch(_) => self.cursor.is_some(),
             Cmd::CycleColors => d.used_threads().len() > 1,
             Cmd::MatchChart => !d.objects().is_empty(),
-            Cmd::OutputDesign | Cmd::PrintPreview | Cmd::SendToUsb | Cmd::SendToUsbChoose => !d.objects().is_empty(),
+            Cmd::OutputNow | Cmd::SavePicture | Cmd::OutputDesign | Cmd::PrintPreview | Cmd::SendToUsb | Cmd::SendToUsbChoose => !d.objects().is_empty(),
             Cmd::MakeCurrent | Cmd::ApplyCurrent => s.n > 0,
             Cmd::CornerRadius | Cmd::HoleFromOutline => s.n == 1 && (s.fills == 1 || s.appliques == 1),
             Cmd::PreviousView => !self.view_history.is_empty(),
@@ -217,13 +225,14 @@ impl AppState {
                 matches!(d.hoop.selection, HoopSelection::Preset { .. })
             }
             Cmd::CombineApplique => s.appliques > 1,
+            Cmd::MergePieces => s.appliques > 0,
             Cmd::AppliqueFromSelection => s.shapes + s.columns > 0,
             Cmd::BackToOriginal => self.selection.ids().iter().any(|id| d.applique_origin(*id).is_some()),
             Cmd::SaveClipart => s.n > 0,
-            Cmd::CutterFile => d
+            Cmd::CutterFile | Cmd::PatternSheet => d
                 .objects()
                 .iter()
-                .any(|o| matches!(o.kind, emb_model::ObjectKind::Applique { .. })),
+                .any(|o| o.has_fabric()),
             _ => true,
         }
     }
@@ -262,7 +271,12 @@ impl AppState {
             Cmd::Reverse => tr("Select a line or a column first."),
             Cmd::SwapSides => tr("Select a satin column first."),
             Cmd::ToSingleStones => tr("Select a rhinestone run or fill first."),
-            Cmd::SelectAtCursor | Cmd::CenterAtCursor | Cmd::SplitAtNeedle => tr("Turn the stitch cursor on first."),
+            Cmd::AtStitch(crate::stitch_functions::AtStitch::Object) if self.cursor.is_some() => {
+                tr("Select the objects that sew at the stitch cursor.")
+            }
+            Cmd::SelectAtCursor | Cmd::CenterAtCursor | Cmd::SplitAtNeedle | Cmd::AtStitch(_) => {
+                tr("Turn the stitch cursor on first.")
+            }
             Cmd::RemoveHoles | Cmd::FillHoles => tr("Select a fill with holes first."),
             Cmd::ContinueLine => tr("Select one line first."),
             Cmd::Convert(_) if self.convert_job.is_some() => tr("Wait: a conversion is not ready yet."),
@@ -273,17 +287,21 @@ impl AppState {
             Cmd::RemoveOverlaps | Cmd::ConvertToCross | Cmd::ToStonesFill | Cmd::ToStonesCenter => {
                 tr("Select a shape first.")
             }
+            Cmd::OtherDesign if self.lesson.is_some() => tr("A lesson has one view. Close the lesson first."),
             Cmd::OtherDesign => tr("Open a second design first."),
             Cmd::NewView => tr("Close a view first: no more views can open."),
             Cmd::Unlink => tr("Select a linked object first."),
             Cmd::ToVector => tr("Select an object with stitches first."),
+            Cmd::ToCenterLine => tr("Select a satin column first."),
             Cmd::VectorToSketch => tr("Select vector artwork first."),
             Cmd::RecognizeOutlines | Cmd::RecognizeObjects => tr("Select the stitches of a machine file first."),
             Cmd::FlorentineGuide => tr("Select one fill and one line first."),
             Cmd::SplitLines | Cmd::GuideLines => tr("Select one fill and one or more lines first."),
             Cmd::RippleGuide => tr("Select two lines first."),
-            Cmd::Redwork | Cmd::Branching => tr("Select lines first."),
-            Cmd::FixStitches => tr("Open or import a machine file first."),
+            Cmd::Redwork => tr("Select lines first."),
+            Cmd::Branching => tr("Select two or more lines, satin columns or fills of the same thread."),
+            Cmd::StitchCount if !self.selection.is_empty() => tr("Select the stitches of a machine file first."),
+            Cmd::StitchCount | Cmd::FixStitches => tr("Open or import a machine file first."),
             Cmd::LetteringFromShapes | Cmd::MakeLettersAgain if self.shapes_job.is_some() => {
                 tr("Wait: the letters are not ready yet.")
             }
@@ -304,6 +322,8 @@ impl AppState {
             Cmd::UnlockAll => tr("No object is locked."),
             Cmd::ShowAll => tr("All objects show now."),
             Cmd::RemoveGuides => tr("There are no guides."),
+            Cmd::CopyAgain if s.n > 0 => tr("Make a copy first: Ctrl+drag the objects, or Duplicate."),
+            Cmd::ResetRulerZero => tr("The rulers count from the hoop center."),
             Cmd::DeleteColorway => tr("Add a second colorway first."),
             Cmd::CycleColors => tr("The design needs two or more colors."),
             Cmd::CornerRadius | Cmd::HoleFromOutline => tr("Select one fill first."),
@@ -323,9 +343,10 @@ impl AppState {
             Cmd::DeleteSplit => tr("Draw a split line first."),
             Cmd::TurnHoopLeft | Cmd::TurnHoopRight | Cmd::HoopTemplate => tr("Choose a hoop first."),
             Cmd::CombineApplique => tr("Select two or more appliqué objects first."),
+            Cmd::MergePieces => tr("Select an appliqué with two or more pieces, or more than one appliqué."),
             Cmd::AppliqueFromSelection => tr("Select a shape or a column first."),
             Cmd::BackToOriginal => tr("Select an appliqué that was made from a shape first."),
-            Cmd::CutterFile => tr("Add an appliqué first."),
+            Cmd::CutterFile | Cmd::PatternSheet => tr("Add an appliqué first."),
             _ if d.objects().is_empty() => tr("The design is empty: draw or import something first."),
             _ => tr("Select an object first."),
         })
@@ -365,6 +386,11 @@ impl AppState {
             Flag::SnapGrid => s.snap_grid,
             Flag::SnapGuides => s.snap_guides,
             Flag::SnapObjects => s.snap_objects,
+            Flag::SnapX => s.canvas.snap_axes == SnapAxes::X,
+            Flag::SnapY => s.canvas.snap_axes == SnapAxes::Y,
+            Flag::Crosshair => s.canvas.crosshair,
+            Flag::EdgeScroll => s.canvas.edge_scroll,
+            Flag::CopyDrag => self.copy_with_drag,
             Flag::ThreadLook => self.show_thread_look,
             Flag::Player => self.player.shown,
             Flag::Overview => self.show_overview,
@@ -376,6 +402,7 @@ impl AppState {
             Flag::Vectors => self.show_vectors,
             Flag::DimVectors => self.dim_vectors,
             Flag::DrawVectors => self.draw_vectors,
+            Flag::JoinDrawn => self.settings.editing.join_drawn,
             Flag::Hoop => self.show_hoop,
             Flag::HoopingMode => self.hoopings_ui.mode,
             Flag::Product => self.doc.design().product.as_ref().is_some_and(|v| v.visible),
@@ -407,6 +434,14 @@ impl AppState {
             Flag::SnapGrid => s.snap_grid = !s.snap_grid,
             Flag::SnapGuides => s.snap_guides = !s.snap_guides,
             Flag::SnapObjects => s.snap_objects = !s.snap_objects,
+            Flag::SnapX | Flag::SnapY => {
+                let to = if f == Flag::SnapX { SnapAxes::X } else { SnapAxes::Y };
+                let axes = &mut s.canvas.snap_axes;
+                *axes = if *axes == to { SnapAxes::Both } else { to };
+            }
+            Flag::Crosshair => s.canvas.crosshair = !s.canvas.crosshair,
+            Flag::EdgeScroll => s.canvas.edge_scroll = !s.canvas.edge_scroll,
+            Flag::CopyDrag => self.copy_with_drag = !self.copy_with_drag,
             Flag::ThreadLook => {
                 self.show_thread_look = !self.show_thread_look;
                 self.show_plan |= self.show_thread_look;
@@ -424,6 +459,7 @@ impl AppState {
                 self.show_vectors |= self.dim_vectors;
             }
             Flag::DrawVectors => self.draw_vectors = !self.draw_vectors,
+            Flag::JoinDrawn => self.settings.editing.join_drawn = !self.settings.editing.join_drawn,
             Flag::Hoop => self.show_hoop = !self.show_hoop,
             Flag::HoopingMode => self.set_hooping_mode(!self.hoopings_ui.mode),
             Flag::Product => match self.doc.design().product.as_ref().map(|v| v.visible) {
@@ -519,12 +555,16 @@ impl AppState {
             Cmd::Quilting => self.quilting.open = true,
             Cmd::Cutwork => self.cutwork.open = true,
             Cmd::RemoveOverlaps => self.remove_overlaps(),
-            Cmd::Arrangements => self.artwork.arrangements = true,
-            Cmd::MirrorMerge(h, v) => self.arrange_selection(&emb_model::Arrangement::MirrorMerge {
-                horizontal: h,
-                vertical: v,
-                gap_mm: self.artwork.mirror_gap_mm,
-            }),
+            Cmd::CopyAgain => self.copy_again(),
+            Cmd::Arrangements => self.artwork.arrange.open = true,
+            Cmd::MirrorMerge(h, v) => self.arrange_selection(
+                &emb_model::Arrangement::MirrorMerge {
+                    horizontal: h,
+                    vertical: v,
+                    gap_mm: self.artwork.arrange.mirror_gap_mm,
+                },
+                false,
+            ),
             Cmd::Reflect => self.start_reflect(),
             Cmd::PictureTools => {
                 self.selection.clear();
@@ -538,11 +578,21 @@ impl AppState {
             }
             Cmd::Unlink => self.unlink_selection(),
             Cmd::ToVector => self.convert_to_vectors(),
+            Cmd::ToCenterLine => self.convert_to_center_lines(),
             Cmd::VectorToSketch => self.vectors_to_sketch(),
             Cmd::RecognizeOutlines => self.recognize_outlines(),
             Cmd::RecognizeObjects => self.open_recognize_objects(),
             Cmd::ExportOutlines => self.export_outlines_dialog(),
             Cmd::LoadPicture => self.import_bitmap_dialog(),
+            #[cfg(target_arch = "wasm32")]
+            Cmd::PastePicture => crate::web::not_in_the_browser(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Cmd::PastePicture => {
+                if !self.paste_picture() {
+                    self.message = tr("The clipboard has no picture. Copy a picture first.").into();
+                }
+            }
+            Cmd::FabricPictures => self.show_fabric_pictures = !self.show_fabric_pictures,
             Cmd::Cut => self.cut_selection(ctx),
             Cmd::Copy => self.copy_selection(ctx),
             Cmd::Paste => self.paste(None),
@@ -584,6 +634,7 @@ impl AppState {
             }
             Cmd::ColumnBands => self.column_bands.open = true,
             Cmd::FixStitches => self.fix_stitches.open = true,
+            Cmd::StitchCount => self.stitch_count.open = true,
             Cmd::RippleGuide => {
                 crate::stitch_types::ripple_guide(self);
             }
@@ -592,7 +643,7 @@ impl AppState {
             Cmd::FillHoles => self.fill_holes(),
             Cmd::ContinueLine => self.continue_line(),
             Cmd::Redwork => self.make_network(RunPass::Redwork),
-            Cmd::Branching => self.make_network(RunPass::Branch),
+            Cmd::Branching => self.start_branching(),
             Cmd::RotateCw => self.rotate_selection(90.0),
             Cmd::RotateCcw => self.rotate_selection(-90.0),
             Cmd::Rotate180 => self.rotate_selection(180.0),
@@ -617,7 +668,7 @@ impl AppState {
                 self.resequence(tr("Sequence by Click Order"), |d| d.sequence_in_order(&ids));
             }
             Cmd::OptimizeColors => {
-                self.resequence(tr("Optimize color changes"), emb_model::Design::optimize_color_changes)
+                self.fewer_colors(tr("Optimize color changes"), emb_model::Design::optimize_color_changes)
             }
             Cmd::OptimizeOrder => self.optimize_sew_order(),
             Cmd::CapOrder => self.cap_sew_order(),
@@ -626,7 +677,7 @@ impl AppState {
                 self.message = crate::i18n::fill("Puff changed on {} objects.", &[&n]);
             }
             Cmd::FindCommand => self.open_palette(),
-            Cmd::GroupByColor => self.resequence(tr("Group by Color"), emb_model::Design::group_by_color),
+            Cmd::GroupByColor => self.fewer_colors(tr("Group by Color"), emb_model::Design::group_by_color),
             Cmd::ZoomExtents => {
                 self.push_view();
                 self.fit_requested = true;
@@ -646,6 +697,7 @@ impl AppState {
             Cmd::SendByEmail => self.send_by_email(),
             Cmd::HelpContents => self.open_help("getting-started", None),
             Cmd::HelpTopic(id) => self.open_help(id, None),
+            Cmd::ChangeShortcuts => self.toggle_shortcuts(),
             Cmd::KeyboardShortcuts => self.open_help(crate::help::KEYBOARD_ID, None),
             Cmd::StartPage => self.show_start_page(),
             Cmd::Close => self.request(Pending::CloseTab),
@@ -679,6 +731,8 @@ impl AppState {
             }
             Cmd::HideSelected => self.hide_selection(),
             Cmd::ShowAll => self.view_filter = ViewFilter::default(),
+            Cmd::RulerZeroAtSelection => self.ruler_zero_at_selection(),
+            Cmd::ResetRulerZero => self.set_ruler_zero(None),
             Cmd::RemoveGuides => {
                 self.doc.edit(tr("Remove Guides"), |d| {
                     d.guides.clear();
@@ -715,6 +769,7 @@ impl AppState {
             Cmd::Library => self.focus_library = true,
             Cmd::ClipartPanel => self.focus_clipart = true,
             Cmd::CutterFile => self.cutter_file_dialog(),
+            Cmd::PatternSheet => self.pattern_sheet_dialog(),
             Cmd::SaveClipart => self.open_save_clipart(),
             Cmd::SendToUsb => self.send_to_usb(),
             Cmd::SendToUsbChoose => self.open_send_dialog(None),
@@ -759,6 +814,7 @@ impl AppState {
             }
             Cmd::Sketch(SketchCmd::Tool(t)) => self.set_sketch_tool(t),
             Cmd::SplitAtNeedle => self.split_at_needle(),
+            Cmd::AtStitch(c) => self.at_stitch(c),
             Cmd::StitchListPanel => self.focus_stitch_list = true,
             Cmd::Fabric => self.open_fabric_dialog(),
             Cmd::SewTimes => self.show_sew_times = true,
@@ -766,12 +822,17 @@ impl AppState {
             Cmd::Quote => self.show_quote = true,
             Cmd::OrderDetails => self.show_order = true,
             Cmd::ThreadStock => self.show_stock = true,
+            Cmd::ThreadCharts => self.open_thread_charts(),
+            Cmd::CompareMachines => self.show_compare = !self.show_compare,
             Cmd::Scripts => self.show_scripts = true,
             Cmd::Fonts => self.fonts_window.open = true,
             Cmd::LetteringOnLine => self.lettering_on_line(),
             Cmd::Monogram => self.open_monogram(),
             Cmd::TeamNames => self.open_team_names(),
             Cmd::Alphabets => self.alphabets_window.open = true,
+            Cmd::Kerning => self.open_kerning(),
+            Cmd::Characters => self.open_characters(),
+            Cmd::BadgeLettering => self.badge_lettering(),
             Cmd::FontTestSheet => self.open_font_sheet(None),
             Cmd::LetteringFromShapes => self.start_lettering_from_shapes(),
             Cmd::MakeLettersAgain => self.start_make_letters_again(),
@@ -811,6 +872,7 @@ impl AppState {
                 }
             }
             Cmd::CombineApplique => self.combine_applique(),
+            Cmd::MergePieces => self.merge_fabric_pieces(),
             Cmd::AppliqueFromSelection => self.applique_from_selection(),
             Cmd::BackToOriginal => self.applique_back_to_original(),
             Cmd::MakeCurrent => self.make_properties_current(),
@@ -821,6 +883,9 @@ impl AppState {
             Cmd::InsertMachineFile => self.insert_machine_file_dialog(),
             Cmd::OutputDesign => self.open_output_dialog(),
             Cmd::PrintPreview => self.preview = Some(Default::default()),
+            Cmd::OutputNow => self.output_now(),
+            Cmd::SavePicture => self.toggle_save_picture(),
+            Cmd::ReportSettings => self.show_report = !self.show_report,
             Cmd::BatchOutput => self.batch_output_dialog(),
         }
     }

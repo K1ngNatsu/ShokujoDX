@@ -2,7 +2,7 @@
 id: digitizing
 title: Objekte zeichnen
 group: design
-keywords: zeichnen, digitalisieren, linie, manuell, freihand, form, füllung, komplexe füllung, freie form, säule, satin, säule nach paaren, säule c, rechteck, abgerundetes rechteck, ellipse, stern, ring, drehend, kurve, ecke, rechtsklick, eigenschaftsleiste, umformen, knoten, griff, anfangspunkt, endpunkt, winkel, länge eingeben, umschalt, 15 grad, einrasten, mittelpunkt, mitte, kante, ausrichten, griff ziehen, richtungslinie, stichrichtung, loch, messer, ränder, knopflöcher, farbverläufe
+keywords: formenbibliothek, herz, pfeil, abschnitte, eine seite, zeichnen, digitalisieren, linie, manuell, freihand, form, füllung, komplexe füllung, freie form, säule, satin, säule nach paaren, säule c, rechteck, abgerundetes rechteck, ellipse, stern, ring, drehend, kurve, ecke, rechtsklick, eigenschaftsleiste, umformen, knoten, griff, anfangspunkt, endpunkt, winkel, länge eingeben, umschalt, 15 grad, einrasten, mittelpunkt, mitte, kante, ausrichten, griff ziehen, richtungslinie, stichrichtung, loch, messer, ränder, knopflöcher, farbverläufe
 ---
 # Objekte zeichnen
 
@@ -59,12 +59,17 @@ bleiben an, bis Sie auf **Fertig** tippen (siehe
   einer Geraden, einem Rechteck, einem Dreieck, einem Kreis oder einer
   Ellipse wird zu dieser sauberen Form (eine waagrechte Linie oder ein
   waagrechtes Rechteck, wenn er fast waagrecht ist). Andere Striche
-  bleiben, wie gezeichnet. **Strg+Z** nimmt die Form wieder heraus.
+  bleiben, wie gezeichnet. [Strg+Z](key:Undo) nimmt die Form wieder heraus.
+- **Linie mit Abschnitten**: eine Linie mit verschiedenen Stichen. Wählen Sie
+  die Art für **Nächster Abschnitt** in der Eigenschaftsleiste, jederzeit
+  beim Zeichnen: Steppstich, Dreifachstich, Satin, Zickzack, E-Stich oder
+  keine Stiche. Die Abschnitte schließen an ihren Enden an und sind eine
+  Gruppe.
 
 Die Eigenschaftsleiste einer Linie hat die Art des Steppstichs
 (**Steppstich**, **Rückstich**, **Stielstich**, **Skulpturstich**,
-**Manuell**), **Dreifach** (jeder Stich dreimal, ein Bohnenstich), die
-Stichlänge und den Durchgang: **Einmal**, **Vor und zurück** (vorwärts und
+**Manuell**), den Bohnenstich (**1×** bis **9×**: wie oft jeder Stich
+gestickt wird), die Stichlänge und den Durchgang: **Einmal**, **Vor und zurück** (vorwärts und
 zurück), **Wiederholen** (zweimal), **Redwork** oder **Verzweigung** (alle
 Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
 
@@ -79,7 +84,8 @@ Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
   Umriss.
 - **Drehend**: eine Füllung, deren Stiche sich drehen. Klicken Sie den
   Umriss, Eingabe; dann klicken Sie Stichwinkellinien quer über die Form
-  (je zwei Klicks); Eingabe.
+  (je zwei Klicks); Eingabe. Mit nur einer Linie oder ohne Linie bekommen
+  Sie eine Füllung mit geraden Reihen.
 - **Intelligente Füllung**: Klicken Sie in eine Fläche, die Linien oder
   die Umrisse anderer Objekte rundum schließen. Die Fläche wird eine
   Füllung, mit Löchern für die Formen darin. Die Linien dürfen sich
@@ -96,7 +102,11 @@ Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
   passenden Punkt auf der anderen Seite, Paar für Paar. Jedes Paar legt
   dort die Richtung der Stiche fest. Eingabe: abschließen.
 - **Säule mit fester Breite**: eine Säule fester Breite entlang einer Linie.
-  Die Eigenschaftsleiste legt die Breite fest.
+  Die Eigenschaftsleiste legt die Breite und die Ecken fest. Mit den Ecken
+  **Gerade** oder **Überlappen** bekommen Sie eine Linie mit einer Breite,
+  deren Ecken die Objekteigenschaften ändern können. Ist die
+  **Seite der Linie** **Links** oder **Rechts**, dann ist die Linie, die Sie
+  zeichnen, der Rand der Säule. Der Kreis am Zeiger zeigt die Breite.
 - **Ring**: ein Satinring. Ziehen Sie von Ecke zu Ecke. Die
   Eigenschaftsleiste legt die Breite fest.
 
@@ -111,6 +121,12 @@ gefüllte Formen. Ziehen Sie von Ecke zu Ecke. **Strg** macht gleiche Seiten
 (ein Quadrat oder einen Kreis); **Alt** zeichnet von der Mitte aus. Die
 Eigenschaftsleiste legt den Eckradius eines abgerundeten Rechtecks und die
 Zahl der Zacken eines Sterns fest.
+
+Die **Formenbibliothek** hat Herzen, Pfeile, Sterne, Blätter, Abzeichen und
+mehr Formen. Wählen Sie im Fenster eine Form und was sie wird: eine
+**Füllung**, eine **Linie**, eine **Säule** entlang ihres Umrisses oder
+**Grafik**. Dann ziehen Sie einen Rahmen auf der Arbeitsfläche, oder klicken
+Sie für die Standardgröße. **Strg** behält die Proportionen der Form.
 
 ## Verzieren
 
@@ -135,6 +151,10 @@ Eingabe. Das Programm stickt eine Platzierungslinie, hält an, stickt einen
 Heftstich, hält an, damit Sie den Stoff zuschneiden können, und stickt
 einen Abdecksatin. Siehe [Anleitung: eine Applikation](tutorial-applique).
 
+**Mit Stoff füllen** macht aus einer Fläche zwischen Linien ein Stoffteil
+einer Applikation: Klicken Sie hinein. Jeder Klick fügt der ausgewählten
+Applikation ein Teil hinzu.
+
 ## Die Form ändern: Umformen
 
 1. Wählen Sie das Objekt aus und klicken Sie auf **Umformen**
@@ -158,6 +178,14 @@ Bei einem Schriftobjekt wählt Umformen einen Buchstaben aus: Verschieben,
 drehen oder skalieren Sie ihn. Bei einem Stichobjekt (aus einer
 Maschinendatei) verschiebt Umformen einzelne Einstichpunkte, fügt sie
 hinzu und löscht sie.
+
+**Mehrere Knoten zugleich.** Ziehen Sie von einer freien Stelle aus einen
+Rahmen um die Knoten, um sie auszuwählen; mit **Umschalt** oder **Strg**
+fügen der Rahmen und ein Klick Knoten hinzu. Ziehen Sie einen der
+ausgewählten Knoten, um alle zu verschieben, oder nehmen Sie die
+Pfeiltasten. **Entf** entfernt sie. Jedes davon ist ein Schritt für
+Rückgängig. So verschieben oder löschen Sie auch eine Gruppe von
+Einstichpunkten eines Stichobjekts.
 
 ## Stichwinkel, Löcher und Schnitte
 

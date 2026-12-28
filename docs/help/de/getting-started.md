@@ -112,7 +112,7 @@ einen Tab, um es wieder zu zeigen.
 
 ## Einen Befehl suchen
 
-- **Strg+K**, oder das Suchfeld am rechten Ende der Tabs, öffnet **Werkzeug
+- [Strg+K](key:FindCommand), oder das Suchfeld am rechten Ende der Tabs, öffnet **Werkzeug
   oder Einstellung suchen**: Tippen Sie in Ihren eigenen Worten, was Sie tun
   möchten (zum Beispiel „größer“ oder „umriss“), wählen Sie eine Zeile mit
   den Pfeiltasten und drücken Sie **Eingabe**. Es findet die Befehle, die
@@ -169,10 +169,10 @@ Vorlagen](fabrics-and-styles).
 
 ## Speichern und rückgängig machen
 
-- **Strg+S** speichert das Design als Projektdatei (`.embproj`). Ein
+- [Strg+S](key:Save) speichert das Design als Projektdatei (`.embproj`). Ein
   Projekt behält alle Objekte und Einstellungen, damit Sie sie später
   ändern können.
-- **Strg+Z** macht die letzte Änderung rückgängig. **Strg+Y** stellt sie
+- [Strg+Z](key:Undo) macht die letzte Änderung rückgängig. [Strg+Y](key:Redo) stellt sie
   wieder her. Die Tooltips von Rückgängig und Wiederherstellen sagen, was sie
   ändern.
 - Das Programm speichert alle 2 Minuten eine Sicherung jedes geänderten

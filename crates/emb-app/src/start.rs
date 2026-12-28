@@ -77,15 +77,10 @@ impl StartState {
         }
         // Only the first frame of a check waits.
         let wait = if new { CHECK_WAIT } else { Default::default() };
-        // In a browser the check ran already (`background::spawn`), and a wait
-        // needs the clock of `std`, which stops the program there.
-        let found = self.check.as_ref().and_then(|(_, rx)| {
-            if cfg!(target_arch = "wasm32") {
-                rx.try_recv().ok()
-            } else {
-                rx.recv_timeout(wait).ok()
-            }
-        });
+        let found = self
+            .check
+            .as_ref()
+            .and_then(|(_, rx)| crate::background::receive(rx, wait).ok());
         match found {
             Some(found) => {
                 self.check = None;

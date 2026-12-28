@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 
 use emb_geom::path::PathCmd;
 use emb_geom::{BBox, Path as Outline, Point, Transform};
+use emb_model::letter_colors::{FLOURISH_COLOR, MAX_FONT_COLOR, UNDERLINE_COLOR};
 use emb_model::{Design, Document, HoopCatalog, HoopSelection, MachineCatalog, ObjectId, ObjectKind, Rgb, project};
 use serde_json::{Map, Value, json};
 
@@ -380,6 +381,7 @@ enum Kind {
     Ids,
     Texts,
     Object,
+    Objects,
 }
 
 struct Param {
@@ -422,6 +424,7 @@ impl Tool {
                 Kind::Ids => json!({"type": "array", "items": {"type": "integer"}}),
                 Kind::Texts => json!({"type": "array", "items": {"type": "string"}}),
                 Kind::Object => json!({"type": "object"}),
+                Kind::Objects => json!({"type": "array", "items": {"type": "object"}}),
             };
             s["description"] = json!(p.about);
             properties.insert(p.name.into(), s);
@@ -483,6 +486,7 @@ fn check_args(tool: &Tool, args: &Map<String, Value>) -> Result<(), String> {
             Kind::Ids => a.ids(p.name).map(|_| ())?,
             Kind::Texts => a.texts(p.name).map(|_| ())?,
             Kind::Object => a.object(p.name).map(|_| ())?,
+            Kind::Objects => a.objects(p.name).map(|_| ())?,
         }
     }
     Ok(())
@@ -553,6 +557,15 @@ impl Args<'_> {
         }
     }
 
+    fn objects(&self, k: &str) -> Result<Vec<&Map<String, Value>>, String> {
+        let bad = || format!("`{k}` must be a list of objects");
+        match self.get(k) {
+            None => Ok(Vec::new()),
+            Some(Value::Array(a)) => a.iter().map(|v| v.as_object().ok_or_else(bad)).collect(),
+            Some(_) => Err(bad()),
+        }
+    }
+
     fn object(&self, k: &str) -> Result<Option<&Map<String, Value>>, String> {
         match self.get(k) {
             None => Ok(None),
@@ -582,7 +595,7 @@ fn objects_of(s: &Session, a: &Args) -> Result<Vec<ObjectId>, String> {
     Ok(ids)
 }
 
-static TOOLS: [Tool; 28] = [
+static TOOLS: [Tool; 30] = [
     Tool {
         name: "new_design",
         title: "New design",
@@ -824,6 +837,36 @@ static TOOLS: [Tool; 28] = [
         run: set_thread,
     },
     Tool {
+        name: "set_letter_threads",
+        title: "Threads of letters",
+        about: "Gives letters of one lettering threads of their own. `letters` sets all of them: a list of {\"index\": 0, \"color\": \"#rrggbb\"}, where index is the place of the letter in the text (from 0; spaces and line breaks count); the letters that are not in the list get the thread of the object, so an empty list takes the threads away. `parts` does the same for the parts that a font marks with a color and for the ornaments: {\"part\": \"flourish\", \"color\": \"#rrggbb\"}, \"underline\", or the color number of the font (1 is Color 2 of the font). A list that is not given stays as it is. The letters of a color sew together, with the fewest color changes. list_objects shows them as letter_threads.",
+        params: &[
+            p("id", Kind::Number, true, "The lettering."),
+            p("letters", Kind::Objects, false, "The threads of letters."),
+            p(
+                "parts",
+                Kind::Objects,
+                false,
+                "The threads of marked parts and ornaments.",
+            ),
+        ],
+        reads: false,
+        destroys: false,
+        run: set_letter_threads,
+    },
+    Tool {
+        name: "set_functions",
+        title: "Functions at stitches",
+        about: "Sets all the machine functions at stitches of one object (an empty list takes them away). Each one is {\"at\": [x, y], \"kind\": \"stop\", \"note\": \"Put on the foam\"}, {\"at\": [x, y], \"kind\": \"trim\"} or {\"at\": [x, y], \"kind\": \"color\", \"color\": \"#rrggbb\"}; also the kinds empty_stitches and empty_jumps with \"count\" (1 to 50), and needle_out and needle_in (between them the frame moves along the object with no stitches), and object with \"id\": another object that sews at that point, inside this one. It sews at the stitch of the object that is nearest to the point, also after a change of the object; with \"under\": true at a stitch of its underlay. After a color, the object goes on with that thread to its end. list_objects shows them as functions_at_stitches.",
+        params: &[
+            p("id", Kind::Number, true, "The object."),
+            p("functions", Kind::Objects, true, "The functions."),
+        ],
+        reads: false,
+        destroys: false,
+        run: set_functions,
+    },
+    Tool {
         name: "move_objects",
         title: "Move",
         about: "Moves objects by dx and dy, or puts the middle of their box at x and y (0, 0 is the middle of the hoop).",
@@ -950,7 +993,7 @@ static TOOLS: [Tool; 28] = [
     Tool {
         name: "export",
         title: "Export",
-        about: "Writes the output files of the design to a folder: machine files and, if asked, the worksheet, the approval sheet and the picture. Also the project file, which becomes the file of the design. PES and PEC files keep each thread as the nearest of the 64 colors of the Brother palette.",
+        about: "Writes the output files of the design to a folder: machine files and, if asked, the worksheet, the approval sheet and the picture. A design in hoopings has a machine file for each hooping (name_1, name_2). Also the project file, which becomes the file of the design. PES and PEC files keep each thread as the nearest of the 64 colors of the Brother palette.",
         params: &[
             p("folder", Kind::Text, true, "The folder."),
             p(
@@ -961,6 +1004,24 @@ static TOOLS: [Tool; 28] = [
             ),
             p("worksheet", Kind::Flag, false, "The production worksheet (PDF)."),
             p("approval", Kind::Flag, false, "The approval sheet (PDF)."),
+            p(
+                "colorways",
+                Kind::Flag,
+                false,
+                "The colorway sheet: a picture and the threads of each colorway (PDF).",
+            ),
+            p(
+                "films",
+                Kind::Flag,
+                false,
+                "The color films: a picture for each thread (PDF).",
+            ),
+            p(
+                "pattern",
+                Kind::Flag,
+                false,
+                "The pieces of the appliqués at full size on paper (PDF), with their numbers on the worksheet.",
+            ),
             p("picture", Kind::Flag, false, "The picture (PNG)."),
             p(
                 "overwrite",
@@ -983,13 +1044,13 @@ static TOOLS: [Tool; 28] = [
                 "setting",
                 Kind::Text,
                 true,
-                "spacing (the density: mm from one stitch to the next), stitch length, pull compensation, width, angle, underlay, lean or band overlap.",
+                "spacing (the density: mm from one stitch to the next), stitch length, pull compensation, width, angle, underlay, lean, band overlap, distance from the curve, random rows, pull in percent, overlap of the parts, spacing for the thread, short stitches, longest point or corner overlap.",
             ),
             p(
                 "from",
                 Kind::Number,
                 false,
-                "The value of the first copy: mm, or degrees for angle and lean (not for underlay).",
+                "The value of the first copy: mm, degrees for angle and lean, percent for random rows, pull in percent, spacing for the thread, short stitches and corner overlap, half widths for longest point (not for underlay).",
             ),
             p(
                 "to",
@@ -1282,6 +1343,14 @@ fn list_objects(s: &mut Session, a: &Args) -> Result<Out, String> {
             if o.locked {
                 v["locked"] = json!(true);
             }
+            if let ObjectKind::Lettering(l) = &o.kind
+                && let Some(t) = letter_threads(d, l)
+            {
+                v["letter_threads"] = t;
+            }
+            if !o.stitch_functions.is_empty() {
+                v["functions_at_stitches"] = json!(o.stitch_functions);
+            }
             v
         })
         .collect();
@@ -1361,6 +1430,10 @@ fn add_lettering(s: &mut Session, a: &Args) -> Result<Out, String> {
         let mut kind = kind;
         d.fabric_change(&emb_model::FabricCatalog::builtin()).object(&mut kind);
         let t = thread_of(d, color);
+        if let ObjectKind::Lettering(l) = &mut kind {
+            let own = d.thread(t).map(|t| t.color);
+            emb_letter::special::set_up(d, l, own, &font, None);
+        }
         d.add_object(t, kind)
     })?;
     out(json!({"added": id.0, "object": object_value(s.design(), id)}))
@@ -1389,13 +1462,20 @@ fn lettering_from_shapes(s: &mut Session, a: &Args) -> Result<Out, String> {
     if kinds.iter().all(Vec::is_empty) {
         return Err("no letters were found in the shapes".into());
     }
+    let colors = s.design().color_functions();
     let new = s.change("Lettering from shapes", |d| shape_objects::place(d, &parts, kinds))?;
     let d = s.design();
-    out(json!({
+    let lost = colors.saturating_sub(d.color_functions());
+    let mut v = json!({
         "made": new.iter().map(|id| id.0).collect::<Vec<_>>(),
         "letters": new.iter().filter_map(|id| d.object(*id)).filter_map(|o| shape_objects::kept_shapes(&o.kind)).map(|k| k.letters.len()).sum::<usize>(),
         "objects": new.iter().map(|id| object_value(d, *id)).collect::<Vec<_>>(),
-    }))
+    });
+    if lost > 0 {
+        // Color changes at stitches of the shapes.
+        v["lost_color_changes"] = json!(lost);
+    }
+    out(v)
 }
 
 fn make_letters_again(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -1474,7 +1554,7 @@ fn set_thread(s: &mut Session, a: &Args) -> Result<Out, String> {
     let color = parse_color(a.need_text("color")?)?;
     let name = a.text("name")?.map(str::to_string);
     let t = s.change("Change thread", |d| {
-        let had = d.threads.iter().any(|t| t.color == color);
+        let had = d.threads.iter().any(|t| t.color == color && !t.borer);
         let t = d.thread_for_color(color);
         if !had
             && let Some(n) = name
@@ -1491,6 +1571,174 @@ fn set_thread(s: &mut Session, a: &Args) -> Result<Out, String> {
         t
     })?;
     out(json!({"thread": t.0, "objects": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
+}
+
+/// The threads of the letters and of the marked parts of `l`, for a reply;
+/// `None` if all have the thread of the object.
+fn letter_threads(d: &Design, l: &emb_model::Lettering) -> Option<Value> {
+    l.named_threads().next()?;
+    let color = |t| d.thread(t).map(|t| t.color.to_hex());
+    let letters: Vec<Value> = (l.edits.iter())
+        .filter_map(|e| {
+            let letter = l.letters.iter().find(|x| x.index == e.index)?;
+            Some(json!({"index": e.index, "letter": letter.text, "color": color(e.thread?)}))
+        })
+        .collect();
+    let parts: Vec<Value> = (l.part_threads.iter())
+        .map(|p| json!({"part": part_name(p.color), "color": color(p.thread)}))
+        .collect();
+    Some(json!({"letters": letters, "parts": parts}))
+}
+
+/// The name of the color number of a part of lettering.
+fn part_name(color: u32) -> Value {
+    match color {
+        FLOURISH_COLOR => json!("flourish"),
+        UNDERLINE_COLOR => json!("underline"),
+        n => json!(n),
+    }
+}
+
+fn set_letter_threads(s: &mut Session, a: &Args) -> Result<Out, String> {
+    let n = a.need_number("id")?;
+    let id = ObjectId(n as u64);
+    let o = s.design().object(id).filter(|o| n == o.id.0 as f64);
+    let o = o.ok_or_else(|| format!("the design has no object {n}"))?;
+    let ObjectKind::Lettering(l) = &o.kind else {
+        return Err("the object is not lettering".into());
+    };
+    if l.piece.is_some() {
+        return Err(
+            "the lettering has only the letters of one thread of a text: change the thread of the object".into(),
+        );
+    }
+    if a.get("letters").is_none() && a.get("parts").is_none() {
+        return Err("`letters` or `parts` is needed".into());
+    }
+    let color_of = |m: &Map<String, Value>| {
+        let c = m.get("color").and_then(Value::as_str);
+        parse_color(c.ok_or("`color` must be #rrggbb")?)
+    };
+    // The letters and the parts that the window offers too.
+    let letters: Vec<usize> = (l.letters.iter())
+        .filter(|x| !x.text.is_empty())
+        .map(|x| x.index)
+        .collect();
+    let mut of_letters: Vec<(usize, Rgb)> = Vec::new();
+    for m in a.objects("letters")? {
+        let index = m.get("index").and_then(Value::as_u64).map(|i| i as usize);
+        let index = index
+            .filter(|i| letters.contains(i))
+            .ok_or_else(|| format!("no letter has the index {}", m.get("index").unwrap_or(&Value::Null)))?;
+        of_letters.push((index, color_of(m)?));
+    }
+    let mut allowed: Vec<u32> = l.colors().into_iter().filter(|c| *c <= MAX_FONT_COLOR).collect();
+    let ornaments = !l.direction.is_stacked();
+    allowed.extend((l.flourish.is_some() && ornaments).then_some(FLOURISH_COLOR));
+    allowed.extend((l.underline.is_some() && ornaments).then_some(UNDERLINE_COLOR));
+    let mut of_parts: Vec<(u32, Rgb)> = Vec::new();
+    for m in a.objects("parts")? {
+        let part = m.get("part").unwrap_or(&Value::Null);
+        let color = allowed.iter().copied().find(|c| part_name(*c) == *part);
+        let color = color.ok_or_else(|| {
+            let names: Vec<String> = allowed.iter().map(|c| part_name(*c).to_string()).collect();
+            format!("the lettering has no part {part} (it has: {})", names.join(", "))
+        })?;
+        of_parts.push((color, color_of(m)?));
+    }
+    let (own, mut l) = (o.thread, l.clone());
+    if a.get("parts").is_some() {
+        // The layout is necessary below: an error of it changes nothing.
+        with_settings(&o.kind, &Map::new())?;
+    }
+    let (has_letters, has_parts) = (a.get("letters").is_some(), a.get("parts").is_some());
+    s.change("Threads of letters", |d| {
+        if has_letters {
+            l.edits.iter_mut().for_each(|e| e.thread = None);
+            for (index, c) in of_letters {
+                let t = d.thread_for_color(c);
+                l.edit_mut(index).thread = (t != own).then_some(t);
+            }
+            l.prune_edits();
+        }
+        if has_parts {
+            l.part_threads.clear();
+            for (color, c) in of_parts {
+                // (Also the thread of the object: its letter can have another.)
+                let t = d.thread_for_color(c);
+                l.set_color_thread(color, Some(t));
+            }
+        }
+        // An ornament gets its color number in the layout.
+        let kind = ObjectKind::Lettering(l);
+        let laid = has_parts.then(|| with_settings(&kind, &Map::new()).ok()).flatten();
+        let kind = laid.unwrap_or(kind);
+        if let Some(o) = d.object_mut(id) {
+            o.kind = kind;
+        }
+        d.remove_unused_threads();
+    })?;
+    let mut v = numbers(s.design());
+    if let Some(ObjectKind::Lettering(l)) = s.design().object(id).map(|o| &o.kind) {
+        v["letter_threads"] = letter_threads(s.design(), l).unwrap_or(Value::Null);
+    }
+    out(v)
+}
+
+fn set_functions(s: &mut Session, a: &Args) -> Result<Out, String> {
+    let n = a.need_number("id")?;
+    let id = ObjectId(n as u64);
+    let o = s.design().object(id).filter(|o| n == o.id.0 as f64);
+    if !o.ok_or_else(|| format!("the design has no object {n}"))?.kind.sews() {
+        return Err("the object sews no stitches".into());
+    }
+    // A color becomes a thread of the design in the same change.
+    let mut list = Vec::new();
+    for f in a.objects("functions")? {
+        let mut f = f.clone();
+        let color = match f.remove("color") {
+            None => None,
+            Some(Value::String(c)) => Some(parse_color(&c)?),
+            Some(_) => return Err("`color` must be #rrggbb".into()),
+        };
+        if color.is_some() {
+            f.insert("to".into(), json!(0));
+        }
+        let f: emb_model::StitchFunction =
+            serde_json::from_value(Value::Object(f)).map_err(|e| format!("a function is wrong: {e}"))?;
+        // The thread of a color comes later.
+        let mut probe = f.clone();
+        if color.is_some() {
+            probe.kind = emb_model::FunctionKind::Trim;
+        }
+        s.design().check_functions(std::slice::from_ref(&probe))?;
+        list.push((f, color));
+    }
+    if list.len() > emb_model::StitchFunction::MAX {
+        return Err(format!("more than {} functions", emb_model::StitchFunction::MAX));
+    }
+    s.change("Functions at stitches", |d| {
+        let list = list
+            .into_iter()
+            .map(|(mut f, color)| {
+                if let (Some(c), Some(t)) = (color, f.thread_mut()) {
+                    *t = d.thread_for_color(c);
+                }
+                f
+            })
+            .collect();
+        if let Some(o) = d.object_mut(id) {
+            o.stitch_functions = list;
+        }
+        d.remove_unused_threads();
+    })?;
+    // The functions that sew: one at the end of the object does nothing.
+    let p = plan(s.design(), &plan_options(s.design(), None).unwrap_or_default());
+    let sews = p.functions.iter().filter(|f| f.object == id).count();
+    let mut v = numbers_of(&p);
+    v["functions"] = json!(s.design().object(id).map_or(0, |o| o.stitch_functions.len()));
+    v["functions_that_sew"] = json!(sews);
+    out(v)
 }
 
 fn move_objects(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -1722,6 +1970,8 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
             .collect(),
         worksheet: a.flag("worksheet")?.unwrap_or(false),
         approval: a.flag("approval")?.unwrap_or(false),
+        colorways: a.flag("colorways")?.unwrap_or(false),
+        films: a.flag("films")?.unwrap_or(false),
         picture: a.flag("picture")?.unwrap_or(false),
         svg: false,
         paper: emb_render::page::Paper::default(),
@@ -1729,6 +1979,7 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
         barcode: emb_render::barcode::BarcodeKind::None,
         stone_template: false,
         stone_clearance_mm: 0.3,
+        pattern: a.flag("pattern")?.unwrap_or(false),
         flat_picture: false,
         picture_dpi: crate::DEFAULT_DPI,
         clear_picture: false,
@@ -1740,10 +1991,25 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
     if !files.contains(&proj.display().to_string()) {
         files.insert(0, proj.display().to_string());
     }
+    let exts: std::collections::BTreeSet<&str> = files.iter().filter_map(|f| Some(f.rsplit_once('.')?.1)).collect();
+    let catalog = MachineCatalog::builtin();
+    let profile = s.design().machine.as_deref().and_then(|m| catalog.get(m));
+    let warnings: Vec<String> = crate::hooping_files(s.design(), None)?
+        .into_iter()
+        .flat_map(|h| h.warnings)
+        .chain(
+            exts.into_iter()
+                .flat_map(|e| emb_formats::file_notes(e, s.design(), profile)),
+        )
+        .collect();
     s.doc.mark_saved();
     s.note_file(&proj);
     s.path = Some(proj);
-    out(json!({"files": files}))
+    let mut v = json!({"files": files});
+    if !warnings.is_empty() {
+        v["warnings"] = json!(warnings);
+    }
+    out(v)
 }
 
 fn test_swatches(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -1807,9 +2073,11 @@ fn quicker_to_sew(s: &mut Session, a: &Args) -> Result<Out, String> {
     let d = s.design().clone();
     let p = s.plan();
     let mut sews: std::collections::HashMap<emb_model::ThreadId, usize> = Default::default();
-    for span in &p.spans {
-        if let Some(o) = d.object(span.object) {
-            *sews.entry(o.thread).or_default() += span.records.len();
+    let mut block = 0;
+    for r in &p.stitches.records {
+        block += usize::from(r.kind == emb_model::StitchKind::ColorChange);
+        if let Some(t) = p.stitches.threads.get(block) {
+            *sews.entry(t.id).or_default() += 1;
         }
     }
     let sews_of = |t| sews.get(&t).copied().unwrap_or(0);
@@ -1892,14 +2160,19 @@ fn fix_machine_file(_: &mut Session, a: &Args) -> Result<Out, String> {
     let (fixed, n) = emb_art::file_check::fix(&st, &opts, which);
     let out_path = a.need_text("out")?;
     crate::write_output_for(&input, &fixed, Path::new(out_path), machine)?;
-    out(json!({
+    let mut v = json!({
         "file": out_path,
         "joined": n.joined,
         "removed": n.removed,
         "split": n.split,
         "trimmed": n.trimmed,
         "locked": n.locked,
-    }))
+    });
+    let notes = crate::notes_for(&input, Path::new(out_path), machine);
+    if !notes.is_empty() {
+        v["warnings"] = json!(notes);
+    }
+    out(v)
 }
 
 fn show(s: &mut Session, _: &Args) -> Result<Out, String> {
@@ -2124,6 +2397,8 @@ fn hoop_of(d: &Design) -> Option<emb_model::HoopPreset> {
 /// first such stitch of each (design coordinates).
 fn outside_hoop(d: &Design, h: &emb_model::HoopPreset, p: &emb_stitch::StitchPlan) -> Vec<(ObjectId, Point)> {
     let back = d.from_hoop_transform();
+    // (An object with another one inside it has two spans or more.)
+    let mut seen = std::collections::HashSet::new();
     p.spans
         .iter()
         .filter_map(|span| {
@@ -2133,6 +2408,7 @@ fn outside_hoop(d: &Design, h: &emb_model::HoopPreset, p: &emb_stitch::StitchPla
                 .find(|r| !h.contains(r.pos, 0.0))
                 .map(|r| (span.object, back.apply(r.pos)))
         })
+        .filter(|(id, _)| seen.insert(*id))
         .collect()
 }
 
@@ -2250,7 +2526,31 @@ fn object_value(d: &Design, id: ObjectId) -> Value {
 }
 
 /// The settings of lettering that the layout makes (not for the agent).
-const LAID_OUT: [&str; 6] = ["letters", "edits", "placement", "envelope_box", "range_mm", "shapes"];
+const LAID_OUT: [&str; 9] = [
+    "letters",
+    "edits",
+    "part_threads",
+    "piece",
+    "placement",
+    "envelope_box",
+    "range_mm",
+    "shapes",
+    "lines",
+];
+
+/// The settings of lettering that its file leaves out while they are at
+/// their start (P27). A probe in [`is_setting`] does not find them all: some
+/// are words, some have parts that must be there.
+const LEFT_OUT: [&str; 8] = [
+    "width_percent",
+    "slant_deg",
+    "spacing_table",
+    "fit",
+    "upright",
+    "line_order",
+    "flourish",
+    "applique",
+];
 
 /// All the settings of `kind` (of lettering also what the layout makes).
 fn all_settings(kind: &ObjectKind) -> Option<Value> {
@@ -2305,7 +2605,7 @@ fn is_setting(kind: &ObjectKind, key: &str) -> bool {
     let Some(Value::Object(all)) = all_settings(kind) else {
         return false;
     };
-    if all.contains_key(key) {
+    if all.contains_key(key) || (matches!(kind, ObjectKind::Lettering(_)) && LEFT_OUT.contains(&key)) {
         return true;
     }
     [
@@ -2365,6 +2665,13 @@ fn with_settings(kind: &ObjectKind, patch: &Map<String, Value>) -> Result<Object
             kind.type_name(),
             names.join(", ")
         ));
+    }
+    // The changes and the threads of single letters stay with their letters.
+    if let (ObjectKind::Lettering(l), Some(Value::String(text))) = (kind, patch.get("text")) {
+        let mut l = l.clone();
+        l.retarget_edits(text);
+        let edits = serde_json::to_value(&l.edits).map_err(|e| e.to_string())?;
+        all.insert("edits".into(), edits);
     }
     for (k, v) in patch {
         merge_value(all.entry(k).or_insert(Value::Null), v);
@@ -2631,6 +2938,104 @@ mod tests {
     /// A text of lettering longer than `MAX_TEXT_CHARS` is refused, as a new
     /// object and as a setting.
     #[test]
+    fn functions_at_stitches() {
+        let mut s = Session::new();
+        let mut call = |name: &str, args: Value| {
+            let m = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": args}});
+            s.handle(&m).unwrap()["result"].clone()
+        };
+        let r = call(
+            "add_shape",
+            json!({"svg_path": "M -15 -10 H 15 V 10 H -15 Z", "stitch": "fill", "color": "#cc0000"}),
+        );
+        assert_eq!(r["isError"], false, "{r}");
+        let id = r["structuredContent"]["added"].clone();
+        let list = json!([
+            {"at": [0, 0], "kind": "stop", "note": "Foam"},
+            {"at": [5, 5], "kind": "color", "color": "#0000cc"},
+        ]);
+        let r = call("set_functions", json!({"id": id, "functions": list}));
+        assert_eq!(r["isError"], false, "{r}");
+        assert_eq!(r["structuredContent"]["functions_that_sew"], 2, "{r}");
+        assert_eq!(r["structuredContent"]["colors"], 2, "{r}");
+        let r = call("list_objects", json!({}));
+        let shown = &r["structuredContent"]["objects"][0]["functions_at_stitches"];
+        assert_eq!(shown[0]["note"], "Foam", "{r}");
+        for bad in [
+            json!([{"at": [0, 0], "kind": "dance"}]),
+            json!([{"kind": "trim"}]),
+            json!([3]),
+        ] {
+            let r = call("set_functions", json!({"id": id, "functions": bad}));
+            assert_eq!(r["isError"], true, "{r}");
+        }
+        assert_eq!(
+            call("set_functions", json!({"id": 99, "functions": []}))["isError"],
+            true
+        );
+    }
+
+    /// ADR 0297: an agent reads and sets the threads of letters, with the
+    /// checks of the window.
+    #[test]
+    fn threads_of_letters() {
+        let mut s = Session::new();
+        let mut call = |name: &str, args: Value| {
+            let m = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": args}});
+            s.handle(&m).unwrap()["result"].clone()
+        };
+        let id = call("add_lettering", json!({"text": "AB CD"}))["structuredContent"]["added"].clone();
+        let shown = |r: Value| r["structuredContent"]["objects"][0]["letter_threads"].clone();
+        assert_eq!(shown(call("list_objects", json!({}))), Value::Null);
+        let red = json!([{"index": 0, "color": "#cc0000"}, {"index": 4, "color": "#cc0000"}]);
+        let r = call("set_letter_threads", json!({"id": id, "letters": red}));
+        assert_eq!(
+            (&r["isError"], &r["structuredContent"]["colors"]),
+            (&json!(false), &json!(2)),
+            "{r}"
+        );
+        let t = shown(call("list_objects", json!({})));
+        assert_eq!(
+            t["letters"][1],
+            json!({"index": 4, "letter": "D", "color": "#cc0000"}),
+            "{t}"
+        );
+        // They stay with their letters.
+        let r = call("set_settings", json!({"ids": [id], "settings": {"text": "ABE CD"}}));
+        assert_eq!(r["isError"], false, "{r}");
+        let t = shown(call("list_objects", json!({})));
+        assert_eq!(t["letters"][1]["index"], 5, "{t}");
+        // Wrong places, parts and colors change nothing.
+        for bad in [
+            json!({"letters": [{"index": 3, "color": "#cc0000"}]}),
+            json!({"letters": [{"index": 99, "color": "#cc0000"}]}),
+            json!({"letters": [{"index": 0}]}),
+            json!({"letters": [{"index": 0, "color": "red"}]}),
+            json!({"parts": [{"part": "flourish", "color": "#cc0000"}]}),
+            json!({"parts": [{"part": 1, "color": "#cc0000"}]}),
+            json!({}),
+        ] {
+            let mut args = bad.clone();
+            args["id"] = id.clone();
+            let r = call("set_letter_threads", args);
+            assert_eq!(r["isError"], true, "{bad}: {r}");
+        }
+        assert_eq!(shown(call("list_objects", json!({}))), t);
+        // An ornament, and back to one thread.
+        let flourish = json!({"flourish": {"shape": "swash"}});
+        let r = call("set_settings", json!({"ids": [id], "settings": flourish}));
+        assert_eq!(r["isError"], false, "{r}");
+        let blue = json!([{"part": "flourish", "color": "#0000cc"}]);
+        let r = call("set_letter_threads", json!({"id": id, "parts": blue}));
+        assert_eq!(r["structuredContent"]["colors"], 3, "{r}");
+        let r = call("set_letter_threads", json!({"id": id, "letters": [], "parts": []}));
+        assert_eq!(r["structuredContent"]["colors"], 1, "{r}");
+        assert_eq!(shown(call("list_objects", json!({}))), Value::Null);
+    }
+
+    #[test]
     fn a_very_long_text_of_lettering_is_refused() {
         let mut s = Session::new();
         let mut call = |name: &str, args: Value| {
@@ -2645,6 +3050,32 @@ mod tests {
         let id = r["structuredContent"]["added"].clone();
         let r = call("set_settings", json!({"ids": [id], "settings": {"text": long}}));
         assert_eq!(r["isError"], true, "{r}");
+    }
+
+    /// The review of P27: a number that no design has is refused, and the
+    /// layout comes to an end.
+    #[test]
+    fn huge_numbers_of_lettering_are_refused() {
+        let mut s = Session::new();
+        let mut call = |name: &str, args: Value| {
+            let m = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": args}});
+            s.handle(&m).unwrap()["result"].clone()
+        };
+        let r = call("add_lettering", json!({"text": "Up", "height_mm": 1e300}));
+        assert_eq!(r["isError"], true, "{r}");
+        let r = call("add_lettering", json!({"text": "Up and"}));
+        let id = r["structuredContent"]["added"].clone();
+        let oval = json!({"oval": {"rx_mm": 40.0, "ry_mm": 30.0, "clockwise": true}});
+        for settings in [
+            json!({"letter_spacing_mm": 1e300}),
+            json!({"upright": true, "baseline": oval, "letter_spacing_mm": 1e300}),
+            json!({"height_mm": 1e300, "flourish": {}}),
+        ] {
+            let r = call("set_settings", json!({"ids": [id], "settings": settings}));
+            assert_eq!(r["isError"], true, "{r}");
+        }
+        assert_eq!(call("list_objects", json!({}))["isError"], false);
     }
 
     /// Lettering from shapes takes its settings (the audit of 2026-12-07:

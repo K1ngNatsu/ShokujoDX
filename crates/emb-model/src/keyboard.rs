@@ -29,6 +29,10 @@ pub struct KeyDesign {
 /// The file extension of keyboard design collections (JSON).
 pub const FILE_EXTENSION: &str = "embkdc";
 
+/// The largest distance from key to key, and the most objects of a key.
+const MAX_ADVANCE_MM: f64 = 10_000.0;
+const MAX_KEY_OBJECTS: usize = 5_000;
+
 /// A keyboard design collection.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KeyboardCollection {
@@ -41,6 +45,10 @@ pub struct KeyboardCollection {
     pub space_mm: f64,
     /// The key designs, by character.
     pub keys: BTreeMap<String, KeyDesign>,
+    /// The keys of the file that no design can take. They are not in `keys`,
+    /// and the next save has them no more.
+    #[serde(skip)]
+    pub damaged: Vec<String>,
 }
 
 impl KeyboardCollection {
@@ -52,6 +60,7 @@ impl KeyboardCollection {
             height_mm,
             space_mm: 0.3 * height_mm,
             keys: BTreeMap::new(),
+            damaged: Vec::new(),
         }
     }
 
@@ -64,10 +73,26 @@ impl KeyboardCollection {
     }
 
     pub fn from_json(s: &str) -> Result<KeyboardCollection, String> {
-        let k: KeyboardCollection = serde_json::from_str(s).map_err(|e| e.to_string())?;
+        let mut k: KeyboardCollection = serde_json::from_str(s).map_err(|e| e.to_string())?;
         if k.format != "emb-keyboard-collection" {
             return Err(text::tr("not a keyboard design collection").into());
         }
+        // A key that no design can take does not come in (P32).
+        let right = |v: f64| v.is_finite() && v.abs() <= MAX_ADVANCE_MM;
+        if !(right(k.height_mm) && right(k.space_mm) && k.height_mm > 0.0) {
+            return Err(text::tr("not a keyboard design collection").into());
+        }
+        let mut damaged = Vec::new();
+        k.keys.retain(|c, d| {
+            let ok = right(d.advance_mm)
+                && d.objects.len() <= MAX_KEY_OBJECTS
+                && d.objects.iter().all(|o| crate::project::kind_in_range(&o.kind));
+            if !ok {
+                damaged.push(c.chars().take(4).collect());
+            }
+            ok
+        });
+        k.damaged = damaged;
         Ok(k)
     }
 }
@@ -98,6 +123,16 @@ mod tests {
         let back = KeyboardCollection::from_json(&k.to_json()).unwrap();
         assert_eq!(back, k);
         assert!(back.key('A').is_some() && back.key('B').is_none());
+        // A damaged key goes, the others stay.
+        let mut far = k.clone();
+        let mut b = k.keys["A"].clone();
+        b.advance_mm = 1e300;
+        far.keys.insert("B".into(), b);
+        let mut left = KeyboardCollection::from_json(&far.to_json()).unwrap();
+        assert_eq!(std::mem::take(&mut left.damaged), ["B"]);
+        assert_eq!(left, k);
+        far.height_mm = -1.0;
+        assert!(KeyboardCollection::from_json(&far.to_json()).is_err());
         assert!(
             KeyboardCollection::from_json(
                 r#"{"format":"x","version":1,"name":"","height_mm":1,"space_mm":1,"keys":{}}"#

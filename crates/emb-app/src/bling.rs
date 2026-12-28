@@ -467,7 +467,9 @@ impl AppState {
                     paper: self.settings.output.paper,
                     clearance_mm: self.settings.output.stone_clearance_mm,
                 };
-                emb_render::pdf::write(&emb_render::stone_sheet::pages(t, &spec), &name)
+                let mut pages = emb_render::stone_sheet::pages(t, &spec);
+                self.report().stamp(&mut pages);
+                emb_render::pdf::write(&pages, &name)
             }
             _ => emb_formats::stones::svg(t).into_bytes(),
         };

@@ -676,6 +676,7 @@ pub fn truetype_letter(src: &Font, c: char) -> Option<EmbLetter> {
         fixed: false,
         tuning: Vec::new(),
         fill_parts: Vec::new(),
+        sizes: Vec::new(),
     };
     let rings: Vec<Vec<Point>> = outline(src, c)
         .into_iter()
@@ -846,6 +847,30 @@ pub fn run_on(truetype_only: bool, chars: &[char]) -> Vec<FontFaults> {
         }
     }
     out
+}
+
+/// The letters `chars` of the font `src` as lettering in it (P32, ADR 0343:
+/// the measure of a script).
+pub fn run_font(src: &Font, name: &str, chars: &[char]) -> FontFaults {
+    let mut sum = Faults::default();
+    let mut letters = Vec::new();
+    for &c in chars {
+        let o = outline(src, c);
+        let Some(letter) = Some(&o).filter(|o| !o.is_empty()).and_then(|_| truetype_letter(src, c)) else {
+            continue;
+        };
+        if letter.parts.iter().any(|p| matches!(p, ObjectKind::Satin { .. })) {
+            let l = measure(&format!("{name} ttf {c}"), &letter.parts, &o);
+            sum.add(&l.faults);
+            letters.push(l);
+        }
+    }
+    FontFaults {
+        family: name.to_string(),
+        way: "truetype",
+        sum,
+        letters,
+    }
 }
 
 /// The measures as a table, and the worst letters of each measure.

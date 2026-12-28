@@ -185,7 +185,9 @@ pub fn is_sketch_key(ctx: &egui::Context, key: egui::Key) -> bool {
 pub(super) fn take(ctx: &egui::Context, table: &[(SketchCmd, egui::Key)]) -> Vec<SketchCmd> {
     ctx.input_mut(|i| {
         let mut out = Vec::new();
+        let mut altgr = crate::shortcuts::typed_with_altgr(i).into_iter();
         i.events.retain(|ev| {
+            let sign = altgr.next().unwrap_or(false);
             let egui::Event::Key {
                 key,
                 pressed: true,
@@ -199,7 +201,7 @@ pub(super) fn take(ctx: &egui::Context, table: &[(SketchCmd, egui::Key)]) -> Vec
             let Some((c, _)) = table.iter().find(|(_, k)| k == key) else {
                 return true;
             };
-            if !modifiers.is_none() {
+            if sign || !modifiers.is_none() {
                 return true;
             }
             if !repeat {

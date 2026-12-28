@@ -34,7 +34,7 @@
 //! Then the threads mix with the fabric in the part of the pixel that they
 //! cover (the light of the fabric: [`crate::fabric`], ADR 0127).
 
-use emb_geom::math;
+use emb_geom::{Point, math};
 use emb_model::{Rgb, ThreadKind};
 
 use crate::fabric::FabricLook;
@@ -354,7 +354,7 @@ fn light_values_on(s: &Surface, lighting: &Lighting, fabric: Option<(Rgb, Fabric
     let lit = Lit::new(s, lighting);
     // The light of the fabric, and its colors in linear light.
     let lin = |c: Rgb| [c.0, c.1, c.2].map(to_linear);
-    let ground = fabric.map(|(c, f)| (f.fabric().shade(lighting), lin(c), f.mix.map(lin)));
+    let ground = fabric.map(|(c, f)| (f.fabric().shade(lighting), lin(c), f.mix.map(lin), f.cloth));
     let ground = &ground;
     let size = 1.0 / s.px_per_mm;
     let behind = lit.behind;
@@ -373,12 +373,16 @@ fn light_values_on(s: &Surface, lighting: &Lighting, fabric: Option<(Rgb, Fabric
                     let y = band * rows_per + r;
                     for (x, px) in row.iter_mut().enumerate() {
                         let p = lit.at(x, y);
-                        let under = ground.as_ref().map(|(shade, c1, c2)| {
+                        let under = ground.as_ref().map(|(shade, c1, c2, cloth)| {
                             let (mx, my) = (
                                 s.area.min.x + (x as f64 + 0.5) * size,
                                 s.area.min.y + (y as f64 + 0.5) * size,
                             );
-                            shade.color(*c1, *c2, mx, my, size).map(|v| v * p.fabric)
+                            let c = match cloth {
+                                Some(cloth) => shade.color(cloth.color(Point::new(mx, my), size), None, mx, my, size),
+                                None => shade.color(*c1, *c2, mx, my, size),
+                            };
+                            c.map(|v| v * p.fabric)
                         });
                         // The part that no thread covers: a hole (what is
                         // behind) and the fabric.

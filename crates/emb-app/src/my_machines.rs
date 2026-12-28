@@ -9,6 +9,7 @@
 //! Import reads such a file (from a friend, for example).
 
 use crate::workspace::Length;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use eframe::egui;
@@ -20,7 +21,9 @@ use crate::i18n::{fill, tr};
 
 /// The formats that a machine of the user can list: the formats that the
 /// program writes.
-pub const FORMATS: [&str; 9] = ["pes", "jef", "vp3", "exp", "xxx", "dst", "tbf", "tap", "u01"];
+pub const FORMATS: [&str; 11] = [
+    "pes", "jef", "vp3", "exp", "xxx", "dst", "tbf", "tap", "u01", "hus", "sew",
+];
 
 /// The user's own machines: `machines.toml` next to the settings file.
 pub fn user_machines_path() -> Option<PathBuf> {
@@ -37,6 +40,11 @@ pub struct MachineShare {
     pub machines: Vec<MachineProfile>,
     #[serde(rename = "hoop", default, skip_serializing_if = "Vec::is_empty")]
     pub hoops: Vec<HoopPreset>,
+    /// The settings of the machine files, by machine id (ADR 0333). They are
+    /// not in the machine: version 0.9.0 refuses a machine with a key that it
+    /// does not know, but it does not look at this one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub file_settings: BTreeMap<String, emb_model::FileSettings>,
 }
 
 /// The state of the My Machines window.
@@ -52,6 +60,7 @@ pub struct MachineWindow {
 /// A new machine for the form: a PES machine in a 130 × 180 mm hoop.
 pub fn blank_machine() -> MachineProfile {
     MachineProfile {
+        needles_now: None,
         id: String::new(),
         name: String::new(),
         brand: None,
@@ -66,6 +75,7 @@ pub fn blank_machine() -> MachineProfile {
         trim_jump_mm: None,
         needles: None,
         heads: None,
+        file: Default::default(),
     }
 }
 
@@ -146,13 +156,63 @@ pub(crate) fn order_key(text: &str) -> String {
 impl AppState {
     /// Adds the user's machines to the catalog (the ones whose id is not
     /// in it already) and keeps them as the user's.
-    pub fn add_user_machines(&mut self, user: MachineCatalog) {
+    pub fn add_user_machines(&mut self, mut user: MachineCatalog) {
+        for m in &mut user.machines {
+            let file = std::mem::take(&mut m.file);
+            if !file.is_standard() && !self.settings.machine_files.contains_key(&m.id) {
+                self.settings.machine_files.insert(m.id.clone(), file.in_range());
+                self.settings_changed = true;
+            }
+        }
         for m in &user.machines {
             if self.machines.get(&m.id).is_none() {
                 self.machines.machines.push(m.clone());
             }
         }
         self.user_machines = user;
+    }
+
+    /// Gives the machines the file settings and the number of needles of the
+    /// user (ADR 0333), and makes again what depends on them: all the stitch
+    /// plans, also of the designs in the other tabs.
+    pub fn use_machine_files(&mut self) {
+        let mut changed = false;
+        for m in &mut self.machines.machines {
+            let set = self.settings.machine_files.get(&m.id);
+            let file = set.map(emb_model::FileSettings::in_range).unwrap_or_default();
+            let borer = m.borer();
+            changed |= m.file != file;
+            m.file = file;
+            m.needles_now = self.settings.needles.get(&m.id).and_then(|s| s.count);
+            changed |= m.borer() != borer;
+        }
+        if changed {
+            self.plans_changed();
+        }
+    }
+
+    /// The settings of a machine changed: no stitch plan is right now.
+    fn plans_changed(&mut self) {
+        self.doc.refresh_states();
+        for t in self.tabs.iter_mut().flatten() {
+            t.doc.refresh_states();
+        }
+        self.info_cache = None;
+    }
+
+    /// Sets the file settings of the machine `id`, in the settings of the
+    /// program. They are never in `machines.toml`: version 0.9.0 cannot read a
+    /// machine with a key that it does not know, shows no machine of the user
+    /// then, and its next save would write over them all.
+    pub fn set_machine_file(&mut self, id: &str, file: emb_model::FileSettings) {
+        let file = file.in_range();
+        let mut s = self.settings.clone();
+        if file.is_standard() {
+            s.machine_files.remove(id);
+        } else {
+            s.machine_files.insert(id.to_string(), file);
+        }
+        self.set_settings(s);
     }
 
     /// Checks machine `m` of the user: a name, formats that the program
@@ -195,9 +255,16 @@ impl AppState {
             m.id = new_id(&m.name, &self.machines);
         }
         let id = m.id.clone();
+        // A new machine brings its file settings; a change of a machine keeps
+        // those of Machine Settings.
+        let file = std::mem::take(&mut m.file);
         self.user_machines.machines.push(m.clone());
         self.machines.machines.push(m);
         self.write_user_machines();
+        if old.is_none() {
+            self.set_machine_file(&id, file);
+        }
+        self.use_machine_files();
         Ok(id)
     }
 
@@ -206,6 +273,7 @@ impl AppState {
         self.user_machines.machines.retain(|x| x.id != id);
         self.machines.machines.retain(|x| x.id != id);
         self.write_user_machines();
+        self.set_machine_file(id, Default::default());
     }
 
     /// Writes the user's machines to their file.
@@ -231,7 +299,9 @@ impl AppState {
     pub fn export_machine_text(&self, id: &str) -> Option<String> {
         let m = self.user_machines.get(id)?.clone();
         let hoops = m.hoops.iter().filter_map(|h| self.user_hoops.get(h).cloned()).collect();
+        let file = self.settings.machine_files.get(id).cloned();
         let share = MachineShare {
+            file_settings: file.map(|f| (m.id.clone(), f)).into_iter().collect(),
             machines: vec![m],
             hoops,
         };
@@ -275,6 +345,9 @@ impl AppState {
                 if let Some((_, new)) = renamed.iter().find(|(old, _)| old == h) {
                     *h = new.clone();
                 }
+            }
+            if let Some(f) = share.file_settings.get(&m.id) {
+                m.file = f.clone();
             }
             m.id = String::new();
             self.save_user_machine(m, None)?;
@@ -402,7 +475,7 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
         ui.horizontal_wrapped(|ui| {
             for f in FORMATS {
                 let mut on = m.formats.iter().any(|x| x == f);
-                if ui.checkbox(&mut on, f.to_uppercase()).changed() {
+                if ui.checkbox(&mut on, crate::export::format_name(f)).changed() {
                     if on {
                         m.formats.push(f.to_string());
                     } else {
@@ -420,10 +493,10 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
         ui.end_row();
         ui.label(tr("Format for new files"));
         egui::ComboBox::from_id_salt("machine_default_format")
-            .selected_text(m.default_format.to_uppercase())
+            .selected_text(crate::export::format_name(&m.default_format))
             .show_ui(ui, |ui| {
                 for f in m.formats.clone() {
-                    ui.selectable_value(&mut m.default_format, f.clone(), f.to_uppercase());
+                    ui.selectable_value(&mut m.default_format, f.clone(), crate::export::format_name(&f));
                 }
             });
         ui.end_row();

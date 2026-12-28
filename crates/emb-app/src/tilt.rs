@@ -552,7 +552,7 @@ mod tests {
         for k in 0..frames {
             cam.turn_deg = 3.0 * f64::from(k);
             cam.tilt_deg = 30.0 + f64::from(k);
-            let relief = Relief::of(&s, &light.turned(cam.turn_deg), fabric);
+            let relief = Relief::of(&s, &light.turned(cam.turn_deg), fabric.clone());
             let half = Camera {
                 px_per_mm: cam.px_per_mm * 0.5,
                 ..cam

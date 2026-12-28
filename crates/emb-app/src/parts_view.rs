@@ -11,8 +11,8 @@
 use std::sync::{Arc, mpsc};
 
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Shape, Stroke};
-use emb_art::part_objects::objects;
-use emb_art::parts::{PartKind, parts, shown_kind};
+use emb_art::part_objects::objects_with;
+use emb_art::parts::{Limits, PartKind, parts_with, shown_kind};
 use emb_geom::Point;
 use emb_model::{ObjectKind, StitchKind};
 use emb_render::{Segment, SegmentKind};
@@ -43,6 +43,8 @@ struct Shown {
 #[derive(Default)]
 pub struct PartsView {
     pub on: bool,
+    /// The limits of Recognize Objects that `shown` and `job` use.
+    limits: Limits,
     /// The state of the plan, and what shows.
     shown: Option<(u64, Shown)>,
     job: Option<(u64, mpsc::Receiver<Found>)>,
@@ -65,9 +67,9 @@ pub fn color(kind: PartKind, underlay: bool) -> Color32 {
 }
 
 /// The parts of the records of `s`, and the lines of the objects that the
-/// parts become.
-fn find(s: &emb_model::StitchDesign) -> Found {
-    let p = parts(s);
+/// parts become, with the limits of the user (ADR 0330).
+fn find(s: &emb_model::StitchDesign, lim: &Limits) -> Found {
+    let p = parts_with(s, lim);
     let mut kinds = vec![None; s.records.len()];
     for (i, part) in p.iter().enumerate() {
         let k = shown_kind(&p, i);
@@ -76,7 +78,7 @@ fn find(s: &emb_model::StitchDesign) -> Found {
         }
     }
     let mut lines = Vec::new();
-    for m in objects(s, &p) {
+    for m in objects_with(s, &p, lim) {
         let paths: Vec<&emb_geom::Path> = match &m.kind {
             ObjectKind::Running { path, .. } => vec![path],
             ObjectKind::Satin { geometry, .. } => vec![&geometry.rail_a, &geometry.rail_b],
@@ -106,6 +108,12 @@ impl AppState {
             let pv = self.shown_plan();
             (pv.state, pv.plan.clone())
         };
+        let limits = self.settings.recognize_limits;
+        if self.parts_view.limits != limits {
+            self.parts_view.limits = limits;
+            self.parts_view.shown = None;
+            self.parts_view.job = None;
+        }
         if let Some((s, shown)) = &self.parts_view.shown
             && *s == state
         {
@@ -158,7 +166,7 @@ impl AppState {
             let (tx, rx) = mpsc::channel();
             let repaint = ctx.clone();
             let work = move || {
-                let _ = tx.send(find(&plan.stitches));
+                let _ = tx.send(find(&plan.stitches, &limits));
                 repaint.request_repaint();
             };
             if self.stitch_tiles.sync {

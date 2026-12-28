@@ -52,6 +52,9 @@ pub struct DesignObject {
     /// Machine functions: lock stitches, trim and stop.
     #[serde(default, skip_serializing_if = "Functions::is_default")]
     pub functions: Functions,
+    /// Machine functions at single stitches of the object (see `function`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stitch_functions: Vec<crate::StitchFunction>,
     pub kind: ObjectKind,
 }
 
@@ -71,10 +74,61 @@ pub enum TrimMode {
     /// travel stitches if objects that sew later cover all of the way
     /// (hidden travel, ADR 0082); else a trim.
     Hidden,
+    /// Never trim: travel stitches straight to the next object of the same
+    /// color, at any distance (P25 Milestone 6, ADR 0262).
+    Run,
+    /// Never trim and no travel stitches: the needle jumps to the next
+    /// object of the same color, at any distance.
+    Jump,
+}
+
+/// When an object sews its lock stitches, if it has them.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TieWhen {
+    /// After and before a trim (and a color change).
+    #[default]
+    Trim,
+    /// Also where the way from or to the next object of the same color is
+    /// longer than this, with no trim.
+    Far { over_mm: f64 },
+    /// Also at each way from or to another object of the same color.
+    Always,
+}
+
+/// How the lock stitches of an object sew (P25 Milestone 6, ADR 0262).
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ties {
+    pub when: TieWhen,
+    /// How many lock stitches, an even number (each goes forward and back);
+    /// 0: the standard, 4.
+    pub stitches: u8,
+    /// The length of the lock stitches; 0: the standard.
+    pub length_mm: f64,
+}
+
+impl Ties {
+    pub const STANDARD_STITCHES: u8 = 4;
+    pub const MAX_STITCHES: u8 = 12;
+    pub const MAX_LENGTH_MM: f64 = 3.0;
+
+    pub fn is_standard(&self) -> bool {
+        *self == Ties::default()
+    }
+
+    /// `true` if a way of `mm` with no trim gets lock stitches.
+    pub fn at_way(&self, mm: f64) -> bool {
+        match self.when {
+            TieWhen::Trim => false,
+            TieWhen::Far { over_mm } => mm > over_mm,
+            TieWhen::Always => true,
+        }
+    }
 }
 
 /// The machine functions of an object.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Functions {
     /// Lock stitches where the object starts after a trim.
@@ -89,6 +143,9 @@ pub struct Functions {
     /// metallic thread). Only industrial formats with speed functions
     /// keep it (U01); the other formats sew at the normal speed.
     pub slow: bool,
+    /// When and how the lock stitches sew.
+    #[serde(skip_serializing_if = "Ties::is_standard")]
+    pub ties: Ties,
 }
 
 impl Default for Functions {
@@ -99,6 +156,7 @@ impl Default for Functions {
             trim: TrimMode::Auto,
             stop: false,
             slow: false,
+            ties: Ties::default(),
         }
     }
 }
@@ -120,7 +178,17 @@ impl DesignObject {
             && self.group == o.group
             && self.locked == o.locked
             && self.functions == o.functions
+            && self.stitch_functions == o.stitch_functions
             && self.kind == o.kind
+    }
+
+    /// The object has pieces of fabric ([`ObjectKind::applique_pieces`]).
+    pub fn has_fabric(&self) -> bool {
+        match &self.kind {
+            ObjectKind::Applique { .. } => true,
+            ObjectKind::Lettering(l) => l.has_applique(),
+            _ => false,
+        }
     }
 
     /// Bounding box of the geometry, control points included.
@@ -192,6 +260,28 @@ pub enum ObjectKind {
 }
 
 impl ObjectKind {
+    /// The appliqué pieces of the object, with their settings: of an
+    /// appliqué object, and of the letters of an appliqué font (P32, ADR
+    /// 0340) with its knockout.
+    pub fn applique_pieces(&self) -> Option<(std::borrow::Cow<'_, [crate::AppliquePiece]>, &crate::AppliqueParams)> {
+        Some(match self {
+            ObjectKind::Applique { pieces, params } => (pieces.into(), params),
+            ObjectKind::Lettering(l) => {
+                let params = l.applique_params()?;
+                let pieces = l.parts().flat_map(|p| match p {
+                    ObjectKind::Applique { pieces, .. } => pieces.as_slice(),
+                    _ => &[],
+                });
+                let mut pieces: Vec<crate::AppliquePiece> = pieces.cloned().collect();
+                if let Some(k) = &l.knockout {
+                    pieces = params.cut_pieces(&pieces, &k.regions());
+                }
+                (pieces.into(), params)
+            }
+            _ => return None,
+        })
+    }
+
     /// Bounding box of the geometry, control points included.
     pub fn control_bbox(&self) -> Option<BBox> {
         match self {
@@ -239,6 +329,16 @@ impl ObjectKind {
             self,
             ObjectKind::Vector { .. } | ObjectKind::Bling(_) | ObjectKind::Sketch(_)
         )
+    }
+
+    /// The object asks for the frame to go out to the operator before its
+    /// stops (ADR 0304).
+    pub fn frame_goes_out(&self) -> bool {
+        match self {
+            ObjectKind::Applique { params, .. } => params.frame_out,
+            ObjectKind::Lettering(l) => l.applique_params().is_some_and(|p| p.frame_out),
+            _ => false,
+        }
     }
 
     /// All vector paths of the geometry.
@@ -318,9 +418,70 @@ impl SatinGeometry {
         })
     }
 
+    /// The middle line of the column (empty if a rail has no length).
+    pub fn middle(&self) -> Vec<Point> {
+        let pairs = self.pairs(0.5).unwrap_or_default();
+        pairs.into_iter().map(|(p, q)| p.midpoint(q)).collect()
+    }
+
+    /// The two parts of the column, cut across it where its middle line is
+    /// nearest to `at`. `None` at an end, and for a ring.
+    pub fn split_at(&self, at: Point) -> Option<[SatinGeometry; 2]> {
+        let (pairs, k) = self.pair_at(at).filter(|_| !self.is_ring())?;
+        Some([Self::from_pairs(&pairs[..=k]), Self::from_pairs(&pairs[k..])])
+    }
+
+    /// The ring column with its start and end where its middle line is
+    /// nearest to `at`. `None` if it is there already, and for a column that
+    /// is no ring.
+    pub fn seam_at(&self, at: Point) -> Option<SatinGeometry> {
+        let (pairs, k) = self.pair_at(at).filter(|_| self.is_ring())?;
+        let mut from = pairs[k..].to_vec();
+        from.extend_from_slice(&pairs[1..=k]);
+        Some(Self::from_pairs(&from))
+    }
+
+    /// The column goes round and ends where it starts.
+    pub fn is_ring(&self) -> bool {
+        let Some(pairs) = self.pairs(0.5) else { return false };
+        let (Some(first), Some(last)) = (pairs.first(), pairs.last()) else {
+            return false;
+        };
+        pairs.len() > 4 && first.0.distance(last.0) < 0.05 && first.1.distance(last.1) < 0.05
+    }
+
+    /// The pairs of the column, and the one whose middle is nearest to `at`
+    /// if it is not at an end.
+    #[allow(clippy::type_complexity)]
+    fn pair_at(&self, at: Point) -> Option<(Vec<(Point, Point)>, usize)> {
+        let pairs = self.pairs(0.5)?;
+        let d = |i: &usize| pairs[*i].0.midpoint(pairs[*i].1).distance(at);
+        let k = (0..pairs.len()).min_by(|a, b| d(a).total_cmp(&d(b)))?;
+        (k >= 2 && k + 3 <= pairs.len()).then_some((pairs, k))
+    }
+
+    fn from_pairs(pairs: &[(Point, Point)]) -> SatinGeometry {
+        let (a, b): (Vec<Point>, Vec<Point>) = pairs.iter().copied().unzip();
+        SatinGeometry {
+            rungs: (0..a.len()).step_by(4).skip(1).map(|i| (a[i], b[i])).collect(),
+            rail_a: polyline_path(&a),
+            rail_b: polyline_path(&b),
+        }
+    }
+
     /// Pairs of points across the column about `step` apart: at each rung,
     /// and between two rungs at the same part of the length of each rail.
     fn pairs(&self, step: f64) -> Option<Vec<(Point, Point)>> {
+        let l = self.lines(step)?;
+        let at = |(s, t): &(f64, f64)| (point_at(&l.a, &l.at_a, *s), point_at(&l.b, &l.at_b, *t));
+        // The first pair is the first points of the rails.
+        let first = (l.a[0], l.b[0]);
+        Some(std::iter::once(first).chain(l.places[1..].iter().map(at)).collect())
+    }
+
+    /// The rails as lines, the rungs as lengths along the rails, and the
+    /// pairs of [`SatinGeometry::pairs`] as lengths.
+    pub(crate) fn lines(&self, step: f64) -> Option<ColumnLines> {
         let line = |p: &Path| -> Option<Vec<Point>> {
             let mut pts: Vec<Point> = Vec::new();
             for l in p.flatten(0.05) {
@@ -348,16 +509,6 @@ impl SatinGeometry {
         // At most about MAX_PAIRS pairs (the audit of P22: a column of
         // 1.5 km gave 3 million, and an Ink/Stitch file of 120 MB).
         let step = step.max((ta + tb) / 2.0 / MAX_PAIRS);
-        let at = |r: &[Point], l: &[f64], s: f64| {
-            let i = l.partition_point(|&x| x <= s).clamp(1, r.len() - 1);
-            let seg = l[i] - l[i - 1];
-            let f = if seg > 0.0 {
-                ((s - l[i - 1]) / seg).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            r[i - 1].lerp(r[i], f)
-        };
         let project = |r: &[Point], l: &[f64], p: Point| {
             let mut best = (f64::INFINITY, 0.0);
             for (i, w) in r.windows(2).enumerate() {
@@ -383,17 +534,49 @@ impl SatinGeometry {
             }
         }
         keys.push((ta, tb));
-        let mut out = vec![(ra[0], rb[0])];
+        let mut places = vec![(0.0, 0.0)];
         for w in keys.windows(2) {
             let (da, db) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
             let n = ((da + db) / 2.0 / step).ceil().max(1.0) as usize;
             for q in 1..=n {
                 let f = q as f64 / n as f64;
-                out.push((at(&ra, &la, w[0].0 + f * da), at(&rb, &lb, w[0].1 + f * db)));
+                places.push((w[0].0 + f * da, w[0].1 + f * db));
             }
         }
-        Some(out)
+        Some(ColumnLines {
+            a: ra,
+            at_a: la,
+            b: rb,
+            at_b: lb,
+            keys,
+            places,
+        })
     }
+}
+
+/// The rails of a column as lines (see [`SatinGeometry::lines`]).
+pub(crate) struct ColumnLines {
+    pub a: Vec<Point>,
+    /// The length along the rail at each point.
+    pub at_a: Vec<f64>,
+    pub b: Vec<Point>,
+    pub at_b: Vec<f64>,
+    /// The two ends and the rungs between them, as lengths along each rail.
+    pub keys: Vec<(f64, f64)>,
+    /// Pairs across the column, as lengths along each rail.
+    pub places: Vec<(f64, f64)>,
+}
+
+/// The point of the line `r` at the length `s` (`l`: the length at each point).
+pub(crate) fn point_at(r: &[Point], l: &[f64], s: f64) -> Point {
+    let i = l.partition_point(|&x| x <= s).clamp(1, r.len() - 1);
+    let seg = l[i] - l[i - 1];
+    let f = if seg > 0.0 {
+        ((s - l[i - 1]) / seg).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    r[i - 1].lerp(r[i], f)
 }
 
 /// Tolerance to flatten a centerline for [`SatinGeometry::from_centerline`], in mm.
@@ -638,8 +821,8 @@ fn ring_hit(ring: &[Point], p: Point, u: Point) -> Option<Point> {
 /// turn, and the turn starts where the inside rail is `turn` times that
 /// length from the corner, so along the turn the outside goes at most
 /// 1 + 1 / `turn` times as far as the inside.
-fn turn_length(cos: f64, width: f64, turn: f64) -> f64 {
-    let half_turn = ((1.0 - cos) / (1.0 + cos).max(1e-9)).sqrt().min(MAX_MITER);
+fn turn_length(cos: f64, width: f64, turn: f64, mitre: f64) -> f64 {
+    let half_turn = ((1.0 - cos) / (1.0 + cos).max(1e-9)).sqrt().min(mitre);
     turn * width * half_turn
 }
 
@@ -647,12 +830,12 @@ fn turn_length(cos: f64, width: f64, turn: f64) -> f64 {
 /// can go to the other rail, for [`SatinGeometry::from_closed_centerline`]:
 /// the inside rail has its point half the width / cos(turn / 2) from the
 /// corner of the line, and the outside rail its mitre at most
-/// [`MAX_MITER`] half widths from it (with a quarter more). At a sharp
+/// `mitre` half widths from it (with a quarter more). At a sharp
 /// point this is longer than three widths (a point of 26° and a border of
 /// 1 mm: 3.2 mm), and with no rung there the stitches fan round the point.
-fn corner_reach(cos: f64, width: f64) -> f64 {
+fn corner_reach(cos: f64, width: f64, mitre: f64) -> f64 {
     let half_cos = ((1.0 + cos) / 2.0).max(0.0).sqrt().max(1e-3);
-    (3.0 * width).max(1.25 * width / 2.0 * (1.0 / half_cos + MAX_MITER))
+    (3.0 * width).max(1.25 * width / 2.0 * (1.0 / half_cos + mitre))
 }
 
 /// The closed `ring` from its point nearest `p` (the ring does not repeat
@@ -673,12 +856,12 @@ fn ring_from(ring: &[Point], p: Point) -> Vec<Point> {
 /// The mitres of the corners of the closed line `pts` for
 /// [`SatinGeometry::from_closed_centerline`]: for each corner that sticks
 /// out on the side of an offset of `h` (`outward`, or in), the area between
-/// the round join and the point of the mitre (cut off at [`MAX_MITER`] half
+/// the round join and the point of the mitre (cut off at `mitre` half
 /// widths). `sign` is the sign of the area of the line. A corner turns
 /// more than [`BAND_CORNER_COS`], and the mitre reaches along each side no
 /// farther than the side goes: a corner of small steps (the edge of a
 /// picture) or of a curve stays round, so the rails have no spikes there.
-fn mitre_wedges(pts: &[Point], h: f64, sign: f64, outward: bool) -> Vec<emb_geom::region::Region> {
+fn mitre_wedges(pts: &[Point], h: f64, sign: f64, outward: bool, mitre: f64) -> Vec<emb_geom::region::Region> {
     let n = pts.len();
     let mut wedges = Vec::new();
     for i in 0..n {
@@ -702,11 +885,11 @@ fn mitre_wedges(pts: &[Point], h: f64, sign: f64, outward: bool) -> Vec<emb_geom
         // h tan(turn / 2) along each side from the round join.
         let half_cos = ((1.0 + cos) / 2.0).sqrt();
         let along = d0.dot(u);
-        let (reach, tip) = if h <= MAX_MITER * h * half_cos {
+        let (reach, tip) = if h <= mitre * h * half_cos {
             let reach = h * ((1.0 - cos) / (1.0 + cos)).sqrt();
             (reach, vec![v + n0 + d0 * reach])
         } else if along > 1e-9 {
-            let reach = (MAX_MITER * h - n0.dot(u)) / along;
+            let reach = (mitre * h - n0.dot(u)) / along;
             (reach, vec![v + n0 + d0 * reach, v + n1 - d1 * reach])
         } else {
             continue;
@@ -902,12 +1085,19 @@ const FAN_REACH: f64 = 1.5;
 /// starts at a corner: the rails then start across the corner (the first
 /// and the last rung of the column), and the stitches turn round it as
 /// round the other corners.
-fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64, turn: f64, start: Option<f64>) -> Vec<(f64, f64)> {
+fn band_rungs(
+    a: &RailPoints,
+    b: &RailPoints,
+    width: f64,
+    turn: f64,
+    start: Option<f64>,
+    mitre: f64,
+) -> Vec<(f64, f64)> {
     let (ca, cb) = (a.corners(width / 2.0), b.corners(width / 2.0));
     let mut rungs = Vec::new();
     // The rungs of the corners, with the length of the turn round each.
     let mut turns: Vec<(f64, f64, f64)> = start
-        .map(|c| (0.0, 0.0, turn_length(c, width, turn)))
+        .map(|c| (0.0, 0.0, turn_length(c, width, turn, mitre)))
         .into_iter()
         .collect();
     // Rungs along the bisectors of the corners.
@@ -919,7 +1109,7 @@ fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64, turn: f64, start: Opti
                 continue;
             };
             let c = d0.zip(d1).map_or(1.0, |(d0, d1)| d0.dot(d1));
-            let reach = corner_reach(c, width);
+            let reach = corner_reach(c, width, mitre);
             let hit = [u, u * -1.0]
                 .into_iter()
                 .filter_map(|u| to.hit(p[i], u))
@@ -929,7 +1119,7 @@ fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64, turn: f64, start: Opti
                 continue;
             };
             let rung = if a_first { (from.at[i], s) } else { (s, from.at[i]) };
-            turns.push((rung.0, rung.1, turn_length(c, width, turn)));
+            turns.push((rung.0, rung.1, turn_length(c, width, turn, mitre)));
             rungs.push(rung);
         }
     }
@@ -1063,6 +1253,39 @@ impl SatinGeometry {
     /// 45° the outer rail is cut off straight (cap corner) and the inner
     /// rail comes to its point.
     pub fn from_centerline_capped(center: &Path, width: f64) -> SatinGeometry {
+        SatinGeometry::capped_with(center, width, &CornerLimits::default())
+    }
+
+    /// [`SatinGeometry::from_centerline_capped`] with the limits of the
+    /// corners.
+    pub fn capped_with(center: &Path, width: f64, limits: &CornerLimits) -> SatinGeometry {
+        let corner_cos = limits.corner_cos();
+        SatinGeometry::cut_corners(center, width, None, |cos| (cos < corner_cos).then_some(0.0))
+    }
+
+    /// [`SatinGeometry::from_centerline`] with the limits of the corners: a
+    /// point that is longer than the longest mitre is cut off square to it.
+    pub fn mitred_with(center: &Path, width: f64, limits: &CornerLimits) -> SatinGeometry {
+        let mitre = limits.longest_mitre();
+        if mitre == MAX_MITER {
+            return SatinGeometry::from_centerline(center, width);
+        }
+        SatinGeometry::cut_corners(center, width, Some(mitre), |cos| {
+            let half_cos = ((1.0 + cos) / 2.0).max(0.0).sqrt();
+            let along = (1.0 - half_cos * half_cos).max(0.0).sqrt();
+            // As far along each side as the cut at `mitre` half widths.
+            (cos < BAND_CORNER_COS && mitre * half_cos < 1.0).then(|| (mitre - half_cos) / along.max(1e-9))
+        })
+    }
+
+    /// Rails along `center` whose outside is cut at the corners that `cut`
+    /// selects (from the cosine of the turn): two points, each square out
+    /// from the corner and then so many half widths on along its side. With
+    /// `mitre`, the other corners go out to that many half widths, and the
+    /// rungs are those of [`SatinGeometry::from_centerline`].
+    fn cut_corners(center: &Path, width: f64, mitre: Option<f64>, cut: impl Fn(f64) -> Option<f64>) -> SatinGeometry {
+        let longest = mitre.map_or(MAX_MITER, |m| m.max(MAX_MITER));
+        let mut since_rung = 0.0;
         let Some(line) = center.flatten(CENTERLINE_TOL_MM).into_iter().next() else {
             return SatinGeometry::default();
         };
@@ -1077,6 +1300,9 @@ impl SatinGeometry {
         let seg = |i: usize| (pts[(i + 1) % n] - pts[i]).normalized().unwrap_or_default();
         let (mut a, mut b, mut rungs) = (Vec::new(), Vec::new(), Vec::new());
         for (i, &pt) in pts.iter().enumerate() {
+            if i > 0 {
+                since_rung += pt.distance(pts[i - 1]);
+            }
             let end = !closed && (i == 0 || i == n - 1);
             let (d0, d1) = match (closed, i) {
                 (false, 0) => (seg(0), seg(0)),
@@ -1084,34 +1310,53 @@ impl SatinGeometry {
                 (_, i) => (seg((i + n - 1) % n), seg(i)),
             };
             let (n0, n1) = (d0.perp(), d1.perp());
-            if !end && d0.dot(d1) < CAP_COS {
+            if let Some(on) = cut(d0.dot(d1)).filter(|_| !end) {
                 // The turn is toward rail B if the next direction goes to its side.
                 let to_b = d1.dot(n0) > 0.0;
                 let m = (n0 + n1).normalized().unwrap_or(n1);
-                let inner = m * (half / m.dot(n1).max(1.0 / MAX_MITER));
+                let inner = m * (half / m.dot(n1).max(1.0 / longest));
+                // Each side goes on past the corner by the cut.
+                let (on0, on1) = (d0 * (half * on), d1 * (half * on));
                 let (o0, o1) = (n0 * half, n1 * half);
+                // At the cut of a mitre, the stitches do not all go into the
+                // inside corner (the outside would be open): their ends
+                // spread along the inside of both sides, as far as the side
+                // goes.
+                let (in0, in1) = if mitre.is_some() {
+                    let cut = (n1 - n0 - d0 * on - d1 * on).length() * half;
+                    let cos = d0.dot(d1);
+                    let corner = half * ((1.0 - cos) / (1.0 + cos).max(1e-9)).sqrt().min(longest);
+                    let room = |a: usize, b: usize| (pts[a].distance(pts[b]) / 2.0 - corner).clamp(0.0, cut / 2.0);
+                    (d0 * room((i + n - 1) % n, i), d1 * room(i, (i + 1) % n))
+                } else {
+                    (Point::ZERO, Point::ZERO)
+                };
                 if to_b {
                     // Rail A is outside: two points; rail B: the inner point.
                     let bi = pt + inner;
-                    for o in [o0, o1] {
-                        a.push(pt - o);
-                        rungs.push((pt - o, bi));
+                    for (q, r) in [(pt - o0 + on0, bi - in0), (pt - o1 - on1, bi + in1)] {
+                        a.push(q);
+                        rungs.push((q, r));
                     }
                     b.push(bi);
                 } else {
                     let ai = pt - inner;
-                    for o in [o0, o1] {
-                        b.push(pt + o);
-                        rungs.push((ai, pt + o));
+                    for (q, r) in [(pt + o0 + on0, ai - in0), (pt + o1 - on1, ai + in1)] {
+                        b.push(q);
+                        rungs.push((r, q));
                     }
                     a.push(ai);
                 }
                 continue;
             }
             let mm = (n0 + n1).normalized().unwrap_or(n1);
-            let off = mm * (half / mm.dot(n1).max(1.0 / MAX_MITER));
+            let off = mm * (half / mm.dot(n1).max(1.0 / longest));
             a.push(pt - off);
             b.push(pt + off);
+            if mitre.is_some() && !end && (n0.dot(n1) < 0.95 || since_rung >= RUNG_STEP_MM) {
+                rungs.push((pt - off, pt + off));
+                since_rung = 0.0;
+            }
         }
         if closed {
             a.push(a[0]);
@@ -1146,6 +1391,13 @@ impl SatinGeometry {
     /// where the inside rail is `turn` times the extra length of the
     /// outside rail from a corner (0: at the corner).
     pub fn from_closed_centerline(center: &Path, width: f64, turn: f64) -> Option<SatinGeometry> {
+        SatinGeometry::closed_band(center, width, turn, &CornerLimits::default())
+    }
+
+    /// [`SatinGeometry::from_closed_centerline`] with the limits of the
+    /// corners.
+    pub fn closed_band(center: &Path, width: f64, turn: f64, limits: &CornerLimits) -> Option<SatinGeometry> {
+        let mitre = limits.longest_mitre();
         use emb_geom::region::{self, Join, Region};
         let lines = center.flatten(CENTERLINE_TOL_MM);
         let [line] = lines.as_slice() else {
@@ -1171,7 +1423,7 @@ impl SatinGeometry {
         // round, with the mitres of the corners.
         let edge = |d: f64| -> Option<Vec<Point>> {
             let round = region::offset(&shape, d, Join::Round);
-            let wedges = mitre_wedges(&pts, d.abs(), area.signum(), d > 0.0);
+            let wedges = mitre_wedges(&pts, d.abs(), area.signum(), d > 0.0, mitre);
             let moved = match (wedges.is_empty(), d > 0.0) {
                 (true, _) => round,
                 (false, true) => region::union(&round, &wedges),
@@ -1221,7 +1473,7 @@ impl SatinGeometry {
         } else {
             LineBorder::DEFAULT_TURN
         };
-        let mut places = band_rungs(&ra, &rb, width.abs(), turn, start.map(|(c, _)| c));
+        let mut places = band_rungs(&ra, &rb, width.abs(), turn, start.map(|(c, _)| c), mitre);
         places.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
         // A rung from corner to corner comes from each rail: one is used.
         places.dedup_by(|x, y| (x.0 - y.0).abs() < 1e-6 && (x.1 - y.1).abs() < 1e-6);
@@ -1363,6 +1615,73 @@ pub struct RunningParams {
     /// stitch would cut the fabric too).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub cut: bool,
+    /// Curve gap (P25, ADR 0257): the largest distance of a stitch from the
+    /// line. Where the line bends, the stitches get shorter than
+    /// `stitch_length_mm` for it (0: all stitches have the set length).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub curve_gap_mm: f64,
+    /// The pattern of a sculpture run (P25, ADR 0257); with none, triple and
+    /// single stitches of `stitch_length_mm` in turn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sculpt: Option<Sculpt>,
+}
+
+/// The pattern of a sculpture run (P25, ADR 0257): two kinds of stitches in
+/// turn along the line.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Sculpt {
+    pub first: SculptPart,
+    pub second: SculptPart,
+}
+
+/// One kind of stitches of a sculpture run.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SculptPart {
+    pub stitch_mm: f64,
+    /// How many times each stitch sews (an odd number: forward, back,
+    /// forward).
+    pub times: u32,
+    /// How many of these stitches come one after the other.
+    pub in_a_row: u32,
+}
+
+impl Default for SculptPart {
+    fn default() -> Self {
+        SculptPart {
+            stitch_mm: 2.5,
+            times: 1,
+            in_a_row: 1,
+        }
+    }
+}
+
+impl Default for Sculpt {
+    fn default() -> Self {
+        Sculpt::with_length(2.5)
+    }
+}
+
+impl Sculpt {
+    /// The longest stitch of the pattern, mm.
+    pub const MAX_STITCH_MM: f64 = 12.0;
+    /// The most stitches of one kind in a row.
+    pub const MAX_IN_A_ROW: u32 = 20;
+
+    /// The pattern with no settings: a triple stitch and a single stitch,
+    /// each `stitch_mm` long.
+    pub fn with_length(stitch_mm: f64) -> Sculpt {
+        let part = |times| SculptPart {
+            stitch_mm,
+            times,
+            in_a_row: 1,
+        };
+        Sculpt {
+            first: part(3),
+            second: part(1),
+        }
+    }
 }
 
 /// A ripple stitch: lines that repeat the shape of a line.
@@ -1419,6 +1738,8 @@ impl Default for RunningParams {
             cording: false,
             ripple: None,
             cut: false,
+            curve_gap_mm: 0.0,
+            sculpt: None,
         }
     }
 }
@@ -1442,6 +1763,71 @@ pub struct LineBorder {
         skip_serializing_if = "LineBorder::is_default_turn"
     )]
     pub corner_turn: f64,
+    /// Which corners are corners, and how far they go (ADR 0261).
+    #[serde(default, skip_serializing_if = "CornerLimits::is_standard")]
+    pub limits: CornerLimits,
+}
+
+/// The limits of the corners of a line with a width (P25 Milestone 5, ADR
+/// 0261).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CornerLimits {
+    /// Cap and lap: a turn of the line larger than this is a corner, in
+    /// degrees.
+    pub angle_deg: f64,
+    /// Mitre: the point of a corner goes out at most this many half widths
+    /// from the line; a longer point is cut off.
+    pub mitre: f64,
+    /// Lap: how far a column goes past the corner, in percent of the width.
+    pub lap_percent: f64,
+}
+
+impl Default for CornerLimits {
+    fn default() -> Self {
+        CornerLimits {
+            angle_deg: CornerLimits::STANDARD_ANGLE,
+            mitre: MAX_MITER,
+            lap_percent: 50.0,
+        }
+    }
+}
+
+impl CornerLimits {
+    pub const STANDARD_ANGLE: f64 = 45.0;
+    /// The limits of [`CornerLimits::mitre`].
+    pub const MITRES: std::ops::RangeInclusive<f64> = 1.0..=5.0;
+
+    pub fn is_standard(&self) -> bool {
+        *self == CornerLimits::default()
+    }
+
+    /// The cosine of the turn from which a corner is a corner.
+    pub fn corner_cos(&self) -> f64 {
+        if self.angle_deg == CornerLimits::STANDARD_ANGLE || !self.angle_deg.is_finite() {
+            return CAP_COS;
+        }
+        emb_geom::math::sin_cos_deg(self.angle_deg.clamp(5.0, 175.0)).1
+    }
+
+    /// The longest mitre, in half widths.
+    fn longest_mitre(&self) -> f64 {
+        if self.mitre.is_finite() {
+            self.mitre.clamp(*Self::MITRES.start(), *Self::MITRES.end())
+        } else {
+            MAX_MITER
+        }
+    }
+
+    /// How far a lapped column of `width` goes past the corner, mm.
+    pub fn lap_mm(&self, width: f64) -> f64 {
+        let part = if self.lap_percent.is_finite() {
+            self.lap_percent.clamp(0.0, 200.0) / 100.0
+        } else {
+            0.5
+        };
+        width * part
+    }
 }
 
 /// How a column of fixed width goes round a sharp corner of its line.
@@ -1479,6 +1865,23 @@ impl LineBorder {
             column: SatinParams::with_pattern(pattern),
             corner: Corner::Mitre,
             corner_turn: LineBorder::DEFAULT_TURN,
+            limits: CornerLimits::default(),
+        }
+    }
+
+    /// The rails of the column along `path` (one line of the border; a part
+    /// between two corners with lap corners).
+    pub fn geometry(&self, path: &Path) -> SatinGeometry {
+        // A closed line with mitre corners (a border round a shape) has
+        // rails at exactly half the width from it (ADR 0192).
+        let band = (self.corner == Corner::Mitre)
+            .then(|| SatinGeometry::closed_band(path, self.width_mm, self.corner_turn, &self.limits))
+            .flatten();
+        match band {
+            Some(g) => g,
+            None if self.corner == Corner::Cap => SatinGeometry::capped_with(path, self.width_mm, &self.limits),
+            None if self.corner == Corner::Mitre => SatinGeometry::mitred_with(path, self.width_mm, &self.limits),
+            None => SatinGeometry::from_centerline(path, self.width_mm),
         }
     }
 
@@ -1603,6 +2006,34 @@ pub struct SatinParams {
     /// all of the width.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub band: Option<ColumnBand>,
+    /// The table of **Auto spacing** (P25 Milestone 4, ADR 0260): the
+    /// spacing at widths of the column. With no table, the standard one
+    /// ([`SatinParams::standard_table`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spacing_table: Vec<DensityStep>,
+    /// The spacing of the satin stitches in percent of `spacing_mm`, for a
+    /// thinner or a thicker thread.
+    #[serde(skip_serializing_if = "is_hundred")]
+    pub thread_percent: f64,
+    /// How many times each top stitch sews: 1, 3, 5 ... (as a bean stitch).
+    #[serde(skip_serializing_if = "is_one")]
+    pub repeats: u32,
+    /// Short stitches: the needle points of a side that are nearer than
+    /// this are crowded; 0: the standard distance (0.25 mm).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub short_distance_mm: f64,
+    /// Short stitches: how much shorter they are, in percent of the width;
+    /// 0: the standard (15 %).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub short_percent: f64,
+}
+
+/// One line of the table of **Auto spacing**: at this width of the column,
+/// the spacing is this many percent of the spacing of the column.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DensityStep {
+    pub width_mm: f64,
+    pub percent: f64,
 }
 
 /// The largest lean of satin stitches, degrees.
@@ -1653,6 +2084,14 @@ impl ColumnBand {
 
 /// The satin spacing of puff columns, in mm: dense, so the foam does not show.
 pub const PUFF_SPACING_MM: f64 = 0.25;
+
+fn is_hundred(v: &f64) -> bool {
+    *v == 100.0
+}
+
+fn is_one(v: &u32) -> bool {
+    *v == 1
+}
 
 fn is_half(v: &f64) -> bool {
     *v == 0.5
@@ -1769,6 +2208,13 @@ impl ColumnPattern {
         *self == ColumnPattern::Satin
     }
 
+    /// The types with satin stitches on top: they have a spacing for the
+    /// thread and short stitches ([`SatinParams::thread_percent`],
+    /// [`SatinParams::short_stitches`]).
+    pub fn has_satin_top(&self) -> bool {
+        matches!(self, ColumnPattern::Satin | ColumnPattern::Raised { .. })
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             ColumnPattern::Satin => "Satin",
@@ -1848,11 +2294,27 @@ impl Default for SatinParams {
             puff: false,
             lean_deg: 0.0,
             band: None,
+            spacing_table: Vec::new(),
+            thread_percent: 100.0,
+            repeats: 1,
+            short_distance_mm: 0.0,
+            short_percent: 0.0,
         }
     }
 }
 
 impl SatinParams {
+    /// The most lines of [`SatinParams::spacing_table`] that count.
+    pub const MAX_TABLE: usize = 16;
+
+    /// The table of **Auto spacing** with no setting: more open where the
+    /// column is narrow, denser where it is wide.
+    pub fn standard_table() -> Vec<DensityStep> {
+        [(0.0, 130.0), (3.0, 100.0), (5.0, 80.0)]
+            .map(|(width_mm, percent)| DensityStep { width_mm, percent })
+            .to_vec()
+    }
+
     /// The band of the column, if the column is one of two or more bands
     /// (a band of one is the whole column).
     pub fn active_band(&self) -> Option<ColumnBand> {
@@ -1953,6 +2415,147 @@ pub struct FillParams {
     /// with the line. Without it, they go at `angle_deg`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direction: Option<DirectionLine>,
+    /// Each section of the rows sews its underlay and then its rows (P25,
+    /// ADR 0258); else the underlay of the whole shape sews first. For the
+    /// fills with tatami rows ([`FillPattern::has_rows`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub underlay_by_section: bool,
+    /// Where the needle points of a row are, from row to row (`None`: a
+    /// quarter of the stitch length more each row). For
+    /// [`FillPattern::has_row_offsets`] (ADR 0259).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row_offsets: Option<RowOffsets>,
+    /// How much the needle points in the rows move at random, 0 to 100 %.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub row_random_percent: f64,
+    /// The ends of the rows ([`FillPattern::has_rows`]).
+    #[serde(default, skip_serializing_if = "RowEnds::is_square")]
+    pub row_ends: RowEnds,
+    /// Pull compensation at the other end of the rows (the end that
+    /// `angle_deg` points to); `None`: as `pull_compensation_mm`. This one
+    /// and the next one: [`FillPattern::has_rows`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pull_b_mm: Option<f64>,
+    /// More pull compensation at both ends, in percent of the length of the
+    /// row (at most [`FillParams::MAX_PERCENT_PULL_MM`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub pull_percent: f64,
+    /// Column types: how much more the parts of the shape that sew one
+    /// after the other overlap, mm (P25 Milestone 5, ADR 0261).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub section_overlap_mm: f64,
+    /// How far from the edge the travel stitches go; 0: the standard
+    /// (0.3 mm).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub travel_margin_mm: f64,
+}
+
+/// The offset of the needle points of each row of a fill, in percent of the
+/// stitch length (ADR 0259).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RowOffsets {
+    /// Each row moves on from the row before: by `forward_percent` after
+    /// the even rows and by `back_percent` after the odd rows.
+    Step { forward_percent: f64, back_percent: f64 },
+    /// The offsets of the rows one after the other, again and again.
+    List { offsets_percent: Vec<f64> },
+}
+
+impl RowOffsets {
+    /// The most offsets of a list that sew.
+    pub const MAX_LIST: usize = 64;
+
+    /// The offset of row `k`, 0 to 1.
+    pub fn phase(&self, k: i64) -> f64 {
+        let percent = match self {
+            RowOffsets::Step {
+                forward_percent: f,
+                back_percent: b,
+            } => k.div_euclid(2) as f64 * (f + b) + if k.rem_euclid(2) == 1 { *f } else { 0.0 },
+            RowOffsets::List { offsets_percent: l } => {
+                let l = &l[..l.len().min(Self::MAX_LIST)];
+                if l.is_empty() {
+                    0.0
+                } else {
+                    l[k.rem_euclid(l.len() as i64) as usize]
+                }
+            }
+        };
+        let phase = (percent / 100.0).rem_euclid(1.0);
+        // Rounding: 100 % is 0 %, not a hair less than one stitch.
+        if phase.is_finite() && phase < 1.0 - 1e-9 {
+            phase
+        } else {
+            0.0
+        }
+    }
+}
+
+impl RowOffsets {
+    /// The offsets after a mirror (or a turn): with `rows`, the rows go the
+    /// other way (row `k` is row `-k - 1`: a row is half a spacing from the
+    /// middle); with `along`, the needle points in the rows go the other way.
+    pub fn mirror(&mut self, rows: bool, along: bool) {
+        let negative = |v: f64| {
+            let n = (-v).rem_euclid(100.0);
+            // Two mirrors give the same number again.
+            let r = n.round();
+            if (n - r).abs() < 1e-9 { r % 100.0 + 0.0 } else { n }
+        };
+        match self {
+            RowOffsets::Step {
+                forward_percent: f,
+                back_percent: b,
+            } => {
+                // The step from an even row to the next one, seen from the
+                // other side, is the step from the next one back to it.
+                if rows != along {
+                    (*f, *b) = (negative(*f), negative(*b));
+                }
+            }
+            RowOffsets::List { offsets_percent: l } => {
+                l.truncate(Self::MAX_LIST);
+                if rows {
+                    l.reverse();
+                }
+                if along {
+                    l.iter_mut().for_each(|v| *v = negative(*v));
+                }
+            }
+        }
+    }
+}
+
+impl Default for RowOffsets {
+    /// The offsets of a fill with no setting.
+    fn default() -> Self {
+        RowOffsets::Step {
+            forward_percent: 25.0,
+            back_percent: 25.0,
+        }
+    }
+}
+
+/// The ends of the rows of a fill (ADR 0259).
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RowEnds {
+    /// Each row ends on the edge: two needle points at each turn.
+    #[default]
+    Square,
+    /// One needle point at each turn: the thread goes at a slant to the
+    /// next row, with less thread at the edge.
+    Slanted,
+    /// Each second row ends `short_mm` before the edge, so the needle
+    /// points at the edge are not one line of holes.
+    Staggered { short_mm: f64 },
+}
+
+impl RowEnds {
+    pub fn is_square(&self) -> bool {
+        *self == RowEnds::Square
+    }
 }
 
 /// A stitch direction line (beta tester request, 2026-10-24): the user
@@ -1965,6 +2568,11 @@ pub struct DirectionLine {
     /// The angle of the stitches to the line, in degrees (0° to 180°).
     #[serde(default = "right_angle")]
     pub angle_deg: f64,
+    /// The stitch angle of the parts of the shape that the line does not
+    /// reach, in degrees (as `FillParams::angle_deg`). `None`: the angle to
+    /// the line from its first to its last point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rest_angle_deg: Option<f64>,
 }
 
 impl Default for FillParams {
@@ -1982,11 +2590,73 @@ impl Default for FillParams {
             jagged_mm: 0.0,
             hand_mm: 0.0,
             direction: None,
+            underlay_by_section: false,
+            row_offsets: None,
+            row_random_percent: 0.0,
+            row_ends: RowEnds::Square,
+            pull_b_mm: None,
+            pull_percent: 0.0,
+            section_overlap_mm: 0.0,
+            travel_margin_mm: 0.0,
         }
     }
 }
 
+impl RunningParams {
+    /// The line has stitches that [`RunningParams::curve_gap_mm`] makes
+    /// shorter on curves: the plain runs, the networks and the ripples. The
+    /// needle points of a manual line are its own points (ADR 0257).
+    pub fn has_curve_gap(&self) -> bool {
+        if self.cording {
+            return false;
+        }
+        self.ripple.is_some()
+            || self.motif.is_none()
+                && self.border.is_none()
+                && (self.style != RunStyle::Manual || matches!(self.pass, RunPass::Redwork | RunPass::Branch))
+    }
+
+    /// [`RunningParams::stitch_length_mm`] changes the stitches: not those
+    /// of a manual line, of a sculpture run with its own pattern or of a
+    /// line with a width.
+    pub fn has_stitch_length(&self) -> bool {
+        if self.cording || self.ripple.is_none() && self.motif.is_some() {
+            return true;
+        }
+        let network = self.ripple.is_none() && matches!(self.pass, RunPass::Redwork | RunPass::Branch);
+        self.border.is_none()
+            && (network
+                || match self.style {
+                    RunStyle::Manual => self.ripple.is_some(),
+                    RunStyle::Sculpture => self.sculpt.is_none(),
+                    _ => true,
+                })
+    }
+}
+
 impl FillParams {
+    /// `true` if the fill has settings of its own for the parts of a satin
+    /// fill or for its travel (ADR 0261).
+    pub fn has_part_settings(&self) -> bool {
+        self.section_overlap_mm > 0.0
+            || self.own_travel_margin().is_some()
+            || self.direction.as_ref().is_some_and(|d| d.rest_angle_deg.is_some())
+    }
+
+    /// The distance of the travel from the edge with no own margin, mm.
+    pub const TRAVEL_MARGIN_MM: f64 = 0.3;
+
+    /// The own margin of the travel: `None` for 0 and for the standard one
+    /// ([`FillParams::TRAVEL_MARGIN_MM`]), which sew the same.
+    pub fn own_travel_margin(&self) -> Option<f64> {
+        let m = self.travel_margin_mm;
+        (m > 0.0 && (m - Self::TRAVEL_MARGIN_MM).abs() > 1e-9).then_some(m)
+    }
+
+    /// The most that [`FillParams::pull_percent`] gives at one end, mm: a
+    /// long row does not pull more than this.
+    pub const MAX_PERCENT_PULL_MM: f64 = 2.0;
+
     /// These settings for another fill, whose settings are `own`: its stamps
     /// and its direction line are places in the design, so they stay.
     #[must_use]
@@ -2043,6 +2713,14 @@ impl FillParams {
             accordion: self.accordion.clone(),
             jagged_mm: self.jagged_mm,
             hand_mm: self.hand_mm,
+            underlay_by_section: self.underlay_by_section,
+            row_offsets: self.row_offsets.clone(),
+            row_random_percent: self.row_random_percent,
+            row_ends: self.row_ends,
+            pull_b_mm: self.pull_b_mm.filter(|_| keeps_pull),
+            pull_percent: if keeps_pull { self.pull_percent } else { 0.0 },
+            section_overlap_mm: self.section_overlap_mm,
+            travel_margin_mm: self.travel_margin_mm,
         }
     }
 }
@@ -2353,6 +3031,24 @@ impl FillPattern {
         matches!(self, FillPattern::Tatami | FillPattern::ProgramSplit { .. })
     }
 
+    /// Fill types of straight tatami rows in sections: tatami, program
+    /// split, user split and gradient.
+    pub fn has_rows(&self) -> bool {
+        matches!(
+            self,
+            FillPattern::Tatami
+                | FillPattern::ProgramSplit { .. }
+                | FillPattern::UserSplit { .. }
+                | FillPattern::Gradient { .. }
+        )
+    }
+
+    /// Fill types whose needle points are on the grid of the rows: tatami and
+    /// gradient (a split has a pattern of its own).
+    pub fn has_row_offsets(&self) -> bool {
+        matches!(self, FillPattern::Tatami | FillPattern::Gradient { .. })
+    }
+
     pub fn is_tatami(&self) -> bool {
         *self == FillPattern::Tatami
     }
@@ -2463,13 +3159,20 @@ pub enum Underlay {
     Custom(Vec<UnderlayLayer>),
 }
 
-/// One underlay layer.
+/// One underlay layer. Its `stitch_mm` is the length of the stitches of a
+/// walk or of the rows (0: the standard length of the layer; ADR 0258). A
+/// negative inset puts the layer past the edge of the object.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum UnderlayLayer {
-    CenterWalk,
+    CenterWalk {
+        #[serde(default, skip_serializing_if = "is_zero")]
+        stitch_mm: f64,
+    },
     EdgeWalk {
         inset_mm: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        stitch_mm: f64,
     },
     Zigzag {
         inset_mm: f64,
@@ -2479,7 +3182,46 @@ pub enum UnderlayLayer {
         inset_mm: f64,
         spacing_mm: f64,
         angle_deg: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        stitch_mm: f64,
     },
+}
+
+impl UnderlayLayer {
+    /// The most layers of an underlay that sew (a damaged file can have any
+    /// number).
+    pub const MAX_LAYERS: usize = 12;
+
+    /// A walk along the middle with the standard stitch length.
+    pub const CENTER_WALK: UnderlayLayer = UnderlayLayer::CenterWalk { stitch_mm: 0.0 };
+
+    /// A walk along the edge with the standard stitch length.
+    pub fn edge_walk(inset_mm: f64) -> UnderlayLayer {
+        UnderlayLayer::EdgeWalk {
+            inset_mm,
+            stitch_mm: 0.0,
+        }
+    }
+
+    /// Rows with the standard stitch length.
+    pub fn tatami(inset_mm: f64, spacing_mm: f64, angle_deg: f64) -> UnderlayLayer {
+        UnderlayLayer::Tatami {
+            inset_mm,
+            spacing_mm,
+            angle_deg,
+            stitch_mm: 0.0,
+        }
+    }
+
+    /// How far the layer stays inside the edge (0 for the center walk).
+    pub fn inset_mm(&self) -> f64 {
+        match *self {
+            UnderlayLayer::CenterWalk { .. } => 0.0,
+            UnderlayLayer::EdgeWalk { inset_mm, .. }
+            | UnderlayLayer::Zigzag { inset_mm, .. }
+            | UnderlayLayer::Tatami { inset_mm, .. } => inset_mm,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -3016,10 +3758,7 @@ mod tests {
 
     #[test]
     fn underlay_serialized_form() {
-        let u = Underlay::Custom(vec![
-            UnderlayLayer::CenterWalk,
-            UnderlayLayer::EdgeWalk { inset_mm: 0.3 },
-        ]);
+        let u = Underlay::Custom(vec![UnderlayLayer::CENTER_WALK, UnderlayLayer::edge_walk(0.3)]);
         let json = serde_json::to_string(&u).unwrap();
         assert_eq!(
             json,
@@ -3027,5 +3766,80 @@ mod tests {
         );
         assert_eq!(serde_json::to_string(&Underlay::Auto).unwrap(), r#"{"mode":"auto"}"#);
         assert_eq!(serde_json::to_string(&Underlay::Heavy).unwrap(), r#"{"mode":"heavy"}"#);
+    }
+
+    /// P25 Milestone 5: the limits of the corners. The standard limits make
+    /// the rails of before; a longer mitre goes farther out, a shorter one is
+    /// cut off; damaged values make no wrong points.
+    #[test]
+    fn corner_limits_change_the_corner_only() {
+        let p = Point::new;
+        let open = Path::new()
+            .move_to(p(-6.0, 14.0))
+            .line_to(p(0.0, 0.0))
+            .line_to(p(6.0, 14.0));
+        let closed = Path::polygon(&[p(-20.0, 40.0), p(0.0, 0.0), p(20.0, 40.0)]);
+        let border = |corner, limits| LineBorder {
+            corner,
+            limits,
+            ..LineBorder::new(4.0, ColumnPattern::Satin)
+        };
+        let mitre = |mitre| CornerLimits {
+            mitre,
+            ..CornerLimits::default()
+        };
+        let top = |g: &SatinGeometry| {
+            g.rail_a
+                .points()
+                .chain(g.rail_b.points())
+                .map(|q| q.y)
+                .fold(f64::INFINITY, f64::min)
+        };
+        for line in [&open, &closed] {
+            let at = |m: f64| top(&border(Corner::Mitre, mitre(m)).geometry(line));
+            let (cut, standard, long) = (at(1.0), at(2.0), at(5.0));
+            assert!((cut + 2.0).abs() < 0.05, "cut off at half the width: {cut}");
+            assert!(cut > standard + 0.5 && standard > long + 0.3, "{cut} {standard} {long}");
+        }
+        assert_eq!(
+            border(Corner::Mitre, CornerLimits::default()).geometry(&open),
+            SatinGeometry::from_centerline(&open, 4.0)
+        );
+        assert_eq!(
+            border(Corner::Cap, CornerLimits::default()).geometry(&open),
+            SatinGeometry::from_centerline_capped(&open, 4.0)
+        );
+        // A blunt corner is a corner from a smaller angle.
+        let blunt = Path::new()
+            .move_to(p(-10.0, 4.0))
+            .line_to(p(0.0, 0.0))
+            .line_to(p(10.0, 4.0));
+        let from = |angle_deg| {
+            let l = CornerLimits {
+                angle_deg,
+                ..CornerLimits::default()
+            };
+            border(Corner::Cap, l).geometry(&blunt).rungs.len()
+        };
+        assert!(from(30.0) > from(45.0));
+        for bad in [f64::NAN, f64::INFINITY, -1e300, 1e300, 0.0] {
+            let l = CornerLimits {
+                angle_deg: bad,
+                mitre: bad,
+                lap_percent: bad,
+            };
+            assert!((0.0..=8.0).contains(&l.lap_mm(4.0)) && l.corner_cos().is_finite());
+            for c in [Corner::Mitre, Corner::Cap, Corner::Lap] {
+                for line in [&open, &closed] {
+                    let g = border(c, l).geometry(line);
+                    assert!(
+                        g.rail_a
+                            .points()
+                            .chain(g.rail_b.points())
+                            .all(|q| q.x.abs() < 60.0 && q.y.abs() < 60.0)
+                    );
+                }
+            }
+        }
     }
 }

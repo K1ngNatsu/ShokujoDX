@@ -78,7 +78,7 @@ La línea de estado bajo el lienzo muestra:
 
 ## Guardar el diseño y escribir el archivo de máquina
 
-1. Haga clic en **Guardar** (o pulse **Ctrl+S**) y dé un nombre al
+1. Haga clic en **Guardar** (o pulse [Ctrl+S](key:Save)) y dé un nombre al
    diseño. El programa guarda el diseño como archivo `.embproj`. Conserve
    este archivo: tiene las formas y los ajustes, así puede cambiar el
    diseño más tarde.

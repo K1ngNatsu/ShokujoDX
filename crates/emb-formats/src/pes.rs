@@ -220,8 +220,10 @@ fn encode(design: &StitchDesign) -> (Vec<(Low, i32, i32)>, Vec<Rgb>) {
     // After a trim, stop or color change the encoder jumps to the next
     // stitch (`FULL_JUMP`, see `common::encode`).
     let mut trimmed = true;
+    let mut last = None;
     for r in &design.records {
         let p = to_units(r.pos);
+        let trim = crate::common::is_trim_jump(last.replace(r), r);
         match r.kind {
             StitchKind::Stitch => {
                 let before = out.len();
@@ -238,8 +240,8 @@ fn encode(design: &StitchDesign) -> (Vec<(Low, i32, i32)>, Vec<Rgb>) {
                 out.push((Low::Stitch, p.0, p.1));
                 cur = p;
             }
-            StitchKind::Jump => {
-                if p != cur {
+            StitchKind::Jump | StitchKind::FrameOut => {
+                if p != cur || trim {
                     gap_jumps(&mut out, cur, p);
                     out.push((Low::Jump, p.0, p.1));
                     cur = p;

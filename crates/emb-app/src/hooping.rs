@@ -24,6 +24,8 @@ use crate::dock::FitScreen;
 use crate::file::Notice;
 use crate::i18n::tr;
 use crate::manipulate::ViewMap;
+use crate::output::{OutputProfile, make_files, planned_files};
+use crate::output_files::{Made, Names, Naming};
 
 /// A press this near a line or a node (screen points) takes it.
 const HIT: f32 = 6.0;
@@ -60,6 +62,14 @@ pub struct HoopingView {
     pub segments: Vec<(Segment, Color32)>,
 }
 
+/// The question of Output Hoopings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HoopingOutput {
+    pub folder: PathBuf,
+    pub name: String,
+    pub replace: bool,
+}
+
 /// The state of hooping mode (not part of the design).
 #[derive(Default)]
 pub struct HoopingUi {
@@ -69,6 +79,8 @@ pub struct HoopingUi {
     pub drawing: Option<Vec<Point>>,
     drag: Option<Drag>,
     pub preview: bool,
+    /// Output Hoopings asks: the folder has files of another design.
+    pub ask: Option<HoopingOutput>,
     /// The hoopings of a design state and a hoop.
     cache: Option<(u64, Option<HoopPreset>, Arc<Vec<HoopingView>>)>,
 }
@@ -285,10 +297,30 @@ impl AppState {
         v
     }
 
+    /// The hoopings whose machine files are the files of the open design.
+    /// Empty if the design is one file (it has no hoopings). An error if the
+    /// hoop of the layout is not in the list. All that writes or sends the
+    /// machine files of the open design takes them from here.
+    pub fn file_views(&mut self) -> Result<Arc<Vec<HoopingView>>, String> {
+        let layout = self.doc.design().hooping.as_ref();
+        if layout.is_none_or(|l| l.hoopings.is_empty()) {
+            return Ok(Default::default());
+        }
+        if self.layout_hoop().is_none() {
+            return Err(tr("The hoop of the layout is not in the hoop list.").into());
+        }
+        let views = self.hooping_views();
+        // Nothing sews: the checks of one file say it.
+        let sews = views.iter().any(|v| v.plan.stitches.stitch_count() > 0);
+        Ok(if sews { views } else { Default::default() })
+    }
+
     /// Writes one machine file (and the files of the Output design
     /// profile) for each hooping to `folder` as `name_1.*`, `name_2.*`, …,
-    /// and the hooping sheet `name hoopings.pdf`. Returns the files.
-    pub fn output_hoopings(&mut self, folder: &Path, name: &str) -> Result<Vec<PathBuf>, String> {
+    /// and the hooping sheet `name hoopings.pdf`. The name has the prefix,
+    /// the order and the running number of Output Design. Returns the files.
+    /// Files of another design stay, if not `replace`.
+    pub fn output_hoopings(&mut self, folder: &Path, name: &str, replace: bool) -> Result<Vec<PathBuf>, String> {
         let views = self.hooping_views();
         if views.is_empty() {
             return Err(tr("The design has no hoopings. Use Auto layout first.").into());
@@ -296,8 +328,67 @@ impl AppState {
         let hoop = self
             .layout_hoop()
             .ok_or(tr("The hoop of the layout is not in the hoop list."))?;
-        let profile = self.settings.output.clone();
-        let mut written = Vec::new();
+        if !replace && let Some(p) = self.hoopings_in_the_way(folder, name) {
+            return Err(crate::output_files::taken_text(&p));
+        }
+        crate::dialog::make_folder(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        let segments: Vec<_> = self.plan_view().segments.iter().map(|(s, _)| *s).collect();
+        let mut claim = self.output_claim(folder, name, String::new());
+        let profile = self.take_output_numbers(folder, 1);
+        let base = crate::output_names::output_name(self.doc.design(), &profile, name);
+        let planned = |n: &str| self.planned_hoopings(&views, &profile, n);
+        let there: Vec<PathBuf> = planned(&base).into_iter().map(|f| folder.join(f)).collect();
+        if let Some(p) = there.iter().find(|p| self.tab_of_file(p).is_some()) {
+            return Err(format!(
+                "{}: {}",
+                p.display(),
+                tr("The file is open in another tab. Close that tab, or save with another name.")
+            ));
+        }
+        if replace {
+            claim.replace = there.into_iter().filter(|p| p.exists()).collect();
+        }
+        let design = self.doc.design();
+        let files = Names::new(design, &profile, folder, name, Naming::Ask)
+            .write(&claim, planned, |n| {
+                self.make_hoopings(&views, &hoop, &segments, &profile, folder, n)
+            })
+            .map_err(crate::output_files::NotPut::text)?;
+        self.files_written(&files);
+        Ok(files)
+    }
+
+    /// The names of the files of Output Hoopings with the full name `name`.
+    fn planned_hoopings(&self, views: &[HoopingView], profile: &OutputProfile, name: &str) -> Vec<String> {
+        let mut out = vec![format!("{name} hoopings.pdf")];
+        for (k, v) in views.iter().enumerate() {
+            let name = format!("{name}_{}", k + 1);
+            out.extend(planned_files(&v.out.design, &self.machines, profile, &name, true));
+        }
+        out
+    }
+
+    /// The first file that Output Hoopings would write over in `folder`, and
+    /// that is not from this design.
+    pub fn hoopings_in_the_way(&mut self, folder: &Path, name: &str) -> Option<PathBuf> {
+        let views = self.hooping_views();
+        self.file_in_the_way(folder, name, false, |n| {
+            self.planned_hoopings(&views, &self.settings.output, n)
+        })
+    }
+
+    /// Makes the files of [`AppState::output_hoopings`] with the full name
+    /// `name`.
+    fn make_hoopings(
+        &self,
+        views: &[HoopingView],
+        hoop: &HoopPreset,
+        segments: &[emb_render::Segment],
+        profile: &OutputProfile,
+        folder: &Path,
+        name: &str,
+    ) -> Result<Made, String> {
+        let mut written: Made = Vec::new();
         let mut rows = Vec::new();
         let first = views[0].out.design.hoop.center;
         let layout = self.doc.design().hooping.clone().unwrap_or_else(|| HoopingLayout {
@@ -311,17 +402,33 @@ impl AppState {
         });
         for (k, v) in views.iter().enumerate() {
             let file = format!("{name}_{}", k + 1);
-            let files = crate::output::write_files(
+            // The worksheet of a position shows the field of the position,
+            // not the field of all positions together.
+            let mut hoops = self.hoops.clone();
+            let position = layout.hoopings.get(k).and_then(|h| h.position);
+            if let Some(field) = position.and_then(|p| hoop.position_preset(p))
+                && let Some(h) = hoops.hoops.iter_mut().find(|h| h.id == hoop.id)
+            {
+                *h = HoopPreset {
+                    id: hoop.id.clone(),
+                    ..field
+                };
+            }
+            let files = make_files(
                 &v.out.design,
                 &v.plan,
-                self.catalogs(),
-                &profile,
+                crate::output::Catalogs {
+                    hoops: &hoops,
+                    ..self.catalogs()
+                },
+                profile,
                 folder,
                 &file,
                 crate::output::Project::Write,
             )?;
             let machine: Vec<String> = files
                 .iter()
+                .map(|(p, _)| p)
                 .filter(|p| {
                     p.extension()
                         .is_some_and(|e| emb_formats::WRITE_EXTENSIONS.contains(&&*e.to_string_lossy()))
@@ -338,6 +445,7 @@ impl AppState {
                 stitches: v.plan.stitches.stitch_count(),
                 colors: v.plan.stitches.color_count(),
                 turned: layout.hoopings.get(k).is_some_and(|h| h.turned),
+                half_turn: layout.hoopings.get(k).is_some_and(|h| h.half_turn(hoop)),
                 offset: rot.apply(v.out.design.hoop.center) - rot.apply(first),
                 marks_first: objs.first().is_some_and(|o| is_mark(&o)),
                 marks_last: objs.last().is_some_and(|o| is_mark(&o)),
@@ -350,19 +458,24 @@ impl AppState {
             name: name.to_string(),
             hoop_name: hoop.name.clone(),
             date: crate::output::today(),
-            segments: self.plan_view().segments.iter().map(|(s, _)| *s).collect(),
+            segments: segments.to_vec(),
             fields: layout
                 .hoopings
                 .iter()
-                .map(|h| h.field(&hoop, layout.margin_mm))
+                .map(|h| h.field(hoop, layout.margin_mm))
                 .collect(),
             rows,
-            warnings: views.iter().flat_map(|v| v.out.warnings.clone()).collect(),
+            warnings: views
+                .iter()
+                .flat_map(|v| v.out.warnings.clone())
+                .chain(self.output_notes(crate::output::formats(profile, self.doc.design(), &self.machines)))
+                .collect(),
         };
-        let pdf = emb_render::pdf::write(&emb_render::hooping_sheet::overview(&sheet, profile.paper), name);
+        let mut pages = emb_render::hooping_sheet::overview(&sheet, profile.paper);
+        self.report().stamp(&mut pages);
+        let pdf = emb_render::pdf::write(&pages, name);
         let p = folder.join(format!("{name} hoopings.pdf"));
-        crate::dialog::write(&p, pdf).map_err(|e| format!("{}: {e}", p.display()))?;
-        written.push(p);
+        written.push((p, Some(pdf)));
         Ok(written)
     }
 
@@ -381,9 +494,26 @@ impl AppState {
             .and_then(Path::file_stem)
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| self.doc.design().name.clone());
-        match self.output_hoopings(&folder, &name) {
+        if self.hoopings_in_the_way(&folder, &name).is_some() {
+            self.hoopings_ui.ask = Some(HoopingOutput {
+                folder,
+                name,
+                replace: false,
+            });
+        } else {
+            self.run_output_hoopings(&folder, &name, false);
+        }
+    }
+
+    pub(crate) fn run_output_hoopings(&mut self, folder: &Path, name: &str, replace: bool) {
+        match self.output_hoopings(folder, name, replace) {
             Ok(files) => {
                 self.message = crate::i18n::fill("Wrote {} files to {}", &[&(files.len()), &(folder.display())]);
+                // The hooping sheet has them too.
+                let exts = crate::output::formats(&self.settings.output, self.doc.design(), &self.machines);
+                for text in self.output_notes(exts) {
+                    self.message = format!("{} {text}", self.message);
+                }
             }
             Err(e) => {
                 self.notice = Some(Notice {
@@ -392,6 +522,44 @@ impl AppState {
                 })
             }
         }
+    }
+}
+
+/// The question of Output Hoopings: another name, or replace the files.
+pub fn output_window(ctx: &egui::Context, st: &mut AppState) {
+    let Some(mut ask) = st.hoopings_ui.ask.clone() else {
+        return;
+    };
+    let (mut open, mut run, mut cancel) = (true, false, false);
+    crate::kit::Window::new(tr("Output Hoopings"))
+        .id(egui::Id::new("Output Hoopings"))
+        .open(&mut open)
+        .resizable(false)
+        .show(ctx, |ui| {
+            ui.set_width(420.0_f32.min(ctx.content_rect().width() - 40.0));
+            ui.label(ask.folder.display().to_string());
+            ui.horizontal(|ui| {
+                ui.label(tr("Name"));
+                ui.text_edit_singleline(&mut ask.name);
+            });
+            let way = st.hoopings_in_the_way(&ask.folder, ask.name.trim());
+            match &way {
+                Some(p) => {
+                    ui.colored_label(Color32::from_rgb(220, 60, 50), crate::output_files::way_text(p));
+                    crate::output_files::replace_box(ui, &mut ask.replace);
+                }
+                // The permission is for one name.
+                None => ask.replace = false,
+            }
+            ui.horizontal(|ui| {
+                let ok = !ask.name.trim().is_empty() && (way.is_none() || ask.replace);
+                run = crate::kit::main_button(ui, ok, tr("Output")).clicked();
+                cancel = crate::kit::button(ui, tr("Cancel")).clicked();
+            });
+        });
+    st.hoopings_ui.ask = (open && !run && !cancel).then_some(ask.clone());
+    if run {
+        st.run_output_hoopings(&ask.folder, ask.name.trim(), ask.replace);
     }
 }
 
@@ -565,8 +733,8 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
         let color = hooping_color(k);
         let selected = st.hoopings_ui.selected == Some(HoopingPick::Hooping(k));
         let width = if selected { 3.0 } else { 1.5 };
-        let turn =
-            emb_geom::Transform::rotate_deg(h.angle_deg()).then(emb_geom::Transform::translate(h.center.x, h.center.y));
+        let turn = emb_geom::Transform::rotate_deg(h.angle_deg(&hoop))
+            .then(emb_geom::Transform::translate(h.center.x, h.center.y));
         if let Some(field) = h.hoop_of(&hoop).outline(Point::ZERO, 0.0) {
             for pl in field.transformed(&turn).flatten(view.tolerance()) {
                 let mut pts: Vec<Pos2> = pl.points.iter().map(|p| to(*p)).collect();
@@ -595,7 +763,12 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
         painter.text(
             corner,
             egui::Align2::LEFT_TOP,
-            format!("{}", k + 1),
+            // A position with the hoop turned by half a turn (ADR 0331).
+            if h.half_turn(&hoop) {
+                format!("{} · 180°", k + 1)
+            } else {
+                format!("{}", k + 1)
+            },
             egui::FontId::proportional(22.0),
             color,
         );
@@ -639,6 +812,7 @@ pub fn options(ui: &mut egui::Ui, st: &mut AppState) {
     };
     let units = st.settings.units;
     let mut l = layout.clone();
+    let marks = |id: &str| st.hoops.get(id).is_none_or(HoopPreset::marks_by_default);
     egui::Grid::new("hooping_options").num_columns(4).spacing([6.0, 3.0]).show(ui, |ui| {
         ui.label(tr("Hoop"));
         let name = st.hoops.get(&l.hoop).map_or(l.hoop.clone(), |h| h.name.clone());
@@ -663,12 +837,16 @@ pub fn options(ui: &mut egui::Ui, st: &mut AppState) {
             .on_hover_text(tr("How far the fields of two hoopings overlap at least (for Auto layout). The registration marks go there."));
         ui.label(tr("Join overlap"));
         crate::workspace::length_value(ui, &mut l.join_mm, units, 0.0, 5.0)
-            .on_hover_text(tr("How far a cut fill goes into the next hooping, so no fabric shows at the join."));
+            .on_hover_text(tr("How far a cut fill or satin column goes into the next hooping, so no fabric shows at the join."));
         ui.end_row();
         ui.checkbox(&mut l.marks, tr("Registration marks"))
             .on_hover_text(tr("Crosses where two hoopings meet: the first hooping sews them last, the next one first."));
         ui.end_row();
     });
+    // A hoop with positions, a hoop that turns: the marks that fit it.
+    if marks(&l.hoop) != marks(&layout.hoop) {
+        l.marks = marks(&l.hoop);
+    }
     if l != layout {
         st.edit_layout("Hooping options", Some("hooping_options"), |x| *x = l);
     }
@@ -738,16 +916,14 @@ pub fn preview_window(ctx: &egui::Context, st: &mut AppState) {
                             if resp.clicked() {
                                 pick = Some(k);
                             }
-                            let position = st
-                                .doc
-                                .design()
-                                .hooping
-                                .as_ref()
-                                .and_then(|l| l.hoopings.get(k))
-                                .and_then(|h| h.position);
-                            let title = match position {
-                                Some(p) => format!("Hooping {} (position {})", k + 1, p + 1),
-                                None => format!("Hooping {}", k + 1),
+                            let hooping = st.doc.design().hooping.as_ref().and_then(|l| l.hoopings.get(k));
+                            let half = hooping.zip(hoop.as_ref()).is_some_and(|(h, hoop)| h.half_turn(hoop));
+                            let title = match hooping.and_then(|h| h.position) {
+                                Some(p) if half => {
+                                    crate::i18n::fill("Hooping {} (position {}, half a turn)", &[&(k + 1), &(p + 1)])
+                                }
+                                Some(p) => crate::i18n::fill("Hooping {} (position {})", &[&(k + 1), &(p + 1)]),
+                                None => crate::i18n::fill("Hooping {}", &[&(k + 1)]),
                             };
                             ui.colored_label(hooping_color(k), title);
                             ui.label(crate::i18n::fill(
@@ -863,7 +1039,7 @@ mod tests {
     fn output_writes_a_file_for_each_hooping_and_the_sheet() {
         let mut h = big();
         let dir = std::env::temp_dir().join(format!("emb-hoopings-{}", std::process::id()));
-        let files = h.st.output_hoopings(&dir, "big").unwrap();
+        let files = h.st.output_hoopings(&dir, "big", false).unwrap();
         let names: Vec<String> = files
             .iter()
             .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
@@ -877,6 +1053,157 @@ mod tests {
         let back = emb_formats::vp3::read(&bytes).unwrap();
         let views = h.st.hooping_views();
         assert_eq!(back.stitch_count(), views[0].plan.stitches.stitch_count());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Finding 1 of the audit of P28: each name mode gives each hooping its
+    /// file, the number counts up, and another design stays.
+    #[test]
+    fn the_hoopings_have_the_names_of_the_output() {
+        use crate::output_names::NameNumber;
+        let mut h = big();
+        let dir = std::env::temp_dir().join(format!("emb-hooping-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut o = h.st.order();
+        o.number = "A-1".into();
+        h.st.set_order(o);
+        h.st.settings.output.order_in_names = true;
+        h.st.settings.output.name_prefix = "RF ".into();
+        for (mode, first, second) in [
+            (NameNumber::Off, "A-1 RF big", "A-1 RF big"),
+            (NameNumber::After, "A-1 RF big 0001", "A-1 RF big 0002"),
+            (NameNumber::Only, "A-1 RF 0001", "A-1 RF 0002"),
+        ] {
+            let dir = dir.join(format!("{mode:?}"));
+            h.st.settings.output.name_number = mode;
+            h.st.settings.output.next_number = 1;
+            for name in [first, second] {
+                let files = h.st.output_hoopings(&dir, "big", false).unwrap();
+                for k in 1..=4 {
+                    for ext in ["vp3", "embproj"] {
+                        assert!(files.contains(&dir.join(format!("{name}_{k}.{ext}"))), "{files:?}");
+                    }
+                }
+                assert!(files.contains(&dir.join(format!("{name} hoopings.pdf"))));
+                // A new start of the settings: the files tell the number.
+                h.st.settings.output.next_number = 1;
+            }
+        }
+        // Another design has the names: a question, and nothing is written.
+        let off = dir.join("Off");
+        h.st.settings.output.name_number = NameNumber::Off;
+        let mut other = big();
+        other.st.settings.output = h.st.settings.output.clone();
+        other
+            .st
+            .doc
+            .edit("Order", |d| d.order = h.st.doc.design().order.clone());
+        other.st.doc.edit("Notes", |d| d.notes = "other".into());
+        assert!(other.st.hoopings_in_the_way(&off, "big").is_some());
+        assert!(other.st.output_hoopings(&off, "big", false).is_err());
+        let notes = || {
+            emb_model::project::load(&off.join("A-1 RF big_1.embproj"))
+                .unwrap()
+                .notes
+        };
+        assert_ne!(notes(), "other");
+        other.st.hoopings_ui.ask = Some(HoopingOutput {
+            folder: off.clone(),
+            name: "big".into(),
+            replace: false,
+        });
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(Default::default(), |ui| output_window(&ui.ctx().clone(), &mut other.st));
+        out.textures_delta.clear();
+        assert!(other.st.hoopings_ui.ask.is_some());
+        other.st.output_hoopings(&off, "big", true).unwrap();
+        assert_eq!(notes(), "other");
+        // Output Design of the same design writes the same machine files.
+        assert_eq!(other.st.output_in_the_way(&off, "big"), None);
+        assert!(h.st.output_in_the_way(&off, "big").is_some());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The part of a design with a layout, in Output Design.
+    #[test]
+    fn a_part_of_a_design_in_hoopings_has_numbers() {
+        use crate::parts::Part;
+        let mut h = big();
+        let dir = std::env::temp_dir().join(format!("emb-hooping-part-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let id = h.st.doc.design().objects()[0].id;
+        h.st.selection.set(id);
+        h.st.settings.output.name_number = crate::output_names::NameNumber::Only;
+        for _ in 0..2 {
+            h.st.queue_output_part(&dir, "big", Part::Selection).unwrap();
+            h.st.wait_jobs();
+        }
+        let files: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|f| f.file_name().to_string_lossy().into_owned())
+            .collect();
+        let vp3 = |n: &str| files.iter().any(|f| f.starts_with(n) && f.ends_with(".vp3"));
+        assert!(vp3("0001_") && vp3("0002_"), "{files:?}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADR 0331: the files of a hoop that turns, read back from the disk.
+    /// Each stitch is on the shape that it sews when the hoop is turned.
+    #[test]
+    fn the_files_of_a_turning_hoop_land_on_the_design() {
+        let mut h = Harness::empty();
+        let mut d = emb_model::Design::new("turn");
+        let t = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+        // A triangle that is not the same after half a turn.
+        let shape = [
+            Point::new(-150.0, -150.0),
+            Point::new(150.0, -120.0),
+            Point::new(-100.0, 170.0),
+        ];
+        d.add_object(
+            t,
+            ObjectKind::Fill {
+                outer: emb_geom::Path::polygon(&shape),
+                holes: Vec::new(),
+                params: Default::default(),
+            },
+        );
+        d.hoop.selection = HoopSelection::Preset {
+            id: "husqvarna_majestic_turn".into(),
+        };
+        d.machine = Some("husqvarna_epic2".into());
+        h.st.doc = emb_model::Document::new(d);
+        h.st.auto_layout();
+        let l = h.st.doc.design().hooping.clone().unwrap();
+        assert!(l.marks && l.hoopings.len() == 2 && !l.hoopings[0].turned, "{l:?}");
+        h.st.settings.output.worksheet = true;
+        let dir = std::env::temp_dir().join(format!("emb-turning-{}", std::process::id()));
+        h.st.output_hoopings(&dir, "turn", false).unwrap();
+        let area = [emb_geom::Region::new(shape.to_vec(), Vec::new())];
+        let near = emb_geom::region::offset(&area, 1.0, emb_geom::region::Join::Miter);
+        let mut x = (f64::MAX, f64::MIN);
+        for (k, h) in l.hoopings.iter().enumerate() {
+            let bytes = std::fs::read(dir.join(format!("turn_{}.vp3", k + 1))).unwrap();
+            let s = emb_formats::vp3::read(&bytes).unwrap();
+            let place = |q: Point| {
+                // In file 2, right in the machine is left on the fabric.
+                let q = if k == 1 { Point::new(-q.x, -q.y) } else { q };
+                h.center + q
+            };
+            let (mut on, mut all) = (0, 0);
+            for r in s.records.iter().filter(|r| r.kind == emb_model::StitchKind::Stitch) {
+                let p = place(r.pos);
+                all += 1;
+                if near.iter().any(|g| g.contains(p)) {
+                    on += 1;
+                    x = (x.0.min(p.x), x.1.max(p.x));
+                }
+            }
+            // The rest are the registration marks.
+            assert!(all > 1000 && all - on < 60, "file {}: {on} of {all}", k + 1);
+        }
+        assert!(x.0 < -149.0 && x.1 > 144.0, "{x:?}");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -979,7 +1306,9 @@ mod tests {
         s.output.worksheet = true;
         s.output.picture = true;
         h.st.settings = s;
-        let files = h.st.output_hoopings(&dir.join("multi-hoop"), "multi-hoop").unwrap();
+        let files =
+            h.st.output_hoopings(&dir.join("multi-hoop"), "multi-hoop", false)
+                .unwrap();
         for f in files {
             println!("{}", f.display());
         }

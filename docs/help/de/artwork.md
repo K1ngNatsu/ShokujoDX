@@ -2,7 +2,7 @@
 id: artwork
 title: Vektorgrafik und Formen
 group: design
-keywords: position des rands, innen, außen, mittig, vektor, grafik, svg, pdf, ai, emf, wmf, importieren, grafik zeichnen, umwandeln, zu füllung, zu satin, zu umriss, zu vektor, umrisse erkennen, formen, verschmelzen, schnittmenge, ausschließen, kombinieren, vorne minus hinten, hinten minus vorne, abflachen, teilen, überlappungen entfernen, verknüpfung lösen, verknüpft, originale behalten, überlappung, randkontur, konturen, umrisse, rand hinzufügen, umrisse exportieren, schneideplotter
+keywords: parallele linien, position des rands, innen, außen, mittig, vektor, grafik, svg, pdf, ai, emf, wmf, importieren, grafik zeichnen, umwandeln, zu füllung, zu satin, zu umriss, zu vektor, umrisse erkennen, formen, verschmelzen, schnittmenge, ausschließen, kombinieren, vorne minus hinten, hinten minus vorne, abflachen, teilen, überlappungen entfernen, verknüpfung lösen, verknüpft, originale behalten, überlappung, randkontur, konturen, umrisse, rand hinzufügen, umrisse exportieren, schneideplotter, Mittellinie
 ---
 # Vektorgrafik und Formen
 
@@ -86,6 +86,8 @@ Andere Befehle des Bereichs:
 
 - **Zu Vektor**: Die ausgewählten Stickobjekte werden zu Vektorgrafik
   (ihre Umrisse, keine Stiche).
+- **Zu Mittellinie**: Jede Satinsäule und jede Linie, die als Säule stickt,
+  wird zu einer Steppstichlinie entlang ihrer Mitte.
 - **Objekte erkennen**: Stichobjekte aus einer Maschinendatei werden zu
   Steppstichobjekten, Satinsäulen und Füllungen mit den Einstellungen, die
   ihre Stiche zeigen (Abstand, Winkel, Stichlänge, Unterlage). Ein Fenster
@@ -96,7 +98,13 @@ Andere Befehle des Bereichs:
   denen die beiden verschieden sind. Entfernen Sie in der Liste den Haken
   eines Objekts, damit seine Stiche bleiben, wie sie sind. **Objekte
   erstellen** macht die Änderung; ein Rückgängig nimmt sie zurück. Das
-  Kontextmenü eines Stichobjekts hat diesen Befehl auch. Um es bei jeder
+  Kontextmenü eines Stichobjekts hat diesen Befehl auch. Öffnen Sie
+  **Grenzen**, um festzulegen, wo Satin, Füllung und Linie enden: der
+  breiteste Satin (ein breiterer wird eine Füllung), der längste Stich,
+  der Abstand und der Winkel der Füllreihen, die kürzeste Linie und die
+  Mindestzahl der Stiche eines Objekts. Bild, Liste und Zahlen folgen
+  jeder Änderung. **Standardwerte** setzt sie zurück. Das Programm behält
+  Ihre Grenzen. Um es bei jeder
   Maschinendatei zu tun, die Sie öffnen, wählen Sie in den Optionen
   **Objekte beim Öffnen einer Datei erkennen**. Mit **Umrisse…** öffnen
   Sie die Umrisse desselben Designs (eine Vektordatei, die das andere
@@ -215,6 +223,18 @@ Objekte herum (**Außen**) oder in ihnen (**Innen**) hinzu:
 Für einen Rand um Objekte benutzen Sie **Digitalisieren > Rand**: ein
 einfacher Rand, ein Zierrand oder ein verknüpfter Rand. Siehe [Objekte
 zeichnen](digitizing).
+
+Mit mehr Objekten sagt **Objekte**, wie ihre Umrisse zusammenkommen:
+**Zusammen** macht einen Umriss um die Objekte, die sich berühren,
+**Getrennt** einen für jedes Objekt in seinem eigenen Garn, und
+**Beschnitten** beendet den Umriss eines Objekts am Umriss eines Objekts, das
+darüber liegt.
+
+**Neben Linien** fügt offene Linien neben den gewählten Linien hinzu, links,
+rechts oder auf beiden Seiten, in der Richtung der Linie. Sie enden, wo die
+Linie endet. Wo eine Linie enger als der Abstand dreht, schneidet die neue
+Linie die Ecke ab. Die Arbeitsfläche zeigt alle Linien, bevor Sie sie
+hinzufügen.
 
 ## Umrisse exportieren
 

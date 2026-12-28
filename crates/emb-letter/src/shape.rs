@@ -137,10 +137,126 @@ pub fn shape_line(data: &[u8], index: u32, line: &str, kerning: bool) -> Option<
     Some(out)
 }
 
+/// The bracket that a text from right to left shows for `c`.
+fn mirrored(c: char) -> char {
+    const PAIRS: [(char, char); 5] = [('(', ')'), ('[', ']'), ('{', '}'), ('<', '>'), ('«', '»')];
+    for (a, b) in PAIRS {
+        if c == a {
+            return b;
+        }
+        if c == b {
+            return a;
+        }
+    }
+    c
+}
+
+/// The letters of `line` in visual order for a source with one letter for
+/// each character (an embroidery font; P32, ADR 0343): the runs from right to
+/// left are turned, and their brackets are mirrored. A character that the
+/// source does not have is left out; a space has no letter (0).
+pub fn order_line(src: &(impl crate::source::LetterSource + ?Sized), line: &str, kerning: bool) -> Vec<ShapedGlyph> {
+    let bidi = BidiInfo::new(line, None);
+    let mut out: Vec<ShapedGlyph> = Vec::new();
+    let mut pen = 0.0;
+    let starts: std::collections::HashMap<usize, usize> =
+        line.char_indices().enumerate().map(|(n, (at, _))| (at, n)).collect();
+    for para in &bidi.paragraphs {
+        let (levels, runs) = bidi.visual_runs(para, para.range.clone());
+        for run in runs {
+            let rtl = levels[run.start].is_rtl();
+            let mut chars: Vec<(usize, char)> = line[run.clone()]
+                .char_indices()
+                .map(|(at, c)| (starts[&(run.start + at)], c))
+                .collect();
+            if rtl {
+                chars.reverse();
+            }
+            let mut before: Option<u32> = None;
+            for (cluster, c) in chars {
+                let letter = src.letter(if rtl { mirrored(c) } else { c });
+                let advance = match letter {
+                    Some(g) => src.advance(g),
+                    None if c.is_whitespace() => src.space(),
+                    None => continue,
+                };
+                if let (true, false, Some(a), Some(b)) = (kerning, rtl, before, letter) {
+                    let change = src.kerning(a, b);
+                    pen += change;
+                    if let Some(last) = out.last_mut() {
+                        last.advance += change;
+                    }
+                }
+                out.push(ShapedGlyph {
+                    letter: letter.unwrap_or(0),
+                    cluster,
+                    x: pen,
+                    y: 0.0,
+                    advance,
+                    rtl,
+                });
+                pen += advance;
+                before = letter;
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::bundled;
+
+    /// An embroidery font has a letter for each character: a Hebrew word goes
+    /// from right to left, and a number in it from left to right.
+    #[test]
+    fn an_embroidery_font_orders_text_from_right_to_left() {
+        use crate::{EmbFont, EmbLetter, LetterSource};
+        let mut f = EmbFont::empty("Test", "");
+        for c in "אבג12(ab".chars() {
+            let kind = emb_model::ObjectKind::Fill {
+                outer: emb_geom::Path::polygon(&[
+                    emb_geom::Point::new(0.0, 0.0),
+                    emb_geom::Point::new(5.0, 0.0),
+                    emb_geom::Point::new(5.0, -5.0),
+                ]),
+                holes: Vec::new(),
+                params: Default::default(),
+            };
+            let l = EmbLetter {
+                advance_mm: 6.0,
+                parts: vec![kind],
+                fixed: false,
+                tuning: Vec::new(),
+                fill_parts: Vec::new(),
+                sizes: Vec::new(),
+            };
+            f.letters.insert(c, l);
+        }
+        let shown = |text: &str| -> Option<String> {
+            Some(
+                f.shape(text, true)?
+                    .iter()
+                    .map(|g| char::from_u32(g.letter).filter(|c| *c != '\0').unwrap_or(' '))
+                    .collect(),
+            )
+        };
+        assert_eq!(shown("אבג 12").as_deref(), Some("12 גבא"));
+        // A bracket is mirrored, and a character with no letter is left out.
+        assert_eq!(shown("א)ב?").as_deref(), Some("ב(א"));
+        assert_eq!(shown("ab אב").as_deref(), Some("ab בא"));
+        // Text from left to right goes the way it went before.
+        assert_eq!(f.shape("ab 12", true), None);
+        // The layout puts the first letter at the right.
+        let l = emb_model::Lettering::new("אב", f.font_ref(), 10.0, emb_geom::Point::new(0.0, 0.0));
+        let letters = crate::layout(&l, &f);
+        let x = |t: &str| {
+            let l = letters.iter().find(|l| l.text == t).unwrap();
+            l.parts[0].control_bbox().unwrap().min.x
+        };
+        assert!(x("א") > x("ב") + 1.0);
+    }
 
     fn file(name: &str) -> &'static [u8] {
         bundled::FILES

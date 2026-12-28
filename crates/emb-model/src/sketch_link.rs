@@ -287,7 +287,12 @@ impl Design {
             self.remove_object(o.id);
         }
         let reuse: Vec<ObjectId> = old.iter().map(|o| o.id).collect();
-        self.replace_with_kinds(old[0], kinds, &reuse)
+        let new = self.replace_with_kinds(old[0], kinds, &reuse);
+        // (Two or more objects became fewer: one that sewed inside another
+        // object has the new ones there.)
+        let gone: Vec<ObjectId> = reuse.into_iter().filter(|id| !new.contains(id)).collect();
+        self.replace_inserted(&gone, &new);
+        new
     }
 
     /// The sketches of objects `ids` (a sketch, or the sketch that an
@@ -366,6 +371,7 @@ fn keep_settings(k: &mut ObjectKind, old: &ObjectKind) {
             for (n, o) in pieces.iter_mut().zip(p) {
                 n.layer = o.layer;
                 n.fabric = o.fabric;
+                n.picture = o.picture;
             }
         }
         _ => {}

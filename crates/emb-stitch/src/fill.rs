@@ -26,6 +26,7 @@
 //!    points at the stitch length.
 
 use emb_geom::{Point, Transform};
+use emb_model::{FillParams, RowEnds};
 
 use crate::travel::{Sewer, Shape};
 
@@ -64,6 +65,17 @@ pub struct RowSplit {
     /// Each row goes there and back on the same needle points (a lace
     /// mesh), so the next row starts at the same side.
     pub double: bool,
+    /// The offsets of the needle points of the rows in place of
+    /// [`Tatami::staggers`].
+    pub offsets: Option<emb_model::RowOffsets>,
+    /// How much the grid points move at random, 0 to 1 ([`RANDOM_PART`]).
+    pub random: f64,
+    /// The ends of the rows. Not for `double` rows.
+    pub ends: RowEnds,
+    /// Extra row length at the end `u1`, in place of [`Tatami::pull_comp_mm`].
+    pub pull_b_mm: Option<f64>,
+    /// More extra length at both ends, in percent of the row.
+    pub pull_percent: f64,
 }
 
 /// Which rows a tatami layer sews. `v` is the place of a row across the
@@ -118,6 +130,17 @@ pub fn gradient_color(k: i64, t: f64, stops: &[f64]) -> usize {
 
 /// Seed of the jagged row ends.
 const JAGGED_SEED: u64 = 0x4A46;
+
+/// Seed of the random part of the needle points in the rows.
+const RANDOM_SEED: u64 = 0x5257;
+/// A grid point moves at random by at most this part of the stitch length to
+/// each side, so a stitch is from 0.4 to 1.6 times its length.
+const RANDOM_PART: f64 = 0.3;
+/// Slanted ends: the two needle points of a turn become one when they are
+/// not farther apart along the rows than this part of the stitch length ...
+const SLANT_ALONG: f64 = 0.3;
+/// ... and the rows are not farther apart than this many times the spacing.
+const SLANT_ROWS: f64 = 2.5;
 
 /// Grid points nearer than this to a split line crossing are not used, in mm.
 pub const CROSS_GAP_MM: f64 = 0.5;
@@ -221,10 +244,20 @@ fn row_points(seg: &Seg, ua: f64, ub: f64, t: &Tatami, lines: &[Vec<Point>], out
                 }
             }
             _ => {
-                let phase = seg.k.rem_euclid(i64::from(t.staggers.max(1))) as f64 / f64::from(t.staggers.max(1));
+                let phase = match &t.split.offsets {
+                    Some(o) => o.phase(seg.k),
+                    None => seg.k.rem_euclid(i64::from(t.staggers.max(1))) as f64 / f64::from(t.staggers.max(1)),
+                };
                 let n0 = (lo / len - phase).ceil() as i64;
                 let n1 = (hi / len - phase).floor() as i64;
                 us.extend((n0..=n1).map(|n| (n as f64 + phase) * len));
+                if t.split.random > 0.0 {
+                    let far = 2.0 * RANDOM_PART * len * t.split.random;
+                    for (u, n) in us.iter_mut().zip(n0..) {
+                        let key = (seg.k as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ n as u64;
+                        *u = (*u + far * (crate::effects::hash01(RANDOM_SEED, key) - 0.5)).clamp(lo, hi);
+                    }
+                }
             }
         }
     }
@@ -273,15 +306,108 @@ fn row_points(seg: &Seg, ua: f64, ub: f64, t: &Tatami, lines: &[Vec<Point>], out
 }
 
 /// Where a section starts if it is sewn from `last_row_first` and `right_first`.
-fn corner(sec: &[Seg], last_row_first: bool, right_first: bool, comp: f64) -> Point {
+fn corner(sec: &[Seg], last_row_first: bool, right_first: bool, t: &Tatami) -> Point {
     let s = if last_row_first { sec[sec.len() - 1] } else { sec[0] };
-    Point::new(if right_first { s.u1 + comp } else { s.u0 - comp }, s.v)
+    let (l, r) = row_ends(&s, t);
+    Point::new(if right_first { r } else { l }, s.v)
+}
+
+/// The largest pull compensation of a row, mm (`object::too_large` refuses
+/// an object before that).
+const MAX_PULL_MM: f64 = 1000.0;
+
+/// The ends of a row with pull compensation.
+fn row_ends(s: &Seg, t: &Tatami) -> (f64, f64) {
+    // (A pull that is not a number is none; an infinite one would give a row
+    // with no end.)
+    let pull = |v: f64| if v.is_finite() { v.clamp(0.0, MAX_PULL_MM) } else { 0.0 };
+    let a = pull(t.pull_comp_mm);
+    let b = t.split.pull_b_mm.map_or(a, pull);
+    let more = if t.split.pull_percent > 0.0 {
+        ((s.u1 - s.u0) * t.split.pull_percent / 100.0).min(FillParams::MAX_PERCENT_PULL_MM)
+    } else {
+        0.0
+    };
+    (s.u0 - (a + more), s.u1 + (b + more))
+}
+
+/// A row that is ready to sew, in turned coordinates.
+struct Row {
+    seg: Seg,
+    pts: Vec<Point>,
+}
+
+/// Slanted ends: of the two needle points of each turn, the one nearer to
+/// the edge stays. The row after goes on from there at a slant, or the row
+/// before goes there. Where the edge runs almost along the rows (the points
+/// are far apart), both stay.
+fn slant(rows: &mut [Row], t: &Tatami) {
+    for i in 1..rows.len() {
+        let (before, after) = rows.split_at_mut(i);
+        let (prev, next) = (&mut before[i - 1], &mut after[0]);
+        let (Some(&e), Some(&s)) = (prev.pts.last(), next.pts.first()) else {
+            continue;
+        };
+        if (e.x - s.x).abs() > SLANT_ALONG * t.stitch_len_mm || (e.y - s.y).abs() > SLANT_ROWS * t.spacing_mm {
+            continue;
+        }
+        // The side of the turn: the right end of the rows or the left one.
+        let right = e.x > 0.5 * (prev.seg.u0 + prev.seg.u1);
+        let next_out = if right { s.x > e.x } else { s.x < e.x };
+        if next_out && prev.pts.len() > 1 {
+            prev.pts.pop();
+        } else if next.pts.len() > 1 {
+            next.pts.remove(0);
+        }
+    }
+}
+
+/// What sews before the rows of a section (its underlay).
+pub trait BeforeSection<'a> {
+    /// Sews under `part`, the shape of the section.
+    fn sew(&self, part: &Shape, sewer: &mut Sewer<'a>);
+}
+
+/// The shape of a section: the ends of its rows, with half a row more at its
+/// first and its last row.
+fn section_shape(sec: &[Seg], spacing: f64, from_rows: &Transform) -> Shape {
+    let (Some(first), Some(last)) = (sec.first(), sec.last()) else {
+        return Shape { regions: Vec::new() };
+    };
+    let half = if last.v < first.v { -spacing } else { spacing } / 2.0;
+    let mut ring = vec![
+        Point::new(first.u1, first.v - half),
+        Point::new(first.u0, first.v - half),
+    ];
+    ring.extend(sec.iter().map(|s| Point::new(s.u0, s.v)));
+    ring.extend([Point::new(last.u0, last.v + half), Point::new(last.u1, last.v + half)]);
+    ring.extend(sec.iter().rev().map(|s| Point::new(s.u1, s.v)));
+    let line = emb_geom::Polyline {
+        points: ring.into_iter().map(|p| from_rows.apply(p)).collect(),
+        closed: true,
+    };
+    Shape::new(&[line], &[])
 }
 
 /// Sews a tatami layer over `shape`. The first section starts at the corner
 /// nearest to the needle (or to `entry` if nothing is sewn yet). If `exit` is
 /// set, the section that can end nearest to it is sewn last, ending there.
 pub fn sew_tatami(shape: &Shape, t: &Tatami, entry: Point, exit: Option<Point>, sewer: &mut Sewer) {
+    sew_tatami_with(shape, t, entry, exit, sewer, None);
+}
+
+/// As [`sew_tatami`]; `before` sews before the rows of each section (its
+/// underlay). The rows of the section then start at the corner from which
+/// they end nearest to the next section: the way to that corner is under
+/// the rows, and the way on from their end would be on top of them.
+pub fn sew_tatami_with<'a>(
+    shape: &Shape,
+    t: &Tatami,
+    entry: Point,
+    exit: Option<Point>,
+    sewer: &mut Sewer<'a>,
+    before: Option<&dyn BeforeSection<'a>>,
+) {
     let t = Tatami {
         spacing_mm: t.spacing_mm.max(MIN_SPACING_MM),
         stitch_len_mm: t.stitch_len_mm.max(crate::running::MIN_SETTING_MM),
@@ -343,7 +469,6 @@ pub fn sew_tatami(shape: &Shape, t: &Tatami, entry: Point, exit: Option<Point>, 
         });
     }
     let mut todo = sections(rows);
-    let comp = t.pull_comp_mm.max(0.0);
     // The rows to sew last, and how, if an exit is set: the row end nearest
     // to the exit. If that row is inside a section, the section is split
     // there, so the last part can end on that row.
@@ -352,8 +477,9 @@ pub fn sew_tatami(shape: &Shape, t: &Tatami, entry: Point, exit: Option<Point>, 
         let mut best = (f64::INFINITY, 0, 0, false);
         for (i, sec) in todo.iter().enumerate() {
             for (r, seg) in sec.iter().enumerate() {
+                let (left_end, right_end) = row_ends(seg, &t);
                 for right in [false, true] {
-                    let end = Point::new(if right { seg.u1 + comp } else { seg.u0 - comp }, seg.v);
+                    let end = Point::new(if right { right_end } else { left_end }, seg.v);
                     let d = end.distance(x);
                     if d < best.0 {
                         best = (d, i, r, right);
@@ -382,7 +508,6 @@ pub fn sew_tatami(shape: &Shape, t: &Tatami, entry: Point, exit: Option<Point>, 
             last = Some((chunk, false, right_first));
         }
     }
-    let mut buf: Vec<Point> = Vec::new();
     // Travel between the sections goes along the rows where it can: these
     // rows, or the rows that the sewer has (the top rows of a fill, for its
     // underlay).
@@ -391,57 +516,118 @@ pub fn sew_tatami(shape: &Shape, t: &Tatami, entry: Point, exit: Option<Point>, 
         sewer.rows = Some(from_rows.apply_vector(Point::new(1.0, 0.0)));
     }
     while !todo.is_empty() || last.is_some() {
-        let (mut sec, last_first, mut right) = if todo.is_empty() {
+        let ends_at_exit = todo.is_empty();
+        // The nearest corner of a section to `at`: (distance, last row
+        // first, right end first).
+        let nearest = |sec: &[Seg], at: Point| {
+            let mut best = (f64::INFINITY, false, false);
+            for (last_first, right_first) in [(false, false), (false, true), (true, false), (true, true)] {
+                let d = corner(sec, last_first, right_first, &t).distance(at);
+                if d < best.0 {
+                    best = (d, last_first, right_first);
+                }
+            }
+            best
+        };
+        let (mut sec, mut last_first, mut right) = if todo.is_empty() {
             last.take().expect("checked above")
         } else {
             let at = to_rows.apply(sewer.needle().unwrap_or(entry));
             // The nearest corner of all sections. Ties go to the first, so the result is deterministic.
             let mut best = (f64::INFINITY, 0, false, false);
             for (i, sec) in todo.iter().enumerate() {
-                for (last_first, right_first) in [(false, false), (false, true), (true, false), (true, true)] {
-                    let d = corner(sec, last_first, right_first, comp).distance(at);
-                    if d < best.0 {
-                        best = (d, i, last_first, right_first);
-                    }
+                let (d, last_first, right_first) = nearest(sec, at);
+                if d < best.0 {
+                    best = (d, i, last_first, right_first);
                 }
             }
             let (_, i, last_first, right) = best;
             (todo.remove(i), last_first, right)
         };
+        if let Some(before) = before {
+            let from = sewer.needle();
+            before.sew(&section_shape(&sec, t.spacing_mm, &from_rows), sewer);
+            let to = sewer.needle();
+            if from != to
+                && !ends_at_exit
+                && let Some(at) = to
+            {
+                (_, last_first, right) = nearest(&sec, to_rows.apply(at));
+                let mut best = f64::INFINITY;
+                for (start_last, start_right) in [
+                    (last_first, right),
+                    (last_first, !right),
+                    (!last_first, right),
+                    (!last_first, !right),
+                ] {
+                    // The rows go there and back, one after the other.
+                    let odd = t.split.double || !sec.len().is_multiple_of(2);
+                    let end_right = start_right == odd;
+                    let end = corner(&sec, !start_last, end_right, &t);
+                    let d = todo.iter().map(|s| nearest(s, end).0).fold(f64::INFINITY, f64::min);
+                    if d < best {
+                        (best, last_first, right) = (d, start_last, start_right);
+                    }
+                }
+            }
+        }
         if last_first {
             sec.reverse();
         }
+        let mut ready: Vec<Row> = Vec::with_capacity(sec.len());
         for seg in &sec {
-            let (mut l, mut r) = (seg.u0 - comp, seg.u1 + comp);
+            let (mut l, mut r) = row_ends(seg, &t);
             if t.split.jagged_mm > 0.0 {
                 let j = t.split.jagged_mm.min((r - l) * 0.3);
                 let key = (seg.k as u64).wrapping_mul(2654435761) ^ seg.u0.to_bits();
                 l += j * crate::effects::hash01(JAGGED_SEED, key);
                 r -= j * crate::effects::hash01(JAGGED_SEED, key ^ 1);
             }
+            if let RowEnds::Staggered { short_mm } = t.split.ends
+                && seg.k.rem_euclid(2) == 1
+                && short_mm > 0.0
+            {
+                let short = short_mm.min((r - l) * 0.3);
+                l += short;
+                r -= short;
+            }
             let (ua, ub) = if right { (r, l) } else { (l, r) };
+            let mut pts = Vec::new();
+            row_points(seg, ua, ub, &t, &lines, &mut pts);
+            ready.push(Row { seg: *seg, pts });
+            if !t.split.double {
+                right = !right;
+            }
+        }
+        if t.split.ends == RowEnds::Slanted && !t.split.double {
+            slant(&mut ready, &t);
+        }
+        for (i, Row { seg, pts }) in ready.iter().enumerate() {
+            let (Some(first), Some(last)) = (pts.first(), pts.last()) else {
+                continue;
+            };
             // The ends of the row on the outline: the travel goes there.
-            let edge = |u: f64| from_rows.apply(Point::new(u.clamp(seg.u0, seg.u1), seg.v));
-            buf.clear();
-            row_points(seg, ua, ub, &t, &lines, &mut buf);
+            let edge = |p: &Point| from_rows.apply(Point::new(p.x.clamp(seg.u0, seg.u1), seg.v));
             // The step from the previous row goes along the edge. Where the
             // edge bends inward, the step goes around it as travel.
-            if std::ptr::eq(seg, &sec[0]) {
-                if matches!(t.split.keep, Some(RowKeep::Bands(_))) {
-                    sewer.jump_to(from_rows.apply(buf[0]));
-                } else {
-                    sewer.go_to_row(from_rows.apply(buf[0]), edge(ua));
-                }
+            if i > 0 && t.split.ends == RowEnds::Slanted {
+                // A stitch at a row end can be 1.25 times longer, and a slant
+                // adds up to SLANT_ALONG.
+                let longest = (1.0 + END_GAP + SLANT_ALONG) * t.stitch_len_mm + t.spacing_mm;
+                sewer.slant_to_row(from_rows.apply(*first), edge(first), longest);
+            } else if i > 0 {
+                sewer.step_to_row(from_rows.apply(*first), edge(first));
+            } else if matches!(t.split.keep, Some(RowKeep::Bands(_))) {
+                sewer.jump_to(from_rows.apply(*first));
             } else {
-                sewer.step_to_row(from_rows.apply(buf[0]), edge(ua));
+                sewer.go_to_row(from_rows.apply(*first), edge(first));
             }
-            sewer.stitch(buf[1..].iter().map(|p| from_rows.apply(*p)));
+            sewer.stitch(pts[1..].iter().map(|p| from_rows.apply(*p)));
             if t.split.double {
-                sewer.stitch(buf.iter().rev().skip(1).map(|p| from_rows.apply(*p)));
-                sewer.end_row(edge(ua));
+                sewer.stitch(pts.iter().rev().skip(1).map(|p| from_rows.apply(*p)));
+                sewer.end_row(edge(first));
             } else {
-                right = !right;
-                sewer.end_row(edge(ub));
+                sewer.end_row(edge(last));
             }
         }
     }
@@ -497,6 +683,194 @@ mod tests {
             assert!(w[0].distance(w[1]) <= 3.5 * (1.0 + END_GAP) + 1e-9, "{w:?}");
         }
         assert!(pts.iter().all(|p| p.x >= -1e-9 && p.x <= 10.0 + 1e-9));
+    }
+
+    /// The needle points of the rows of `runs`, row by row (rows at angle 0).
+    fn rows_of(runs: &[Vec<Point>]) -> Vec<(i64, Vec<f64>)> {
+        let mut out: Vec<(i64, Vec<f64>)> = Vec::new();
+        for p in runs.iter().flatten() {
+            let k = (p.y / 0.4 - 0.5).round() as i64;
+            match out.last_mut() {
+                Some((j, us)) if *j == k => us.push(p.x),
+                _ => out.push((k, vec![p.x])),
+            }
+        }
+        out
+    }
+
+    /// P25 Milestone 3: the standard offsets as a setting are the stitches
+    /// with no setting, to the bit; other steps, a list and wrong numbers.
+    #[test]
+    fn row_offsets_move_the_needle_points() {
+        use emb_model::RowOffsets;
+        let with = |o: RowOffsets| {
+            let mut t = tatami(0.0);
+            t.split.offsets = Some(o);
+            sew(&square(20.0), &t)
+        };
+        assert_eq!(with(RowOffsets::default()), sew(&square(20.0), &tatami(0.0)));
+        let step = |f, b| RowOffsets::Step {
+            forward_percent: f,
+            back_percent: b,
+        };
+        // 50 and 10: the rows are at 0, 50, 60, 110, 120 ...
+        let phases: Vec<i64> = (0..5)
+            .map(|k| (step(50.0, 10.0).phase(k) * 100.0).round() as i64)
+            .collect();
+        assert_eq!(phases, [0, 50, 60, 10, 20]);
+        let list = RowOffsets::List {
+            offsets_percent: vec![0.0, 50.0, 25.0],
+        };
+        for (k, us) in rows_of(&with(list.clone())) {
+            for u in &us[1..us.len() - 1] {
+                let phase = (u / 3.5 - list.phase(k)).rem_euclid(1.0);
+                assert!(!(1e-6..=1.0 - 1e-6).contains(&phase), "row {k}: {u}");
+            }
+        }
+        for o in [
+            step(f64::NAN, 1.0),
+            step(1e300, 1e300),
+            step(-30.0, -1e9),
+            RowOffsets::List {
+                offsets_percent: Vec::new(),
+            },
+            RowOffsets::List {
+                offsets_percent: vec![f64::INFINITY, -20.0],
+            },
+        ] {
+            assert!((-9..9).all(|k| (0.0..1.0).contains(&o.phase(k))), "{o:?}");
+            let far = with(o)[0].windows(2).map(|w| w[0].distance(w[1])).fold(0.0, f64::max);
+            assert!(far <= 3.5 * (1.0 + END_GAP) + 1e-9);
+        }
+    }
+
+    /// The random part gives the same needle points each time, and no
+    /// stitch is much shorter or longer than its length.
+    #[test]
+    fn the_random_part_is_the_same_each_time() {
+        let mut t = tatami(0.0);
+        t.split.random = 1.0;
+        let runs = sew(&square(40.0), &t);
+        assert_eq!(runs, sew(&square(40.0), &t));
+        assert_ne!(runs, sew(&square(40.0), &tatami(0.0)));
+        for (_, us) in rows_of(&runs) {
+            for w in us.windows(2) {
+                let d = (w[1] - w[0]).abs() / 3.5;
+                assert!((0.2..1.6).contains(&d), "{d}");
+            }
+        }
+    }
+
+    /// Slanted ends: one needle point at each turn, and the edge keeps its
+    /// place also where it is not square to the rows.
+    #[test]
+    fn slanted_ends_have_one_needle_point_at_each_turn() {
+        let mut t = tatami(0.0);
+        t.split.ends = RowEnds::Slanted;
+        let square_ends = sew(&square(20.0), &tatami(0.0));
+        let runs = sew(&square(20.0), &t);
+        assert_eq!(runs.len(), 1);
+        // 50 rows: 49 turns, one point less at each.
+        assert_eq!(square_ends[0].len() - runs[0].len(), 49);
+        assert!(runs[0].iter().all(|p| p.x >= -1e-9 && p.x <= 20.0 + 1e-9));
+        // A diamond, and a narrow column (rows of one stitch).
+        for ring in [
+            vec![(10.0, 0.0), (20.0, 10.0), (10.0, 20.0), (0.0, 10.0)],
+            vec![(0.0, 0.0), (2.0, 0.0), (2.0, 20.0), (0.0, 20.0)],
+        ] {
+            let line = Polyline {
+                points: ring.iter().map(|&(x, y)| Point::new(x, y)).collect(),
+                closed: true,
+            };
+            let shape = Shape::new(&[line], &[]);
+            let runs = sew(&shape, &t);
+            assert_eq!(runs.len(), 1);
+            for w in runs[0].windows(2) {
+                assert!(w[0].distance(w[1]) < 3.5 * 1.6, "{w:?}");
+            }
+            // At each turn the point nearer to the edge is there.
+            for side in [1.0, -1.0] {
+                let far = |r: &[Vec<Point>], y: f64| {
+                    r.iter()
+                        .flatten()
+                        .filter(|p| (p.y - y).abs() < 0.41)
+                        .map(|p| p.x * side)
+                        .fold(f64::NEG_INFINITY, f64::max)
+                };
+                let whole = sew(&shape, &tatami(0.0));
+                for y in [4.0, 8.0, 12.0, 16.0] {
+                    assert!((far(&runs, y) - far(&whole, y)).abs() < 0.41, "{y}");
+                }
+            }
+        }
+    }
+
+    /// Staggered ends: each second row is shorter; the pull compensation
+    /// for each end and in percent.
+    #[test]
+    fn staggered_ends_and_pull_for_each_end() {
+        let mut t = tatami(0.0);
+        t.split.ends = RowEnds::Staggered { short_mm: 0.6 };
+        for (k, us) in rows_of(&sew(&square(20.0), &t)) {
+            let (lo, hi) = us
+                .iter()
+                .fold((99.0, -99.0), |(l, h): (f64, f64), u| (l.min(*u), h.max(*u)));
+            let short = if k % 2 == 1 { 0.6 } else { 0.0 };
+            assert!(
+                (lo - short).abs() < 1e-9 && (hi - 20.0 + short).abs() < 1e-9,
+                "{k} {lo} {hi}"
+            );
+        }
+        let mut t = tatami(0.0);
+        t.pull_comp_mm = 0.2;
+        t.split.pull_b_mm = Some(0.5);
+        t.split.pull_percent = 1.0;
+        for (_, us) in rows_of(&sew(&square(20.0), &t)) {
+            let (lo, hi) = us
+                .iter()
+                .fold((99.0, -99.0), |(l, h): (f64, f64), u| (l.min(*u), h.max(*u)));
+            assert!((lo + 0.4).abs() < 1e-9 && (hi - 20.7).abs() < 1e-9, "{lo} {hi}");
+        }
+        t.split.pull_percent = 1e9;
+        let far = sew(&square(20.0), &t)[0].iter().map(|p| p.x).fold(0.0, f64::max);
+        assert!((far - 20.0 - 0.5 - FillParams::MAX_PERCENT_PULL_MM).abs() < 1e-9);
+    }
+
+    /// All the settings of the rows on a shape with a notch and a hole: the
+    /// needle path stays in the shape.
+    #[test]
+    fn row_settings_keep_the_needle_path_in_the_shape() {
+        let outer: Vec<Point> = [
+            (0.0, 0.0),
+            (30.0, 0.0),
+            (30.0, 20.0),
+            (18.0, 20.0),
+            (15.0, 6.0),
+            (12.0, 20.0),
+            (0.0, 20.0),
+        ]
+        .iter()
+        .map(|&(x, y)| Point::new(x, y))
+        .collect();
+        let outer = Polyline {
+            points: outer,
+            closed: true,
+        };
+        let hole = Path::ellipse(Point::new(6.0, 10.0), 3.0, 4.0).flatten(0.05);
+        let shape = Shape::new(&[outer], &hole);
+        let travel = Travel::new(&shape);
+        for angle in [0.0, 37.0, 90.0] {
+            for ends in [RowEnds::Square, RowEnds::Slanted, RowEnds::Staggered { short_mm: 1.0 }] {
+                let mut t = tatami(angle);
+                t.split.ends = ends;
+                t.split.random = 1.0;
+                let runs = sew(&shape, &t);
+                assert_eq!(runs.len(), 1, "{angle} {ends:?}");
+                for w in runs[0].windows(2) {
+                    assert!(travel.visible(w[0], w[1]), "{angle} {ends:?}: {w:?}");
+                }
+            }
+        }
     }
 
     #[test]

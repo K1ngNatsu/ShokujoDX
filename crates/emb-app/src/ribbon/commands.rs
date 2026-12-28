@@ -324,6 +324,13 @@ pub enum Flag {
     SnapGrid,
     SnapGuides,
     SnapObjects,
+    /// Snap across only, or up and down only (P30 Milestone 2).
+    SnapX,
+    SnapY,
+    Crosshair,
+    EdgeScroll,
+    /// Each drag of the selection makes a copy (P30 Milestone 3).
+    CopyDrag,
     ThreadLook,
     Player,
     Overview,
@@ -333,6 +340,8 @@ pub enum Flag {
     Vectors,
     DimVectors,
     DrawVectors,
+    /// Closest Join for each new object of the draw tools.
+    JoinDrawn,
     /// The rhinestones on the canvas.
     Stones,
     /// Simple mode: fewer tools, larger buttons (P10 Milestone 5).
@@ -378,6 +387,7 @@ pub enum Cmd {
     Convert(emb_model::ConvertTo),
     /// Make vectors from the selected embroidery objects.
     ToVector,
+    ToCenterLine,
     /// Vector to Sketch (P14 Milestone 6, ADR 0079).
     VectorToSketch,
     /// Stitch objects become fills of the area that their stitches cover.
@@ -392,6 +402,8 @@ pub enum Cmd {
     /// The Cutwork window: lines for cutting needles.
     Cutwork,
     RemoveOverlaps,
+    /// The last copy one more time (P30 Milestone 3).
+    CopyAgain,
     /// The Arrangements window.
     Arrangements,
     /// A mirror copy to the right (first), below (second), or both.
@@ -429,6 +441,8 @@ pub enum Cmd {
     HelpTopic(&'static str),
     /// The keyboard shortcuts (a help topic).
     KeyboardShortcuts,
+    /// The Change Shortcuts window (ADR 0310).
+    ChangeShortcuts,
     /// Show the start page.
     StartPage,
     /// Close the design tab.
@@ -477,6 +491,9 @@ pub enum Cmd {
     ColumnBands,
     /// The Fix Stitches window: the check and the fix of stitch objects.
     FixStitches,
+    /// The Stitch Count window: stitch objects with a new number of
+    /// stitches.
+    StitchCount,
     Motifs,
     /// The Families window: an item from a family of shapes and its numbers.
     Families,
@@ -533,6 +550,10 @@ pub enum Cmd {
     HideSelected,
     ShowAll,
     RemoveGuides,
+    /// The zero of the rulers at the selection, or at the hoop center
+    /// (P30 Milestone 2).
+    RulerZeroAtSelection,
+    ResetRulerZero,
     Options,
     /// Puts the dock back to its default and opens the closed panels.
     ResetPanels,
@@ -582,6 +603,8 @@ pub enum Cmd {
     ClipartPanel,
     /// Write the cut lines of the appliqué pieces (SVG or DXF).
     CutterFile,
+    /// The pieces of the appliqués at full size on paper (ADR 0306).
+    PatternSheet,
     /// Keep the selected objects as a clipart item.
     SaveClipart,
     /// Send the design to the USB stick of the machine (one action).
@@ -600,6 +623,8 @@ pub enum Cmd {
     DeleteColorway,
     /// A machine function on the selection.
     Func(Func),
+    /// A machine function at the stitch cursor (P26).
+    AtStitch(AtStitch),
     /// Start Sketch (P14): open the selected sketch, or make a new one.
     StartSketch,
     /// A command of sketch mode.
@@ -609,6 +634,12 @@ pub enum Cmd {
     InsertMachineFile,
     OutputDesign,
     PrintPreview,
+    /// The output files of the profile, with no window.
+    OutputNow,
+    /// A picture of the design, the view or an area.
+    SavePicture,
+    /// The company, the logo and the sections of the sheets.
+    ReportSettings,
     BatchOutput,
     Fabric,
     SewTimes,
@@ -616,12 +647,24 @@ pub enum Cmd {
     Quote,
     OrderDetails,
     ThreadStock,
+    /// Own thread charts (P28 Milestone 6).
+    ThreadCharts,
+    /// The run time on each machine of the user.
+    CompareMachines,
+    /// The pictures of fabrics of the design (P29 Milestone 1).
+    FabricPictures,
+    /// Put the picture of the clipboard under the design.
+    PastePicture,
     Scripts,
     Fonts,
     LetteringOnLine,
     Monogram,
     TeamNames,
     Alphabets,
+    Kerning,
+    /// All characters of a font (P27 Milestone 7, ADR 0296).
+    Characters,
+    BadgeLettering,
     /// A new design with the letters of a font at some sizes (ADR 0112).
     FontTestSheet,
     /// Lettering from Shapes (P23, ADR 0182).
@@ -664,6 +707,9 @@ pub enum Cmd {
     /// Sewn marks to put the rhinestone template in place.
     TemplateMarks,
     CombineApplique,
+    /// The pieces of the selected appliqués that touch become one piece
+    /// (ADR 0305).
+    MergePieces,
     /// One appliqué object of the selected areas, with a selected border as
     /// its cover (ADR 0087).
     AppliqueFromSelection,
@@ -715,11 +761,15 @@ pub fn tool_icon(t: Tool) -> Icon {
         Tool::CropPolygon => g(ph::POLYGON),
         Tool::ClickStitch => g(ph::CURSOR_CLICK),
         Tool::RefPoints => g(ph::MAP_PIN_SIMPLE_LINE),
+        Tool::RefLine => g(ph::ANGLE),
         Tool::ConstructionLine => g(ph::LINE_SEGMENT),
         Tool::ConstructionPoint => g(ph::MAP_PIN),
         Tool::SmartFill => g(ph::PAINT_BUCKET),
+        Tool::FabricFill => g(ph::CHECKERBOARD),
         Tool::TrimSegment => g(ph::ERASER),
         Tool::SmartDraw => g(ph::SCRIBBLE_LOOP),
+        Tool::Sections => g(ph::WAVE_SAWTOOTH),
+        Tool::LibraryShape => g(ph::HEART),
         Tool::Measure => g(ph::PENCIL_RULER),
         Tool::Zoom => g(ph::MAGNIFYING_GLASS),
         Tool::CrossStitch => g(ph::X_SQUARE),
@@ -799,6 +849,35 @@ impl Cmd {
                         "Points snap to the nodes, midpoints, centers and edges of other objects, and line up with the points that you placed.",
                     ),
                 ),
+                Flag::SnapX => (
+                    g(ph::ARROWS_HORIZONTAL),
+                    tr("Snap in X Only"),
+                    tr("Points snap across only: their height stays where the pointer is. Again: both directions."),
+                ),
+                Flag::SnapY => (
+                    g(ph::ARROWS_VERTICAL),
+                    tr("Snap in Y Only"),
+                    tr(
+                        "Points snap up and down only: their place across stays where the pointer is. Again: both directions.",
+                    ),
+                ),
+                Flag::Crosshair => (
+                    g(ph::GPS_FIX),
+                    tr("Crosshair"),
+                    tr("Two lines through the pointer across the canvas, to line up points."),
+                ),
+                Flag::EdgeScroll => (
+                    g(ph::ARROWS_OUT_CARDINAL),
+                    tr("Scroll at Edge"),
+                    tr("While you draw or drag, the canvas moves when the pointer is at its edge."),
+                ),
+                Flag::CopyDrag => (
+                    g(ph::COPY_SIMPLE),
+                    tr("Copy with Drag"),
+                    tr(
+                        "Each drag that moves or turns the selection makes a copy, and the objects stay. With a keyboard: hold Ctrl or Alt while you drag.",
+                    ),
+                ),
                 Flag::ThreadLook => (
                     g(ph::SPIRAL),
                     tr("Thread Look"),
@@ -853,6 +932,13 @@ impl Cmd {
                     g(ph::PEN_NIB_STRAIGHT),
                     tr("Draw Artwork"),
                     tr("The draw tools make vector artwork (no stitches) in place of embroidery objects."),
+                ),
+                Flag::JoinDrawn => (
+                    g(ph::GIT_MERGE),
+                    tr("Join While Drawing"),
+                    tr(
+                        "Closest Join for each object that you draw: the object before it ends at the nearest point, and the new one starts there. For objects of the same thread.",
+                    ),
                 ),
                 Flag::Hoop => (
                     g(ph::SQUARE),
@@ -1032,7 +1118,7 @@ impl Cmd {
                 g(ph::NEEDLE),
                 tr("Cutwork"),
                 tr(
-                    "Make the selected lines cut lines for the four cutting needles of a cutwork kit (Bernina, Brother, Husqvarna Viking, Janome): each needle is a color.",
+                    "Make the selected lines cut lines for the four cutting needles of a cutwork kit (Bernina, Brother, Husqvarna Viking, Janome): each needle is a color. Or for the borer of a multi-needle machine (a test).",
                 ),
             ),
             Cmd::Quilting => (
@@ -1048,6 +1134,13 @@ impl Cmd {
                 tr(
                     "Cut the selected shapes out of the objects under them, so no area sews twice. \
                  The overlap amount (Shaping) keeps a little under the cut.",
+                ),
+            ),
+            Cmd::CopyAgain => (
+                g(ph::REPEAT_ONCE),
+                tr("Copy Again"),
+                tr(
+                    "Make the last copy one more time from the selected objects, at the same distance and turn. Press the key again for a row or a ring.",
                 ),
             ),
             Cmd::Arrangements => (
@@ -1160,6 +1253,13 @@ impl Cmd {
                     "Change the selected vector objects into a sketch: lines, arcs, circles and splines, with the horizontal, vertical, tangent and equal constraints that the program finds.",
                 ),
             ),
+            Cmd::ToCenterLine => (
+                g(ph::FLOW_ARROW),
+                tr("To Center Line"),
+                tr(
+                    "Change the selected satin columns, and lines that sew as columns, into running lines along their middle.",
+                ),
+            ),
             Cmd::ToVector => (
                 g(ph::VECTOR_THREE),
                 tr("To Vector"),
@@ -1174,6 +1274,20 @@ impl Cmd {
                 g(ph::IMAGE),
                 tr("Backdrop Picture"),
                 tr("A PNG, JPEG, BMP, TIFF or GIF picture under the design, to trace."),
+            ),
+            Cmd::PastePicture => (
+                g(ph::CLIPBOARD_TEXT),
+                tr("Paste Picture"),
+                tr(
+                    "Put the picture of the clipboard (a screenshot, a picture from the web) under the design, to trace.",
+                ),
+            ),
+            Cmd::FabricPictures => (
+                g(ph::IMAGES_SQUARE),
+                tr("Fabric Pictures"),
+                tr(
+                    "Photos of your fabrics in the design: behind the design, or on the pieces of appliqué. The 3D view and the approval sheet show them.",
+                ),
             ),
             Cmd::Cut => (g(ph::SCISSORS), tr("Cut"), tr("Move the selection to the clipboard.")),
             Cmd::Copy => (g(ph::COPY), tr("Copy"), tr("Copy the selection to the clipboard.")),
@@ -1336,6 +1450,13 @@ impl Cmd {
                     "Fix the stitch objects of a machine file: join color blocks of the same thread, remove short stitches, split long stitches, trim long jumps and add lock stitches. The other needle points stay.",
                 ),
             ),
+            Cmd::StitchCount => (
+                g(ph::HASH),
+                tr("Stitch Count"),
+                tr(
+                    "Give the stitches of a machine file another density, for a number of stitches that you type. Fill rows and columns change; runs, underlay and lock stitches stay.",
+                ),
+            ),
             Cmd::ColumnBands => (
                 g(ph::BARCODE),
                 tr("Bands"),
@@ -1435,7 +1556,9 @@ impl Cmd {
             Cmd::Branching => (
                 g(ph::TREE_STRUCTURE),
                 tr("Branching"),
-                tr("Join the lines into one object, sewn with the fewest lines sewn two times."),
+                tr(
+                    "Lines, satin columns and fills of one thread sew as one, with no trims. Lines alone become one object, with the fewest lines sewn two times.",
+                ),
             ),
             Cmd::RotateCw => (
                 g(ph::ARROW_CLOCKWISE),
@@ -1695,6 +1818,11 @@ impl Cmd {
                 };
                 (g(icon), label, tip)
             }
+            Cmd::ChangeShortcuts => (
+                g(ph::COMMAND),
+                tr("Change Shortcuts"),
+                tr("Give a key to each command, keep sets of keys, and take them to another computer."),
+            ),
             Cmd::KeyboardShortcuts => (
                 g(ph::KEYBOARD),
                 tr("Keyboard Shortcuts"),
@@ -1746,6 +1874,18 @@ impl Cmd {
                 ),
             ),
             Cmd::ShowAll => (g(ph::EYE), tr("Show All"), tr("Show all objects and colors again.")),
+            Cmd::RulerZeroAtSelection => (
+                g(ph::MAP_PIN_SIMPLE),
+                tr("Ruler Zero at Selection"),
+                tr("The rulers, the grid and the X and Y fields count from the center of the selected objects."),
+            ),
+            Cmd::ResetRulerZero => (
+                g(ph::ARROW_COUNTER_CLOCKWISE),
+                tr("Ruler Zero at Hoop Center"),
+                tr(
+                    "The rulers count from the hoop center again. A double-click on the corner of the rulers does it too.",
+                ),
+            ),
             Cmd::RemoveGuides => (
                 g(ph::ERASER),
                 tr("Remove Guides"),
@@ -1857,12 +1997,20 @@ impl Cmd {
                 tr("Send to Another Stick"),
                 tr("Choose the USB stick and the folder on it, then send the design."),
             ),
+            Cmd::PatternSheet => (
+                g(ph::FILE_PDF),
+                tr("Pattern Sheet"),
+                tr(
+                    "Print the pieces of all appliqués at full size (PDF), each with its number, to cut the fabric \
+                     at its cutting line, or at the outline if there is none. A piece that is larger than the paper goes on more sheets.",
+                ),
+            ),
             Cmd::CutterFile => (
                 g(ph::SCISSORS),
                 tr("Cutter File"),
                 tr(
                     "Write the cut lines of the appliqué pieces at real size, as SVG or DXF, for a fabric \
-                 cutting machine. The selected appliqué objects, or all of them.",
+                 cutting machine: the cutting line, or the outline if there is none. The selected appliqué objects, or all of them.",
                 ),
             ),
             Cmd::ClipartPanel => (
@@ -2042,6 +2190,21 @@ impl Cmd {
                     tr("Lock stitches where the selected objects end before a trim."),
                 ),
             },
+            Cmd::AtStitch(c) => (
+                match c {
+                    AtStitch::Stop => g(ph::STOP_CIRCLE),
+                    AtStitch::Trim => g(ph::SCISSORS),
+                    AtStitch::Color => g(ph::PAINT_BUCKET),
+                    AtStitch::EmptyStitches => g(ph::DOTS_THREE_CIRCLE),
+                    AtStitch::EmptyJumps => g(ph::DOTS_THREE_OUTLINE),
+                    AtStitch::NeedleOut => g(ph::ARROW_LINE_UP),
+                    AtStitch::NeedleIn => g(ph::ARROW_LINE_DOWN),
+                    AtStitch::Object => g(ph::SIGN_IN),
+                    AtStitch::Clear => g(ph::X_CIRCLE),
+                },
+                crate::stitch_functions::menu_name(c),
+                crate::stitch_functions::menu_tip(c),
+            ),
             Cmd::SplitAtNeedle => (
                 g(ph::DIVIDE),
                 tr("Split at Needle"),
@@ -2056,6 +2219,25 @@ impl Cmd {
                 g(ph::PRINTER),
                 tr("Print Preview"),
                 tr("The production worksheet and the approval sheet as they print. Save them as PDF."),
+            ),
+            Cmd::OutputNow => (
+                g(ph::LIGHTNING),
+                tr("Output Now"),
+                tr(
+                    "Make the files of Output Design again with the same settings, in the folder of the profile or of the last output. No window opens.",
+                ),
+            ),
+            Cmd::SavePicture => (
+                g(ph::CAMERA),
+                tr("Save Picture"),
+                tr("A PNG picture of the whole design, of the current view or of an area."),
+            ),
+            Cmd::ReportSettings => (
+                g(ph::IDENTIFICATION_CARD),
+                tr("Report Settings"),
+                tr(
+                    "Your company, logo and terms on the worksheet, the approval sheet, the quote and the other sheets, and the parts that print.",
+                ),
             ),
             Cmd::BatchOutput => (
                 g(ph::FILES),
@@ -2155,6 +2337,14 @@ impl Cmd {
                  then all covers, with one stop for each step.",
                 ),
             ),
+            Cmd::MergePieces => (
+                g(ph::UNITE),
+                tr("Merge Fabric Pieces"),
+                tr(
+                    "The pieces of the selected appliqués that touch become one piece of fabric, with no cover between \
+                     them. Break Apart does the opposite of Combine: it makes one appliqué of each piece.",
+                ),
+            ),
             Cmd::CornerRadius => (
                 g(ph::ARROW_ELBOW_RIGHT_DOWN),
                 tr("Corner Radius"),
@@ -2220,6 +2410,27 @@ impl Cmd {
                     "Make the letters of the selected lettering from shapes again from its shapes, with the lettering engine of this version (a design keeps the letters of the version that made them). The settings and the changes of single letters stay.",
                 ),
             ),
+            Cmd::BadgeLettering => (
+                g(ph::MEDAL),
+                tr("Badge Lettering"),
+                tr(
+                    "Three lines as one text: over the top of an oval, straight in the middle, and along the bottom. The lines keep their places when the text changes. With lettering selected: make it a badge, or change its text.",
+                ),
+            ),
+            Cmd::Kerning => (
+                g(ph::ARROWS_HORIZONTAL),
+                tr("Kerning"),
+                tr(
+                    "The space between pairs of letters of a font, for example A and V: change it for all lettering in the font, or copy it from another font.",
+                ),
+            ),
+            Cmd::Characters => (
+                g(ph::ASTERISK),
+                tr("Characters"),
+                tr(
+                    "All characters of a font: accents, symbols and more, with a search. A click puts one in the text at the cursor.",
+                ),
+            ),
             Cmd::FontTestSheet => (
                 g(ph::TEXT_COLUMNS),
                 tr("Font Test Sheet"),
@@ -2236,8 +2447,8 @@ impl Cmd {
                 g(ph::BROWSERS),
                 tr("Other Design"),
                 tr(
-                    "Show another open design next to this one, with its own zoom. Edit this design makes it the \
-                 active one.",
+                    "Show another open design next to this one, and work on both. Click in a view to make its \
+                 design the active one. Again: one view.",
                 ),
             ),
             Cmd::Assets => (
@@ -2327,6 +2538,16 @@ impl Cmd {
                     "The customer, the order number, the garment, the sizes, the placement and the due date of this design, for the worksheet and the approval sheet.",
                 ),
             ),
+            Cmd::ThreadCharts => (
+                g(ph::NOTEBOOK),
+                tr("Thread Charts"),
+                tr("Make and change your own thread charts, and write them to files."),
+            ),
+            Cmd::CompareMachines => (
+                g(ph::SCALES),
+                tr("Compare Machines"),
+                tr("The run time of the design and of its order on each of your machines."),
+            ),
             Cmd::ThreadStock => (
                 g(ph::WAREHOUSE),
                 tr("Thread Stock"),
@@ -2382,52 +2603,12 @@ impl Cmd {
     }
 
     /// The keyboard shortcut, as text, if the command has one.
-    pub(crate) fn shortcut_text(self, ctx: &egui::Context) -> Option<String> {
-        self.keys(ctx)
-    }
-
-    /// The keyboard shortcut, as text, if the command has one.
-    pub(super) fn keys(self, ctx: &egui::Context) -> Option<String> {
-        use crate::app as a;
-        use crate::commands as c;
-        let ctrl = |k| ctx.format_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k));
-        let s = match self {
-            Cmd::New => a::NEW,
-            Cmd::FindCommand => crate::palette::FIND_COMMAND,
-            Cmd::Open => a::OPEN,
-            Cmd::Save => a::SAVE,
-            Cmd::SaveAs => a::SAVE_AS,
-            Cmd::Undo => a::UNDO,
-            Cmd::Redo => a::REDO,
-            Cmd::Export => a::EXPORT,
-            Cmd::Import => a::IMPORT,
-            Cmd::SelectAll => a::SELECT_ALL,
-            Cmd::Duplicate => c::DUPLICATE,
-            Cmd::Join => crate::join::JOIN,
-            Cmd::RotateCw => c::ROTATE_CW,
-            Cmd::RotateCcw => c::ROTATE_CCW,
-            Cmd::MirrorH => c::MIRROR_H,
-            Cmd::MirrorV => c::MIRROR_V,
-            Cmd::HideSelected => c::HIDE,
-            Cmd::ToStart => a::SEQ_START,
-            Cmd::BackOne => a::SEQ_BACK,
-            Cmd::ForwardOne => a::SEQ_FORWARD,
-            Cmd::ToEnd => a::SEQ_END,
-            Cmd::ZoomExtents => a::ZOOM_EXTENTS,
-            Cmd::TurnProduct => crate::product::TURN,
-            Cmd::Cut => return Some(ctrl(egui::Key::X)),
-            Cmd::Copy => return Some(ctrl(egui::Key::C)),
-            Cmd::Paste => return Some(ctrl(egui::Key::V)),
-            Cmd::Delete => return Some("Del".into()),
-            Cmd::SelectNext => return Some("Tab".into()),
-            Cmd::SelectPrev => return Some("Shift+Tab".into()),
-            Cmd::ZoomIn => return Some("+".into()),
-            Cmd::ZoomOut => return Some("-".into()),
+    pub(crate) fn keys(self, ctx: &egui::Context) -> Option<String> {
+        match self {
             // Only in sketch mode (ADR 0232).
-            Cmd::Sketch(c) => return crate::sketch::keys::key_of(ctx, c).map(|k| k.name().to_string()),
-            _ => return None,
-        };
-        Some(ctx.format_shortcut(&s))
+            Cmd::Sketch(c) => crate::sketch::keys::key_of(ctx, c).map(|k| k.name().to_string()),
+            _ => crate::shortcuts::text(self),
+        }
     }
 
     /// The command opens a window or a dialog of the system: its button and
@@ -2452,6 +2633,7 @@ impl Cmd {
                 | Cmd::ExportOutlines
                 | Cmd::ExportInkstitch
                 | Cmd::CutterFile
+                | Cmd::PatternSheet
                 | Cmd::CrossChart
                 | Cmd::StoneTemplate
                 | Cmd::HoopTemplate
@@ -2459,6 +2641,8 @@ impl Cmd {
                 | Cmd::OutputDesign
                 | Cmd::BatchOutput
                 | Cmd::PrintPreview
+                | Cmd::ReportSettings
+                | Cmd::SavePicture
                 | Cmd::SendToUsbChoose
                 | Cmd::SaveDecoration
                 | Cmd::NewFromTemplate
@@ -2467,6 +2651,7 @@ impl Cmd {
                 | Cmd::About
                 | Cmd::CheckUpdates
                 | Cmd::FindCommand
+                | Cmd::ChangeShortcuts
                 | Cmd::Options
                 | Cmd::Borders
                 | Cmd::Offsets
@@ -2481,9 +2666,13 @@ impl Cmd {
                 | Cmd::Gradient
                 | Cmd::ColumnBands
                 | Cmd::FixStitches
+                | Cmd::StitchCount
                 | Cmd::Scripts
                 | Cmd::Fonts
                 | Cmd::Alphabets
+                | Cmd::Kerning
+                | Cmd::Characters
+                | Cmd::BadgeLettering
                 | Cmd::FontTestSheet
                 | Cmd::LetteringFromShapes
                 | Cmd::Monogram
@@ -2512,6 +2701,9 @@ impl Cmd {
                 | Cmd::OrderDetails
                 | Cmd::Quote
                 | Cmd::ThreadStock
+                | Cmd::ThreadCharts
+                | Cmd::CompareMachines
+                | Cmd::FabricPictures
                 | Cmd::Sketch(SketchCmd::Parameters | SketchCmd::Keys)
         )
     }
@@ -2542,14 +2734,17 @@ impl Cmd {
                 | Cmd::ImportSvgVectors
                 | Cmd::ExportOutlines
                 | Cmd::CutterFile
+                | Cmd::PatternSheet
                 | Cmd::CrossChart
                 | Cmd::StoneTemplate
                 | Cmd::PictureToCross
                 | Cmd::LoadPicture
+                | Cmd::PastePicture
                 | Cmd::PictureWizard
                 | Cmd::ImportChart
                 | Cmd::InsertMachineFile
                 | Cmd::BatchOutput
+                | Cmd::OutputNow
                 | Cmd::ExportSvg
                 | Cmd::ExportInkstitch
                 | Cmd::HoopTemplate

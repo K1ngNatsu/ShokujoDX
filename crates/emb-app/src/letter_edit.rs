@@ -17,7 +17,7 @@
 
 use eframe::egui::{self, Color32, CursorIcon, Pos2, Rect, Stroke, Vec2};
 use emb_geom::nodes::{NodeId, NodePath};
-use emb_geom::{Point, math};
+use emb_geom::{Point, Transform, math};
 use emb_model::baseline::MIN_RADIUS_MM;
 use emb_model::{Baseline, LetterEdit, Lettering, MergeKey, ObjectId, ObjectKind};
 
@@ -47,6 +47,8 @@ enum Hit {
     Size(usize),
     /// The radius handle of an arc or circle baseline.
     Radius,
+    /// The handle at the side of an oval: its other radius.
+    Side,
     /// A node of a path baseline.
     BaselineNode(NodeId),
 }
@@ -122,9 +124,24 @@ fn size_handle(l: &Lettering, i: usize) -> Option<Point> {
 fn radius_handle(l: &Lettering) -> Option<Point> {
     let p = match l.baseline {
         Baseline::Arc { .. } => l.baseline.center()?,
-        Baseline::Circle { .. } => l.baseline.frame(0.0, 0.0, 0.5).0,
+        Baseline::Circle { .. } | Baseline::Oval { .. } | Baseline::Badge { .. } => l.baseline.frame(0.0, 0.0, 0.5).0,
         _ => return None,
     };
+    Some(l.placement.apply(p))
+}
+
+/// The tilt of an oval baseline.
+fn tilt(b: &Baseline) -> Transform {
+    match b {
+        Baseline::Oval { tilt_deg, .. } if tilt_deg.is_finite() => Transform::rotate_deg(*tilt_deg),
+        _ => Transform::IDENTITY,
+    }
+}
+
+/// The handle at the right side of an oval or a badge.
+fn side_handle(l: &Lettering) -> Option<Point> {
+    let (rx, _) = l.baseline.radii()?;
+    let p = tilt(&l.baseline).apply(Point::new(rx.max(MIN_RADIUS_MM), 0.0));
     Some(l.placement.apply(p))
 }
 
@@ -146,6 +163,7 @@ fn hit(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<Hit> {
             points.push((Hit::Size(i), size_handle(l, i)));
         }
         points.push((Hit::Radius, radius_handle(l)));
+        points.push((Hit::Side, side_handle(l)));
         if let Some(np) = baseline_nodes(l) {
             points.extend(np.nodes().map(|(n, p)| (Hit::BaselineNode(n), Some(p))));
         }
@@ -188,22 +206,24 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         st.drag = Some(match h {
             Hit::Letter(i) => {
                 st.reshape.letter = Some((id, i));
-                st.reshape.node = None;
+                st.select_nodes(Default::default());
                 // Lettering from shapes has no kerning: Shift+drag moves.
                 let kern = mods.shift && original.shapes.is_none();
                 letter(i, if kern { LetterDrag::Kern } else { LetterDrag::Move })
             }
             Hit::Turn(i) => letter(i, LetterDrag::Turn),
             Hit::Size(i) => letter(i, LetterDrag::Size),
-            Hit::Radius => DragOp::Baseline {
+            Hit::Radius | Hit::Side => DragOp::Baseline {
                 id,
                 node: None,
+                side: h == Hit::Side,
                 original,
                 key,
             },
             Hit::BaselineNode(n) => DragOp::Baseline {
                 id,
                 node: Some(n),
+                side: false,
                 original,
                 key,
             },
@@ -228,7 +248,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
             && let Hit::Letter(i) = h
         {
             st.reshape.letter = Some((id, i));
-            st.reshape.node = None;
+            st.select_nodes(Default::default());
         }
         return response.clicked() || response.double_clicked();
     }
@@ -305,17 +325,31 @@ impl AppState {
             Some(DragOp::Baseline {
                 id,
                 node,
+                side,
                 original,
                 key,
             }) => {
                 let mut n = *original;
                 let Some(inv) = n.placement.inverse() else { return };
                 let q = inv.apply(p);
+                let turned = tilt(&n.baseline).inverse().map_or(q, |t| t.apply(q));
                 match (&mut n.baseline, node) {
                     (Baseline::Arc { radius_mm, clockwise }, None) => {
                         *radius_mm = if *clockwise { q.y } else { -q.y }.max(MIN_RADIUS_MM);
                     }
                     (Baseline::Circle { radius_mm, .. }, None) => *radius_mm = q.length().max(MIN_RADIUS_MM),
+                    (Baseline::Oval { rx_mm, ry_mm, .. } | Baseline::Badge { rx_mm, ry_mm, .. }, None) => {
+                        if side {
+                            *rx_mm = turned.x.abs().max(MIN_RADIUS_MM);
+                        } else {
+                            *ry_mm = turned.y.abs().max(MIN_RADIUS_MM);
+                        }
+                        // Shift: a circle.
+                        if shift {
+                            let v = if side { *rx_mm } else { *ry_mm };
+                            (*rx_mm, *ry_mm) = (v, v);
+                        }
+                    }
                     (Baseline::Path { path }, Some(node)) => {
                         let mut np = NodePath::from_path(path);
                         np.move_node(node, q);
@@ -363,6 +397,14 @@ pub fn draw_overlay(painter: &egui::Painter, map: &ViewMap, st: &AppState, accen
                 let half = std::f64::consts::PI * r;
                 Some(l.baseline.polyline(-half, half, 0.0, 1.0))
             }
+            Baseline::Oval { rx_mm, ry_mm, .. } | Baseline::Badge { rx_mm, ry_mm, .. } => {
+                let (rx, ry, t) = (rx_mm.max(MIN_RADIUS_MM), ry_mm.max(MIN_RADIUS_MM), tilt(&l.baseline));
+                let ring = (0..=128).map(|i| {
+                    let (s, c) = math::sin_cos_deg(360.0 * f64::from(i) / 128.0);
+                    t.apply(Point::new(rx * s, -ry * c))
+                });
+                Some(ring.collect())
+            }
             Baseline::Path { path } => Some(path.flatten(0.05).into_iter().flat_map(|p| p.points).collect()),
         };
         if let Some(points) = ring {
@@ -374,7 +416,7 @@ pub fn draw_overlay(painter: &egui::Painter, map: &ViewMap, st: &AppState, accen
             painter.line_segment([c - Vec2::X * 5.0, c + Vec2::X * 5.0], thin);
             painter.line_segment([c - Vec2::Y * 5.0, c + Vec2::Y * 5.0], thin);
         }
-        if let Some(h) = radius_handle(l) {
+        for h in [radius_handle(l), side_handle(l)].into_iter().flatten() {
             let s = map.to_screen(h);
             painter.circle_filled(s, 5.0, accent);
             painter.circle_stroke(s, 5.0, Stroke::new(1.5, Color32::WHITE));
@@ -453,6 +495,43 @@ mod tests {
             .reduce(BBox::union)
             .unwrap()
             .center()
+    }
+
+    /// The two handles of an oval change its two radii, also when it is
+    /// tilted; Shift makes a circle.
+    #[test]
+    fn the_handles_of_an_oval_change_its_radii() {
+        let (mut h, id) = anna();
+        let font = h.st.fonts.get(&FontRef::embroidery("Block Sans", "")).unwrap();
+        h.st.doc.edit("oval", |d| {
+            if let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind {
+                l.placement = Transform::IDENTITY;
+                l.baseline = Baseline::Oval {
+                    rx_mm: 25.0,
+                    ry_mm: 12.0,
+                    clockwise: true,
+                    tilt_deg: 90.0,
+                };
+                emb_letter::relayout(l, font.source());
+            }
+        });
+        h.frame(vec![]);
+        let radii = |h: &Harness| lettering(h, id).baseline.radii().unwrap();
+        // The side of the oval is under its middle now, 25 mm down.
+        let side = side_handle(&lettering(&h, id)).unwrap();
+        assert!(side.distance(Point::new(0.0, 25.0)) < 1e-9);
+        let (from, to) = (h.screen(side), h.screen(Point::new(4.0, 18.0)));
+        h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+        let (rx, ry) = radii(&h);
+        assert!((rx - 18.0).abs() < 0.5 && ry == 12.0, "{rx} {ry}");
+        let top = radius_handle(&lettering(&h, id)).unwrap();
+        let (from, to) = (h.screen(top), h.screen(Point::new(15.0, 0.0)));
+        h.drag(PointerButton::Primary, from, to, Modifiers::SHIFT);
+        let (rx, ry) = radii(&h);
+        assert!((ry - 15.0).abs() < 0.5 && rx == ry, "{rx} {ry}");
+        h.st.undo();
+        h.st.undo();
+        assert_eq!(radii(&h), (25.0, 12.0));
     }
 
     #[test]

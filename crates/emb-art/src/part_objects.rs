@@ -38,6 +38,9 @@
 //! [`FEW_STITCHES`] or fewer, that object sews them again and they go with
 //! it (P24 Milestone 5: fewer stitch objects). Stitches on top of an
 //! object stay (the star of a knot over a column).
+//!
+//! With the limits of the user ([`Limits`], ADR 0330), an object out of a
+//! limit becomes a simpler kind or stays stitches ([`apply_limits`]).
 
 use std::ops::Range;
 
@@ -48,7 +51,7 @@ use emb_model::{
 };
 
 use crate::part_fills::{FillGroup, can_be_travel, fill_items, part_members};
-use crate::parts::{self, BACK, Leg, Part, PartKind, TINY_MM, dot};
+use crate::parts::{self, BACK, Leg, Limits, Part, PartKind, TINY_MM, dot};
 
 /// The points of a lock stitch stay this near to their first point, mm.
 pub const LOCK_RADIUS_MM: f64 = 1.0;
@@ -197,8 +200,13 @@ pub fn stitch_design_of(kind: &ObjectKind) -> Option<StitchDesign> {
 /// stitch list, and the objects that its parts become (see `objects`).
 /// `None` for another kind.
 pub fn recognize(kind: &ObjectKind) -> Option<(StitchDesign, Vec<Made>)> {
+    recognize_with(kind, &Limits::default())
+}
+
+/// As [`recognize`], with the limits `lim` of the user.
+pub fn recognize_with(kind: &ObjectKind, lim: &Limits) -> Option<(StitchDesign, Vec<Made>)> {
     let s = stitch_design_of(kind)?;
-    let made = objects(&s, &crate::parts::parts(&s));
+    let made = objects_with(&s, &crate::parts::parts_with(&s, lim), lim);
     Some((s, made))
 }
 
@@ -218,6 +226,13 @@ pub(crate) enum Item {
 /// sew order (see the module text). The records of the objects together
 /// are the records of the parts.
 pub fn objects(s: &StitchDesign, parts: &[Part]) -> Vec<Made> {
+    objects_with(s, parts, &Limits::default())
+}
+
+/// As [`objects`], with the limits `lim` of the user (`parts` from
+/// `parts::parts_with` with the same limits).
+pub fn objects_with(s: &StitchDesign, parts: &[Part], lim: &Limits) -> Vec<Made> {
+    let lim = &lim.in_range();
     let n = parts.len();
     // The part that each part sews for (itself, or the part that it is the
     // underlay of).
@@ -248,7 +263,7 @@ pub fn objects(s: &StitchDesign, parts: &[Part]) -> Vec<Made> {
     let mut runs: Vec<usize> = Vec::new();
     let close = |group: &mut Option<FillGroup>, runs: &mut Vec<usize>, items: &mut Vec<Item>| {
         if let Some(g) = group.take() {
-            fill_items(s, parts, &g, items);
+            fill_items(s, parts, &g, lim, items);
         }
         for r in runs.drain(..) {
             run_item(s, &parts[r], items);
@@ -260,7 +275,7 @@ pub fn objects(s: &StitchDesign, parts: &[Part]) -> Vec<Made> {
             continue;
         }
         if p.kind == PartKind::Rows && root[i] == i {
-            match part_members(s, parts, i, &under[i]) {
+            match part_members(s, parts, i, &under[i], lim) {
                 Some(members) => {
                     for (shape, member) in members {
                         if let Some(g) = group.as_mut()
@@ -294,7 +309,8 @@ pub fn objects(s: &StitchDesign, parts: &[Part]) -> Vec<Made> {
         // in a narrow section) is rows of the fill.
         if p.kind == PartKind::Column && root[i] == i {
             let fill_rows = group.as_ref().filter(|g| g.thread == p.thread).and_then(|g| {
-                part_members(s, parts, i, &under[i]).filter(|ms| ms.iter().all(|(shape, _)| g.shape.same_fill(shape)))
+                part_members(s, parts, i, &under[i], lim)
+                    .filter(|ms| ms.iter().all(|(shape, _)| g.shape.same_fill(shape)))
             });
             if let (Some(ms), Some(g)) = (fill_rows, group.as_mut()) {
                 g.members.extend(ms.into_iter().map(|(_, m)| m));
@@ -314,8 +330,66 @@ pub fn objects(s: &StitchDesign, parts: &[Part]) -> Vec<Made> {
         }
     }
     close(&mut group, &mut runs, &mut items);
+    let mut items = apply_limits(s, items, lim);
     with_objects(s, &mut items);
     finish(s, items)
+}
+
+/// The items with the limits of the user: a fill with rows too far apart is
+/// a line for each piece of its stitches; a satin that is too wide, rows
+/// too near together, a line that is too short and an object of too few
+/// stitches stay stitches. The standard limits change nothing.
+fn apply_limits(s: &StitchDesign, items: Vec<Item>, lim: &Limits) -> Vec<Item> {
+    if *lim == Limits::default() {
+        return items;
+    }
+    let mut out = Vec::with_capacity(items.len());
+    let push = |out: &mut Vec<Item>, kind: Box<ObjectKind>, thread: usize, records: Vec<Range<usize>>| {
+        let keep = match &*kind {
+            ObjectKind::Satin { geometry, .. } => {
+                lim.satin_max_mm <= 0.0
+                    || emb_stitch::satin::Column::new(geometry).is_none_or(|c| c.mean_width() <= lim.satin_max_mm)
+            }
+            ObjectKind::Fill { params, .. } => params.spacing_mm >= lim.rows_min_mm,
+            ObjectKind::Running { path, .. } => {
+                let length: f64 = path
+                    .flatten(LINE_TOL_MM)
+                    .iter()
+                    .map(|l| {
+                        let back = match (l.points.first(), l.points.last()) {
+                            (Some(a), Some(b)) if l.closed => a.distance(*b),
+                            _ => 0.0,
+                        };
+                        back + l.points.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>()
+                    })
+                    .sum();
+                length >= lim.run_min_mm
+            }
+            _ => true,
+        };
+        if keep && records.iter().map(|r| r.len()).sum::<usize>() >= lim.min_stitches {
+            out.push(Item::Object(kind, thread, records));
+        } else {
+            out.extend(records.into_iter().map(|r| Item::Stitches(thread, r)));
+        }
+    };
+    for item in items {
+        match item {
+            Item::Object(kind, thread, records) => match &*kind {
+                ObjectKind::Fill { params, .. } if lim.rows_max_mm > 0.0 && params.spacing_mm > lim.rows_max_mm => {
+                    for r in records {
+                        match run_object(&points_of(s, &r)) {
+                            Some(line) => push(&mut out, Box::new(line), thread, vec![r]),
+                            None => out.push(Item::Stitches(thread, r)),
+                        }
+                    }
+                }
+                _ => push(&mut out, kind, thread, records),
+            },
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 /// The stitches whose needle points are all in the area of an object of
@@ -617,7 +691,7 @@ pub struct Pass {
 impl Pass {
     /// Two times the length along the column (the middles of the stitches
     /// across) divided by the number of stitches across.
-    fn spacing(&self) -> f64 {
+    pub(crate) fn spacing(&self) -> f64 {
         let mids: Vec<Point> = self.turns.windows(2).map(|w| w[0].midpoint(w[1])).collect();
         let along: f64 = mids.windows(2).map(|w| w[0].distance(w[1])).sum();
         2.0 * along / (mids.len().max(2) - 1) as f64
@@ -1143,13 +1217,11 @@ fn layers(g: &SatinGeometry, under: &[UnderPoints]) -> (Vec<UnderlayLayer>, Vec<
                 let side_b: Vec<usize> = inside.iter().filter(|x| x.1 >= 0.5).map(|x| x.0).collect();
                 if off <= CENTER_MIN_MM.max(CENTER_OFF * w) && cover(&js) >= COVER {
                     flush(&mut zig, &mut out);
-                    out.push(UnderlayLayer::CenterWalk);
+                    out.push(UnderlayLayer::CENTER_WALK);
                 } else if cover(&side_a) >= COVER && cover(&side_b) >= COVER {
                     flush(&mut zig, &mut out);
                     let inset = median(inside.iter().map(|x| x.1.min(1.0 - x.1) * x.2).collect());
-                    out.push(UnderlayLayer::EdgeWalk {
-                        inset_mm: round2(inset),
-                    });
+                    out.push(UnderlayLayer::edge_walk(round2(inset)));
                 } else {
                     travel.push(k);
                 }
@@ -1187,8 +1259,8 @@ fn layers(g: &SatinGeometry, under: &[UnderPoints]) -> (Vec<UnderlayLayer>, Vec<
 fn underlay_setting(found: Vec<UnderlayLayer>, w: f64) -> Underlay {
     use emb_stitch::satin::{auto_underlay, double_underlay, heavy_underlay, light_underlay};
     let alike = |a: &UnderlayLayer, b: &UnderlayLayer| match (a, b) {
-        (UnderlayLayer::CenterWalk, UnderlayLayer::CenterWalk) => true,
-        (UnderlayLayer::EdgeWalk { inset_mm: x }, UnderlayLayer::EdgeWalk { inset_mm: y }) => {
+        (UnderlayLayer::CenterWalk { .. }, UnderlayLayer::CenterWalk { .. }) => true,
+        (UnderlayLayer::EdgeWalk { inset_mm: x, .. }, UnderlayLayer::EdgeWalk { inset_mm: y, .. }) => {
             (x - y).abs() <= LAYER_INSET_MM
         }
         (
@@ -1437,7 +1509,7 @@ mod tests {
     fn a_satin_with_other_underlay_gets_its_layers() {
         let p = SatinParams {
             underlay: Underlay::Custom(vec![
-                UnderlayLayer::CenterWalk,
+                UnderlayLayer::CENTER_WALK,
                 UnderlayLayer::Zigzag {
                     inset_mm: 0.8,
                     spacing_mm: 3.0,
@@ -1460,7 +1532,7 @@ mod tests {
             panic!("{:?}", params.underlay)
         };
         assert_eq!(layers.len(), 2, "{layers:?}");
-        assert_eq!(layers[0], UnderlayLayer::CenterWalk);
+        assert_eq!(layers[0], UnderlayLayer::CENTER_WALK);
         let UnderlayLayer::Zigzag { inset_mm, spacing_mm } = layers[1] else {
             panic!("{layers:?}")
         };
@@ -1788,5 +1860,151 @@ mod tests {
             made.len(),
             t1.elapsed()
         );
+    }
+
+    /// Stitches from side to side, `w` mm wide, `step` mm along, `n` times.
+    fn side_to_side(w: f64, step: f64, n: usize, y: f64) -> Vec<Point> {
+        (0..n)
+            .map(|k| Point::new(if k % 2 == 0 { 0.0 } else { w }, y + step * k as f64))
+            .collect()
+    }
+
+    /// The limits of the user (P33 Milestone 3, ADR 0330): each one changes
+    /// the kind at its value, and no stitch is lost.
+    #[test]
+    fn the_limits_of_the_user_change_the_kind() {
+        let made = |pts: &[Point], lim: Limits| -> Vec<Made> {
+            let s = design(pts);
+            let ps = crate::parts::parts_with(&s, &lim);
+            let made = objects_with(&s, &ps, &lim);
+            let in_parts: usize = ps.iter().map(|p| p.records.len()).sum();
+            assert_eq!(made.iter().map(Made::stitch_count).sum::<usize>(), in_parts);
+            made
+        };
+        let names = |m: &[Made]| m.iter().map(|m| m.kind.type_name()).collect::<Vec<_>>();
+        let std = Limits::default;
+        // A satin 9 mm wide: a fill with a normal stitch length at a limit
+        // of 7 mm.
+        let wide = side_to_side(9.0, 0.2, 120, 0.0);
+        assert_eq!(names(&made(&wide, std())), ["Satin"]);
+        let at = |mm: f64| Limits {
+            satin_max_mm: mm,
+            ..std()
+        };
+        assert_eq!(names(&made(&wide, at(9.5))), ["Satin"]);
+        let fill = made(&wide, at(7.0));
+        assert_eq!(names(&fill), ["Fill"]);
+        let ObjectKind::Fill { params, .. } = &fill[0].kind else {
+            unreachable!()
+        };
+        assert!(params.stitch_length_mm <= 7.0, "{}", params.stitch_length_mm);
+        // A wide satin along a sharp curve has no one angle: it stays
+        // stitches.
+        let fan: Vec<Point> = (0..240)
+            .map(|k| {
+                let a = 0.02 * k as f64;
+                let r = if k % 2 == 0 { 10.0 } else { 20.0 };
+                Point::new(r * a.cos(), r * a.sin())
+            })
+            .collect();
+        assert_eq!(names(&made(&fan, std())), ["Satin"]);
+        assert_eq!(names(&made(&fan, at(7.0))), ["Stitches"]);
+        // Rows 2 mm apart: a line at a limit of 1.5 mm; rows nearer together
+        // than the limit stay stitches.
+        let mut rows = Vec::new();
+        for k in 0..12 {
+            let y = 2.0 * k as f64;
+            let xs: Vec<f64> = (0..=8).map(|i| 3.0 * i as f64).collect();
+            let row = xs.into_iter().map(|x| Point::new(x, y));
+            if k % 2 == 0 {
+                rows.extend(row);
+            } else {
+                rows.extend(row.rev());
+            }
+        }
+        assert_eq!(names(&made(&rows, std())), ["Fill"]);
+        let open = Limits {
+            rows_max_mm: 1.5,
+            ..std()
+        };
+        assert_eq!(names(&made(&rows, open)), ["Running"]);
+        let dense = Limits {
+            rows_min_mm: 2.5,
+            ..std()
+        };
+        assert_eq!(names(&made(&rows, dense)), ["Stitches"]);
+        // A line of 10 mm, and its 5 stitches.
+        let line: Vec<Point> = (0..=5).map(|i| Point::new(2.0 * i as f64, 0.0)).collect();
+        let short = |mm: f64, n: usize| Limits {
+            run_min_mm: mm,
+            min_stitches: n,
+            ..std()
+        };
+        assert_eq!(names(&made(&line, short(9.0, 5))), ["Running"]);
+        assert_eq!(names(&made(&line, short(11.0, 0))), ["Stitches"]);
+        assert_eq!(names(&made(&line, short(0.0, 7))), ["Stitches"]);
+        // A stitch of 8 mm is a move at a limit of 5 mm: two lines.
+        let gap: Vec<Point> = [0.0, 2.0, 4.0, 12.0, 14.0, 16.0].map(|x| Point::new(x, 0.0)).into();
+        assert_eq!(names(&made(&gap, std())), ["Running"]);
+        let cut = Limits {
+            stitch_max_mm: 5.0,
+            ..std()
+        };
+        assert_eq!(names(&made(&gap, cut)), ["Running", "Running"]);
+    }
+
+    /// Long stitches one after the other sew: the longest stitch takes out
+    /// only a long stitch that is alone (the audit of P33).
+    #[test]
+    fn long_stitches_in_a_row_stay() {
+        let mut s = StitchDesign::default();
+        let mut add = |x: f64, y: f64| {
+            s.records
+                .push(emb_model::StitchRecord::new(Point::new(x, y), StitchKind::Stitch))
+        };
+        // A zigzag 6 mm wide, a move of 9 mm, a line of 2 mm stitches.
+        for k in 0..40 {
+            add(if k % 2 == 0 { 0.0 } else { 6.0 }, 0.2 * f64::from(k));
+        }
+        for k in 0..20 {
+            add(15.0 + 2.0 * f64::from(k), 7.8);
+        }
+        let lim = Limits {
+            stitch_max_mm: 5.0,
+            ..Default::default()
+        };
+        let made = objects_with(&s, &crate::parts::parts_with(&s, &lim), &lim);
+        let kinds: Vec<&str> = made.iter().map(|m| m.kind.type_name()).collect();
+        assert_eq!(kinds, ["Satin", "Running"]);
+        let line = made[1].kind.control_bbox().unwrap();
+        assert!(
+            (line.min.x - 15.0).abs() < 1e-9,
+            "the move is not in the line: {line:?}"
+        );
+    }
+
+    /// Limits of a changed settings file: values that are not numbers are
+    /// the standard values, others go in their range.
+    #[test]
+    fn wrong_limits_go_in_their_range() {
+        let bad = Limits {
+            satin_max_mm: f64::NAN,
+            stitch_max_mm: -4.0,
+            rows_min_mm: f64::INFINITY,
+            rows_max_mm: 1e9,
+            row_angle_deg: 400.0,
+            run_min_mm: -1.0,
+            min_stitches: usize::MAX,
+        };
+        let r = bad.in_range();
+        assert_eq!(r.satin_max_mm, 0.0);
+        assert_eq!(r.stitch_max_mm, Limits::STITCH_RANGE_MM.0);
+        assert_eq!(r.rows_min_mm, 0.0);
+        assert_eq!(r.rows_max_mm, Limits::ROWS_TOP_MM);
+        assert_eq!(r.row_angle_deg, Limits::ANGLE_RANGE_DEG.1);
+        assert_eq!((r.run_min_mm, r.min_stitches), (0.0, Limits::STITCHES_TOP));
+        assert_eq!(Limits::default().in_range(), Limits::default());
+        let s = design(&side_to_side(6.0, 0.2, 60, 0.0));
+        let _ = objects_with(&s, &crate::parts::parts_with(&s, &bad), &bad);
     }
 }

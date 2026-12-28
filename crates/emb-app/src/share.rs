@@ -145,6 +145,9 @@ pub fn zip(files: &[(String, Vec<u8>)]) -> Vec<u8> {
 /// The largest file in a zip file that the program reads (a damaged or a
 /// wrong zip file can say that a file has 4 GB).
 const MAX_UNZIPPED: usize = 256 << 20;
+/// And the most of all its files together: each file can name the same packed
+/// bytes.
+const MAX_UNZIPPED_ALL: usize = 4 * MAX_UNZIPPED;
 
 /// The files of a zip file (stored or deflated entries; folders are left out).
 pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
@@ -164,6 +167,7 @@ pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     let count = u16_at(end + 10).ok_or_else(bad)?;
     let mut p = u32_at(end + 16).ok_or_else(bad)?;
     let mut out = Vec::new();
+    let mut all = 0;
     for _ in 0..count {
         if u32_at(p) != Some(0x0201_4b50) {
             return Err(bad());
@@ -211,6 +215,10 @@ pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         if crc32fast::hash(&data) != crc {
             return Err(crate::i18n::fill("{}: the data is damaged", &[&name]));
         }
+        all += data.len();
+        if all > MAX_UNZIPPED_ALL {
+            return Err(crate::i18n::fill("{}: the file is too large", &[&name]));
+        }
         out.push((name, data));
     }
     Ok(out)
@@ -223,6 +231,9 @@ pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 pub struct OutsideEdit {
     /// The tab of the backdrop.
     doc_id: u64,
+    /// The picture as it was and as the other program wrote it: the design
+    /// can have more pictures, and an undo step brings an older one back.
+    known: Vec<std::sync::Arc<Vec<u8>>>,
     pub path: PathBuf,
     modified: Option<SystemTime>,
     checked: Instant,
@@ -264,6 +275,7 @@ impl AppState {
                 let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
                 self.outside_edit = Some(OutsideEdit {
                     doc_id: self.doc_id,
+                    known: vec![b.data.clone()],
                     path: path.clone(),
                     modified,
                     checked: Instant::now(),
@@ -282,6 +294,14 @@ impl AppState {
         }
     }
 
+    /// The place (`Design::backdrops`) of the picture that another program
+    /// edits, if it is still in the design.
+    fn outside_picture(&self) -> Option<usize> {
+        let e = self.outside_edit.as_ref()?;
+        let same = |b: &&emb_model::Backdrop| e.known.iter().any(|d| std::sync::Arc::ptr_eq(d, &b.data));
+        self.doc.design().backdrops().iter().position(same)
+    }
+
     /// Checks the picture that another program edits; a changed picture
     /// becomes the backdrop (one undo step). Returns `true` while it is
     /// checked, so the window keeps checking.
@@ -298,7 +318,7 @@ impl AppState {
             }
             return open;
         }
-        if self.doc.design().backdrop.is_none() {
+        if self.outside_picture().is_none() {
             self.outside_edit = None;
             return false;
         }
@@ -330,9 +350,18 @@ impl AppState {
         let Ok(pixels) = emb_art::picture_size(&bytes) else {
             return;
         };
+        // The picture that went out, not the one that the user chose since.
+        let Some(at) = self.outside_picture().or(self.doc.design().current_backdrop()) else {
+            return;
+        };
+        let data = std::sync::Arc::new(bytes);
+        if let Some(e) = &mut self.outside_edit {
+            e.known.push(data.clone());
+        }
         self.doc.edit(tr("Backdrop changed in another program"), |d| {
+            d.set_current_backdrop(at);
             if let Some(b) = d.backdrop.as_mut() {
-                b.data = std::sync::Arc::new(bytes);
+                b.data = data;
                 b.pixels = pixels;
             }
         });
@@ -343,10 +372,13 @@ impl AppState {
 // ---- Send by email ----
 
 impl AppState {
-    /// The files to send: the machine file, the project and a picture.
+    /// The files to send: the machine file (one for each hooping of a
+    /// layout), the project and a picture.
     pub fn email_files(&mut self) -> Result<Vec<(String, Vec<u8>)>, String> {
+        let views = self.file_views()?;
         let report = self.export_report();
-        if let Some(e) = report.errors.first() {
+        // The design of a layout can be larger than the hoop.
+        if let Some(e) = report.errors.first().filter(|_| views.is_empty()) {
             return Err(e.text.clone());
         }
         let d = self.doc.design().clone();
@@ -360,10 +392,22 @@ impl AppState {
         let ext = machine.as_ref().map_or("dst".to_string(), |m| m.default_format.clone());
         let plan = self.plan_view().plan.clone();
         let date = crate::output::local_stamp();
-        let needles = self.catalogs().needle_plan(&d, &plan.stitches);
-        let machine_file =
-            emb_formats::write_machine_with(&ext, &plan.stitches, &name, &date, machine.as_ref(), needles.as_ref())
-                .ok_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))?;
+        let write = |d: &emb_model::Design, s: &emb_model::StitchDesign, name: String| {
+            let needles = self.catalogs().needle_plan(d, s);
+            emb_formats::write_machine_with(&ext, s, &name, &date, machine.as_ref(), needles.as_ref())
+                .ok_or_else(|| crate::export::not_written(&ext, s, machine.as_ref()))
+                .map(|bytes| (format!("{name}.{ext}"), bytes))
+        };
+        let mut files = if views.is_empty() {
+            vec![write(&d, &plan.stitches, name.clone())?]
+        } else {
+            views
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| v.plan.stitches.stitch_count() > 0)
+                .map(|(k, v)| write(&v.out.design, &v.plan.stitches, format!("{name}_{}", k + 1)))
+                .collect::<Result<Vec<_>, _>>()?
+        };
         let project = emb_model::project::checked_string(&d)
             .map_err(|e| e.to_string())?
             .into_bytes();
@@ -378,16 +422,25 @@ impl AppState {
             d.background,
             &look,
         );
-        Ok(vec![
-            (format!("{name}.{ext}"), machine_file),
-            (format!("{name}.{}", emb_model::project::FILE_EXTENSION), project),
-            (format!("{name}.png"), pic.png()),
-        ])
+        files.push((format!("{name}.{}", emb_model::project::FILE_EXTENSION), project));
+        files.push((format!("{name}.png"), pic.png()));
+        Ok(files)
     }
 
     /// Send by email: writes `<name> (email).zip` next to the design (or in
     /// the documents folder), opens the mail program and shows the zip file.
     pub fn send_by_email(&mut self) {
+        let show = |mail: &str, zip: &Path| {
+            let opened = open_with_system(Path::new(mail)).is_ok();
+            let _ = show_in_folder(zip);
+            opened
+        };
+        self.make_email(&show);
+    }
+
+    /// [`AppState::send_by_email`]; `show` opens the mail program (`true` if it
+    /// did) and shows the zip file.
+    pub(crate) fn make_email(&mut self, show: &dyn Fn(&str, &Path) -> bool) {
         let files = match self.email_files() {
             Ok(f) => f,
             Err(e) => {
@@ -395,10 +448,11 @@ impl AppState {
                 return;
             }
         };
-        let stem = files[0]
+        // The last file is the picture, with the name of the design.
+        let stem = files[files.len() - 1]
             .0
             .rsplit_once('.')
-            .map_or(files[0].0.clone(), |(s, _)| s.to_string());
+            .map_or(files[files.len() - 1].0.clone(), |(s, _)| s.to_string());
         let dir = self
             .file_path
             .as_deref()
@@ -430,13 +484,17 @@ impl AppState {
                 &names.join(", "),
             ],
         );
-        let opened = open_with_system(Path::new(&mailto(&stem, &body))).is_ok();
-        let _ = show_in_folder(&path);
-        self.message = if opened {
+        self.message = if show(&mailto(&stem, &body), &path) {
             crate::i18n::fill("Attach {} to the message (the folder shows it).", &[&path.display()])
         } else {
             crate::i18n::fill("Wrote {}. Attach it to an email.", &[&path.display()])
         };
+        let exts = files.iter().filter_map(|(n, _)| Some(n.rsplit_once('.')?.1));
+        // One time for all the hoopings.
+        let exts: std::collections::BTreeSet<&str> = exts.collect();
+        for text in self.output_notes(exts) {
+            self.message = format!("{} {text}", self.message);
+        }
     }
 }
 

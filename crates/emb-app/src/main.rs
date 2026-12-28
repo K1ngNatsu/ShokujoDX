@@ -14,14 +14,20 @@ mod actions;
 mod alphabets;
 mod app;
 mod applique;
+mod arrangements;
 mod artwork;
 mod assets;
 mod backdrop;
 mod background;
 mod backup;
+mod beside;
 mod bling;
+mod branching;
 mod buttonholes;
 mod canvas;
+mod canvas_options;
+mod carry;
+mod characters;
 mod checks;
 mod cleanup;
 mod clipart;
@@ -30,6 +36,8 @@ mod color_fills;
 mod color_pick;
 mod column_bands;
 mod commands;
+mod compare_machines;
+mod copying;
 mod corners;
 mod crash;
 mod cross;
@@ -43,6 +51,7 @@ mod drawing_aids;
 mod editing;
 mod effects_ui;
 mod export;
+mod fabric_pictures;
 mod families;
 mod file;
 mod file_watch;
@@ -52,6 +61,7 @@ mod font_sheet;
 mod fonts;
 mod functions;
 mod gaps;
+mod ghost;
 mod guides;
 mod help;
 mod hooping;
@@ -63,13 +73,18 @@ mod info;
 mod item_pictures;
 mod jobs;
 mod join;
+mod kerning;
 mod keyboard;
 mod kiosk;
+mod kiosk_lock;
 mod kit;
 mod lesson;
+mod letter_control;
 mod letter_edit;
+mod letter_stitches;
 mod lettering;
 mod library;
+mod library_details;
 mod machine_list;
 mod manipulate;
 mod menus;
@@ -82,15 +97,24 @@ mod number_field;
 mod one_program;
 mod order;
 mod output;
+mod output_files;
+mod output_names;
 mod overview;
 #[cfg(test)]
 mod p17_probe;
 #[cfg(test)]
 mod p20_probe;
 #[cfg(test)]
+mod p28_probe;
+#[cfg(test)]
+mod p29_probe;
+#[cfg(test)]
+mod p30_probe;
+#[cfg(test)]
 mod packaging;
 mod palette;
 mod panels;
+mod parts;
 mod parts_view;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pen;
@@ -110,17 +134,22 @@ mod quote;
 mod readme_pictures;
 mod recognize_objects;
 mod repeats;
+mod report_window;
 mod reshape;
 mod resources;
 mod ribbon;
 mod samples;
+mod save_picture;
 mod scripts;
+mod sections;
 mod selection;
 mod send;
 mod sequence_panel;
 mod setup;
 mod shape_lettering;
+mod shapes_window;
 mod share;
+mod shortcuts;
 mod side_bars;
 mod simplify;
 mod sketch;
@@ -129,15 +158,20 @@ mod smoke;
 mod start;
 mod startup;
 mod steps;
+mod stitch_control;
+mod stitch_edit;
+mod stitch_functions;
 mod stitch_tiles;
 mod stitch_types;
 mod stock;
 mod styles;
 mod tabs;
 mod teamnames;
+mod teams;
 mod test_swatches;
 #[cfg(test)]
 mod test_util;
+mod thread_charts;
 mod threads;
 mod tilt;
 mod toast;
@@ -241,7 +275,9 @@ fn main() -> eframe::Result {
     }
     // One program (P22 Milestone 8, ADR 0175): a file for a program that
     // runs goes to it, and this process stops before it opens a window.
+    // Not from a locked kiosk: the new program shows the kiosk too (ADR 0347).
     if settings.one_program
+        && !kiosk_lock::held()
         && let Some(file) = one_program::file_of_args(&args)
         && let Some(root) = backup::backups_dir()
         && one_program::hand_over(&root, &file, backup::unix_now())

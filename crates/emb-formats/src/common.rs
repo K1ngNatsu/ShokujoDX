@@ -87,6 +87,20 @@ pub(crate) fn gap_points(from: (i32, i32), to: (i32, i32), max: i32) -> Vec<(i32
         .collect()
 }
 
+/// The jump `r` with no move is one that the design asks for
+/// (`FunctionKind::EmptyJumps`): it is exactly at the place of the record
+/// before it. A jump that only the rounding to file units makes empty is
+/// left out, and one right after a trim: it is there for the formats that
+/// have a trim only in the jump after it (PES, PEC).
+pub(crate) fn is_empty_jump(before: Option<&StitchRecord>, r: &StitchRecord) -> bool {
+    r.kind == StitchKind::Jump && before.is_some_and(|b| b.pos == r.pos && b.kind != StitchKind::Trim)
+}
+
+/// The jump `r` has no move and comes right after a trim.
+pub(crate) fn is_trim_jump(before: Option<&StitchRecord>, r: &StitchRecord) -> bool {
+    r.kind == StitchKind::Jump && before.is_some_and(|b| b.pos == r.pos && b.kind == StitchKind::Trim)
+}
+
 /// The stitch list as records in file units. Moves longer than `max` units
 /// get jumps before them. The list ends with one `End`.
 ///
@@ -117,8 +131,10 @@ pub(crate) fn encode_all(
     let mut cur = (0, 0);
     let mut trimmed = true;
     let mut started = !start_change;
+    let mut before = None;
     for r in &design.records {
         let p = to_units(r.pos);
+        let empty = is_empty_jump(before.replace(r), r);
         match r.kind {
             StitchKind::Stitch => {
                 if !started {
@@ -140,8 +156,8 @@ pub(crate) fn encode_all(
                 out.push((Low::Stitch, p.0, p.1));
                 cur = p;
             }
-            StitchKind::Jump => {
-                if p != cur {
+            StitchKind::Jump | StitchKind::FrameOut => {
+                if p != cur || empty {
                     gap_jumps(&mut out, cur, p, max);
                     out.push((Low::Jump, p.0, p.1));
                     cur = p;
@@ -168,6 +184,16 @@ pub(crate) fn encode_all(
     }
     out.push((Low::End, cur.0, cur.1));
     out
+}
+
+/// Leaves out the jumps with no move: in some formats, such a record is a
+/// trim (JEF, TBF).
+pub(crate) fn drop_empty_jumps(recs: &mut Vec<Rec>) {
+    let mut at = (0, 0);
+    recs.retain(|&(k, x, y)| {
+        let from = std::mem::replace(&mut at, (x, y));
+        k != Low::Jump || from != (x, y)
+    });
 }
 
 /// Builds records from relative moves, as `EmbPattern.add_stitch_relative`.
@@ -295,6 +321,49 @@ pub(crate) fn table_thread(id: usize, t: TableThread, brand: &str) -> Thread {
         code: (!code.is_empty()).then(|| code.to_string()),
         ..Default::default()
     }
+}
+
+/// The color blocks of records for the writers of HUS and SEW (ADR 0335):
+/// the entry of `table` nearest to the thread of each block, and the needle
+/// points of the block. These formats have no stop: a stop is a new block of
+/// the same color. Two threads one after the other get two entries, so the
+/// machine stops between them.
+pub(crate) fn color_blocks(recs: &[Rec], threads: &[Thread], table: &[TableThread]) -> Vec<(usize, usize)> {
+    let mut colors: Vec<Option<Rgb>> = table
+        .iter()
+        // The first entry of SEW is no thread.
+        .map(|t| t.filter(|t| t.3 != "Unknown").map(|(r, g, b, _, _)| Rgb(r, g, b)))
+        .collect();
+    let mut entry = |k: usize, before: Option<(usize, usize)>| {
+        // A block with no thread is black.
+        let color = |k: usize| threads.get(k).map_or(Rgb(0, 0, 0), |t| t.color);
+        let hide = before.filter(|(_, b)| color(*b) != color(k)).map(|(e, _)| e);
+        let kept = hide.and_then(|e| colors[e].take());
+        let new = crate::pes::nearest(color(k), &colors).unwrap_or(0);
+        if let Some(e) = hide {
+            colors[e] = kept;
+        }
+        new
+    };
+    let mut thread = 0;
+    let mut out = vec![(entry(0, None), 0)];
+    for r in recs {
+        let last = out.last().map_or(0, |b| b.0);
+        match r.0 {
+            Low::ColorChange => {
+                thread += 1;
+                out.push((entry(thread, Some((last, thread - 1))), 0));
+            }
+            Low::Stop => out.push((last, 0)),
+            Low::Stitch => {
+                if let Some(b) = out.last_mut() {
+                    b.1 += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 /// A thread with only a color.

@@ -55,16 +55,53 @@ pub struct HoopPosition {
     pub y_mm: f64,
     pub width_mm: f64,
     pub height_mm: f64,
+    /// The hoop is on the machine turned by half a turn in this position
+    /// (P33 Milestone 4, ADR 0331). The place of the field on the frame does
+    /// not turn: `x_mm` and `y_mm` are of the frame as in the other
+    /// positions. The machine file of the position is turned 180°.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub half_turn: bool,
 }
 
+impl HoopPosition {
+    /// The position on the other side of the middle of the frame: the field
+    /// that is at the place of this one after half a turn of the hoop.
+    pub fn turned(&self) -> HoopPosition {
+        HoopPosition {
+            x_mm: 0.0 - self.x_mm,
+            y_mm: 0.0 - self.y_mm,
+            half_turn: !self.half_turn,
+            ..*self
+        }
+    }
+}
+
+/// The place where the frame goes out to is at least this far inside the
+/// field, mm.
+const FRAME_OUT_MARGIN_MM: f64 = 5.0;
+
 impl HoopPreset {
+    /// The registration marks of a new layout: each hooping needs them, but
+    /// not the positions of a hoop, because the fabric stays in it. A hoop
+    /// that turns gets them, because an error of the middle of the frame
+    /// shows two times after half a turn (ADR 0331).
+    pub fn marks_by_default(&self) -> bool {
+        self.positions.is_empty() || self.turns()
+    }
+
+    /// A hoop that turns: the hoop goes on the machine turned by half a turn
+    /// in one or more of its positions.
+    pub fn turns(&self) -> bool {
+        self.positions.iter().any(|p| p.half_turn)
+    }
+
     /// The field of position `i` as a rectangular preset of its own (for the
     /// checks of one position). `None` if there is no such position.
     pub fn position_preset(&self, i: usize) -> Option<HoopPreset> {
         let p = self.positions.get(i)?;
         Some(HoopPreset {
             id: format!("{}#{}", self.id, i + 1),
-            name: format!("{}, position {}", self.name, i + 1),
+            name: emb_geom::text::fill("{}, position {}", &[&self.name, &(i + 1)]),
             brand: self.brand.clone(),
             width_mm: p.width_mm,
             height_mm: p.height_mm,
@@ -96,6 +133,43 @@ impl HoopPreset {
             }
             HoopShape::Oval | HoopShape::Circle => Path::ellipse(center, w / 2.0, h / 2.0),
         })
+    }
+
+    /// The place in the field made smaller by `margin` that is nearest to
+    /// `p` (relative to the hoop center), or near it in an oval. A field with
+    /// no such place gives the center.
+    pub fn nearest_inside(&self, p: Point, margin: f64) -> Point {
+        let hw = (self.width_mm / 2.0 - margin).max(0.0);
+        let hh = (self.height_mm / 2.0 - margin).max(0.0);
+        if !p.x.is_finite() || !p.y.is_finite() {
+            return Point::ZERO;
+        }
+        let q = Point::new(p.x.clamp(-hw, hw), p.y.clamp(-hh, hh));
+        if self.contains(q, margin) {
+            return q;
+        }
+        match self.shape {
+            HoopShape::Rectangle => Point::ZERO,
+            HoopShape::RoundedRectangle => {
+                let r = (self.corner_radius_mm.unwrap_or(0.0) - margin).max(0.0);
+                // (A little less than the radius, for the rounding.)
+                let c = Point::new(((hw - r).max(0.0)).copysign(q.x), ((hh - r).max(0.0)).copysign(q.y));
+                (q - c).normalized().map_or(c, |u| c + u * (r * (1.0 - 1e-9)))
+            }
+            HoopShape::Oval | HoopShape::Circle if hw > 0.0 && hh > 0.0 => {
+                let k = Point::new(q.x / hw, q.y / hh).length();
+                q * ((1.0 - 1e-9) / k.max(1.0))
+            }
+            HoopShape::Oval | HoopShape::Circle => Point::ZERO,
+        }
+    }
+
+    /// Where the frame goes out to for the operator (P29, ADR 0304): the
+    /// place `at` (of `Design::frame_out`), or the middle of the back of the
+    /// field, and always in the field.
+    pub fn frame_out_place(&self, at: Option<Point>) -> Point {
+        let back = Point::new(0.0, -self.height_mm);
+        self.nearest_inside(at.unwrap_or(back), FRAME_OUT_MARGIN_MM)
     }
 
     /// Returns `true` if `p` (relative to the hoop center) is inside the
@@ -336,6 +410,32 @@ mod tests {
         assert!(HoopCatalog::from_toml_str(one).is_err());
         let out = ok.replace("x_mm=75", "x_mm=100");
         assert!(HoopCatalog::from_toml_str(&out).is_err());
+    }
+
+    /// A hoop that turns (ADR 0331): the turned position is on the other
+    /// side of the middle, and a hoop with no turn is written as before.
+    #[test]
+    fn a_position_can_be_turned() {
+        let p = HoopPosition {
+            x_mm: 80.0,
+            y_mm: -10.0,
+            width_mm: 190.0,
+            height_mm: 360.0,
+            half_turn: false,
+        };
+        let q = p.turned();
+        assert_eq!((q.x_mm, q.y_mm, q.half_turn), (-80.0, 10.0, true));
+        assert_eq!(q.turned(), p);
+        let cat = HoopCatalog {
+            hoops: vec![HoopPreset {
+                positions: vec![p, q],
+                ..preset(HoopShape::Rectangle, 350.0, 380.0, None)
+            }],
+        };
+        let text = cat.to_toml_string();
+        assert_eq!(text.matches("half_turn").count(), 1, "{text}");
+        assert_eq!(HoopCatalog::from_toml_str(&text).unwrap(), cat);
+        assert!(cat.hoops[0].turns());
     }
 
     #[test]

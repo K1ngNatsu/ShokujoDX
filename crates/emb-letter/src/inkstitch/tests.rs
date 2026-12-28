@@ -93,7 +93,7 @@ fn a_font_of_inkstitch_becomes_an_embroidery_font() {
     assert!(close(a.tuning[0].pull_mm, 0.3 - letter_satin().pull_compensation_mm));
     assert_eq!(
         a.tuning[0].underlay,
-        Some(Underlay::Custom(vec![UnderlayLayer::CenterWalk]))
+        Some(Underlay::Custom(vec![UnderlayLayer::CENTER_WALK]))
     );
     let v = &f.letters[&'V'];
     assert!(matches!(v.parts[0], ObjectKind::Fill { .. }));

@@ -59,6 +59,41 @@ pub fn folder_to_write(dialog: FileDialog) -> Option<PathBuf> {
     }
 }
 
+/// Writes all of `files` or none of them (`emb_geom::file::write_all`). The
+/// error has the file that is at fault. In the browser: see [`write`].
+pub fn write_all(files: &[(&Path, &[u8])]) -> Result<(), (PathBuf, std::io::Error)> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return emb_geom::file::write_all(files);
+    #[cfg(target_arch = "wasm32")]
+    {
+        for (p, bytes) in files {
+            write(p, bytes).map_err(|e| (p.to_path_buf(), e))?;
+        }
+        Ok(())
+    }
+}
+
+/// Makes the folder of an output. A folder of the browser is a zip file:
+/// nothing to make.
+pub fn make_folder(folder: &Path) -> std::io::Result<()> {
+    if cfg!(target_arch = "wasm32") {
+        return Ok(());
+    }
+    std::fs::create_dir_all(folder)
+}
+
+/// The folder of an output with no question: `folder`, or in the browser
+/// the folder of the zip file (see [`folder_to_write`]).
+pub fn output_folder(folder: &Path) -> PathBuf {
+    #[cfg(not(target_arch = "wasm32"))]
+    return folder.to_path_buf();
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = folder;
+        PathBuf::from(ZIP_FOLDER)
+    }
+}
+
 /// Asks with `dialog` for a file to open, and gives its path to `then`. On
 /// the desktop at once; in the browser after the upload, in a later frame
 /// (and [`read`] gives the bytes of that path).

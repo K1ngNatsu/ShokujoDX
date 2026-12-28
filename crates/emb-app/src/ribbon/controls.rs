@@ -1,6 +1,8 @@
 //! The controls of the panels that are not plain buttons (drop-down
 //! lists, pickers and small forms).
 
+use emb_model::stitch_type::{StitchType, TypeGroup};
+
 use super::*;
 use crate::workspace::Length;
 
@@ -26,7 +28,9 @@ pub(super) fn select_by(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
         ui,
         ph::SHAPES,
         tr("By Type"),
-        tr("Select all objects of a stitch type."),
+        tr(
+            "Select all objects of a stitch type: each line, column and fill type. The number shows how many the design has.",
+        ),
         true,
         |ui| {
             for (label, name) in [
@@ -37,6 +41,32 @@ pub(super) fn select_by(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
                 if ui.button(label).clicked() {
                     st.select_by_type(name);
                 }
+            }
+            ui.separator();
+            let counts = st.stitch_type_counts();
+            for group in TypeGroup::ALL {
+                let title = match group {
+                    TypeGroup::Line => tr("Line types"),
+                    TypeGroup::Border => tr("Lines sewn as columns"),
+                    TypeGroup::Column => tr("Column types"),
+                    TypeGroup::Fill => tr("Fill types"),
+                    TypeGroup::Other => tr("Other objects"),
+                };
+                ui.menu_button(title, |ui| {
+                    egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| {
+                        for t in StitchType::all().into_iter().filter(|t| t.group == group) {
+                            let n = counts.get(&t).copied().unwrap_or(0);
+                            let label = match n {
+                                0 => tr(t.name).to_string(),
+                                n => format!("{} ({n})", tr(t.name)),
+                            };
+                            if ui.add_enabled(n > 0, egui::Button::new(label)).clicked() {
+                                st.select_stitch_type(t);
+                                ui.close();
+                            }
+                        }
+                    });
+                });
             }
         },
     );
@@ -265,24 +295,54 @@ pub(super) fn light_column(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
     });
 }
 
-/// Overview, the Views menu (split view, new view, other design) and
-/// Previous view, in one column.
-pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
-    cmd_button(ui, st, s, Cmd::Toggle(Flag::Overview), false);
-    let ctx = ui.ctx().clone();
+/// The crosshair, and the menus of the snap directions and of the zero of
+/// the rulers, in one column (P30 Milestone 2).
+pub(super) fn pointer_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
+    cmd_button(ui, st, s, Cmd::Toggle(Flag::Crosshair), false);
+    let one_way = st.is_on(Cmd::Toggle(Flag::SnapX)) || st.is_on(Cmd::Toggle(Flag::SnapY));
     let resp = small(
         ui,
-        Icon::Glyph(ph::COLUMNS),
-        tr("Views"),
-        st.show_split || st.other_design.is_some(),
+        Icon::Glyph(ph::ARROWS_OUT_CARDINAL),
+        tr("Snap in"),
+        one_way,
         true,
         true,
     )
     .on_hover_text(tr(
-        "More views: the split view, new views of the design, and another design next to it.",
+        "Snap in one direction only, and the scroll at the edge of the canvas.",
     ));
-    egui::Popup::menu(&resp).show(|ui| {
-        for cmd in [Cmd::Toggle(Flag::SplitView), Cmd::NewView, Cmd::OtherDesign] {
+    cmd_menu(
+        &resp,
+        st,
+        s,
+        &[
+            Cmd::Toggle(Flag::SnapX),
+            Cmd::Toggle(Flag::SnapY),
+            Cmd::Toggle(Flag::EdgeScroll),
+        ],
+    );
+    let resp = small(
+        ui,
+        Icon::Glyph(ph::RULER),
+        tr("Ruler Zero"),
+        st.doc.design().ruler_zero.is_some(),
+        true,
+        true,
+    )
+    .on_hover_text(tr(
+        "The place where the rulers, the grid and the X and Y fields count from. Or drag from the corner where the rulers meet.",
+    ));
+    cmd_menu(&resp, st, s, &[Cmd::RulerZeroAtSelection, Cmd::ResetRulerZero]);
+}
+
+/// The menu of commands under a button of a column.
+fn cmd_menu(resp: &egui::Response, st: &mut AppState, s: &SelInfo, cmds: &[Cmd]) {
+    let ctx = resp.ctx.clone();
+    for cmd in cmds {
+        note_rect(&format!("{MORE_KEY}{}", cmd.meta().1), resp.rect);
+    }
+    egui::Popup::menu(resp).show(|ui| {
+        for &cmd in cmds {
             let (_, label, tip) = cmd.meta();
             let text = if st.is_on(cmd) {
                 format!("✔ {label}")
@@ -298,10 +358,32 @@ pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
             }
             if r.clicked() {
                 st.run(cmd, &ctx);
-                ui.close();
             }
         }
     });
+}
+
+/// Overview, the Views menu (split view, new view, other design) and
+/// Previous view, in one column.
+pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
+    cmd_button(ui, st, s, Cmd::Toggle(Flag::Overview), false);
+    let resp = small(
+        ui,
+        Icon::Glyph(ph::COLUMNS),
+        tr("Views"),
+        st.show_split || st.beside.pair.is_some(),
+        true,
+        true,
+    )
+    .on_hover_text(tr(
+        "More views: the split view, new views of the design, and another design next to it.",
+    ));
+    cmd_menu(
+        &resp,
+        st,
+        s,
+        &[Cmd::Toggle(Flag::SplitView), Cmd::NewView, Cmd::OtherDesign],
+    );
     cmd_button(ui, st, s, Cmd::PreviousView, false);
 }
 
@@ -431,14 +513,14 @@ pub(super) fn background_pick(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo
     if r.changed() {
         st.doc
             .edit_merged(tr("Background color"), emb_model::MergeKey::new("background"), |d| {
-                d.background = Some(rgb)
+                d.set_background_color(Some(rgb))
             });
     }
     let enabled = bg.is_some();
     let r = small(ui, Icon::Glyph(ph::X), tr("No Background"), false, enabled, false)
         .on_hover_text(tr("No fabric color: the canvas shows the design on white."));
     if r.clicked() {
-        st.doc.edit(tr("Background color"), |d| d.background = None);
+        st.doc.edit(tr("Background color"), |d| d.set_background_color(None));
     }
 }
 
@@ -450,8 +532,10 @@ pub(super) fn zoom_factor(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
         crate::corners::zoom_combo(ui, st);
         ui.horizontal(|ui| {
             for (cmd, text) in [(Cmd::ZoomTwice(false), "½×"), (Cmd::ZoomTwice(true), "2×")] {
-                let (_, _, tip) = cmd.meta();
-                if ui.small_button(text).on_hover_text(tip).clicked() && st.can(cmd, s) {
+                let (_, label, tip) = cmd.meta();
+                let r = ui.small_button(text).on_hover_text(tip);
+                note_rect(label, r.rect);
+                if r.clicked() && st.can(cmd, s) {
                     st.run(cmd, &ui.ctx().clone());
                 }
             }

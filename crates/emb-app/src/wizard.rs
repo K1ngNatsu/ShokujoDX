@@ -1738,7 +1738,7 @@ impl AppState {
     pub fn picture_to_design(&mut self) {
         #[cfg(target_arch = "wasm32")]
         if self.doc.design().backdrop.is_none() {
-            crate::web::upload_picture(true);
+            crate::web::upload_picture();
             return;
         }
         if self.doc.design().backdrop.is_none() {
@@ -1819,7 +1819,7 @@ impl AppState {
                             .map(|k| chart_look(c, k))
                     });
                     match look {
-                        Some(look) => match d.threads.iter().find(|t| t.color == look.color) {
+                        Some(look) => match d.threads.iter().find(|t| t.color == look.color && !t.borer) {
                             Some(t) => t.id,
                             None => {
                                 let id = d.add_thread(look.name.clone(), look.color);
@@ -1856,7 +1856,7 @@ impl AppState {
             // The fabric color of the Finish step, if the user set it (ADR
             // 0204).
             if let Some(f) = fabric {
-                d.background = f;
+                d.set_background_color(f);
             }
             ids
         });
@@ -2215,7 +2215,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 &[&pw, &ph, &crate::workspace::units().fmt_dec(width, 0)],
             ));
             if ui.button(tr("Choose another picture…")).clicked() {
-                st.import_bitmap_dialog();
+                st.replace_bitmap_dialog();
             }
             ui.add_space(8.0);
             ui.strong(tr("Make"));
@@ -2399,7 +2399,10 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                     w.zoom = 1.0;
                     w.pan = Vec2::ZERO;
                 }
-                ui.weak(tr("Scroll: zoom. Right or middle drag: pan. Ctrl+Z: undo."));
+                ui.weak(crate::i18n::fill(
+                    "Scroll: zoom. Right or middle drag: pan. {}: undo.",
+                    &[&crate::shortcuts::said(crate::ribbon::Cmd::Undo)],
+                ));
             });
         }
         Step::Simplify => {

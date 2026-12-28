@@ -20,20 +20,30 @@ A logo or a drawing with a few flat colors gives the best result.
 
 **File > Load Backdrop Picture** puts a PNG, JPEG, BMP, TIFF or GIF picture
 under the design, dimmed, so you can draw on it. A photo from a phone
-comes in upright. The picture is locked, so a click on it does not move
-it.
+comes in upright, and without the place, the time and the camera that the
+phone wrote in it: the design file does not give them to a customer. The
+picture is locked, so a click on it does not move it.
 
 The **Backdrop** part of Object Properties (click an empty place of the
 canvas) has:
 
 - **Show**, **Lock**, and the dimming of the picture.
 - **Width** (the height follows), **Center X** and **Y**.
-- **Replace…** loads another picture in the same place.
+- **Replace…** loads another picture in place of this one.
+- **Add Picture…** puts one more picture on top. A list shows all the
+  pictures, the top one first: click a picture to change it, and use the
+  arrows to move it up or down. Trace, crop and the other picture tools
+  work on the picture that you clicked.
 - **Edit in Another Program** opens the picture in the picture program
   of the computer. Save it there: the backdrop changes here.
 - **Remove**.
 
 The backdrop does not sew.
+
+You can also copy a picture in another program (a screenshot, a picture
+from the web) and push **Ctrl+V** on the canvas, or click **Artwork >
+Picture > Paste Picture**. A new picture over other ones is not locked:
+drag it to its place, then lock it.
 
 ## Picture tools
 

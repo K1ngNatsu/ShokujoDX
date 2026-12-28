@@ -40,6 +40,13 @@ pub struct CrossUi {
     strokes: u64,
 }
 
+impl CrossUi {
+    /// Another design comes in front: its cells are not of this stroke.
+    pub fn end_stroke(&mut self) {
+        self.stroke = None;
+    }
+}
+
 fn cross_of(o: &DesignObject) -> Option<&CrossStitch> {
     match &o.kind {
         ObjectKind::CrossStitch(x) => Some(x),
@@ -159,13 +166,21 @@ impl AppState {
                 let before: Vec<ObjectId> = d.objects().iter().map(|o| o.id).collect();
                 cells += inside.len();
                 if let Some(x) = d.cross_paint(&grid, o.thread, &inside) {
+                    d.replace_inserted(&[id], &[x]);
                     // A new object takes the place of the old one in the sew order.
                     if !before.contains(&x) {
                         d.move_object(x, index);
                         if let Some(n) = d.object_mut(x) {
                             n.name = o.name.clone();
                             n.functions = o.functions;
+                            n.stitch_functions = o.stitch_functions.clone();
                         }
+                    } else if let Some(n) = d.object_mut(x) {
+                        // The cells go to an object that is there: the
+                        // functions too, as in the commands that join.
+                        let of = o.stitch_functions.iter();
+                        n.stitch_functions
+                            .extend(of.filter(|f| f.thread().is_none() && f.inserted() != Some(x)).cloned());
                     }
                     if !made.contains(&x) {
                         made.push(x);
@@ -206,7 +221,9 @@ impl AppState {
             paper: self.settings.output.paper,
             cell_mm,
         };
-        Some(emb_render::cross_chart::chart(&colors, &spec))
+        let mut pages = emb_render::cross_chart::chart(&colors, &spec);
+        self.report().stamp(&mut pages);
+        Some(pages)
     }
 
     /// Asks for a file name and writes the cross-stitch chart (PDF).
@@ -632,6 +649,41 @@ mod tests {
             let (a, b) = (p.x / 2.5, p.y / 2.5);
             (a - a.round()).abs() < 1e-9 && (b - b.round()).abs() < 1e-9
         }));
+    }
+
+    /// The cells of a fill with another object inside, and of a fill inside
+    /// another object: the nesting stays.
+    #[test]
+    fn convert_keeps_objects_in_objects() {
+        let mut h = Harness::empty();
+        let square = |r: f64| ObjectKind::Fill {
+            outer: emb_geom::Path::rect(emb_geom::BBox::new(Point::new(-r, -r), Point::new(r, r))),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let ids = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let ids = [
+                d.add_object(t, square(15.0)),
+                d.add_object(t, square(8.0)),
+                d.add_object(t, square(3.0)),
+            ];
+            let at = emb_model::StitchPlace::at(Point::ZERO);
+            d.insert_into(ids[0], at, &[ids[1]]);
+            d.insert_into(ids[1], at, &[ids[2]]);
+            ids
+        });
+        h.st.selection.set(ids[1]);
+        h.st.convert_to_cross();
+        let d = h.st.doc.design();
+        let cells = d
+            .objects()
+            .iter()
+            .find(|o| matches!(o.kind, ObjectKind::CrossStitch(_)));
+        let cells = cells.unwrap().id;
+        let inside = d.inserted();
+        assert_eq!(inside.len(), 2, "{}", h.st.message);
+        assert_eq!((inside[&cells].host, inside[&ids[2]].host), (ids[0], cells));
     }
 
     #[test]

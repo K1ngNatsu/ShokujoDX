@@ -133,7 +133,7 @@ impl SendFile {
         let label = name.trim_end_matches(&format!(".{ext}")[..]).to_string();
         let stamp = crate::output::local_stamp();
         let bytes = emb_formats::write_machine_with(ext, stitches, &label, &stamp, machine, needles)
-            .ok_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))?;
+            .ok_or_else(|| crate::export::not_written(ext, stitches, machine))?;
         let s = emb_formats::read_machine(ext, &bytes)?;
         Ok(SendFile {
             name: name.to_string(),
@@ -142,6 +142,14 @@ impl SendFile {
             colors: s.color_count(),
         })
     }
+}
+
+/// The design of a project file of the library.
+fn library_project(p: &Path) -> Option<emb_model::Design> {
+    let project = p
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(emb_model::project::FILE_EXTENSION));
+    project.then(|| emb_library::zip::load_project(p).ok()).flatten()
 }
 
 /// A file name with no characters that Windows or the machine cannot use.
@@ -265,17 +273,20 @@ impl AppState {
     }
 
     /// The machine files of the open design: one file, or one for each
-    /// hooping. An error if the design cannot sew (as for Export).
+    /// hooping of its layout (also if the layout has only one: its file is
+    /// turned and centered). An error if the design cannot sew (as for
+    /// Export).
     pub fn design_send_files(&mut self) -> Result<Vec<SendFile>, String> {
         let ext = self.send_format();
         let name = self.send_name();
         let machine = self.machine_for_files(self.doc.design().machine.as_deref());
-        let hoopings = self.doc.design().hooping.as_ref().is_some_and(|l| l.hoopings.len() > 1);
-        if hoopings {
-            let views = self.hooping_views();
+        let views = self.file_views()?;
+        if !views.is_empty() {
             return views
                 .iter()
                 .enumerate()
+                // A hooping with no stitches has no file, as in Output.
+                .filter(|(_, v)| v.plan.stitches.stitch_count() > 0)
                 .map(|(k, v)| {
                     let needles = self.catalogs().needle_plan(&v.out.design, &v.plan.stitches);
                     SendFile::of(
@@ -312,7 +323,18 @@ impl AppState {
         paths
             .iter()
             .map(|p| {
-                let s = emb_library::read_stitches(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                let mut s = emb_library::read_stitches(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                if let Some(m) = machine.as_ref().filter(|m| !m.file.is_standard()) {
+                    s = match library_project(p) {
+                        // A plan for the machine: it knows which lines are cuts.
+                        Some(d) => {
+                            let opts = emb_stitch::PlanOptions::for_machine(m).with_hoop(&d, &self.hoops);
+                            emb_stitch::build_plan(&d, &opts, &mut Default::default()).stitches
+                        }
+                        // The stitches of a file do not come from a plan.
+                        None => m.file.on_file(&s, &m.default_format),
+                    };
+                }
                 let stem = p
                     .file_stem()
                     .map(|s| s.to_string_lossy().into_owned())
@@ -334,7 +356,7 @@ impl AppState {
                         .map(|e| e.to_string_lossy().to_lowercase())
                         .unwrap_or_default();
                     let of_file = (matches!(from.as_str(), "tbf" | "u01"))
-                        .then(|| std::fs::read(p).ok())
+                        .then(|| emb_library::zip::read_file(p).ok())
                         .flatten()
                         .map(|b| emb_formats::read_needles(&from, &b));
                     of_file
@@ -345,6 +367,31 @@ impl AppState {
                 SendFile::of(&s, &name, &ext, machine.as_ref(), needles.as_ref())
             })
             .collect()
+    }
+
+    /// What the files of [`AppState::library_send_files`] do not have of the
+    /// designs and of the settings of the machine, each note one time.
+    pub fn library_send_notes(&self, paths: &[PathBuf]) -> Vec<String> {
+        let ext = self.send_format();
+        let machine = self.machine_for_files(self.doc.design().machine.as_deref());
+        let off = &self.settings.quiet_checks;
+        let mut notes = Vec::new();
+        if crate::canvas_options::Check::FileLimits.told_with_files(off) {
+            notes = emb_formats::settings_notes(&ext, machine.as_ref());
+        }
+        for p in paths {
+            let Some(mut d) = library_project(p) else { continue };
+            // The files are for the machine of the send.
+            d.machine = machine.as_ref().map(|m| m.id.clone());
+            let knife = crate::export::knife_notes(&d, &self.catalogs());
+            let own = crate::export::told_notes(&ext, &d, machine.as_ref(), off);
+            for n in own.into_iter().chain(knife) {
+                if !notes.contains(&n) {
+                    notes.push(n);
+                }
+            }
+        }
+        notes
     }
 
     /// File > Send to USB: sends the open design to the stick of its
@@ -423,6 +470,16 @@ impl AppState {
                 return false;
             }
         };
+        // The notes of the hoopings show with the job.
+        let notes: Vec<String> = match library {
+            Some(paths) => self.library_send_notes(paths),
+            None => {
+                let views = self.file_views().unwrap_or_default();
+                let notes = self.output_notes([self.send_format()]);
+                let warnings = views.iter().flat_map(|v| v.out.warnings.clone());
+                warnings.chain(notes).collect()
+            }
+        };
         let ext = self.send_format();
         let dir = target.dir(drive);
         let keep = SendTarget {
@@ -456,7 +513,7 @@ impl AppState {
                     &[&names.join(", "), &d.display()],
                 ),
                 files: sent.into_iter().map(|x| x.path).collect(),
-                lines: Vec::new(),
+                lines: notes,
                 then: Some(crate::jobs::Then::SendTarget(key, keep)),
             })
         });
@@ -565,6 +622,79 @@ mod tests {
             label: label.into(),
             free: 1 << 30,
             total: 1 << 31,
+        }
+    }
+
+    /// The audit of P33: a layout with one hooping sent the plain design, not
+    /// turned and not centered.
+    #[test]
+    fn a_layout_with_one_hooping_sends_the_file_of_the_hooping() {
+        let mut h = Harness::empty();
+        let mut d = emb_model::Design::new("side");
+        let t = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+        d.add_object(
+            t,
+            emb_model::ObjectKind::Fill {
+                outer: emb_geom::Path::rect(emb_geom::BBox::from_center_size(emb_geom::Point::ZERO, 340.0, 60.0)),
+                holes: Vec::new(),
+                params: Default::default(),
+            },
+        );
+        d.hoop.selection = emb_model::HoopSelection::Preset {
+            id: "husqvarna_majestic_turn".into(),
+        };
+        d.machine = Some("husqvarna_epic2".into());
+        h.st.doc = emb_model::Document::new(d);
+        h.st.auto_layout();
+        let both = h.st.design_send_files().unwrap();
+        assert_eq!(both.len(), 2);
+        h.st.hoopings_ui.selected = Some(crate::hooping::HoopingPick::Hooping(0));
+        h.st.delete_hooping_pick();
+        let l = h.st.doc.design().hooping.clone().unwrap();
+        assert_eq!((l.hoopings.len(), l.hoopings[0].position), (1, Some(1)));
+        let view = h.st.hooping_views()[0].plan.stitches.clone();
+        let files = h.st.design_send_files().unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["side_1.vp3"]);
+        // The stitches of the hooping: from the middle of its position, and
+        // turned by half a turn.
+        assert_eq!(files[0].stitches, view.stitch_count());
+        let first = |s: &emb_model::StitchDesign| {
+            let r = s.records.iter().find(|r| r.kind == emb_model::StitchKind::Stitch);
+            r.unwrap().pos
+        };
+        let (a, b) = (first(&emb_formats::vp3::read(&files[0].bytes).unwrap()), first(&view));
+        assert!(a.distance(b) < 0.2, "{a:?} {b:?}");
+        // The email and Output Design have the same file.
+        let mail = h.st.email_files().unwrap();
+        assert_eq!(mail.iter().filter(|(n, _)| n.ends_with(".vp3")).count(), 1);
+        assert_eq!(mail[0].0, "side_1.vp3");
+        let dir = std::env::temp_dir().join(format!("emb-send-one-{}", std::process::id()));
+        let plan = h.st.plan_view().plan.clone();
+        let written = crate::output::write_files(
+            h.st.doc.design(),
+            &plan,
+            h.st.catalogs(),
+            &Default::default(),
+            &dir,
+            "side",
+            crate::output::Project::Leave,
+        )
+        .unwrap();
+        assert!(written.contains(&dir.join("side_1.vp3")), "{written:?}");
+        assert!(!dir.join("side.vp3").exists());
+        let s = emb_formats::vp3::read(&std::fs::read(dir.join("side_1.vp3")).unwrap()).unwrap();
+        assert!(first(&s).distance(b) < 0.2);
+        std::fs::remove_dir_all(&dir).ok();
+        // The hoop of the layout is not in the list: no plain file.
+        h.st.doc
+            .edit("Hoop", |d| d.hooping.as_mut().unwrap().hoop = "gone".into());
+        for e in [
+            h.st.design_send_files().err(),
+            h.st.email_files().err(),
+            h.st.doc.design().hoopings_of(&h.st.hoops).err(),
+        ] {
+            assert!(e.unwrap().contains("not in the hoop list"));
         }
     }
 

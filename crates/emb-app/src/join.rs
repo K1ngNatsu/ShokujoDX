@@ -16,7 +16,6 @@
 //!
 //! Appliqué and lettering are not joined. Each join is one undo step.
 
-use eframe::egui::{Key, KeyboardShortcut, Modifiers};
 use emb_geom::nodes::{NodePath, SubNodes};
 use emb_geom::region::{self, Region};
 use emb_geom::{Path, Point};
@@ -24,8 +23,6 @@ use emb_model::{DesignObject, ObjectId, ObjectKind, SatinGeometry, ThreadId};
 
 use crate::app::AppState;
 use crate::i18n::tr;
-
-pub const JOIN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::J);
 
 /// Ends nearer than this touch, in mm.
 const TOUCH_MM: f64 = 0.05;
@@ -96,7 +93,7 @@ fn join_lines(paths: &[&Path]) -> Path {
 }
 
 fn join_fills(kinds: &[&ObjectKind]) -> Option<ObjectKind> {
-    let mut regions: Vec<Region> = Vec::new();
+    let mut areas: Vec<Vec<Region>> = Vec::new();
     let mut params = None;
     for k in kinds {
         if let ObjectKind::Fill {
@@ -106,9 +103,10 @@ fn join_fills(kinds: &[&ObjectKind]) -> Option<ObjectKind> {
         } = k
         {
             params.get_or_insert_with(|| p.clone());
-            regions = region::union(&regions, &crate::actions::fill_regions(outer, holes));
+            areas.push(crate::actions::fill_regions(outer, holes));
         }
     }
+    let regions = union_of(&areas);
     let mut outer = Path::new();
     let mut holes = Vec::new();
     for r in &regions {
@@ -229,6 +227,177 @@ fn class(k: &ObjectKind) -> Option<u8> {
     }
 }
 
+/// The objects that `kinds` of class `c` become as one, if they are fewer.
+fn joined(c: u8, kinds: &[&ObjectKind]) -> Option<Vec<ObjectKind>> {
+    if kinds.len() < 2 {
+        return None;
+    }
+    let new = match c {
+        0 => {
+            let paths: Vec<&Path> = kinds
+                .iter()
+                .filter_map(|k| match k {
+                    ObjectKind::Running { path, .. } => Some(path),
+                    _ => None,
+                })
+                .collect();
+            let ObjectKind::Running { params, .. } = kinds[0] else {
+                return None;
+            };
+            vec![ObjectKind::Running {
+                path: join_lines(&paths),
+                params: params.clone(),
+            }]
+        }
+        1 => join_fills(kinds).into_iter().collect(),
+        2 => join_columns(kinds),
+        _ => vec![join_stitches(kinds)],
+    };
+    (!new.is_empty() && new.len() < kinds.len()).then_some(new)
+}
+
+/// The union of the areas, two halves at a time (fast for many copies).
+fn union_of(areas: &[Vec<Region>]) -> Vec<Region> {
+    match areas {
+        [] => Vec::new(),
+        [one] => one.clone(),
+        _ => {
+            let (a, b) = areas.split_at(areas.len() / 2);
+            region::union(&union_of(a), &union_of(b))
+        }
+    }
+}
+
+/// A point inside `r`, near its edge.
+fn inside_point(r: &Region) -> Option<Point> {
+    const IN_MM: f64 = 1e-3;
+    let n = r.outer.len();
+    (0..n).find_map(|i| {
+        let (a, b) = (r.outer[i], r.outer[(i + 1) % n]);
+        let d = (b - a).normalized()?;
+        let m = a.midpoint(b);
+        [Point::new(d.y, -d.x), Point::new(-d.y, d.x)]
+            .into_iter()
+            .map(|s| m + s * IN_MM)
+            .find(|p| r.contains(*p))
+    })
+}
+
+/// The groups of `kinds` (of one class) that touch: fills whose areas
+/// overlap or have a common edge, lines and columns whose ends meet.
+fn touching(c: u8, kinds: &[&ObjectKind]) -> Vec<Vec<usize>> {
+    let mut group: Vec<usize> = (0..kinds.len()).collect();
+    fn root(g: &mut [usize], mut i: usize) -> usize {
+        while g[i] != i {
+            g[i] = g[g[i]];
+            i = g[i];
+        }
+        i
+    }
+    let mut tie = |a: usize, b: usize| {
+        let (a, b) = (root(&mut group, a), root(&mut group, b));
+        group[a.max(b)] = a.min(b);
+    };
+    if c == 1 {
+        // The areas of all: copies in one of them touch.
+        let areas: Vec<Vec<Region>> = kinds
+            .iter()
+            .map(|k| match k {
+                ObjectKind::Fill { outer, holes, .. } => crate::actions::fill_regions(outer, holes),
+                _ => Vec::new(),
+            })
+            .collect();
+        let all = union_of(&areas);
+        let mut first: Vec<Option<usize>> = vec![None; all.len()];
+        for (i, a) in areas.iter().enumerate() {
+            for r in a {
+                let Some(p) = inside_point(r) else { continue };
+                let Some(k) = all.iter().position(|b| b.contains(p)) else {
+                    continue;
+                };
+                match first[k] {
+                    Some(j) => tie(j, i),
+                    None => first[k] = Some(i),
+                }
+            }
+        }
+    } else {
+        let mut ends: Vec<(Point, usize)> = Vec::new();
+        for (i, k) in kinds.iter().enumerate() {
+            let paths: Vec<&Path> = match k {
+                ObjectKind::Running { path, .. } => vec![path],
+                ObjectKind::Satin { geometry, .. } => vec![&geometry.rail_a, &geometry.rail_b],
+                _ => Vec::new(),
+            };
+            for s in paths.into_iter().flat_map(|p| NodePath::from_path(p).subs) {
+                if !s.closed && s.nodes.len() >= 2 {
+                    ends.extend([(s.nodes[0], i), (last(&s), i)]);
+                }
+            }
+        }
+        ends.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
+        for i in 0..ends.len() {
+            for j in i + 1..ends.len() {
+                if ends[j].0.x - ends[i].0.x > TOUCH_MM {
+                    break;
+                }
+                if ends[i].1 != ends[j].1 && touch(ends[i].0, ends[j].0) {
+                    tie(ends[i].1, ends[j].1);
+                }
+            }
+        }
+    }
+    let mut out: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
+    for i in 0..kinds.len() {
+        let r = root(&mut group, i);
+        out.entry(r).or_default().push(i);
+    }
+    out.into_values().collect()
+}
+
+/// The copies of each object that touch become one object (P30 Milestone 4,
+/// ADR 0314). `sets` has the objects and then each of their copies, in the
+/// same order. Returns the objects that are there now. Objects of a link and
+/// objects that sew inside another one stay as they are.
+pub fn merge_copies(d: &mut emb_model::Design, sets: &[Vec<ObjectId>]) -> Vec<ObjectId> {
+    let n = sets.first().map_or(0, Vec::len);
+    let inside = d.inserted();
+    let mut out = Vec::new();
+    for i in 0..n {
+        let ids: Vec<ObjectId> = sets.iter().filter_map(|s| s.get(i).copied()).collect();
+        let objs: Vec<DesignObject> = ids.iter().filter_map(|id| d.object(*id).cloned()).collect();
+        let free = |o: &DesignObject| !d.is_linked(o.id) && !inside.contains_key(&o.id) && !o.locked;
+        let Some(c) = objs
+            .first()
+            .and_then(|o| class(&o.kind))
+            .filter(|c| *c < 3 && objs.iter().all(free))
+        else {
+            out.extend(ids);
+            continue;
+        };
+        let kinds: Vec<&ObjectKind> = objs.iter().map(|o| &o.kind).collect();
+        for g in touching(c, &kinds) {
+            let ids: Vec<ObjectId> = g.iter().map(|k| objs[*k].id).collect();
+            let some: Vec<&ObjectKind> = g.iter().map(|k| kinds[*k]).collect();
+            match joined(c, &some) {
+                Some(new) => out.extend(replace_joined(d, &ids, new).0),
+                None => out.extend(ids),
+            }
+        }
+    }
+    out
+}
+
+/// The objects `ids` become `new` in the place of the first one. Returns the
+/// new objects and the number of color changes that went.
+fn replace_joined(d: &mut emb_model::Design, ids: &[ObjectId], new: Vec<ObjectKind>) -> (Vec<ObjectId>, usize) {
+    let lost = d.join_functions(ids[0], &ids[1..]);
+    for id in &ids[1..] {
+        d.remove_object(*id);
+    }
+    (crate::actions::replace_with(d, ids[0], new), lost)
+}
+
 impl AppState {
     /// Joins the selected objects (see the module comment). One undo step.
     pub fn join_selection(&mut self) {
@@ -252,32 +421,8 @@ impl AppState {
         // Each group: the objects it replaces and the new kinds.
         let mut plan: Vec<(Vec<ObjectId>, Vec<ObjectKind>)> = Vec::new();
         for ((c, _), group) in &groups {
-            if group.len() < 2 {
-                continue;
-            }
             let kinds: Vec<&ObjectKind> = group.iter().map(|o| &o.kind).collect();
-            let new = match c {
-                0 => {
-                    let paths: Vec<&Path> = kinds
-                        .iter()
-                        .filter_map(|k| match k {
-                            ObjectKind::Running { path, .. } => Some(path),
-                            _ => None,
-                        })
-                        .collect();
-                    let ObjectKind::Running { params, .. } = kinds[0] else {
-                        continue;
-                    };
-                    vec![ObjectKind::Running {
-                        path: join_lines(&paths),
-                        params: params.clone(),
-                    }]
-                }
-                1 => join_fills(&kinds).into_iter().collect(),
-                2 => join_columns(&kinds),
-                _ => vec![join_stitches(&kinds)],
-            };
-            if !new.is_empty() && new.len() < group.len() {
+            if let Some(new) = joined(*c, &kinds) {
                 plan.push((group.iter().map(|o| o.id).collect(), new));
             }
         }
@@ -290,18 +435,19 @@ impl AppState {
             return;
         }
         let joined: usize = plan.iter().map(|(ids, new)| ids.len() - new.len()).sum();
+        let mut lost = 0;
         let selected = self.doc.edit(tr("Join"), |d| {
             let mut selected = Vec::new();
             for (ids, new) in plan {
-                for id in &ids[1..] {
-                    d.remove_object(*id);
-                }
-                selected.extend(crate::actions::replace_with(d, ids[0], new));
+                let (made, gone) = replace_joined(d, &ids, new);
+                lost += gone;
+                selected.extend(made);
             }
             selected
         });
         self.selection.set_all(selected);
         self.message = crate::i18n::fill("Joined: {} fewer objects.", &[&joined]);
+        self.tell_lost_functions(lost);
     }
 }
 

@@ -25,9 +25,24 @@ pub struct TeamColumn {
     /// gives the object after that is the new height for all rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shown_height_mm: Option<(f64, f64)>,
+    /// The values are not sewn: they go in the name of the file of the row (P32,
+    /// ADR 0345). `object` has no meaning then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub file_only: bool,
 }
 
 impl TeamColumn {
+    /// A column whose values go only in the names of the files.
+    pub fn for_file(title: &str) -> TeamColumn {
+        TeamColumn {
+            object: ObjectId(0),
+            title: title.to_string(),
+            max_width_mm: None,
+            shown_height_mm: None,
+            file_only: true,
+        }
+    }
+
     /// The height of the text of the column with no limit of the width,
     /// for a lettering object that is `now` mm high.
     pub fn full_height(&self, now: f64) -> f64 {
@@ -80,6 +95,16 @@ impl TeamNames {
             .fold(0, u32::saturating_add)
     }
 
+    /// The name of the file of `row` with no name of the design: the first
+    /// value that is sewn, and then each value that goes only in the name.
+    pub fn file_label(&self, row: &TeamRow) -> String {
+        let value = |i: usize| row.values.get(i).map(|v| v.trim()).filter(|v| !v.is_empty());
+        let only = |i: &usize| self.columns.get(*i).is_some_and(|c| c.file_only);
+        let sewn = (0..row.values.len()).filter(|i| !only(i)).find_map(value);
+        let more = (0..row.values.len()).filter(only).filter_map(value);
+        sewn.into_iter().chain(more).collect::<Vec<_>>().join(" - ")
+    }
+
     /// Adds rows from text: one row for each line; the values are separated
     /// by tabs, commas or semicolons (the first of these in the line), and
     /// may be in double quotes. With `header`, the first line is skipped.
@@ -89,7 +114,7 @@ impl TeamNames {
         let before = self.rows.len();
         // A spreadsheet on Windows puts a byte order mark first.
         let text = text.trim_start_matches('\u{feff}');
-        for line in text.lines().skip(usize::from(header)) {
+        for line in rows_of(text).into_iter().skip(usize::from(header)) {
             if line.trim().is_empty() {
                 continue;
             }
@@ -109,6 +134,41 @@ impl TeamNames {
     }
 }
 
+/// The rows of a list: its lines. A line break in quotes is a part of its
+/// value (the text of a badge has lines, ADR 0293). As in a spreadsheet, a
+/// quote opens a value only at its start, so an inch sign in a name does not
+/// take the next lines.
+fn rows_of(text: &str) -> Vec<&str> {
+    let mut rows = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    // At the start of a value, with spaces before it.
+    let mut fresh = true;
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek().is_some_and(|x| x.1 == '"') => {
+                chars.next();
+            }
+            '"' if quoted => quoted = false,
+            // Without a second quote, it is a sign of the text.
+            '"' if fresh => quoted = text[i + 1..].contains('"'),
+            '\n' if !quoted => {
+                rows.push(text[start..i].trim_end_matches('\r'));
+                start = i + 1;
+                fresh = true;
+                continue;
+            }
+            _ => {}
+        }
+        fresh = !quoted && (matches!(c, '\t' | ',' | ';') || (fresh && c == ' '));
+    }
+    if start < text.len() {
+        rows.push(&text[start..]);
+    }
+    rows
+}
+
 /// The values of one line of a CSV or tab-separated list.
 pub fn split_line(line: &str) -> Vec<String> {
     let sep = ['\t', ',', ';'].into_iter().find(|c| line.contains(*c));
@@ -122,8 +182,12 @@ pub fn split_line(line: &str) -> Vec<String> {
                 cur.push('"');
                 chars.next();
             }
-            '"' => quoted = !quoted,
+            '"' if quoted => quoted = false,
+            // As in `rows_of`: a quote in a value is a sign of the text.
+            '"' if cur.trim().is_empty() => quoted = true,
             c if Some(c) == sep && !quoted => out.push(std::mem::take(&mut cur).trim().to_string()),
+            // The line breaks of the text of lettering.
+            '\r' if chars.peek() == Some(&'\n') => {}
             c => cur.push(c),
         }
     }
@@ -144,12 +208,14 @@ mod tests {
                     title: "Name".into(),
                     max_width_mm: None,
                     shown_height_mm: None,
+                    file_only: false,
                 },
                 TeamColumn {
                     object: ObjectId(2),
                     title: "Number".into(),
                     max_width_mm: None,
                     shown_height_mm: None,
+                    file_only: false,
                 },
             ],
             rows: vec![],
@@ -164,6 +230,15 @@ mod tests {
         t.rows[0].quantity = 3;
         assert_eq!(t.total(), 6);
         assert_eq!(t.rows[0].label(), "Anna");
+        // A column that goes only in the name of the file.
+        t.columns.insert(0, TeamColumn::for_file("Order"));
+        t.rows[0].values = vec!["A/17".into(), "Anna".into(), "7".into()];
+        assert_eq!(t.file_label(&t.rows[0]), "Anna - A/17");
+        t.rows[0].values[1].clear();
+        assert_eq!(t.file_label(&t.rows[0]), "7 - A/17");
+        let text = serde_json::to_string(&t).unwrap();
+        assert_eq!(text.matches("file_only").count(), 1);
+        assert_eq!(serde_json::from_str::<TeamNames>(&text).unwrap(), t);
     }
 
     #[test]
@@ -174,5 +249,44 @@ mod tests {
         };
         t.import_text("\u{feff}Anna\nLee", false);
         assert_eq!(t.rows[0].values[0], "Anna");
+    }
+
+    /// The review of P27: a badge is one text with line breaks.
+    #[test]
+    fn a_quoted_value_can_have_line_breaks() {
+        let mut t = TeamNames {
+            columns: vec![TeamColumn {
+                object: ObjectId(1),
+                title: "Badge".into(),
+                max_width_mm: None,
+                shown_height_mm: None,
+                file_only: false,
+            }],
+            rows: vec![],
+        };
+        t.columns.push(t.columns[0].clone());
+        let text = "Badge,No\r\n\"NORTH\r\nStar \"\"A\"\", B\r\n1987\",7\r\n\r\nPlain,8\n5\" patch,9\nLast,\"1\n2\"";
+        assert_eq!(t.import_text(text, true), 4);
+        let v: Vec<&str> = t
+            .rows
+            .iter()
+            .flat_map(|r| r.values.iter().map(String::as_str))
+            .collect();
+        assert_eq!(
+            v,
+            [
+                "NORTH\nStar \"A\", B\n1987",
+                "7",
+                "Plain",
+                "8",
+                "5\" patch",
+                "9",
+                "Last",
+                "1\n2"
+            ]
+        );
+        // A quote with no end does not take the rest of the list.
+        t.rows.clear();
+        assert_eq!(t.import_text("\"Ann,1\nBob,2", false), 2);
     }
 }

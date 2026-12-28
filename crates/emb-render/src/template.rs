@@ -207,7 +207,7 @@ pub fn hoop_template(spec: &TemplateSpec) -> Vec<Page> {
 }
 
 /// The edges of a closed ring.
-fn edges(ring: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
+pub(crate) fn edges(ring: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
     let n = ring.len();
     (0..n).filter(move |_| n > 1).map(move |i| (ring[i], ring[(i + 1) % n]))
 }
@@ -226,7 +226,7 @@ fn dashes(a: Point, b: Point, on: f64, off: f64) -> Vec<(Point, Point)> {
 }
 
 /// The part of the line from `a` to `b` inside `r` (Liang and Barsky).
-fn clip(a: Point, b: Point, r: &BBox) -> Option<(Point, Point)> {
+pub(crate) fn clip(a: Point, b: Point, r: &BBox) -> Option<(Point, Point)> {
     let d = b - a;
     let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     for (p, q) in [

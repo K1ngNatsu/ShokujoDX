@@ -137,6 +137,7 @@ pub const FILE_GROUPS: [FileGroup; 9] = [
                 (Cmd::ExportOutlines, tr("Export Outlines (SVG, EMF)…")),
                 (Cmd::ExportInkstitch, tr("Export for Ink/Stitch (SVG)…")),
                 (Cmd::CutterFile, tr("Appliqué Cutter File (SVG, DXF)…")),
+                (Cmd::PatternSheet, tr("Appliqué Pattern Sheet (PDF)…")),
             ]
         },
     },
@@ -161,6 +162,7 @@ pub const FILE_GROUPS: [FileGroup; 9] = [
         items: || {
             vec![
                 (Cmd::PrintPreview, tr("Print Preview…")),
+                (Cmd::ReportSettings, tr("Report Settings…")),
                 (Cmd::OutputDesign, tr("Output Design…")),
                 (Cmd::BatchOutput, tr("Batch Output…")),
             ]

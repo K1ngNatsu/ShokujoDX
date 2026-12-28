@@ -81,6 +81,10 @@ impl Design {
             {
                 o.kind = kind;
                 std::mem::swap(&mut o.start, &mut o.end);
+                // The functions stay at their places on the fabric.
+                for f in &mut o.stitch_functions {
+                    f.place.along = 1.0 - f.place.along;
+                }
                 n += 1;
             }
         }
@@ -179,15 +183,16 @@ impl Design {
         n
     }
 
-    /// Like [`Design::paste_objects`], but the copies go just after `after`
+    /// Like [`Design::paste_objects_with`], but the copies go just after `after`
     /// in the sew order (at the end if `after` is not in the design).
     pub fn paste_objects_after(
         &mut self,
         objects: &[DesignObject],
         threads: &[crate::Thread],
+        fabrics: &[crate::FabricPicture],
         after: ObjectId,
     ) -> Vec<ObjectId> {
-        let ids = self.paste_objects(objects, threads);
+        let ids = self.paste_objects_with(objects, threads, fabrics);
         let next = self
             .index_of(after)
             .and_then(|i| self.objects().get(i + 1))
@@ -410,11 +415,11 @@ mod tests {
         let c = mk(&mut d);
         let copy = vec![d.object(c).unwrap().clone()];
         let threads = d.threads.clone();
-        let new = d.paste_objects_after(&copy, &threads, a);
+        let new = d.paste_objects_after(&copy, &threads, &[], a);
         let order: Vec<ObjectId> = d.objects().iter().map(|o| o.id).collect();
         assert_eq!(order, vec![a, new[0], b, c]);
         // After the last object: at the end.
-        let new2 = d.paste_objects_after(&copy, &threads, c);
+        let new2 = d.paste_objects_after(&copy, &threads, &[], c);
         assert_eq!(d.objects().last().unwrap().id, new2[0]);
     }
 

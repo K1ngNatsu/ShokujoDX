@@ -24,6 +24,7 @@
 //!   ADR 0133).
 //! - `part_outlines`: outlines from the parts (ADR 0131 and later).
 //! - `file_check`: the check of a stitch file and its fixes (ADR 0172).
+//! - `metadata`: a picture file with no data about the user (ADR 0307).
 //! - `smart`: picture to design (the steps of the guided wizard: detail,
 //!   colors, stitch types, sew order; ADR 0029).
 //!
@@ -41,6 +42,7 @@ pub mod cross;
 pub mod cutout;
 pub mod file_check;
 mod maxflow;
+pub mod metadata;
 pub mod part_fills;
 pub mod part_objects;
 pub mod part_outlines;
@@ -49,6 +51,7 @@ pub mod photo;
 pub mod recognize;
 pub mod reduce;
 pub mod smart;
+pub mod stitch_count;
 #[cfg(test)]
 mod test_pictures;
 
@@ -225,6 +228,42 @@ fn reader(data: &[u8]) -> Result<image::ImageReader<std::io::Cursor<&[u8]>>, Str
         .map_err(|e| e.to_string())
 }
 
+/// The most bytes of a picture of a fabric as PNG; a photo is larger, and it
+/// goes in the design as JPEG.
+const FABRIC_PNG_BYTES: usize = 1_500_000;
+
+/// A picture of a fabric for a design (P29, ADR 0301): upright, at most
+/// `emb_model::fabric_picture::MAX_FABRIC_PX` pixels on its long side, on
+/// white where it is clear. Returns its file bytes (PNG, or JPEG for a
+/// photo) and its size in pixels.
+pub fn fabric_image(data: &[u8], max_bytes: u64) -> Result<(Vec<u8>, (u32, u32)), String> {
+    let mut img = decode_fit(data, emb_model::fabric_picture::MAX_FABRIC_PX, max_bytes)?;
+    if img.width() == 0 || img.height() == 0 {
+        return Err("empty image".into());
+    }
+    for p in img.pixels_mut() {
+        let a = u32::from(p[3]);
+        for v in &mut p.0[..3] {
+            *v = ((u32::from(*v) * a + 255 * (255 - a)) / 255) as u8;
+        }
+        p[3] = 255;
+    }
+    let size = img.dimensions();
+    let rgb = image::DynamicImage::ImageRgba8(img).into_rgb8();
+    let mut out = std::io::Cursor::new(Vec::new());
+    rgb.write_to(&mut out, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    let png = out.into_inner();
+    if png.len() <= FABRIC_PNG_BYTES {
+        return Ok((png, size));
+    }
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92)
+        .encode_image(&rgb)
+        .map_err(|e| e.to_string())?;
+    Ok((if jpeg.len() < png.len() { jpeg } else { png }, size))
+}
+
 /// Encodes a picture as PNG.
 pub fn encode_png(img: &RgbaImage) -> Result<Vec<u8>, String> {
     let mut out = std::io::Cursor::new(Vec::new());
@@ -236,6 +275,29 @@ pub fn encode_png(img: &RgbaImage) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_of_a_fabric_is_small_and_has_no_clear_part() {
+        let flat = RgbaImage::from_fn(3000, 1500, |x, _| {
+            image::Rgba([if x < 1500 { 200 } else { 20 }, 30, 40, if x < 100 { 0 } else { 255 }])
+        });
+        let (data, size) = fabric_image(&encode_png(&flat).unwrap(), DECODE_BYTES).unwrap();
+        assert_eq!(size, (2048, 1024));
+        assert!(data.starts_with(b"\x89PNG"));
+        let back = decode(&data).unwrap();
+        assert_eq!(back.get_pixel(5, 5).0, [255, 255, 255, 255], "clear is white");
+        // A photo (all pixels different) goes as JPEG.
+        let mut v = 1u32;
+        let noise = RgbaImage::from_fn(1200, 900, |_, _| {
+            v = v.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let b = v.to_le_bytes();
+            image::Rgba([b[1], b[2], b[3], 255])
+        });
+        let (data, size) = fabric_image(&encode_png(&noise).unwrap(), DECODE_BYTES).unwrap();
+        assert_eq!(size, (1200, 900));
+        assert!(data.starts_with(&[0xff, 0xd8]));
+        assert!(fabric_image(b"no picture", DECODE_BYTES).is_err());
+    }
 
     #[test]
     fn png_round_trip() {

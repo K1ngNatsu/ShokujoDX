@@ -11,17 +11,20 @@
 //! shape exists (two separate areas), the needle path ends and a new one
 //! starts. The stitch plan then connects them with a travel stitch or a trim.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
 use emb_geom::region::{self, Join, Region};
 use emb_geom::{Point, Polyline};
 
+use crate::object::Run;
 use crate::running;
 
 /// Travel goes this far inside the edge of the shape.
-pub const TRAVEL_INSET_MM: f64 = 0.3;
+pub const TRAVEL_INSET_MM: f64 = emb_model::FillParams::TRAVEL_MARGIN_MM;
+/// The largest margin of the travel, mm.
+pub const MAX_MARGIN_MM: f64 = 10.0;
 /// The corners of the inset shape are simplified to this tolerance.
 const SIMPLIFY_MM: f64 = 0.1;
 /// Points nearer than this are the same point.
@@ -235,6 +238,15 @@ pub struct Travel {
     ring_links: Vec<(usize, usize)>,
     /// The lanes of the last row direction (see [`Travel::lanes`]).
     lanes: RefCell<Option<(Point, Vec<Lane>)>>,
+    /// Travel nearer than this to the edge lies in the turns of the rows, mm
+    /// ([`EDGE_BAND_MM`]; with an own margin, only what is nearer to the edge
+    /// than its travel).
+    edge_band: f64,
+    /// The work that the searches round sewn stitches can still do
+    /// ([`Travel::limit_work`]).
+    work: Cell<u64>,
+    /// With a margin of its own: the travel with the standard margin.
+    standard: Option<Box<Travel>>,
 }
 
 /// How much more a step across the inside of the shape costs than a step
@@ -273,6 +285,11 @@ pub const MAX_OVER_SEWN_MM: f64 = 2.0;
 const KEEP_OVER_SEWN_MM: f64 = 1.0;
 /// Travel nearer than this to the edge lies in the turns of the rows, mm.
 const EDGE_BAND_MM: f64 = 1.0;
+/// Travel at an own margin is this near to the line at that margin, mm.
+const ON_MARGIN_MM: f64 = 0.05;
+/// Travel at an own margin that lies on sewn rows for this or more goes at
+/// the standard margin, mm.
+const OWN_OVER_SEWN_MM: f64 = 0.5;
 
 /// The cells that the stitches sewn so far go through (see
 /// [`Sewer::track_sewn`]).
@@ -334,6 +351,19 @@ impl Sewn {
 
 impl Travel {
     pub fn new(shape: &Shape) -> Travel {
+        Travel::with_margin(shape, 0.0)
+    }
+
+    /// As [`Travel::new`], with the travel `margin` mm from the edge (0: the
+    /// standard [`TRAVEL_INSET_MM`]). Where the shape is too narrow for the
+    /// margin, the travel goes as with the standard one.
+    pub fn with_margin(shape: &Shape, margin: f64) -> Travel {
+        let own = margin > 0.0 && (margin - TRAVEL_INSET_MM).abs() > 1e-9;
+        let margin = if own {
+            margin.min(MAX_MARGIN_MM)
+        } else {
+            TRAVEL_INSET_MM
+        };
         let rings: Vec<Vec<Point>> = shape.rings().cloned().collect();
         let mut edges = Vec::new();
         for r in &rings {
@@ -344,7 +374,7 @@ impl Travel {
         // Short mitres: at a sharp inner corner (a cusp, such as where two
         // scallops meet) a long mitre goes far into the shape, and the
         // travel went out to its point and back.
-        let mut regions = region::offset(&shape.regions, -TRAVEL_INSET_MM, Join::ShortMiter);
+        let mut regions = region::offset(&shape.regions, -margin, Join::ShortMiter);
         regions.retain(|r| r.area() > 1e-6);
         let inset = Shape { regions };
         let source = if inset.is_empty() { shape } else { &inset };
@@ -374,7 +404,30 @@ impl Travel {
             nodes,
             ring_links,
             lanes: RefCell::new(None),
+            work: Cell::new(u64::MAX),
+            standard: own.then(|| Box::new(Travel::new(shape))),
+            edge_band: if own {
+                (margin - ON_MARGIN_MM).clamp(0.0, EDGE_BAND_MM)
+            } else {
+                EDGE_BAND_MM
+            },
         }
+    }
+
+    /// From now on, the searches round sewn stitches do at most `work`
+    /// steps (about 0.5 mm of a way that is looked at), then they find
+    /// nothing ([`Travel::out_of_work`]). A count, not a time: the result is
+    /// the same on each computer.
+    pub(crate) fn limit_work(&self, work: u64) {
+        self.work.set(work);
+        if let Some(s) = &self.standard {
+            s.limit_work(work);
+        }
+    }
+
+    /// A search stopped at the limit of [`Travel::limit_work`].
+    pub(crate) fn out_of_work(&self) -> bool {
+        self.work.get() == 0 || self.standard.as_ref().is_some_and(|s| s.out_of_work())
     }
 
     /// Even-odd test against all rings.
@@ -474,7 +527,7 @@ impl Travel {
     }
 
     /// The length of `path` that lies on the stitches of `sewn` and farther
-    /// than [`EDGE_BAND_MM`] from the edge, mm. With `rows` (a fill with
+    /// than its band (`edge_band`) from the edge, mm. With `rows` (a fill with
     /// straight rows), only the steps that cross the rows count
     /// ([`CROSS_ROWS_DEG`]): a step along them lies between two rows.
     pub(crate) fn over_sewn(&self, path: &[Point], sewn: &Sewn, rows: Option<Point>) -> f64 {
@@ -487,7 +540,7 @@ impl Travel {
             let step = w[0].distance(w[1]) / n as f64;
             for k in 0..n {
                 let m = w[0].lerp(w[1], (k as f64 + 0.5) / n as f64);
-                if sewn.hit(m) && !self.near_edge(m, EDGE_BAND_MM) {
+                if sewn.hit(m) && !self.near_edge(m, self.edge_band) {
                     total += step;
                 }
             }
@@ -643,7 +696,7 @@ impl Travel {
                 Some((path, cost)) if whole || cost <= reach => return Some(path),
                 // Still the best way can go outside: as far as this cost.
                 Some((_, cost)) => reach = cost + EPS,
-                None if whole => return None,
+                None if whole || self.work.get() == 0 => return None,
                 None => reach *= 3.0,
             }
         }
@@ -687,6 +740,12 @@ impl Travel {
             if node == 1 {
                 break;
             }
+            if sewn.is_some() {
+                self.work.set(self.work.get().saturating_sub(near.len() as u64 / 8));
+                if self.work.get() == 0 {
+                    return None;
+                }
+            }
             for &j in near {
                 if done[j] || j == node {
                     continue;
@@ -707,6 +766,8 @@ impl Travel {
                 if let Some(s) = sewn.filter(|_| !edge) {
                     let across = rows.map_or(1.0, |r| crossing_sin(pts[j] - pts[node], r));
                     if across > 0.0 {
+                        let steps = 1 + (step / (Sewn::CELL / 2.0)) as u64;
+                        self.work.set(self.work.get().saturating_sub(steps));
                         d += OVER_SEWN_COST * across * s.over(pts[node], pts[j]);
                     }
                 }
@@ -869,6 +930,7 @@ fn simplify_ring(ring: &[Point], tol: f64) -> Vec<Point> {
 }
 
 /// A needle path made of stitched pieces, joined by travel inside a shape.
+#[derive(Clone)]
 pub struct Sewer<'a> {
     travel: &'a Travel,
     travel_len: f64,
@@ -881,9 +943,15 @@ pub struct Sewer<'a> {
     /// The travel of [`Sewer::go_to`]: the index of a run in `runs` and
     /// the range of its segments (segment `k` from point `k` to `k + 1`).
     travel_marks: Vec<(usize, std::ops::Range<usize>)>,
+    /// The needle points of the underlay, as [`Sewer::travel_marks`] (but
+    /// ranges of points).
+    under_marks: Vec<(usize, std::ops::Range<usize>)>,
     /// The cells of the stitches sewn since [`Sewer::track_sewn`]: travel
     /// goes round them.
     sewn: Option<Sewn>,
+    /// With no way round the sewn stitches, the travel crosses them (and the
+    /// needle path does not start again).
+    may_cross: bool,
     /// The needle position of a row end that pull compensation puts outside
     /// the shape, and the end of the row on the outline: travel starts from
     /// there ([`Sewer::end_row`]).
@@ -911,7 +979,9 @@ impl<'a> Sewer<'a> {
             edge_only: false,
             rows: None,
             travel_marks: Vec::new(),
+            under_marks: Vec::new(),
             sewn: None,
+            may_cross: false,
             row_end: None,
         }
     }
@@ -924,6 +994,24 @@ impl<'a> Sewer<'a> {
         self.row_end = self.needle().map(|n| (n, inside));
     }
 
+    /// From now on, travel goes in the area of `travel` (an underlay that
+    /// goes past the edge of its fill, and back; ADR 0258). A needle outside
+    /// that area goes on from the nearest point of its edge.
+    pub fn enter(&mut self, travel: &'a Travel) {
+        self.travel = travel;
+        let Some(needle) = self.needle() else { return };
+        let holds = |p: Point| travel.contains(p) || travel.on_edge(p);
+        if self.row_end.is_some_and(|(at, end)| at == needle && holds(end)) || holds(needle) {
+            return;
+        }
+        let near = travel
+            .rings
+            .iter()
+            .flat_map(|r| (0..r.len()).map(move |i| needle.nearest_on_segment(r[i], r[(i + 1) % r.len()])))
+            .min_by(|a, b| a.distance(needle).total_cmp(&b.distance(needle)));
+        self.row_end = near.map(|p| (needle, p));
+    }
+
     /// From now on, travel between the parts goes round the stitches that
     /// are sewn ([`Travel::edge_path_sewn`]; with [`Sewer::rows`], round
     /// the sewn rows that it would cross, [`Travel::edge_path_rows_sewn`]).
@@ -931,6 +1019,58 @@ impl<'a> Sewer<'a> {
     pub fn track_sewn(&mut self) {
         let bbox = emb_geom::BBox::from_points(self.travel.rings.iter().flatten().copied());
         self.sewn = bbox.map(Sewn::new);
+    }
+
+    /// As [`Sewer::track_sewn`], but where there is no way round the sewn
+    /// stitches, the travel crosses them, along the edge if it can: no new
+    /// trim.
+    pub fn track_sewn_joined(&mut self) {
+        self.track_sewn();
+        self.may_cross = true;
+    }
+
+    /// The travel of the fill ([`Travel::limit_work`]).
+    pub(crate) fn travel(&self) -> &'a Travel {
+        self.travel
+    }
+
+    /// The travel goes round the stitches that are sewn.
+    pub(crate) fn tracks_sewn(&self) -> bool {
+        self.sewn.is_some()
+    }
+
+    /// The length of the travel of [`Sewer::go_to`] that shows on top of the
+    /// stitches sewn so far (as in design info: [`crate::shown_travel`]), mm.
+    /// `hand`: the hand-stitch effect that the needle paths get after this.
+    pub(crate) fn shown_mm(&self, hand: f64) -> f64 {
+        let moved: Vec<Vec<Point>>;
+        let runs = if hand > 0.0 {
+            let mut runs = self.runs.clone();
+            for (i, r) in runs.iter_mut().enumerate() {
+                crate::effects::hand(r, hand, crate::effects::HAND_SEED + i as u64, false);
+            }
+            moved = runs;
+            &moved
+        } else {
+            &self.runs
+        };
+        crate::shown_travel::shown_on_runs(runs.iter().map(Vec::as_slice), &self.travel_marks)
+    }
+
+    /// With each distance from which the plan trims, the needle paths have no
+    /// more trims between them than those of `other`.
+    pub(crate) fn no_more_trims(&self, other: &Sewer) -> bool {
+        let gaps = |s: &Sewer| {
+            let mut v: Vec<f64> = s
+                .runs
+                .windows(2)
+                .filter_map(|w| Some(w[0].last()?.distance(*w[1].first()?)))
+                .collect();
+            v.sort_by(|a, b| b.total_cmp(a));
+            v
+        };
+        let (a, b) = (gaps(self), gaps(other));
+        a.len() <= b.len() && a.iter().zip(&b).all(|(x, y)| x <= y)
     }
 
     /// The needle position, if anything is sewn.
@@ -970,6 +1110,24 @@ impl<'a> Sewer<'a> {
         self.travel_to(p, inside, self.edge_only, false);
     }
 
+    /// As [`Sewer::step_to_row`], for a step that is a stitch of the rows (a
+    /// slanted row end): one stitch where the way is free, also when it is
+    /// longer than a travel stitch (but not than `longest_mm`).
+    pub fn slant_to_row(&mut self, p: Point, inside: Point, longest_mm: f64) {
+        let Some(cur) = self.needle() else {
+            return self.step_to_row(p, inside);
+        };
+        let from = match self.row_end {
+            Some((needle, end)) if needle == cur => end,
+            _ => cur,
+        };
+        if !self.edge_only && cur.distance(p) <= longest_mm && self.travel.visible(from, inside) {
+            self.stitch([p]);
+        } else {
+            self.step_to_row(p, inside);
+        }
+    }
+
     /// Goes to `p` inside the shape. `mark`: the stitches are travel (from
     /// one part of the fill to the next), not a step from row to row. The way
     /// is found from the end of the row before on the outline to `inside`,
@@ -986,34 +1144,11 @@ impl<'a> Sewer<'a> {
             Some((needle, end)) if needle == cur => end,
             _ => cur,
         };
-        let path = if along_edge {
-            match (self.rows, &self.sewn) {
-                (Some(d), Some(s)) if mark => self.travel.edge_path_rows(from, inside, d).and_then(|short| {
-                    // The way along the rows, else round the rows that are
-                    // sewn where it would cross them (ADR 0210); with no
-                    // way round them, start again at `p`.
-                    let over = self.travel.over_sewn(&short, s, Some(d));
-                    if over <= KEEP_OVER_SEWN_MM {
-                        return Some(short);
-                    }
-                    let round = self.travel.edge_path_rows_sewn(from, inside, d, s);
-                    let (path, over) = match round.map(|r| (self.travel.over_sewn(&r, s, Some(d)), r)) {
-                        Some((o, r)) if o < over => (r, o),
-                        _ => (short, over),
-                    };
-                    (over <= MAX_OVER_SEWN_MM).then_some(path)
-                }),
-                (Some(d), _) => self.travel.edge_path_rows(from, inside, d),
-                (None, Some(s)) if mark => self
-                    .travel
-                    .edge_path_sewn(from, inside, s)
-                    // No way round the sewn rows: start again at `p`.
-                    .filter(|path| self.travel.over_sewn(path, s, None) <= MAX_OVER_SEWN_MM),
-                (None, _) => self.travel.edge_path(from, inside),
-            }
-        } else {
-            self.travel.path(from, inside)
-        };
+        let mut path = self.find_any(from, inside, along_edge, mark);
+        if path.is_none() && self.may_cross {
+            let travel = self.travel.standard.as_deref().unwrap_or(self.travel);
+            path = travel.edge_path(from, inside);
+        }
         match path.map(|w| between(w, cur, p)) {
             Some(path) => {
                 let line = Polyline {
@@ -1034,6 +1169,64 @@ impl<'a> Sewer<'a> {
                 }
             }
             None => self.runs.push(vec![p]),
+        }
+    }
+
+    /// The way of [`Sewer::travel_to`], with the margin of the fill or, where
+    /// there is none with it or it lies on sewn rows, with the standard
+    /// margin.
+    fn find_any(&self, from: Point, inside: Point, along_edge: bool, mark: bool) -> Option<Vec<Point>> {
+        let own = self.find(self.travel, from, inside, along_edge, mark);
+        let Some(standard) = self.travel.standard.as_deref() else {
+            return own;
+        };
+        let clean = |path: &Vec<Point>| match &self.sewn {
+            Some(s) if mark => self.travel.over_sewn(path, s, self.rows) < OWN_OVER_SEWN_MM,
+            _ => true,
+        };
+        own.filter(clean)
+            .or_else(|| self.find(standard, from, inside, along_edge, mark))
+    }
+
+    /// `true` if [`Sewer::go_to`] finds a way to `p` that does not cross
+    /// stitches that are sewn.
+    pub fn has_clean_way(&self, p: Point) -> bool {
+        let Some(needle) = self.needle() else { return true };
+        let from = match self.row_end {
+            Some((at, end)) if at == needle => end,
+            _ => needle,
+        };
+        needle.distance(p) < EPS || self.find_any(from, p, true, true).is_some()
+    }
+
+    /// The way of [`Sewer::travel_to`] in `travel`.
+    fn find(&self, travel: &Travel, from: Point, inside: Point, along_edge: bool, mark: bool) -> Option<Vec<Point>> {
+        if along_edge {
+            match (self.rows, &self.sewn) {
+                (Some(d), Some(s)) if mark => travel.edge_path_rows(from, inside, d).and_then(|short| {
+                    // The way along the rows, else round the rows that are
+                    // sewn where it would cross them (ADR 0210); with no
+                    // way round them, start again at `p`.
+                    let over = travel.over_sewn(&short, s, Some(d));
+                    if over <= KEEP_OVER_SEWN_MM {
+                        return Some(short);
+                    }
+                    let round = travel.edge_path_rows_sewn(from, inside, d, s);
+                    let (path, over) = match round.map(|r| (travel.over_sewn(&r, s, Some(d)), r)) {
+                        Some((o, r)) if o < over => (r, o),
+                        _ => (short, over),
+                    };
+                    (over <= MAX_OVER_SEWN_MM).then_some(path)
+                }),
+                (Some(d), _) => travel.edge_path_rows(from, inside, d),
+                (None, Some(s)) if mark => travel
+                    .edge_path_sewn(from, inside, s)
+                    // No way round the sewn rows: start again at `p`.
+                    .filter(|path| travel.over_sewn(path, s, None) <= MAX_OVER_SEWN_MM),
+                (None, _) => travel.edge_path(from, inside),
+            }
+        } else {
+            travel.path(from, inside)
         }
     }
 
@@ -1068,6 +1261,44 @@ impl<'a> Sewer<'a> {
         let k = self.runs.len() - 1;
         self.travel_marks
             .extend(marks.iter().map(|r| (k, r.start + at..r.end + at)));
+    }
+
+    /// Where the needle path is now, for [`Sewer::mark_under`].
+    pub(crate) fn place(&self) -> (usize, usize) {
+        (self.runs.len(), self.runs.last().map_or(0, Vec::len))
+    }
+
+    /// The needle points since `from` ([`Sewer::place`]) are underlay.
+    pub(crate) fn mark_under(&mut self, from: (usize, usize)) {
+        for k in from.0.saturating_sub(1)..self.runs.len() {
+            let first = if k + 1 == from.0 { from.1 } else { 0 };
+            if first < self.runs[k].len() {
+                self.under_marks.push((k, first..self.runs[k].len()));
+            }
+        }
+    }
+
+    /// As [`Sewer::finish_with_travel`], as runs that also know their
+    /// underlay ([`Run::under`]).
+    pub(crate) fn finish_runs(mut self) -> Vec<Run> {
+        let mut under = vec![Vec::new(); self.runs.len()];
+        for (k, r) in std::mem::take(&mut self.under_marks) {
+            if let Some(u) = under.get_mut(k) {
+                u.push(r);
+            }
+        }
+        let kept: Vec<bool> = self.runs.iter().map(|r| r.len() >= 2).collect();
+        let mut keep = kept.iter();
+        under.retain(|_| keep.next().copied().unwrap_or(false));
+        self.finish_with_travel()
+            .into_iter()
+            .zip(under)
+            .map(|((points, travel), under)| Run {
+                travel,
+                under,
+                ..Run::new(points)
+            })
+            .collect()
     }
 
     /// As [`Sewer::finish`], with the travel of each run: the ranges of

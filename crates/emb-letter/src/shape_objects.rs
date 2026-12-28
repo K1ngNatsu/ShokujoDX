@@ -250,10 +250,16 @@ pub fn place(d: &mut Design, parts: &[Part], kinds: Vec<Vec<ObjectKind>>) -> Vec
             Color::Rgb(c) => Some(d.nearest_thread(c)),
             Color::Thread(_) | Color::None => None,
         };
-        for o in part.objects[1..].iter().chain(&part.riders) {
-            d.remove_object(o.id);
+        let first = part.objects[0].id;
+        let gone: Vec<ObjectId> = part.objects[1..].iter().chain(&part.riders).map(|o| o.id).collect();
+        // The functions at stitches of all go to the lettering (ADR 0280).
+        if !gone.is_empty() {
+            d.join_functions(first, &gone);
         }
-        let ids = d.replace_with(part.objects[0].id, kinds);
+        for id in &gone {
+            d.remove_object(*id);
+        }
+        let ids = d.replace_with(first, kinds);
         for id in &ids {
             if let (Some(t), Some(o)) = (thread, d.object_mut(*id)) {
                 o.thread = t;

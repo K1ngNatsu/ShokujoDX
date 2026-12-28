@@ -2,7 +2,7 @@
 id: checking
 title: Checking a design
 group: production
-keywords: check, preview, stitch player, play, sew-out, simulate, stitch cursor, travel, stitch list, functions, design info, warnings, density map, layers, build up, thread look, 3d, light, light presets, tilt, tilt view, turn, magnifier, compare, before and after, show through, gaps, high thread, thread breaks, needle points, jumps, trims, product, t-shirt, mockup, repeats, continuous, approval, sew time, stitch count, travel that shows, fix stitches, machine file check
+keywords: check, preview, stitch player, play, sew-out, simulate, stitch cursor, travel, stitch list, functions, design info, warnings, density map, layers, build up, thread look, 3d, light, light presets, tilt, tilt view, turn, magnifier, compare, before and after, show through, gaps, high thread, thread breaks, needle points, jumps, trims, product, t-shirt, mockup, repeats, continuous, approval, sew time, stitch count, travel that shows, fix stitches, machine file check, density of a machine file, short stitches, delete stitches
 ---
 # Checking a design
 
@@ -43,6 +43,16 @@ selects it, **Edit > Split at Needle** cuts it there, and **Paste Special** can 
 trim, stop and color change, with its place, its length and its color.
 Click a row to move the stitch cursor there. **Functions only** shows
 only the jumps, trims, color changes and stops.
+
+**Length** shows only the stitches in a range of lengths, for example
+those shorter than 0.5 mm.
+
+The stitches of a stitch object (a machine file opened as stitches) can
+change in the list. Click a row to select its stitch, and use **Ctrl** or
+**Shift** for more; **Select All** selects all that the list shows.
+**Delete** removes them in one step, and **On Canvas** opens the Reshape
+tool with them. For one stitch, type its place or its length. The other
+objects make their stitches from their shape, so their rows only show.
 
 ## Design info
 
@@ -189,6 +199,14 @@ stay where they are. Pieces too short for the trimmer and travel that
 shows have no fix: Design info shows where they are. On the command
 line, `emb-cli check` and `emb-cli fix` do the same for a file.
 
+**Stitches > Clean Stitches > Stitch Count** gives the stitches of a
+machine file another density: type the number of stitches that you want, or
+the change in percent. The rows of fills and the stitches of columns get
+closer or farther apart, in the same area and with the same pattern. Runs,
+underlay and lock stitches stay, so not each number is possible; the window
+shows from which to which. It works on the selected stitch objects, or on
+all of them if nothing is selected.
+
 ## The product
 
 **Output > Product** shows the design at its real size on a T-shirt
@@ -206,7 +224,7 @@ project or a machine file) on the product, for example a name on a
 sleeve with this design at the left chest: set its place in the list
 of **Other designs on the product**. It shows on the canvas and in the
 picture, and it does not sew. A garment has a front and a back:
-**Side** in the Product window (or **Turn Product**, Ctrl+Shift+T)
+**Side** in the Product window (or **Turn Product**, [Ctrl+Shift+T](key:TurnProduct))
 shows the other side, and the design goes to the same place on it.
 Each other design is on a side. With **Both sides in the picture**,
 the saved picture shows the front and the back next to each other.
@@ -215,6 +233,13 @@ With **Trim color**, the trim parts of the product (for example the
 collar of a polo, the front panels or the brim of a cap, the cuffs of a
 sweatshirt) get a second color; clear a part in **Trim parts** to give
 it the product color.
+
+**Size** sets how large the product is, so you see an 80 mm logo
+as it is on a small or a large shirt. The letters are examples: measure
+the garment laid flat, and set its **Width** and **Length**. **Measure from
+the product** shows how far the design is from the collar, the shoulder,
+the hem, the center line and other lines. Change a number, and the design
+moves there. Not for a cap.
 
 For a photo of your own product, **Edit the Photo…** opens the
 **Product Photo** window. **Pick Color** and a click on the product mark

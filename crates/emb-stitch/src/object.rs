@@ -9,12 +9,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use emb_geom::{Point, Polyline, text};
+use emb_model::letter_colors::{letter_box, nearest_in};
 use emb_model::{
     DesignObject, FillParams, FillPattern, LineBorder, ObjectId, ObjectKind, RunPass, RunStyle, SatinGeometry,
     Underlay, UnderlayLayer,
 };
 
-use crate::fill::{Tatami, sew_tatami};
+use crate::fill::{BeforeSection, Tatami, sew_tatami, sew_tatami_with};
 use crate::network;
 use crate::running;
 use crate::satin;
@@ -36,7 +37,7 @@ const HEAVY_FILL_SPACING_MM: f64 = 3.0;
 /// `Auto` fill underlay is only for shapes larger than this, in mm².
 const AUTO_FILL_MIN_AREA: f64 = 20.0;
 /// Stitch length of fill underlay and edge walk.
-const UNDERLAY_LEN_MM: f64 = 3.0;
+pub const UNDERLAY_LEN_MM: f64 = 3.0;
 
 /// One continuous line of needle points, before routing.
 #[derive(Debug, Clone, PartialEq)]
@@ -70,6 +71,18 @@ pub struct Run {
     /// `points[k + 1]`. Empty for most runs. The plan keeps them in
     /// `StitchPlan::travel` (P22 Milestone 1).
     pub travel: Vec<std::ops::Range<usize>>,
+    /// How many times each segment sews (a sculpture run with a pattern of
+    /// its own, ADR 0257). Empty: `style` and `repeats` say it. The plan
+    /// applies it after it chose the direction.
+    pub times: Vec<u32>,
+    /// The needle points of the underlay (ranges of indices in `points`),
+    /// where the engine knows them. The plan uses them to find the needle
+    /// point of a function (ADR 0280).
+    pub under: Vec<std::ops::Range<usize>>,
+    /// The thread of the run, if it is not the thread of its object
+    /// (ADR 0280). The next run with `None` has the thread of the object
+    /// again.
+    pub thread: Option<emb_model::ThreadId>,
 }
 
 /// Why the machine stops.
@@ -81,6 +94,8 @@ pub enum StopReason {
     PlaceFabric,
     /// Cut away the appliqué fabric outside the tack-down.
     TrimFabric,
+    /// Cut the appliqué fabric along its cut line (P29 Milestone 3).
+    CutFabric,
     /// Lay the cord along the line (cording).
     PlaceCord,
     /// Put the foam on for puff columns (P11 Milestone 7).
@@ -94,6 +109,7 @@ impl StopReason {
             StopReason::Function => text::tr("Stop"),
             StopReason::PlaceFabric => text::tr("Put the appliqué fabric on"),
             StopReason::TrimFabric => text::tr("Cut away the appliqué fabric outside the tack-down"),
+            StopReason::CutFabric => text::tr("Cut the appliqué fabric along the cut line, and take the rest away"),
             StopReason::PlaceCord => text::tr("Lay the cord along the sewn line"),
             StopReason::PlaceFoam => text::tr("Put the foam on (puff); tear the foam away after the puff objects"),
         }
@@ -129,6 +145,9 @@ impl Run {
             stop: None,
             long_jumps: false,
             travel: Vec::new(),
+            times: Vec::new(),
+            under: Vec::new(),
+            thread: None,
         }
     }
 }
@@ -186,7 +205,17 @@ pub fn too_large(obj: &DesignObject) -> bool {
         // columns are the settings of the lettering).
         ObjectKind::Lettering(l) => serde_json::to_value(l).map(|mut v| {
             if let Some(m) = v.as_object_mut() {
-                for key in ["height_mm", "letter_spacing_mm", "trim_over_mm", "underline", "shapes"] {
+                const IN_THE_OUTLINE: [&str; 8] = [
+                    "height_mm",
+                    "letter_spacing_mm",
+                    "trim_over_mm",
+                    "underline",
+                    "shapes",
+                    "fit",
+                    "lines",
+                    "spacing_table",
+                ];
+                for key in IN_THE_OUTLINE {
                     m.remove(key);
                 }
                 for edit in m.get_mut("edits").and_then(|e| e.as_array_mut()).into_iter().flatten() {
@@ -272,15 +301,27 @@ pub fn stitch_object(obj: &DesignObject, entry: Point) -> Result<ObjectStitches,
     if too_large(obj) {
         return Err(StitchError::TooLarge);
     }
-    let mut s = stitch_kind(&obj.kind, entry, obj.end)?;
+    let mut s = match &obj.kind {
+        ObjectKind::Lettering(l) if l.named_threads().any(|t| t != obj.thread) => {
+            colored_letters(l, obj.thread, entry, obj.end)?
+        }
+        kind => stitch_kind(kind, entry, obj.end)?,
+    };
     let hand = match &obj.kind {
         ObjectKind::Running { params, .. } => params.hand_mm,
         ObjectKind::Satin { params, .. } => params.hand_mm,
         ObjectKind::Fill { params, .. } => params.hand_mm,
         _ => 0.0,
     };
+    // The stitches of a column that repeat are in its needle points (those
+    // of a line are not yet: the plan makes them).
+    let repeats = match &obj.kind {
+        ObjectKind::Satin { params, .. } => params.repeats,
+        ObjectKind::Running { params, .. } => params.border.as_ref().map_or(1, |b| b.column.repeats),
+        _ => 1,
+    };
     for (i, r) in s.runs.iter_mut().enumerate() {
-        crate::effects::hand(&mut r.points, hand, HAND_SEED + i as u64);
+        crate::effects::hand(&mut r.points, hand, crate::effects::HAND_SEED + i as u64, repeats > 1);
     }
     Ok(s)
 }
@@ -296,16 +337,19 @@ pub fn is_puff(kind: &ObjectKind) -> bool {
     }
 }
 
-/// Seed of the hand-stitch effect.
-const HAND_SEED: u64 = 0x48414E44;
-
 /// Stitches one object kind from `entry`, ending near `exit` if it is set.
 fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<ObjectStitches, StitchError> {
     match kind {
         // Artwork and rhinestones sew nothing (ADR 0024, 0039).
         ObjectKind::Vector { .. } | ObjectKind::Bling(_) | ObjectKind::Sketch(_) => Ok(ObjectStitches::default()),
         ObjectKind::Running { path, params } => {
-            let lines = path.flatten(FLATTEN_TOL_MM);
+            // The line is flattened finer for a curve gap.
+            let gap = if params.has_curve_gap() {
+                params.curve_gap_mm
+            } else {
+                0.0
+            };
+            let lines = path.flatten(running::flatten_tol(FLATTEN_TOL_MM, gap));
             let runs: Vec<Run> = if params.cording {
                 cording_runs(&lines, params.stitch_length_mm)
             } else if let Some(r) = &params.ripple {
@@ -321,16 +365,7 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                         } else {
                             params.style
                         };
-                        let len = match style {
-                            RunStyle::Backstitch | RunStyle::Stemstitch => params.stitch_length_mm / 2.0,
-                            _ => params.stitch_length_mm,
-                        };
-                        Run {
-                            repeats: params.repeats,
-                            style,
-                            fixed: false,
-                            ..Run::new(running::running_points(&line, len))
-                        }
+                        styled_run(&line, params, style)
                     })
                     .collect()
             } else if let Some(m) = &params.motif {
@@ -346,41 +381,23 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                 border_runs(&lines, border, entry, exit)
             } else if matches!(params.pass, RunPass::Redwork | RunPass::Branch) {
                 let branch = params.pass == RunPass::Branch;
-                network::network_runs(&lines, entry, params.stitch_length_mm, params.repeats, branch)
+                let stitches = network::Stitches {
+                    len_mm: params.stitch_length_mm,
+                    curve_gap_mm: gap,
+                    repeats: params.repeats,
+                };
+                network::network_runs(&lines, entry, &stitches, branch)
                     .into_iter()
                     .map(Run::new)
                     .collect()
             } else {
                 lines
                     .iter()
-                    .map(|pl| {
-                        let points = match params.style {
-                            RunStyle::Run | RunStyle::Sculpture => running::running_points(pl, params.stitch_length_mm),
-                            RunStyle::Backstitch | RunStyle::Stemstitch => {
-                                running::running_points(pl, params.stitch_length_mm / 2.0)
-                            }
-                            RunStyle::Manual => {
-                                let mut p = pl.points.clone();
-                                p.dedup();
-                                if pl.closed && p.len() > 1 && p.first() != p.last() {
-                                    p.push(p[0]);
-                                }
-                                p
-                            }
-                        };
-                        Run {
-                            points,
-                            closed: pl.closed,
-                            repeats: params.repeats,
-                            fixed: false,
-                            style: params.style,
-                            pass: params.pass,
-                            link: RunLink::Auto,
-                            exact: params.style == RunStyle::Manual,
-                            stop: None,
-                            long_jumps: false,
-                            travel: Vec::new(),
-                        }
+                    .map(|pl| Run {
+                        closed: pl.closed,
+                        pass: params.pass,
+                        exact: params.style == RunStyle::Manual,
+                        ..styled_run(pl, params, params.style)
                     })
                     .collect()
             };
@@ -394,6 +411,10 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                         r.link = RunLink::Trim;
                     }
                     r.repeats = 1;
+                    if !r.times.is_empty() {
+                        r.times.clear();
+                        r.style = RunStyle::Run;
+                    }
                 }
             }
             if runs.is_empty() {
@@ -409,21 +430,14 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
             if runs.is_empty() {
                 Err(StitchError::Empty)
             } else {
-                Ok(ObjectStitches {
-                    runs: runs
-                        .into_iter()
-                        .map(|(points, travel)| Run {
-                            travel,
-                            ..Run::new(points)
-                        })
-                        .collect(),
-                })
+                Ok(ObjectStitches { runs })
             }
         }
-        ObjectKind::Satin { geometry, params } => match satin::satin(geometry, params, entry, exit) {
-            Some(points) if points.len() >= 2 => Ok(ObjectStitches {
+        ObjectKind::Satin { geometry, params } => match satin::satin_marked(geometry, params, entry, exit) {
+            Some((points, under)) if points.len() >= 2 => Ok(ObjectStitches {
                 runs: vec![Run {
                     long_jumps: params.auto_jump,
+                    under: std::iter::once(0..under).collect(),
                     ..Run::new(points)
                 }],
             }),
@@ -483,6 +497,38 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
     }
 }
 
+/// The needle points of a line with the run settings of `params`, sewn in
+/// the style `style`. The plan makes the pattern of the style.
+fn styled_run(line: &Polyline, params: &emb_model::RunningParams, style: RunStyle) -> Run {
+    let (len, gap) = (params.stitch_length_mm, params.curve_gap_mm);
+    let mut times = Vec::new();
+    let points = match (style, &params.sculpt) {
+        (RunStyle::Sculpture, Some(s)) => {
+            let (points, t) = running::sculpt_points(line, s, gap);
+            times = t;
+            points
+        }
+        (RunStyle::Run | RunStyle::Sculpture, _) => running::curve_points(line, len, gap, 1),
+        // A stitch of these styles goes over two steps.
+        (RunStyle::Backstitch | RunStyle::Stemstitch, _) => running::curve_points(line, len / 2.0, gap, 2),
+        (RunStyle::Manual, _) => {
+            let mut p = line.points.clone();
+            p.dedup();
+            if line.closed && p.len() > 1 && p.first() != p.last() {
+                p.push(p[0]);
+            }
+            p
+        }
+    };
+    Run {
+        repeats: params.repeats,
+        style,
+        fixed: false,
+        times,
+        ..Run::new(points)
+    }
+}
+
 /// Cording: for each part of the line, a run along it, then a trim and a
 /// stop to lay the cord, then an open zigzag over the cord.
 fn cording_runs(lines: &[Polyline], stitch_len: f64) -> Vec<Run> {
@@ -529,46 +575,37 @@ fn path_of_polyline(pl: &Polyline) -> Option<emb_geom::Path> {
     Some(if pl.closed { path.close() } else { path })
 }
 
+/// The lines of the columns of a line with a width: with lap corners, a
+/// column ends at each corner and the next one starts there.
+fn border_parts(pl: &Polyline, border: &LineBorder) -> Vec<emb_geom::Path> {
+    if border.corner != emb_model::Corner::Lap {
+        return path_of_polyline(pl).into_iter().collect();
+    }
+    crate::effects::lap_parts(pl, border.limits.lap_mm(border.width_mm), border.limits.corner_cos())
+        .into_iter()
+        .filter_map(|points| path_of_polyline(&Polyline { points, closed: false }))
+        .collect()
+}
+
 /// A line with a border: each subpath sews as a column of the border width
 /// along it, from the end nearer to the needle. Cap corners cut the outer
 /// edge straight; lap corners sew each part between corners as a column of
 /// its own, longer by half the width so the parts overlap.
 fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Option<Point>) -> Vec<Run> {
-    let mut parts: Vec<emb_geom::Path> = Vec::new();
-    for pl in lines {
-        if border.corner == emb_model::Corner::Lap {
-            for part in crate::effects::lap_parts(pl, border.width_mm / 2.0) {
-                let line = Polyline {
-                    points: part,
-                    closed: false,
-                };
-                parts.extend(path_of_polyline(&line));
-            }
-        } else {
-            parts.extend(path_of_polyline(pl));
-        }
-    }
-    let cap = border.corner == emb_model::Corner::Cap;
+    let parts: Vec<emb_geom::Path> = lines.iter().flat_map(|pl| border_parts(pl, border)).collect();
     let mut needle = entry;
     let mut runs = Vec::new();
     for (i, path) in parts.iter().enumerate() {
-        // A closed line with mitre corners (a border round a shape) has
-        // rails at exactly half the width from it (ADR 0192).
-        let band = (border.corner == emb_model::Corner::Mitre)
-            .then(|| SatinGeometry::from_closed_centerline(path, border.width_mm, border.corner_turn))
-            .flatten();
-        let geometry = match band {
-            Some(g) => g,
-            None if cap => SatinGeometry::from_centerline_capped(path, border.width_mm),
-            None => SatinGeometry::from_centerline(path, border.width_mm),
-        };
+        let geometry = border.geometry(path);
         let last = i + 1 == parts.len();
-        if let Some(points) = satin::satin(&geometry, &border.column, needle, if last { exit } else { None })
+        let exit = if last { exit } else { None };
+        if let Some((points, under)) = satin::satin_marked(&geometry, &border.column, needle, exit)
             && points.len() >= 2
         {
             needle = points[points.len() - 1];
             runs.push(Run {
                 long_jumps: border.column.auto_jump,
+                under: std::iter::once(0..under).collect(),
                 ..Run::new(points)
             });
         }
@@ -577,18 +614,6 @@ fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Opti
 }
 
 /// The box of the parts of a letter.
-fn letter_box(l: &emb_model::Letter) -> Option<emb_geom::BBox> {
-    l.parts
-        .iter()
-        .filter_map(|p| p.control_bbox())
-        .reduce(emb_geom::BBox::union)
-}
-
-/// The point of `b` nearest `p`.
-fn nearest_in(b: &emb_geom::BBox, p: Point) -> Point {
-    Point::new(p.x.clamp(b.min.x, b.max.x), p.y.clamp(b.min.y, b.max.y))
-}
-
 /// A fixed letter that sews the other way must save at least this much of
 /// the way from the needle to it and from it to the next letter, in mm, so
 /// that a letter keeps the direction of its route where both ways are
@@ -711,51 +736,15 @@ fn flipped_letters(
     out
 }
 
-/// The letters (indexes into `letters`) in the sew order of the object.
-fn letter_sequence(l: &emb_model::Lettering, entry: Point) -> Vec<usize> {
-    use emb_model::LetterOrder;
-    let n = l.letters.len();
-    match l.order {
-        LetterOrder::Text => (0..n).collect(),
-        LetterOrder::CenterOut => {
-            let m = n / 2;
-            (m..n).chain((0..m).rev()).collect()
-        }
-        LetterOrder::Closest => {
-            // The nearest letter next, from each possible first letter; the
-            // shortest route wins (from the needle, through the letters).
-            let boxes: Vec<Option<emb_geom::BBox>> = l.letters.iter().map(letter_box).collect();
-            let dist = |i: usize, p: Point| boxes[i].map_or(f64::MAX, |b| nearest_in(&b, p).distance(p));
-            let route = |first: usize| -> (f64, Vec<usize>) {
-                let mut left: Vec<usize> = (0..n).filter(|&i| i != first).collect();
-                let mut out = vec![first];
-                let mut cost = dist(first, entry);
-                let mut at = boxes[first].map_or(entry, |b| b.center());
-                while !left.is_empty() {
-                    let k = (0..left.len())
-                        .min_by(|&a, &b| dist(left[a], at).total_cmp(&dist(left[b], at)))
-                        .unwrap_or(0);
-                    let i = left.remove(k);
-                    cost += dist(i, at);
-                    if let Some(b) = boxes[i] {
-                        at = b.center();
-                    }
-                    out.push(i);
-                }
-                (cost, out)
-            };
-            (0..n)
-                .map(route)
-                .min_by(|a, b| a.0.total_cmp(&b.0))
-                .map(|(_, r)| r)
-                .unwrap_or_default()
-        }
-    }
-}
-
 /// The area of a lettering part as rings (even-odd): where its stitches
 /// cover the fabric.
+///
+/// A part with an open stitch type (zigzag, E stitch, motifs) hides
+/// nothing: it has no area here (P27 Milestone 6, ADR 0295).
 fn part_area(k: &ObjectKind) -> Vec<Vec<Point>> {
+    if is_open(k) {
+        return Vec::new();
+    }
     let rings = |p: &emb_geom::Path| -> Vec<Polyline> { p.flatten(0.1) };
     match k {
         ObjectKind::Satin { geometry, .. } => {
@@ -773,6 +762,16 @@ fn part_area(k: &ObjectKind) -> Vec<Vec<Point>> {
             .map(|pl| pl.points)
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+/// The stitch type of a part is open: the fabric, and each travel stitch
+/// on it, shows between its stitches.
+fn is_open(k: &ObjectKind) -> bool {
+    match k {
+        ObjectKind::Satin { params, .. } => params.pattern.is_open(),
+        ObjectKind::Fill { params, .. } => params.pattern.is_open(),
+        _ => false,
     }
 }
 
@@ -1126,6 +1125,9 @@ struct LetterSewer<'a> {
     /// another of them lies (ADR 0163), and a puff column no end stitches
     /// where one sewn before it lies (ADR 0165).
     parts: Vec<(&'a ObjectKind, Vec<Vec<Point>>, bool)>,
+    /// The parts in the order and the direction in which they sew, if
+    /// [`sewn_parts`] asks for them.
+    sewn: Option<Vec<ObjectKind>>,
 }
 
 impl<'a> LetterSewer<'a> {
@@ -1158,6 +1160,15 @@ impl LetterSewer<'_> {
         fixed: Option<FixedJoin>,
         stroke: bool,
     ) {
+        if let Some(sewn) = &mut self.sewn {
+            let mut kind = part.clone();
+            // A letter with no order of its own can sew a column from its
+            // other end.
+            if fixed.is_none() && part_ends(part).is_some_and(|(a, b)| from.distance(b) < from.distance(a)) {
+                emb_model::editing::reverse_kind(&mut kind);
+            }
+            sewn.push(kind);
+        }
         let others: Vec<Vec<Vec<Point>>> = self
             .parts
             .iter()
@@ -1176,9 +1187,10 @@ impl LetterSewer<'_> {
         let made = match part {
             ObjectKind::Satin { geometry, params } if !others.is_empty() => {
                 match satin::satin_on(geometry, params, from, exit, &others, &before) {
-                    Some(points) if points.len() >= 2 => Ok(ObjectStitches {
+                    Some((points, under)) if points.len() >= 2 => Ok(ObjectStitches {
                         runs: vec![Run {
                             long_jumps: params.auto_jump,
+                            under: std::iter::once(0..under).collect(),
                             ..Run::new(points)
                         }],
                     }),
@@ -1271,6 +1283,72 @@ impl LetterSewer<'_> {
     }
 }
 
+/// The stitch length of a join along the baseline, in mm.
+const JOIN_STITCH_MM: f64 = 2.0;
+/// How far from the baseline the two ends of a join are at most, as a factor
+/// of the height of the letters.
+const JOIN_NEAR: f64 = 0.15;
+
+impl LetterSewer<'_> {
+    /// Sews the way from the needle, at the end of letter `prev`, to
+    /// `start`, where letter `next` starts, with run stitches along the
+    /// baseline ([`emb_model::LetterConnection::Baseline`]). Only between
+    /// two letters of one word, and only if both ends are near the baseline;
+    /// else the letters join as with a trim.
+    fn join_baseline(&mut self, prev: usize, next: usize, start: Point) {
+        let l = self.l;
+        let gap = self.needle.distance(start);
+        if self.runs.is_empty() || gap <= l.trim_over_mm {
+            return;
+        }
+        let (a, b) = (&l.letters[prev], &l.letters[next]);
+        let (first, last) = if a.index < b.index { (a, b) } else { (b, a) };
+        let one_word = a.line == b.line
+            && first.index + first.text.chars().count() == last.index
+            && !a.text.is_empty()
+            && !b.text.is_empty();
+        // How far `p` is above or under the baseline of letter `i`.
+        let off = |i: usize, p: Point| {
+            let c = l.letters[i].center;
+            let foot = |x: f64| l.letter_point(i, Point::new(x, 0.0));
+            match (foot(0.0), foot(2.0 * c.x)) {
+                (Some(u), Some(v)) if u.distance(v) > 1e-6 => {
+                    let d = v - u;
+                    ((p - u).x * d.y - (p - u).y * d.x).abs() / d.length()
+                }
+                _ => f64::INFINITY,
+            }
+        };
+        let near = JOIN_NEAR * l.line_size(a.line).0.max(0.0);
+        if !one_word || off(prev, self.needle) > near || off(next, start) > near {
+            return;
+        }
+        let steps = (gap / JOIN_STITCH_MM).ceil().clamp(1.0, 200.0) as usize;
+        let points: Vec<Point> = (0..=steps)
+            .map(|i| self.needle.lerp(start, i as f64 / steps as f64))
+            .collect();
+        self.needle = start;
+        if let Some(sewn) = &mut self.sewn {
+            let line = points
+                .iter()
+                .skip(1)
+                .fold(emb_geom::Path::new().move_to(points[0]), |p, q| p.line_to(*q));
+            sewn.push(ObjectKind::Running {
+                path: line,
+                params: emb_model::RunningParams {
+                    stitch_length_mm: JOIN_STITCH_MM,
+                    ..Default::default()
+                },
+            });
+        }
+        self.runs.push(Run {
+            link: RunLink::Travel,
+            fixed: true,
+            ..Run::new(points)
+        });
+    }
+}
+
 /// The runs of a lettering object: the letters in the sew order of the
 /// object. A part joins the one before it with a travel stitch when the gap
 /// is at most `trim_over_mm`, else with a trim (or a jump, with the jump
@@ -1283,23 +1361,68 @@ impl LetterSewer<'_> {
 /// trims (a longer gap needs no trim when the parts that sew after it cover
 /// it), then the shortest travel, ending near the next letter.
 fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -> Vec<Run> {
+    sew_letters(l, entry, exit, false).0
+}
+
+/// The lettering without its appliqué pieces, and the pieces of all its
+/// letters, in the sew order, as one appliqué object. `None`: it has none.
+fn applique_of_letters(l: &emb_model::Lettering, entry: Point) -> Option<(emb_model::Lettering, ObjectKind)> {
+    let params = l.applique_params()?.clone();
+    let mut pieces = Vec::new();
+    for i in l.sew_sequence(entry) {
+        for p in &l.letters[i].parts {
+            if let ObjectKind::Applique { pieces: of_part, .. } = p {
+                pieces.extend(of_part.iter().cloned());
+            }
+        }
+    }
+    let mut rest = l.clone();
+    for letter in &mut rest.letters {
+        let keep: Vec<bool> = (letter.parts.iter())
+            .map(|p| !matches!(p, ObjectKind::Applique { .. }))
+            .collect();
+        if letter.tuning.len() == letter.parts.len() {
+            let mut k = keep.iter();
+            letter.tuning.retain(|_| k.next().copied().unwrap_or(true));
+        }
+        let mut k = keep.iter();
+        letter.parts.retain(|_| k.next().copied().unwrap_or(true));
+    }
+    Some((rest, ObjectKind::Applique { pieces, params }))
+}
+
+/// As [`lettering_runs`]; with `list`, also the parts as they sew.
+fn sew_letters(l: &emb_model::Lettering, entry: Point, exit: Option<Point>, list: bool) -> (Vec<Run>, Vec<ObjectKind>) {
     use emb_model::{LetterConnection, LetterOrder};
     // A knockout leaves out the area that objects in front cut (ADR 0093).
     let cut = crate::knockout::knocked_out(l);
     let l = cut.as_ref().unwrap_or(l);
-    let smart = l.order != LetterOrder::Text;
-    let seq = letter_sequence(l, entry);
+    // The appliqué pieces of all letters sew first, as one appliqué (P32,
+    // ADR 0340): one stop for the fabric and one to cut it.
+    let split = applique_of_letters(l, entry);
+    let (l, applique) = match &split {
+        Some((rest, applique)) => (rest, Some(applique)),
+        None => (l, None),
+    };
+    let first = match applique {
+        Some(ObjectKind::Applique { pieces, params }) => crate::applique::applique_runs(pieces, params, entry),
+        _ => Vec::new(),
+    };
+    let entry = (first.last().and_then(|r| r.points.last())).copied().unwrap_or(entry);
+    let smart = !matches!(l.order, LetterOrder::Text | LetterOrder::RightToLeft);
+    let seq = l.sew_sequence(entry);
     // A letter of one column can sew the other way (ADR 0220).
     let flipped = flipped_letters(l, &seq, entry, exit);
     let mut w = LetterSewer {
         l,
-        runs: Vec::new(),
+        runs: first,
         needle: entry,
         long_gap: match l.connection {
-            LetterConnection::Trim => RunLink::Trim,
+            LetterConnection::Trim | LetterConnection::Baseline => RunLink::Trim,
             LetterConnection::Jump => RunLink::Jump,
         },
         parts: Vec::new(),
+        sewn: list.then(|| applique.cloned().into_iter().collect()),
     };
     // The end edge of the last part of the letter before, if it is a fixed
     // letter: a fixed letter joins it as it joins its own parts (ADR 0207).
@@ -1313,6 +1436,12 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             None => &letter.parts,
         };
         w.start_letter(parts);
+        if l.connection == LetterConnection::Baseline
+            && let Some(prev) = n.checked_sub(1).map(|k| seq[k])
+            && let Some(start) = parts.first().and_then(part_ends).map(|(a, _)| a)
+        {
+            w.join_baseline(prev, li, start);
+        }
         // Where this letter should end: near the next letter.
         let target = match seq.get(n + 1) {
             None => exit,
@@ -1330,7 +1459,16 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             // The end edge of the part before (in this letter, or the last
             // part of the letter before), if it has ends.
             let mut anchor: Option<(Point, Point)> = before.take();
+            // Under open stitches the travel of the font shows: it does not
+            // sew, and the parts join as near parts do, or with a trim.
+            let open = parts.iter().any(is_open);
+            let travel = |k: usize| {
+                matches!(parts[k], ObjectKind::Running { .. }) && !letter.tuning.get(k).is_some_and(|t| t.stroke)
+            };
             for (k, part) in parts.iter().enumerate() {
+                if open && travel(k) {
+                    continue;
+                }
                 let ends = part_ends(part);
                 let from = ends.map_or(w.needle, |(a, _)| a);
                 let next = parts.get(k + 1).and_then(part_ends).map(|(a, _)| a);
@@ -1391,7 +1529,83 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             w.sew(part, needle, if last { exit } else { None }, &[], false, None, false);
         }
     }
-    w.runs
+    (w.runs, w.sewn.unwrap_or_default())
+}
+
+/// The parts of the lettering `obj` as the stitch plan sews them, each with its
+/// thread: in the order of the color blocks (ADR 0297), of the lines and of
+/// the letters, each part in its direction, with the joins along the
+/// baseline and with no travel run of the font that does not sew. For the
+/// Ink/Stitch file and for Break Apart, whose objects sew in the order in
+/// which they come. The needle comes from the start point of the object, or
+/// from the first letter. A knockout cuts the parts. Empty for another kind, or
+/// for lettering that is too large to sew.
+pub fn sewn_parts(obj: &DesignObject) -> Vec<(emb_model::ThreadId, ObjectKind)> {
+    let ObjectKind::Lettering(l) = &obj.kind else {
+        return Vec::new();
+    };
+    if too_large(obj) {
+        return Vec::new();
+    }
+    let first = l.letters.first().and_then(|x| x.parts.first());
+    let first = first.and_then(|p| {
+        part_ends(p)
+            .map(|e| e.0)
+            .or_else(|| p.control_bbox().map(|b| b.center()))
+    });
+    let mut needle = obj.start.or(first).unwrap_or_default();
+    let blocks = (l.color_blocks(obj.thread)).unwrap_or_else(|| vec![(obj.thread, l.letters.clone())]);
+    let last = blocks.len().saturating_sub(1);
+    let mut one = (**l).clone();
+    let mut out = Vec::new();
+    for (k, (thread, letters)) in blocks.into_iter().enumerate() {
+        one.letters = letters;
+        let (runs, parts) = sew_letters(&one, needle, obj.end.filter(|_| k == last), true);
+        if let Some(p) = runs.last().and_then(|r| r.points.last()) {
+            needle = *p;
+        }
+        out.extend(parts.into_iter().map(|p| (thread, p)));
+    }
+    out
+}
+
+/// Lettering with letters or parts in threads of their own (P27 Milestone
+/// 5, ADR 0297), for an object with the thread `own`: block after block, each
+/// block as lettering of one color. The first run of a block has its thread.
+fn colored_letters(
+    l: &emb_model::Lettering,
+    own: emb_model::ThreadId,
+    entry: Point,
+    exit: Option<Point>,
+) -> Result<ObjectStitches, StitchError> {
+    let mut runs: Vec<Run> = Vec::new();
+    // Each block cuts its knockout ([`lettering_runs`]).
+    match l.color_blocks(own) {
+        None => runs = lettering_runs(l, entry, exit),
+        Some(blocks) => {
+            let mut one = l.clone();
+            let mut needle = entry;
+            let last = blocks.len().saturating_sub(1);
+            for (k, (thread, letters)) in blocks.into_iter().enumerate() {
+                one.letters = letters;
+                let mut of_block = lettering_runs(&one, needle, exit.filter(|_| k == last));
+                for r in &mut of_block {
+                    r.thread = (thread != own).then_some(thread);
+                }
+                if let (Some(first), false) = (of_block.first_mut(), runs.is_empty()) {
+                    first.link = RunLink::Trim;
+                }
+                if let Some(p) = of_block.last().and_then(|r| r.points.last()) {
+                    needle = *p;
+                }
+                runs.extend(of_block);
+            }
+        }
+    }
+    if runs.is_empty() {
+        return Err(StitchError::Empty);
+    }
+    Ok(ObjectStitches { runs })
 }
 
 /// The underlay layers that `Auto` selects for a fill shape.
@@ -1404,6 +1618,7 @@ pub fn auto_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
         inset_mm: AUTO_FILL_INSET_MM,
         spacing_mm: AUTO_FILL_SPACING_MM,
         angle_deg: 90.0,
+        stitch_mm: 0.0,
     }]
 }
 
@@ -1413,9 +1628,7 @@ pub fn light_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
     if auto_fill_underlay(shape).is_empty() {
         return Vec::new();
     }
-    vec![UnderlayLayer::EdgeWalk {
-        inset_mm: AUTO_FILL_INSET_MM,
-    }]
+    vec![UnderlayLayer::edge_walk(AUTO_FILL_INSET_MM)]
 }
 
 /// The underlay layers that `Heavy` selects for a fill shape: an edge walk,
@@ -1425,9 +1638,7 @@ pub fn heavy_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
     if shape.inset(AUTO_FILL_INSET_MM).is_empty() {
         return Vec::new();
     }
-    let mut v = vec![UnderlayLayer::EdgeWalk {
-        inset_mm: AUTO_FILL_INSET_MM,
-    }];
+    let mut v = vec![UnderlayLayer::edge_walk(AUTO_FILL_INSET_MM)];
     let auto = auto_fill_underlay(shape);
     if !auto.is_empty() {
         v.extend(auto);
@@ -1435,6 +1646,7 @@ pub fn heavy_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
             inset_mm: AUTO_FILL_INSET_MM,
             spacing_mm: HEAVY_FILL_SPACING_MM,
             angle_deg: 0.0,
+            stitch_mm: 0.0,
         });
     }
     v
@@ -1447,9 +1659,7 @@ pub fn lace_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
     if shape.inset(AUTO_FILL_INSET_MM).is_empty() {
         return Vec::new();
     }
-    let edge = UnderlayLayer::EdgeWalk {
-        inset_mm: AUTO_FILL_INSET_MM,
-    };
+    let edge = UnderlayLayer::edge_walk(AUTO_FILL_INSET_MM);
     let mut v = vec![edge.clone(), edge];
     v.extend(auto_fill_underlay(shape));
     v
@@ -1472,11 +1682,13 @@ fn fill_underlay_layers(shape: &Shape, u: &Underlay) -> Vec<UnderlayLayer> {
                         inset_mm,
                         spacing_mm,
                         angle_deg: 45.0,
+                        stitch_mm: 0.0,
                     },
                     UnderlayLayer::Tatami {
                         inset_mm,
                         spacing_mm,
                         angle_deg: -45.0,
+                        stitch_mm: 0.0,
                     },
                 ];
             }
@@ -1484,7 +1696,7 @@ fn fill_underlay_layers(shape: &Shape, u: &Underlay) -> Vec<UnderlayLayer> {
         }
         Underlay::Lace => lace_fill_underlay(shape),
         Underlay::None => Vec::new(),
-        Underlay::Custom(l) => l.clone(),
+        Underlay::Custom(l) => l.iter().take(UnderlayLayer::MAX_LAYERS).cloned().collect(),
     }
 }
 
@@ -1512,6 +1724,43 @@ pub fn underlay_layers(kind: &ObjectKind) -> Option<Vec<UnderlayLayer>> {
     }
 }
 
+/// The underlay layers that `kind` sews where its underlay setting is
+/// `from`: those of its columns, or with `fill` those of its fills. A line
+/// with a width has columns, and lettering has columns and fills. The widths
+/// of the letters are not the same, so their layers can be different: these
+/// are the layers of most of the parts. `None` with no such part.
+pub fn main_underlay_layers(kind: &ObjectKind, from: &Underlay, fill: bool) -> Option<Vec<UnderlayLayer>> {
+    let mut found: Vec<(Vec<UnderlayLayer>, usize)> = Vec::new();
+    let mut add = |layers: Option<Vec<UnderlayLayer>>| {
+        let Some(layers) = layers else { return };
+        match found.iter_mut().find(|(l, _)| *l == layers) {
+            Some((_, n)) => *n += 1,
+            None => found.push((layers, 1)),
+        }
+    };
+    let part = |k: &ObjectKind| match k {
+        ObjectKind::Fill { params, .. } if fill && params.underlay == *from => underlay_layers(k),
+        ObjectKind::Satin { params, .. } if !fill && params.underlay == *from => underlay_layers(k),
+        _ => None,
+    };
+    match kind {
+        ObjectKind::Running { path, params } => {
+            let border = params.border.as_ref().filter(|b| !fill && b.column.underlay == *from)?;
+            for pl in path.flatten(FLATTEN_TOL_MM) {
+                for path in border_parts(&pl, border) {
+                    let column = crate::satin::Column::new(&border.geometry(&path));
+                    add(column.map(|c| crate::satin::underlay_layers(from, c.mean_width())));
+                }
+            }
+        }
+        ObjectKind::Lettering(l) => l.parts().for_each(|k| add(part(k))),
+        _ => add(part(kind)),
+    }
+    // The first of the most common ones.
+    let most = found.iter().map(|(_, n)| *n).max()?;
+    found.into_iter().find(|(_, n)| *n == most).map(|(l, _)| l)
+}
+
 /// The row split of a fill sewn as tatami rows (tatami, program split, user
 /// split, with their carving stamps); `None` for the other fill types.
 fn row_split(shape: &Shape, p: &FillParams) -> Option<crate::fill::RowSplit> {
@@ -1534,21 +1783,126 @@ fn row_split(shape: &Shape, p: &FillParams) -> Option<crate::fill::RowSplit> {
     if p.pattern.takes_stamps() {
         split.lines.extend(p.stamps.iter().flat_map(|s| s.lines()));
     }
+    if p.pattern.has_row_offsets() {
+        split.offsets = p.row_offsets.clone();
+        split.random = (p.row_random_percent / 100.0).clamp(0.0, 1.0);
+    }
+    split.ends = p.row_ends;
+    split.pull_b_mm = p.pull_b_mm;
+    split.pull_percent = p.pull_percent;
     split.jagged_mm = p.jagged_mm;
     split.accordion = p.accordion.clone();
     Some(split)
 }
 
-/// Needle paths, each with the ranges of its segments that are travel.
-type MarkedRuns = Vec<(Vec<Point>, Vec<std::ops::Range<usize>>)>;
+/// An underlay past the edge stays this far inside the area of its travel,
+/// mm, so that rounding puts no needle point outside it.
+const CLIP_MM: f64 = 0.01;
+/// How much smaller [`FillUnderlay::core`] is than the shape, mm.
+const CORE_MM: f64 = 0.05;
+
+/// The underlay of a fill, for all of its shape or for one section.
+struct FillUnderlay<'a> {
+    layers: &'a [UnderlayLayer],
+    /// For each layer that goes past the edge: the area of the fill with the
+    /// layer, and the travel in it.
+    around: &'a [Option<(Shape, Travel)>],
+    /// With underlay for each section: the shape of the fill, a hair
+    /// smaller, so that it leaves no gap to the edge of a section.
+    core: Option<Shape>,
+    /// The travel in the fill.
+    home: &'a Travel,
+    angle_deg: f64,
+    entry: Point,
+}
+
+impl<'a> BeforeSection<'a> for FillUnderlay<'a> {
+    /// Sews the layers under `part`: the shape of the fill, or a section.
+    fn sew(&self, part: &Shape, sewer: &mut Sewer<'a>) {
+        let from = sewer.place();
+        for (layer, around) in self.layers.iter().zip(self.around) {
+            let inset = layer.inset_mm().max(-satin::MAX_OUTSET_MM);
+            let mut area = part.inset(inset);
+            if let Some((outer, travel)) = around {
+                // A section grows only past the edge of the fill, not over
+                // the rows of the section next to it.
+                if let Some(core) = &self.core {
+                    let past = emb_geom::region::intersection(&area.regions, &outer.regions);
+                    let past = emb_geom::region::difference(&past, &core.regions);
+                    area.regions = emb_geom::region::union(&part.regions, &past);
+                }
+                sewer.enter(travel);
+            }
+            match *layer {
+                UnderlayLayer::Tatami {
+                    spacing_mm,
+                    angle_deg,
+                    stitch_mm,
+                    ..
+                } => {
+                    let t = Tatami {
+                        spacing_mm,
+                        angle_deg: self.angle_deg + angle_deg,
+                        stitch_len_mm: satin::layer_stitch(stitch_mm, UNDERLAY_LEN_MM),
+                        pull_comp_mm: 0.0,
+                        staggers: FILL_STAGGERS,
+                        split: crate::fill::RowSplit::default(),
+                    };
+                    sew_tatami(&area, &t, self.entry, None, sewer);
+                }
+                UnderlayLayer::EdgeWalk { stitch_mm, .. } => {
+                    let len = satin::layer_stitch(stitch_mm, UNDERLAY_LEN_MM);
+                    for ring in area.rings() {
+                        let line = Polyline {
+                            points: ring.clone(),
+                            closed: true,
+                        };
+                        let mut pts = running::running_points(&line, len);
+                        // Start the loop at its point nearest to the needle.
+                        let at = sewer.needle().unwrap_or(self.entry);
+                        pts.pop();
+                        let start = (0..pts.len())
+                            .min_by(|&i, &j| pts[i].distance(at).total_cmp(&pts[j].distance(at)))
+                            .unwrap_or(0);
+                        pts.rotate_left(start);
+                        if let Some(&first) = pts.first() {
+                            pts.push(first);
+                            sewer.go_to(first);
+                            sewer.stitch(pts.into_iter().skip(1));
+                        }
+                    }
+                }
+                // These layers are for satin columns.
+                UnderlayLayer::CenterWalk { .. } | UnderlayLayer::Zigzag { .. } => {}
+            }
+            if around.is_some() {
+                sewer.enter(self.home);
+            }
+        }
+        sewer.mark_under(from);
+    }
+}
 
 /// Needle paths of a fill: underlay, then the top rows. Underlay tatami
 /// angles are relative to the fill angle.
-fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -> MarkedRuns {
+fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -> Vec<Run> {
     if shape.is_empty() {
         return Vec::new();
     }
-    let travel = Travel::new(shape);
+    let travel = Travel::with_margin(shape, p.own_travel_margin().unwrap_or(0.0));
+    let layers = fill_underlay_layers(shape, &p.underlay);
+    let split = row_split(shape, p);
+    // The areas of the layers that go past the edge, for the travel in them.
+    let around: Vec<Option<(Shape, Travel)>> = layers
+        .iter()
+        .map(|l| {
+            (l.inset_mm() < 0.0).then(|| {
+                let inset = l.inset_mm().max(-satin::MAX_OUTSET_MM);
+                // The layer stays a hair inside the area of its travel.
+                (shape.inset(inset + CLIP_MM), Travel::new(&shape.inset(inset)))
+            })
+        })
+        .collect();
     let mut sewer = Sewer::new(&travel, TRAVEL_LEN_MM);
     sewer.edge_only = p.trapunto;
     // All travel of the fill, also of its underlay, goes along the top rows
@@ -1556,52 +1910,20 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
     // have a direction: the rows of the other patterns (circular, guided,
     // contour...) are curves, and the angle of the fill sent their travel
     // straight across them (P22 Milestone 1).
-    let split = row_split(shape, p);
     if split.is_some() {
         sewer.rows = Some(emb_geom::Transform::rotate_deg(p.angle_deg).apply_vector(Point::new(1.0, 0.0)));
     }
-    let layers = fill_underlay_layers(shape, &p.underlay);
-    for layer in &layers {
-        match *layer {
-            UnderlayLayer::Tatami {
-                inset_mm,
-                spacing_mm,
-                angle_deg,
-            } => {
-                let t = Tatami {
-                    spacing_mm,
-                    angle_deg: p.angle_deg + angle_deg,
-                    stitch_len_mm: UNDERLAY_LEN_MM,
-                    pull_comp_mm: 0.0,
-                    staggers: FILL_STAGGERS,
-                    split: crate::fill::RowSplit::default(),
-                };
-                sew_tatami(&shape.inset(inset_mm), &t, entry, None, &mut sewer);
-            }
-            UnderlayLayer::EdgeWalk { inset_mm } => {
-                for ring in shape.inset(inset_mm).rings() {
-                    let line = Polyline {
-                        points: ring.clone(),
-                        closed: true,
-                    };
-                    let mut pts = running::running_points(&line, UNDERLAY_LEN_MM);
-                    // Start the loop at its point nearest to the needle.
-                    let at = sewer.needle().unwrap_or(entry);
-                    pts.pop();
-                    let start = (0..pts.len())
-                        .min_by(|&i, &j| pts[i].distance(at).total_cmp(&pts[j].distance(at)))
-                        .unwrap_or(0);
-                    pts.rotate_left(start);
-                    if let Some(&first) = pts.first() {
-                        pts.push(first);
-                        sewer.go_to(first);
-                        sewer.stitch(pts.into_iter().skip(1));
-                    }
-                }
-            }
-            // These layers are for satin columns.
-            UnderlayLayer::CenterWalk | UnderlayLayer::Zigzag { .. } => {}
-        }
+    let underlay = FillUnderlay {
+        layers: &layers,
+        around: &around,
+        core: (p.underlay_by_section && split.is_some()).then(|| shape.inset(CORE_MM)),
+        home: &travel,
+        angle_deg: p.angle_deg,
+        entry,
+    };
+    let by_section = p.underlay_by_section && split.is_some();
+    if !by_section {
+        underlay.sew(shape, &mut sewer);
     }
     if let Some(split) = split {
         // The travel between the sections of the top rows goes round the
@@ -1616,19 +1938,24 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
             staggers: FILL_STAGGERS,
             split,
         };
-        sew_tatami(shape, &top, entry, exit, &mut sewer);
+        if by_section {
+            sew_tatami_with(shape, &top, entry, exit, &mut sewer, Some(&underlay));
+        } else {
+            sew_tatami(shape, &top, entry, exit, &mut sewer);
+        }
     } else {
         // Rings and guided rows: the travel between the parts goes round
         // the rows that are sewn, else the needle path starts again (P22
         // Milestone 1: their travel went straight across sewn rows). The
-        // other curved patterns keep their travel (a satin fill of a ring
-        // has no way round its sewn columns and got trims).
+        // fills of columns go round too where that is better
+        // (`textures::columns`). The other curved
+        // patterns keep their travel.
         if matches!(p.pattern, FillPattern::Circular { .. } | FillPattern::Guided { .. }) {
             sewer.track_sewn();
         }
         crate::curves::sew(shape, p, entry, &mut sewer);
     }
-    sewer.finish_with_travel()
+    sewer.finish_runs()
 }
 
 pub type CachedStitches = Arc<Result<ObjectStitches, StitchError>>;
@@ -1639,6 +1966,9 @@ pub type CachedStitches = Arc<Result<ObjectStitches, StitchError>>;
 #[derive(Debug, Default)]
 pub struct StitchCache {
     map: HashMap<CacheKey, (CachedStitches, u64)>,
+    /// The walks to the first stitch of objects in other ones
+    /// ([`StitchCache::walk`]).
+    walks: HashMap<WalkKey, Arc<Vec<Point>>>,
     tick: u64,
     hits: u64,
     misses: u64,
@@ -1646,6 +1976,78 @@ pub struct StitchCache {
 
 /// Object id, revision, and the entry point in µm (see [`entry_for`]).
 type CacheKey = (ObjectId, u64, Option<(i64, i64)>);
+
+/// Object id, revision, and the two ends and the stitch length in µm.
+type WalkKey = (ObjectId, u64, [i64; 5]);
+
+/// The most walks that the cache keeps.
+const MAX_WALKS: usize = 4000;
+
+/// The way under the stitches of `obj` from the point of it nearest to
+/// `from`, to `to`: along the middle of a column, or in the area of a fill.
+/// Empty for other objects, and when there is no way.
+fn walk_in(obj: &DesignObject, from: Point, to: Point, len_mm: f64) -> Vec<Point> {
+    // The part of the middle line of a column between the two ends.
+    let along = |middle: Vec<Point>| {
+        let nearest = |to: Point| {
+            let at = |i: &usize| middle[*i].distance(to);
+            (0..middle.len()).min_by(|a, b| at(a).total_cmp(&at(b)))
+        };
+        let (Some(a), Some(b)) = (nearest(from), nearest(to)) else {
+            return Vec::new();
+        };
+        let mut way = middle[a.min(b)..=a.max(b)].to_vec();
+        if a > b {
+            way.reverse();
+        }
+        way
+    };
+    let way = match &obj.kind {
+        ObjectKind::Satin { geometry, params } if !params.puff => {
+            let band = params.active_band().and_then(|b| geometry.band(&b));
+            along(band.as_ref().unwrap_or(geometry).middle())
+        }
+        // A line that sews as a column.
+        ObjectKind::Running { path, params } if params.border.as_ref().is_some_and(|b| !b.column.puff) => {
+            match &path.flatten(FLATTEN_TOL_MM)[..] {
+                [line] if !line.closed => along(running::running_points(line, 0.5)),
+                _ => return Vec::new(),
+            }
+        }
+        ObjectKind::Fill { outer, holes, params } if !params.trapunto => {
+            let outers = outer.flatten(FLATTEN_TOL_MM);
+            let holes: Vec<Polyline> = holes.iter().flat_map(|h| h.flatten(FLATTEN_TOL_MM)).collect();
+            let shape = Shape::new(&outers, &holes);
+            let edge = |p: Point| {
+                let on = |r: &Vec<Point>| {
+                    let segments = (0..r.len()).map(|i| p.nearest_on_segment(r[i], r[(i + 1) % r.len()]));
+                    segments.min_by(|a, b| a.distance(p).total_cmp(&b.distance(p)))
+                };
+                let all = shape.rings().filter_map(on);
+                all.min_by(|a, b| a.distance(p).total_cmp(&b.distance(p)))
+            };
+            let inside = |p: Point| emb_geom::region::rings_contain(&shape.rings().cloned().collect::<Vec<_>>(), p);
+            let a = if inside(from) { Some(from) } else { edge(from) };
+            let Some(a) = a else { return Vec::new() };
+            // (The way can have only its points between the two ends.)
+            let mut way = vec![a];
+            match Travel::new(&shape).path(a, to) {
+                Some(path) => way.extend(path),
+                None => return Vec::new(),
+            }
+            if way[way.len() - 1].distance(to) > 1e-6 {
+                way.push(to);
+            }
+            way
+        }
+        _ => return Vec::new(),
+    };
+    let line = Polyline {
+        points: way,
+        closed: false,
+    };
+    running::running_points(&line, len_mm)
+}
 
 /// Entries kept beyond the objects in the current design (for undo).
 const EXTRA_ENTRIES: usize = 512;
@@ -1666,6 +2068,21 @@ impl StitchCache {
         let v = Arc::new(stitch_object(obj, entry.unwrap_or(needle)));
         self.map.insert(key, (v.clone(), self.tick));
         v
+    }
+
+    /// As [`walk_in`], kept for the next plan.
+    pub(crate) fn walk(&mut self, obj: &DesignObject, from: Point, to: Point, len_mm: f64) -> Arc<Vec<Point>> {
+        let um = |v: f64| (v * 1000.0).round() as i64;
+        let key = (
+            obj.id,
+            obj.revision,
+            [um(from.x), um(from.y), um(to.x), um(to.y), um(len_mm)],
+        );
+        if self.walks.len() >= MAX_WALKS {
+            self.walks.clear();
+        }
+        let make = || Arc::new(walk_in(obj, from, to, len_mm));
+        self.walks.entry(key).or_insert_with(make).clone()
     }
 
     /// Removes the least recently used entries above `live + EXTRA_ENTRIES`.
@@ -2548,5 +2965,180 @@ mod tests {
         });
         let runs = lettering_runs(&l, Point::ZERO, None);
         assert!(runs.last().unwrap().travel.is_empty(), "the stroke is not travel");
+    }
+
+    fn sewn_points(kind: &ObjectKind) -> Vec<Point> {
+        let mut d = Design::new("t");
+        let id = d.add_object(ThreadId(0), kind.clone());
+        let s = stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap();
+        s.runs.into_iter().flat_map(|r| r.points).collect()
+    }
+
+    /// The audit of P25: the needle points of a manual line are its own
+    /// points, and a curve gap put more of them on its curves.
+    #[test]
+    fn a_manual_line_has_no_curve_gap() {
+        let line = |curve_gap_mm, style| ObjectKind::Running {
+            path: Path::ellipse(Point::ZERO, 5.0, 5.0),
+            params: RunningParams {
+                curve_gap_mm,
+                style,
+                ..RunningParams::default()
+            },
+        };
+        let points = |gap, style| sewn_points(&line(gap, style));
+        assert_eq!(points(0.02, RunStyle::Manual), points(0.0, RunStyle::Manual));
+        assert!(points(0.02, RunStyle::Run).len() > points(0.0, RunStyle::Run).len());
+    }
+
+    /// The audit of P25: a mirror (and a turn) of a fill with own offsets of
+    /// its rows gives the same needle points, mirrored.
+    #[test]
+    fn a_mirror_takes_the_row_offsets_with_it() {
+        let offsets = emb_model::RowOffsets::List {
+            offsets_percent: vec![0.0, 20.0, 40.0, 70.0],
+        };
+        for angle_deg in [0.0, 30.0, 90.0, 135.0] {
+            let fill = ObjectKind::Fill {
+                outer: Path::ellipse(Point::new(2.0, 3.0), 14.0, 9.0),
+                holes: Vec::new(),
+                params: FillParams {
+                    angle_deg,
+                    underlay: Underlay::None,
+                    row_offsets: Some(offsets.clone()),
+                    ..FillParams::default()
+                },
+            };
+            for t in [
+                emb_geom::Transform::scale(-1.0, 1.0),
+                emb_geom::Transform::scale(1.0, -1.0),
+                emb_geom::Transform::rotate_deg(180.0),
+                emb_geom::Transform::rotate_deg(75.0),
+            ] {
+                let mut other = fill.clone();
+                other.transform(&t);
+                let made = sewn_points(&other);
+                let wanted: Vec<Point> = sewn_points(&fill).into_iter().map(|p| t.apply(p)).collect();
+                let far =
+                    |a: &[Point], b: &[Point]| a.iter().filter(|p| b.iter().all(|q| q.distance(**p) > 0.02)).count();
+                // A few points are travel along the edge.
+                let wrong = far(&made, &wanted) + far(&wanted, &made);
+                assert!(wrong < 12, "{angle_deg} {t:?}: {wrong} of {}", made.len());
+            }
+        }
+    }
+
+    /// The audit of P25: a column with repeats and the hand-stitch effect
+    /// sews its stitches again on the same needle points.
+    #[test]
+    fn hand_stitch_keeps_the_repeats_on_their_points() {
+        let geometry = emb_model::SatinGeometry::from_centerline(
+            &Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0)),
+            4.0,
+        );
+        let sew = |repeats, hand_mm| {
+            sewn_points(&ObjectKind::Satin {
+                geometry: geometry.clone(),
+                params: emb_model::SatinParams {
+                    repeats,
+                    hand_mm,
+                    underlay: Underlay::None,
+                    ..emb_model::SatinParams::default()
+                },
+            })
+        };
+        let distinct = |pts: &[Point]| {
+            let mut v: Vec<(u64, u64)> = pts.iter().map(|p| (p.x.to_bits(), p.y.to_bits())).collect();
+            v.sort_unstable();
+            v.dedup();
+            v.len()
+        };
+        let (plain, one, three) = (sew(3, 0.0), sew(1, 0.4), sew(3, 0.4));
+        assert_eq!(three.len(), plain.len());
+        assert_eq!(distinct(&three), distinct(&one));
+        assert!(three.iter().zip(&plain).filter(|(a, b)| a != b).count() > plain.len() / 2);
+        assert_eq!((three[0], three.last()), (plain[0], plain.last()));
+    }
+
+    /// The audit of P25: with travel almost 1 mm from the edge, the travel
+    /// of a fill does not lie on rows that are sewn.
+    #[test]
+    fn an_own_travel_margin_stays_off_the_sewn_rows() {
+        let shown = |margin: f64| -> f64 {
+            (0..24)
+                .map(|i| {
+                    let angle_deg = f64::from(i) * 7.5;
+                    let star = |r: f64, n: usize, deep: f64| {
+                        let pts: Vec<Point> = (0..n)
+                            .map(|k| {
+                                let (s, c) = emb_geom::math::sin_cos_deg(360.0 * k as f64 / n as f64);
+                                Point::new(c, s) * if k % 2 == 0 { r } else { r * deep }
+                            })
+                            .collect();
+                        Path::polygon(&pts)
+                    };
+                    let mut d = Design::new("t");
+                    d.add_object(
+                        ThreadId(0),
+                        ObjectKind::Fill {
+                            outer: star(28.0, 10 + 2 * (i as usize % 4), 0.65),
+                            holes: vec![Path::ellipse(Point::ZERO, 5.0, 5.0)],
+                            params: FillParams {
+                                angle_deg,
+                                travel_margin_mm: margin,
+                                ..FillParams::default()
+                            },
+                        },
+                    );
+                    let plan = crate::build_plan(&d, &crate::PlanOptions::default(), &mut StitchCache::default());
+                    crate::shown_travel::shown_travel(&plan).on_stitches_mm()
+                })
+                .sum()
+        };
+        let standard = shown(0.0);
+        for margin in [0.5, 0.9, 0.99, 1.5] {
+            let own = shown(margin);
+            assert!(
+                own < standard + 2.0,
+                "{margin} mm: {own} mm shows, {standard} mm as standard"
+            );
+        }
+    }
+
+    /// The audit of P25: with underlay for each section, the rows of a
+    /// section end near the next one, so no long travel goes along the edge
+    /// on top of them.
+    #[test]
+    fn sections_with_underlay_end_near_the_next_one() {
+        let c = Point::new(-75.0, -60.0);
+        let half = Point::new(10.0, 10.0);
+        let kind = ObjectKind::Fill {
+            outer: Path::rounded_rect(emb_geom::BBox::new(c - half, c + half), 3.0),
+            holes: vec![Path::ellipse(c, 4.0, 4.0)],
+            params: FillParams {
+                angle_deg: 20.0,
+                underlay_by_section: true,
+                ..FillParams::default()
+            },
+        };
+        let mut d = Design::new("t");
+        let id = d.add_object(ThreadId(0), kind);
+        let s = stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap();
+        for r in &s.runs {
+            for t in &r.travel {
+                // The travel that no stitch near it covers after it.
+                let on_top: f64 = (t.start..t.end)
+                    .map(|k| (r.points[k], r.points[k + 1]))
+                    .filter(|(a, b)| {
+                        let m = a.midpoint(*b);
+                        !r.points[t.end..]
+                            .windows(2)
+                            .any(|w| m.distance_to_segment(w[0], w[1]) < 0.3)
+                    })
+                    .map(|(a, b)| a.distance(b))
+                    .sum();
+                assert!(on_top < 5.0, "{on_top} mm of travel on top");
+            }
+        }
     }
 }

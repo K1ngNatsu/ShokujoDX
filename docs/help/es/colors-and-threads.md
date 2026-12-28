@@ -21,6 +21,9 @@ keywords: color, hilo, carta, marca, madeira, isacord, sulky, combinación de co
   hilo más fino o más grueso. La densidad de los objetos es para un hilo
   de grosor 40: para otro grosor, una nota le indica el espaciado que
   debe usar.
+- **Parte** es lo que borda el hilo actual, por ejemplo "hojas". El panel
+  Secuencia, la hoja de trabajo y la hoja de aprobación muestran el
+  nombre. Es el mismo en todas las combinaciones de colores.
 - Para dar otro hilo a un objeto, seleccione el objeto y haga clic en el
   hilo. O haga clic en el color en Propiedades del objeto o en el panel
   Secuencia: se abre un cuadro con los hilos del diseño, una búsqueda en su
@@ -49,10 +52,21 @@ Isacord, Sulky, Robison-Anton, Gunold, Marathon, Floriani y más).
   carta.
 - **Importar carta** lee una carta de una paleta de GIMP (`.gpl`) o de un
   archivo CSV (`code,name,#rrggbb`). La carta se conserva para el próximo
-  inicio.
+  inicio. Si ya hay una carta con su nombre, la nueva recibe un número, y
+  usted conserva las dos.
 
 Imagen a diseño puede tomar sus colores de la carta: vea [Imágenes e
 Imagen a diseño](pictures).
+
+### Sus propias cartas
+
+**Color > Cartas de hilos** crea una carta con los hilos del diseño
+(**Nuevo**) o a partir de otra carta (**Copiar**). En su carta puede
+cambiar el nombre, el tipo, el grosor y cada hilo, y añadir los hilos del
+diseño. **Exportar** escribe una carta en un archivo CSV (todos los
+valores) o en una paleta de GIMP (nombres, códigos y colores). Las cartas
+del programa no cambian, y un cambio de una carta no cambia los hilos de un
+diseño.
 
 ## Combinaciones de colores
 
@@ -81,6 +95,12 @@ dos colores: los hilos claros de un denim, o la segunda fibra de una tela
 jaspeada. **Ninguno** le devuelve un solo color. **Ver > Tela** también
 tiene el **Fondo**, con el comando **Tela**.
 
+**Imágenes de telas** (junto al fondo) pone una foto de su tela detrás del
+diseño: **Añadir imagen…**, defina el ancho real de la tela de la foto y
+active **Detrás del diseño** en ella. Está en el archivo del proyecto, y
+cada combinación de colores puede tener la suya. Un color de fondo nuevo la
+reemplaza, y **Sin tela detrás del diseño** recupera el color de antes.
+
 ## La rueda de colores
 
 Abra **Rueda de colores** en el panel Hilos. Muestra los colores del
@@ -99,6 +119,11 @@ cambian.
 
 Para ver el coste del hilo, defina en **Opciones** la longitud y el precio
 de un cono y de una bobina, y la moneda. Un precio de 0 no muestra coste.
+
+La estimación supone que el hilo de bobina se ve en el 40 % del revés de
+una columna de satén. Si sus pruebas muestran otra parte, ajuste **Hilo de
+bobina en el revés** para la tela (**Bastidor > Tela**) o para la máquina
+(**Bastidor > Ajustes de la máquina**). El valor de la tela va primero.
 
 ## Consejos
 

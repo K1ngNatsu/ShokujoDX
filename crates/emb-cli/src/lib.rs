@@ -324,6 +324,11 @@ pub fn write_output_with(
         "json" => serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?,
         "svg" => emb_render::svg::picture(&emb_render::segments(s), &[], 0.4, 2.0, None).into_bytes(),
         e => emb_formats::write_machine_with(e, s, &stem(path), &date, machine, needles).ok_or_else(|| {
+            if emb_formats::WRITE_EXTENSIONS.contains(&e)
+                && let Some(why) = emb_formats::why_not_written(e, s, machine)
+            {
+                return format!("{}: {why}", path.display());
+            }
             format!(
                 "{}: unknown output type (use .{}, .json or .svg)",
                 path.display(),
@@ -332,6 +337,15 @@ pub fn write_output_with(
         })?,
     };
     emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// What the file `path` of `input` does not have of the design or of the
+/// settings of the machine (ADR 0333).
+pub fn notes_for(input: &Input, path: &Path, machine: Option<&str>) -> Vec<String> {
+    let Input::Design(d) = input else { return Vec::new() };
+    let catalog = MachineCatalog::builtin();
+    let profile = machine.or(d.machine.as_deref()).and_then(|m| catalog.get(m));
+    emb_formats::file_notes(&extension(path), d, profile)
 }
 
 /// FNV-1a hash of all records, with positions rounded to 0.001 mm. Golden
@@ -592,6 +606,9 @@ pub struct OutputOptions {
     pub formats: Vec<String>,
     pub worksheet: bool,
     pub approval: bool,
+    /// The colorway sheet and the color films (PDF).
+    pub colorways: bool,
+    pub films: bool,
     pub picture: bool,
     /// The design picture as SVG.
     pub svg: bool,
@@ -604,6 +621,9 @@ pub struct OutputOptions {
     /// clearance of its holes in mm.
     pub stone_template: bool,
     pub stone_clearance_mm: f64,
+    /// For a design with appliqué: the pattern sheet (PDF), and its numbers
+    /// on the worksheet (ADR 0306).
+    pub pattern: bool,
     /// The PNG picture with the flat thread look (else the 3D thread look,
     /// with the texture of the fabric under a background color).
     pub flat_picture: bool,
@@ -631,6 +651,91 @@ pub const MIN_DPI: u32 = 72;
 pub const MAX_DPI: u32 = 600;
 pub const DEFAULT_DPI: u32 = 254;
 
+/// The files of the hoopings of `design`: the stitches of each hooping with
+/// its number, turned and centered as the program writes them. Empty if the
+/// design has no hoopings: it is one file. A hooping with no stitches is not
+/// in the list. `machine`: as for [`stitches`].
+pub fn hooping_files(design: &Design, machine: Option<&str>) -> Result<Vec<HoopingFile>, String> {
+    let hoops = emb_model::HoopCatalog::builtin();
+    let outs = match &design.hooping {
+        // The hoops of the test designs are not in the list of the program.
+        Some(l) if hoops.get(&l.hoop).is_none() => match corpus::hoop(&l.hoop) {
+            Some(h) => design.hoopings(&h),
+            None => {
+                return Err(format!(
+                    "the hoop {:?} of the hoopings is not a built-in hoop: write the files with the program",
+                    l.hoop
+                ));
+            }
+        },
+        _ => design.hoopings_of(&hoops)?,
+    };
+    let opts = plan_options(design, machine)?;
+    Ok(outs
+        .into_iter()
+        .enumerate()
+        .map(|(k, h)| HoopingFile {
+            number: k + 1,
+            stitches: plan(&h.design, &opts).stitches,
+            design: h.design,
+            warnings: h.warnings,
+        })
+        .filter(|f| f.stitches.stitch_count() > 0)
+        .collect())
+}
+
+/// One hooping of a design (see [`hooping_files`]).
+pub struct HoopingFile {
+    /// From 1.
+    pub number: usize,
+    pub design: Design,
+    pub stitches: StitchDesign,
+    pub warnings: Vec<String>,
+}
+
+/// A file that [`convert`] wrote, and its stitches.
+pub type Written = (std::path::PathBuf, StitchDesign);
+
+/// The files of `emb-cli convert`: the file `output`, or for a design in
+/// hoopings a machine file for each of them (`name_1.dst`, `name_2.dst`, …).
+/// A picture (.svg) and a stitch list (.json) have all of the design. Returns
+/// the files with their stitches, and the messages for the user.
+pub fn convert(input: &Input, output: &Path, machine: Option<&str>) -> Result<(Vec<Written>, Vec<String>), String> {
+    let (s, mut notes) = stitches(input, machine)?;
+    let ext = extension(output);
+    let hoopings = match input {
+        Input::Design(d) if ["svg", "json"].contains(&ext.as_str()) => {
+            let n = d.hooping.as_ref().map_or(0, |l| l.hoopings.len());
+            if n > 0 {
+                notes.push(format!(
+                    "the design has {n} hoopings: the .{ext} file has all of the design in one piece (a machine \
+                     format gets a file for each hooping)"
+                ));
+            }
+            Vec::new()
+        }
+        Input::Design(d) => {
+            let catalog = MachineCatalog::builtin();
+            let profile = machine.or(d.machine.as_deref()).and_then(|m| catalog.get(m));
+            notes.extend(emb_formats::file_notes(&ext, d, profile));
+            hooping_files(d, machine)?
+        }
+        Input::Stitches(..) => Vec::new(),
+    };
+    if hoopings.is_empty() {
+        write_output_for(input, &s, output, machine)?;
+        return Ok((vec![(output.to_path_buf(), s)], notes));
+    }
+    let mut files = Vec::new();
+    for h in hoopings {
+        let path = output.with_file_name(format!("{}_{}.{ext}", stem(output), h.number));
+        notes.extend(h.warnings);
+        write_output_for(&Input::Design(Box::new(h.design)), &h.stitches, &path, machine)?;
+        files.push((path, h.stitches));
+    }
+    Ok((files, notes))
+}
+
 /// The project file `path` is there, and it is not `design`: a save there
 /// would replace work of the user (ADR 0250).
 pub fn is_other_design(path: &Path, design: &Design) -> bool {
@@ -639,7 +744,9 @@ pub fn is_other_design(path: &Path, design: &Design) -> bool {
 
 /// Writes the output files of one input (a project, artwork or machine file)
 /// to `dir` as `<name>.*`: machine files, the project file, and the sheets
-/// and picture that `o` asks for. Returns the files and the sheet data (for CSV).
+/// and picture that `o` asks for. A design in hoopings has a machine file for
+/// each of them, `<name>_1.*`, `<name>_2.*`, …, and their warnings go to
+/// stderr. Returns the files and the sheet data (for CSV).
 pub fn output(
     input: &Path,
     dir: &Path,
@@ -686,7 +793,26 @@ pub fn output(
     let mut files = Vec::new();
     // A design of rhinestones only has no machine file.
     let needles = profile.and_then(|m| emb_model::needles::plan_for(&design, &p.stitches, m, None));
-    for ext in formats.iter().filter(|_| p.stitches.stitch_count() > 0) {
+    let hoopings = hooping_files(&design, None)?;
+    for ext in &formats {
+        for w in emb_formats::file_notes(ext, &design, profile) {
+            eprintln!("{name}: note: {w}");
+        }
+    }
+    for h in &hoopings {
+        for w in &h.warnings {
+            eprintln!("{name}: warning: {w}");
+        }
+        let needles = profile.and_then(|m| emb_model::needles::plan_for(&h.design, &h.stitches, m, None));
+        for ext in &formats {
+            let path = dir.join(format!("{name}_{}.{ext}", h.number));
+            free(&path)?;
+            write_output_with(&h.stitches, &path, profile, needles.as_ref())?;
+            files.push(path);
+        }
+    }
+    let one = hoopings.is_empty() && p.stitches.stitch_count() > 0;
+    for ext in formats.iter().filter(|_| one) {
         let path = dir.join(format!("{name}.{ext}"));
         free(&path)?;
         write_output_with(&p.stitches, &path, profile, needles.as_ref())?;
@@ -743,11 +869,28 @@ pub fn output(
     (data.stones, data.stone_counts) = sheet::stones_of(&design);
     data.notes = design.notes.clone();
     data.order = design.order.clone();
-    data.background = design.background;
+    data.status = design.status;
+    data.tags = design.tags.clone();
+    data.set_background(&design);
     if o.stone_template && design.stone_template(o.stone_clearance_mm).is_some() {
         for ext in ["svg", "pdf"] {
             let p = dir.join(format!("{name} template.{ext}"));
             write_stone_template(&design, &p, o.stone_clearance_mm, o.paper)?;
+            files.push(p);
+        }
+    }
+    if o.pattern {
+        data.fabric_pieces = emb_render::pattern_sheet::pieces(&design);
+        let shown = if design.name.is_empty() { &name } else { &design.name };
+        let (pages, large) = emb_render::pattern_sheet::pattern_sheets(&data.fabric_pieces, shown, o.paper);
+        if !large.is_empty() {
+            eprintln!("{name}: too large for the pattern sheet: piece {large:?}");
+        }
+        if !pages.is_empty() {
+            let p = dir.join(format!("{name} pattern.pdf"));
+            free(&p)?;
+            emb_geom::file::write(&p, emb_render::pdf::write(&pages, shown))
+                .map_err(|e| format!("{}: {e}", p.display()))?;
             files.push(p);
         }
     }
@@ -780,6 +923,20 @@ pub fn output(
         write(
             dir.join(format!("{name} approval.pdf")),
             emb_render::pdf::write(&sheet::approval(&data, o.paper), &design.name),
+        )?;
+    }
+    if o.colorways {
+        let pages = emb_render::color_sheets::colorways(&data, &design, &p.stitches, o.paper);
+        write(
+            dir.join(format!("{name} colorways.pdf")),
+            emb_render::pdf::write(&pages, &design.name),
+        )?;
+    }
+    if o.films {
+        let pages = emb_render::color_sheets::films(&data, &design, &p.stitches, o.paper);
+        write(
+            dir.join(format!("{name} films.pdf")),
+            emb_render::pdf::write(&pages, &design.name),
         )?;
     }
     if o.picture {
@@ -822,11 +979,12 @@ pub fn output(
 /// The look of the design picture: the 3D thread look on the fabric of the
 /// design (P10 Milestone 3, ADR 0127), or the flat look.
 pub fn picture_look(design: &Design, flat: bool) -> emb_render::raster::Look {
-    if flat {
-        return emb_render::raster::Look::default();
-    }
     let preset = emb_model::FabricCatalog::builtin().of(design);
-    emb_render::raster::Look::three_d(Some(emb_render::fabric::FabricLook::of(&preset, design)))
+    let fabric = Some(emb_render::fabric::FabricLook::of(&preset, design));
+    if flat {
+        return emb_render::raster::Look::flat(fabric);
+    }
+    emb_render::raster::Look::three_d(fabric)
 }
 
 /// Writes the rhinestone template of `design` (P9 Milestone 4): SVG or DXF

@@ -44,8 +44,8 @@ un ajuste para ver qué hace.
 
 Seleccione más objetos para cambiarlos todos. **Ajustes de puntada**
 muestra los ajustes del primer objeto de un tipo (puntadas rectas,
-columnas de satén, rellenos o apliques), y un cambio se aplica a todos
-los objetos seleccionados de ese tipo. Cada objeto conserva sus otros
+columnas de satén, rellenos, apliques o letras), y un cambio se aplica a todos
+los objetos seleccionados de ese tipo. Cada texto conserva sus palabras, su línea base y su lugar. Cada objeto conserva sus otros
 ajustes y sus posiciones (por ejemplo el centro de un relleno radial).
 Con objetos de varios tipos, **Ajustes de** elige el tipo. **Tipo de
 puntada** vuelve a crear los objetos seleccionados como rellenos,
@@ -103,7 +103,22 @@ levantan las puntadas superiores.
 | Doble | Dos capas que se cruzan: dos zigzags en las columnas, dos capas de tatami en los rellenos. |
 | Encaje | Para encaje independiente: una recta dos veces a lo largo del borde, después un zigzag o filas a través. |
 | Ninguno | Sin base. Úselo para texto pequeño y detalles finos. |
-| Personalizado | Capas de base definidas una a una. |
+| Capas propias | Usted elige las capas, su separación, su ángulo y su distancia al borde. |
+
+**Capas propias** empieza con las capas que el objeto borda ahora; sus
+puntadas no cambian hasta que usted cambia una capa. En un texto, todas las
+letras reciben una sola lista: la de la mayoría de las letras. Donde las
+letras estrechas y anchas tienen capas distintas, las demás cambian. La lista
+muestra las capas en el orden de bordado: cambie el tipo de una capa,
+muévala, quítela o añada otra. Una columna tiene puntadas centrales,
+puntadas de borde y zigzags; un relleno tiene puntadas de borde y filas. Una
+distancia negativa al borde pone la capa más allá del borde, por ejemplo
+para sujetar un pelo alto alrededor del objeto. Haga un estilo del objeto
+para usar sus capas en otros objetos.
+
+**Base para cada sección** (rellenos con filas rectas): cada parte del
+relleno borda su base y después sus filas. Úselo cuando un relleno grande
+con agujeros o brazos mueve la tela antes de bordar sus filas.
 
 La tela del diseño (Bastidor > Tela) cambia la base de los objetos que
 tienen base automática.
@@ -140,6 +155,42 @@ columna de satén:
   para columnas más anchas, y un tiro propio para el lado B.
 - **Trapunto**: los desplazamientos van por el borde, no a través del
   interior, para que el interior se pueda acolchar.
+
+## Esquinas de una línea con ancho
+
+Debajo de **Esquinas** hay más ajustes para el tipo de esquina:
+
+- **Punta más larga** (**Inglete**): cuánto sale una punta aguda, en medios
+  anchos de la columna. Una punta más larga se corta plana. Con 1 las
+  esquinas son planas; con 5 también una esquina muy aguda conserva su
+  punta.
+- **Esquinas desde** (**Recto** y **Solapar**): la línea tiene una esquina
+  donde gira más que este ángulo. En un giro menor, la columna sigue la
+  curva.
+- **Superposición** (**Solapar**): cuánto pasa cada parte más allá de la
+  esquina. El 50 % llena una esquina recta.
+
+## Densidad y repeticiones de las columnas
+
+La parte **Densidad y repeticiones** de las propiedades del objeto tiene más
+ajustes para las columnas de satén y para las líneas con ancho:
+
+- **Repetir cada puntada**: cada puntada superior se borda 3 o 5 veces en
+  los mismos puntos de aguja, para líneas gruesas (también para la puntada E
+  y los otros tipos). Use con ella una separación mayor.
+- **Separación para el hilo**: la separación en porcentaje. **Según el
+  hilo** la toma del grosor del hilo: cerca del 82 % para un hilo de grosor
+  60 y del 183 % para uno de grosor 12.
+- **Tabla propia para el espaciado automático** (con **Espaciado
+  automático** activado): la separación para cada ancho de la columna. La
+  primera tabla da las puntadas del espaciado automático sin tabla.
+- **Puntadas cortas por debajo de** y **Más cortas en** (con las puntadas
+  cortas en curvas activadas): a qué distancia entre los puntos de aguja de
+  un lado empiezan las puntadas cortas, y cuánto más cortas son. Los valores
+  normales son 0,25 mm y 15 %.
+
+Un estilo guarda estos ajustes para otros objetos, y las propiedades
+actuales los dan a los próximos objetos que dibuje.
 
 ## Las propiedades actuales
 

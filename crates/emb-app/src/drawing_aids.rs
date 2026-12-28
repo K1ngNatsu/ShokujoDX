@@ -30,7 +30,7 @@ const SMART_FILL_HALF_MM: f64 = 0.15;
 const PICK_PX: f32 = 6.0;
 
 /// The kinds whose outlines are borders for Smart Fill and Trim Segment.
-fn is_border(k: &ObjectKind) -> bool {
+pub(crate) fn is_border(k: &ObjectKind) -> bool {
     matches!(
         k,
         ObjectKind::Running { .. }
@@ -52,7 +52,7 @@ fn flat(p: &Path) -> Vec<Polyline> {
 
 impl AppState {
     /// The outlines of the shown objects, but not of `skip`.
-    fn border_lines(&self, skip: Option<ObjectId>) -> Vec<Polyline> {
+    pub(crate) fn border_lines(&self, skip: Option<ObjectId>) -> Vec<Polyline> {
         self.doc
             .design()
             .objects()
@@ -181,7 +181,10 @@ impl AppState {
         };
         self.add_drawn(ObjectKind::Running { path, params });
         if let Some(name) = name {
-            self.message = crate::i18n::fill("Smart Drawing made {}. Ctrl+Z takes it out.", &[&name]);
+            self.message = crate::i18n::fill(
+                "Smart Drawing made {}. {} takes it out.",
+                &[&name, &crate::shortcuts::said(crate::ribbon::Cmd::Undo)],
+            );
         }
     }
 
@@ -263,15 +266,28 @@ fn copied(src: &ObjectKind, dst: &ObjectKind) -> Option<ObjectKind> {
             b.font = a.font.clone();
             b.height_mm = a.height_mm;
             b.letter_spacing_mm = a.letter_spacing_mm;
+            b.spacing_table = a.spacing_table.clone();
+            b.width_percent = a.width_percent;
+            b.slant_deg = a.slant_deg;
+            b.flourish = a.flourish;
+            b.fit = a.fit;
             b.line_spacing = a.line_spacing;
             b.justify = a.justify;
             b.order = a.order;
+            b.line_order = a.line_order;
             b.connection = a.connection;
             b.trim_over_mm = a.trim_over_mm;
             b.kerning = a.kerning;
             b.stitch = a.stitch;
             b.satin = a.satin.clone();
             b.fill = a.fill.clone();
+            // The threads of the colors of the font, and its appliqué steps
+            // (P32, ADR 0340).
+            let of_font = |p: &emb_model::PartThread| p.color <= emb_model::letter_colors::MAX_FONT_COLOR;
+            b.part_threads.retain(|p| !of_font(p));
+            b.part_threads.extend(a.part_threads.iter().filter(|p| of_font(p)));
+            b.part_threads.sort_by_key(|p| p.color);
+            b.applique = a.applique.clone();
             b.mitre_corners = a.mitre_corners;
         }
         _ => return None,
@@ -290,6 +306,7 @@ pub fn tool_input(response: &egui::Response, st: &mut AppState, map: &ViewMap) {
     let p = map.to_design(pos);
     match st.tool {
         crate::draw::Tool::SmartFill => st.smart_fill(p),
+        crate::draw::Tool::FabricFill => st.fabric_fill(p, response.ctx.input(|i| i.modifiers.shift)),
         crate::draw::Tool::TrimSegment => st.trim_segment(p, f64::from(st.reach(PICK_PX)) / st.view.scale()),
         _ => {}
     }

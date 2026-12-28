@@ -1,42 +1,20 @@
 //! App state, layout and commands.
 
-use eframe::egui::{self, Key, KeyboardShortcut, Modifiers};
+use eframe::egui::{self, Key, Modifiers};
 use egui_dock::{DockArea, DockState, NodeIndex, Style, TabViewer};
 use emb_geom::{BBox, Path, Point};
-use emb_model::{Design, Document, HoopCatalog, HoopSelection, MachineCatalog, ObjectId, ObjectKind, Rgb, Step};
+use emb_model::{Design, Document, HoopCatalog, HoopSelection, MachineCatalog, ObjectId, ObjectKind, Rgb};
 
 use crate::a11y::Named;
 use crate::canvas::{self, CanvasView};
-use crate::commands::{self, Clipboard};
+use crate::commands::Clipboard;
 use crate::draw::{DrawState, Tool};
 use crate::file::{Notice, Pending};
 use crate::i18n::tr;
 use crate::manipulate::DragOp;
+use crate::ribbon::Cmd;
 use crate::selection::Selection;
-use crate::{panels, sequence_panel};
-
-const CTRL: Modifiers = Modifiers::COMMAND;
-const CTRL_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
-pub const UNDO: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::Z);
-pub const REDO: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::Y);
-const REDO_ALT: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::Z);
-pub const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
-pub const SELECT_ALL: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::A);
-const DESELECT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
-/// Zoom extents (the hoop and the design). A double-click on the middle
-/// mouse button shows the design only (ADR 0248).
-pub const ZOOM_EXTENTS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Home);
-// Sew order = stacking order, so these follow the usual "bring forward / send backward" keys.
-pub const SEQ_BACK: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::OpenBracket);
-pub const SEQ_FORWARD: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::CloseBracket);
-pub const SEQ_START: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::OpenBracket);
-pub const SEQ_END: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::CloseBracket);
-pub const NEW: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::N);
-pub const OPEN: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::O);
-pub const SAVE: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::S);
-pub const SAVE_AS: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::S);
-pub const IMPORT: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::I);
-pub const EXPORT: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::E);
+use crate::{panels, sequence_panel, shortcuts};
 
 /// Default safety margin inside the hoop field, in mm.
 pub const DEFAULT_MARGIN_MM: f64 = 5.0;
@@ -167,13 +145,19 @@ pub struct AppState {
     /// Show the stitches of the design (the Stitches view).
     pub show_plan: bool,
     pub export: Option<crate::export::ExportDialog>,
-    /// The texture of the backdrop picture.
-    pub backdrop_tex: Option<crate::backdrop::BackdropTexture>,
+    /// The textures of the backdrop pictures.
+    pub backdrop_tex: Vec<crate::backdrop::BackdropTexture>,
     /// The pointer went up in the frame before: the widgets had their last
     /// change, so the undo step of the drag ends now.
     pub end_drag_next: bool,
     /// The backdrop data that could not be read.
-    pub backdrop_bad: Option<std::sync::Arc<Vec<u8>>>,
+    pub backdrop_bad: Vec<std::sync::Arc<Vec<u8>>>,
+    /// Finds Ctrl+V with no text in the clipboard (a picture).
+    pub paste_key: crate::backdrop::PasteKey,
+    /// The Fabric Pictures window is open.
+    pub show_fabric_pictures: bool,
+    /// The area of a click of Fill with Fabric that a thread looks for.
+    pub fabric_job: Option<crate::applique::FabricJob>,
     pub reshape: crate::reshape::ReshapeState,
     /// What the last right click of the Reshape tool was on.
     pub reshape_menu_hit: Option<crate::reshape::MenuHit>,
@@ -223,6 +207,14 @@ pub struct AppState {
     pub stitch_list_functions: bool,
     /// The stitch cursor that the Stitch list scrolled to last.
     pub stitch_list_shown: Option<usize>,
+    /// The objects that sew inside another one, for the rows of the Sequence.
+    pub seq_inside: std::collections::HashMap<ObjectId, ObjectId>,
+    /// The length filter and the selected stitches of the Stitch List.
+    pub stitch_edit: crate::stitch_edit::StitchEdit,
+    /// The Stitch Count window.
+    pub stitch_count: crate::stitch_edit::StitchCountWindow,
+    /// The Branching window is open.
+    pub branching: bool,
     /// Design information for a document state and hoop margin.
     pub info_cache: Option<(
         u64,
@@ -248,6 +240,8 @@ pub struct AppState {
     /// with the design (`doc_id`) of each: a second export can replace its
     /// own copy.
     pub project_copies: std::collections::BTreeMap<std::path::PathBuf, u64>,
+    /// Which design wrote which output file (ADR 0275).
+    pub output_files: crate::output_files::Ledger,
     /// The open print preview.
     pub preview: Option<crate::output::Preview>,
     pub fabrics: emb_model::FabricCatalog,
@@ -270,6 +264,19 @@ pub struct AppState {
     /// Two fingers touch the canvas: they pan and zoom, and the tools take
     /// no input until all fingers are up (ADR 0186).
     pub touch_gesture: bool,
+    /// Since when the pointer is at the edge of the canvas that scrolls
+    /// (P30 Milestone 2).
+    pub edge_since: Option<f64>,
+    /// Each drag of the selection makes a copy (P30 Milestone 3).
+    pub copy_with_drag: bool,
+    /// The copy that the drag of now made.
+    pub dragged_copy: Option<Vec<emb_model::ObjectId>>,
+    pub last_copy: Option<crate::copying::LastCopy>,
+    pub ref_line: Option<crate::copying::RefLine>,
+    /// The outlines of a change before it is made.
+    pub ghost: Option<crate::ghost::Ghost>,
+    /// The preview that a thread makes.
+    pub ghost_job: Option<crate::ghost::GhostJob>,
     /// The touches that the canvas follows: the fingers that are down and
     /// the pens (ADR 0186).
     pub touches: crate::canvas::Touches,
@@ -299,6 +306,8 @@ pub struct AppState {
     pub show_stones: bool,
     /// The fabric texture of the 3D thread look.
     pub fabric_tex: Option<crate::viewtools::FabricTexture>,
+    /// The textures of the pictures of fabrics.
+    pub cloth_textures: crate::viewtools::ClothTextures,
     /// The Help window.
     pub help: crate::help::HelpState,
     /// A question for the help search, to answer when the window shows.
@@ -321,6 +330,9 @@ pub struct AppState {
     pub start: crate::start::StartState,
     /// The lettering kiosk shows in place of the normal window.
     pub kiosk: Option<crate::kiosk::Kiosk>,
+    /// The settings of the kiosk and their file (`None`: not kept, the tests).
+    pub kiosk_config: crate::kiosk_lock::KioskConfig,
+    pub kiosk_file: Option<std::path::PathBuf>,
     /// The backdrop picture that another program edits.
     pub outside_edit: Option<crate::share::OutsideEdit>,
     /// The files of the tabs that another program saves (ADR 0176).
@@ -329,8 +341,8 @@ pub struct AppState {
     pub assets_window: crate::assets::AssetsWindow,
     /// The views of View > New view (`None`: closed).
     pub views: Vec<Option<crate::tabs::SplitView>>,
-    /// The other design view (View > Other design).
-    pub other_design: Option<crate::views::OtherDesign>,
+    /// Two designs side by side (View > Zoom > Views > Other Design, ADR 0318).
+    pub beside: crate::beside::Beside,
     /// The Clipart tab.
     pub clipart: crate::clipart::ClipartUi,
     /// The measured widths of the ribbon panels (open and folded), so the
@@ -358,6 +370,9 @@ pub struct AppState {
     /// The user's own machines (Hoop > My Machines; ADR 0099).
     pub user_machines: MachineCatalog,
     pub machine_window: crate::my_machines::MachineWindow,
+    /// Opens or closes the part Machine Files of Machine Settings in the
+    /// next frame.
+    pub unfold_machine_files: Option<bool>,
     /// The My hoops and Hoop options windows.
     pub hoop_windows: crate::hoops::HoopWindows,
     /// Hooping mode and Preview hoopings (see `hooping`).
@@ -432,6 +447,18 @@ pub struct AppState {
     /// window (P13 Milestone 2).
     pub show_quote: bool,
     pub show_order: bool,
+    /// The Compare Machines and Thread Charts windows (P28 Milestone 6).
+    pub show_compare: bool,
+    pub charts_window: crate::thread_charts::ChartsWindow,
+    /// A part of the design with its plan (P28 Milestone 5).
+    pub made_part: Option<crate::parts::MadePart>,
+    pub save_picture: crate::save_picture::SavePicture,
+    /// The Report Settings window is open.
+    pub show_report: bool,
+    /// The logo of the report settings (ADR 0271).
+    pub report_logo: crate::report_window::Logo,
+    /// The tags as the user types them in the Order Details window.
+    pub tags_text: Option<(String, Vec<String>)>,
     /// The Thread Stock window (P13 Milestone 3, ADR 0066), its state, and
     /// the chart that showed before Only threads in stock.
     pub show_stock: bool,
@@ -469,6 +496,8 @@ pub struct AppState {
     /// The bundled fonts and the fonts of the computer.
     pub fonts: crate::lettering::FontLibrary,
     pub lettering_dialog: Option<crate::lettering::LetteringDialog>,
+    /// The Change Shortcuts window (ADR 0310).
+    pub shortcuts_window: shortcuts::ShortcutsWindow,
     /// The Find a command window, if it is open (Ctrl+K).
     pub palette: Option<crate::palette::Palette>,
     /// The language of this run from `--lang <code>`, else the settings.
@@ -501,6 +530,8 @@ pub struct AppState {
     pub quilting: crate::quilting::QuiltingWindow,
     pub cutwork: crate::cutwork::CutworkWindow,
     pub alphabets_window: crate::alphabets::AlphabetsWindow,
+    pub kerning_window: crate::kerning::KerningWindow,
+    pub characters_window: crate::characters::CharactersWindow,
     pub font_sheet_window: crate::font_sheet::FontSheetWindow,
     /// The folder of the user's alphabets, if not the `fonts` folder (tests).
     pub alphabets_dir_override: Option<std::path::PathBuf>,
@@ -750,6 +781,7 @@ impl EmbApp {
         let (settings, mut unread) = crate::workspace::Settings::load_and_keep();
         state.settings_saved = settings.clone();
         state.settings = settings;
+        state.refresh_logo();
         // The program was closed during a lesson.
         state.after_lesson();
         // The View options of the last session, and the user's machine and
@@ -782,8 +814,10 @@ impl EmbApp {
                             &p,
                         ));
                     }
+                    // Their file settings go to the settings of the program.
+                    let own = user.machines.iter().any(|m| !m.file.is_standard());
                     state.add_user_machines(user);
-                    mend_machines = !changed.is_empty();
+                    mend_machines = own || !changed.is_empty();
                 }
                 Err(e) => unread.extend(unread_lines(
                     crate::i18n::fill("{}; your own machines are not loaded", &[&e]),
@@ -791,6 +825,7 @@ impl EmbApp {
                 )),
             }
         }
+        state.use_machine_files();
         let machine = state.settings.machine.clone().unwrap_or_else(|| GENERIC_MACHINE.into());
         let hoop = state.settings.hoop.clone();
         state.start_on_machine(&machine, hoop.as_deref());
@@ -807,6 +842,8 @@ impl EmbApp {
             state.focus_library = false;
         }
         state.jobs = crate::jobs::Queue::load(crate::about::user_folder().map(|d| d.join("exports.json")));
+        state.output_files =
+            crate::output_files::Ledger::new(crate::about::user_folder().map(|d| d.join("output-files.json")));
         crate::canvas::set_calibration(state.settings.screen_calibration);
         state.save_settings = true;
         // The hoops that are gone go from the file too: the message comes
@@ -888,6 +925,15 @@ impl EmbApp {
             args.drain(i..i + 2);
         }
         args.retain(|a| a != crate::one_program::NEW_WINDOW);
+        state.kiosk_file = crate::kiosk_lock::config_file();
+        if let Some(p) = &state.kiosk_file {
+            state.kiosk_config = crate::kiosk_lock::KioskConfig::load(p);
+        }
+        // A locked kiosk comes back, whatever the program starts with (ADR
+        // 0347).
+        if state.kiosk_config.holds() {
+            args = vec!["--kiosk".into()];
+        }
         // The tabs of the last quit come back (ADR 0175), not in a kiosk.
         if state.settings.restore_tabs && args.first().is_none_or(|a| a != "--kiosk") && state.restore_tabs() > 0 {
             state.show_start = false;
@@ -1034,8 +1080,11 @@ impl AppState {
             plan_change: (0, crate::clock::Instant::now()),
             show_plan: true,
             export: None,
-            backdrop_tex: None,
-            backdrop_bad: None,
+            backdrop_tex: Vec::new(),
+            backdrop_bad: Vec::new(),
+            paste_key: Default::default(),
+            show_fabric_pictures: false,
+            fabric_job: None,
             end_drag_next: false,
             reshape: Default::default(),
             reshape_menu_hit: None,
@@ -1066,6 +1115,10 @@ impl AppState {
             focus_stitch_list: false,
             stitch_list_functions: false,
             stitch_list_shown: None,
+            seq_inside: Default::default(),
+            stitch_edit: Default::default(),
+            stitch_count: Default::default(),
+            branching: false,
             info_cache: None,
             focus_info: false,
             scroll_to_warnings: false,
@@ -1075,6 +1128,7 @@ impl AppState {
             canvas_rect: None,
             output: None,
             project_copies: Default::default(),
+            output_files: Default::default(),
             preview: None,
             fabrics: emb_model::FabricCatalog::builtin(),
             fabric_dialog: None,
@@ -1083,6 +1137,13 @@ impl AppState {
             focus_styles: false,
             focus_canvas: false,
             touch_gesture: false,
+            edge_since: None,
+            copy_with_drag: false,
+            dragged_copy: None,
+            last_copy: None,
+            ref_line: None,
+            ghost: None,
+            ghost_job: None,
             touches: Default::default(),
             touch_seen: false,
             other_view: false,
@@ -1098,6 +1159,7 @@ impl AppState {
             function_travel: Default::default(),
             show_stones: true,
             fabric_tex: None,
+            cloth_textures: Default::default(),
             help: Default::default(),
             help_ask_pending: false,
             lesson: None,
@@ -1109,11 +1171,13 @@ impl AppState {
             focus_start: false,
             start: Default::default(),
             kiosk: None,
+            kiosk_config: Default::default(),
+            kiosk_file: None,
             outside_edit: None,
             file_watch: Default::default(),
             assets_window: Default::default(),
             views: Vec::new(),
-            other_design: None,
+            beside: Default::default(),
             clipart: Default::default(),
             ribbon_widths: Default::default(),
             library_drawn: None,
@@ -1128,6 +1192,7 @@ impl AppState {
             user_hoops: HoopCatalog::default(),
             user_machines: MachineCatalog::default(),
             machine_window: Default::default(),
+            unfold_machine_files: None,
             hoop_windows: Default::default(),
             hoopings_ui: Default::default(),
             product_window: false,
@@ -1168,6 +1233,15 @@ impl AppState {
             show_needles: false,
             show_quote: false,
             show_order: false,
+            show_compare: false,
+            kerning_window: Default::default(),
+            characters_window: Default::default(),
+            charts_window: Default::default(),
+            made_part: None,
+            save_picture: Default::default(),
+            show_report: false,
+            report_logo: None,
+            tags_text: None,
             show_stock: false,
             stock_window: Default::default(),
             chart_before_stock: 0,
@@ -1191,6 +1265,7 @@ impl AppState {
             paste_special: None,
             fonts: crate::lettering::FontLibrary::default(),
             lettering_dialog: None,
+            shortcuts_window: Default::default(),
             palette: None,
             lang_override: None,
             pick: None,
@@ -1233,10 +1308,11 @@ impl AppState {
     pub fn undo(&mut self) {
         let letter = self.reshape_letter_key();
         if let Some(label) = self.doc.undo() {
-            self.message = crate::i18n::fill("Undo: {}", &[&label]);
+            self.message = self.with_design_name(crate::i18n::fill("Undo: {}", &[&label]));
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
+            self.tell_half_move(&label);
         }
     }
 
@@ -1255,10 +1331,11 @@ impl AppState {
     pub fn redo(&mut self) {
         let letter = self.reshape_letter_key();
         if let Some(label) = self.doc.redo() {
-            self.message = crate::i18n::fill("Redo: {}", &[&label]);
+            self.message = self.with_design_name(crate::i18n::fill("Redo: {}", &[&label]));
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
+            self.tell_half_move(&label);
         }
     }
 
@@ -1322,6 +1399,17 @@ impl AppState {
             Ok::<(), ()>(())
         });
         self.message = label.to_string();
+    }
+
+    /// As [`Self::resequence`], for a command that makes fewer color changes:
+    /// never more of them (`emb_stitch::order::with_fewer_changes`).
+    pub fn fewer_colors(&mut self, label: &str, op: impl FnOnce(&mut Design) -> bool) {
+        let opts = self.plan_options();
+        let mut cache = std::mem::take(&mut self.stitch_cache);
+        self.resequence(label, |d| {
+            emb_stitch::order::with_fewer_changes(d, op, &opts, &mut cache)
+        });
+        self.stitch_cache = cache;
     }
 
     /// Shortest order (owner report, 2026-10-24): each color block in
@@ -1582,6 +1670,13 @@ impl AppState {
     }
 
     pub(crate) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        // The keys of the user (ADR 0310), for the keys here and for all
+        // texts of the frame that show them.
+        shortcuts::publish(ctx, &self.settings.shortcuts);
+        // The Change Shortcuts window waits for a key.
+        if self.shortcut_waits(ctx) {
+            return;
+        }
         // F1: the help of the button under the pointer (P10 Milestone 4).
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
             self.help_f1(crate::help::window_topic(ctx));
@@ -1596,7 +1691,7 @@ impl AppState {
             return;
         }
         // Ctrl+K: Find a command (P10 Milestone 7), also from a text field.
-        if ctx.input_mut(|i| i.consume_shortcut(&crate::palette::FIND_COMMAND)) {
+        if shortcuts::take(ctx, Cmd::FindCommand) {
             self.open_palette();
         }
         // The Find a command window takes the arrow keys, Enter and Esc.
@@ -1623,7 +1718,7 @@ impl AppState {
         // undoes the last change of the picture there, not of the design.
         if let Some(w) = self.wizard.as_mut()
             && w.step == crate::wizard::Step::Background
-            && ctx.input_mut(|i| i.consume_shortcut(&UNDO))
+            && shortcuts::take(ctx, Cmd::Undo)
         {
             w.undo();
             return;
@@ -1651,84 +1746,40 @@ impl AppState {
         if self.hoopings_ui.mode && crate::hooping::handle_keys(ctx, self) {
             return;
         }
-        // `consume_shortcut` ignores an extra Shift, so the Shift variants must be
-        // consumed first. With Shift held, the logical key of '[' is '{' on most
-        // layouts, so accept both forms.
         // A dialog is open: it takes the keys.
         if self.asks() {
             return;
         }
         // A point tool takes a typed length (the text, and its keys).
         crate::draw::take_typed(ctx, self);
-        // File commands (Shift variant first).
-        let (save_as, save, new, open, import, export) = ctx.input_mut(|i| {
-            (
-                i.consume_shortcut(&SAVE_AS),
-                i.consume_shortcut(&SAVE),
-                i.consume_shortcut(&NEW),
-                i.consume_shortcut(&OPEN),
-                i.consume_shortcut(&IMPORT),
-                i.consume_shortcut(&EXPORT),
-            )
-        });
-        if export {
-            self.open_export();
-        }
-        if save_as {
-            self.save_as();
-        } else if save {
-            self.save();
-        }
-        if new {
-            self.request(Pending::New);
-        }
-        if open {
-            self.request(Pending::Open(None));
-        }
-        if import {
-            self.import_any_dialog();
-        }
-        // Alt+V before V (mirror up-down).
-        if ctx.input_mut(|i| i.consume_shortcut(&commands::HIDE)) {
-            self.hide_selection();
-        }
-        if ctx.input_mut(|i| i.consume_shortcut(&crate::product::TURN)) {
-            self.turn_product();
-        }
         // Draw tools take Enter, Backspace and Esc first; Reshape also takes
         // Delete and B (Break at Node) while a node is selected.
         if self.tool != Tool::Select {
-            let node = self.tool == Tool::Reshape && self.selected_node().is_some();
+            let node = self.tool == Tool::Reshape && self.has_selected_nodes();
             let keys = ctx.input_mut(|i| {
-                [Key::Enter, Key::Backspace, Key::Escape, Key::Delete, Key::B].map(|k| {
-                    let take = !matches!(k, Key::Delete | Key::B) || node;
-                    (k, take && i.consume_key(Modifiers::NONE, k))
-                })
+                [Key::Enter, Key::Backspace, Key::Escape, Key::B]
+                    .map(|k| (k, (k != Key::B || node) && i.consume_key(Modifiers::NONE, k)))
             });
+            // The key of the Delete command deletes the nodes.
+            if node && shortcuts::take(ctx, Cmd::Delete) {
+                self.draw_key(Key::Delete);
+            }
             for (k, pressed) in keys {
                 if pressed {
                     self.draw_key(k);
                 }
             }
         }
-        let k = ctx.input_mut(|i| {
-            let redo = i.consume_shortcut(&REDO_ALT) || i.consume_shortcut(&REDO);
-            let start = i.consume_key(CTRL, Key::OpenCurlyBracket) || i.consume_shortcut(&SEQ_START);
-            let end = i.consume_key(CTRL, Key::CloseCurlyBracket) || i.consume_shortcut(&SEQ_END);
-            [
-                i.consume_shortcut(&UNDO),
-                redo,
-                i.consume_shortcut(&DELETE),
-                i.consume_shortcut(&ZOOM_EXTENTS),
-                i.consume_shortcut(&SELECT_ALL),
-                i.consume_shortcut(&DESELECT),
-                start,
-                end,
-                i.consume_shortcut(&SEQ_BACK),
-                i.consume_shortcut(&SEQ_FORWARD),
-            ]
-        });
-        let [undo, redo, del, extents, all, mut none, start, end, back, forward] = k;
+        // The keys of the commands. They run at the end, after the keys that
+        // are not of a command.
+        let commands = shortcuts::presses(ctx);
+        let mut none = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        // Esc ends a drag over another design: nothing changes.
+        if none && self.beside.carrying.now.is_some() {
+            crate::manipulate::cancel_drag(self);
+            self.message = tr("Canceled.").into();
+            none = false;
+        }
         // Esc first cancels a command that waits for a click.
         if none && self.pick.take().is_some() {
             self.message = tr("Canceled.").into();
@@ -1748,31 +1799,19 @@ impl AppState {
                 self.message = crate::i18n::fill("{} cannot run now.", &[&(cmd.meta().1)]);
             }
         }
-        // View and selection keys of roadmap P2.
-        let (zoom_in, zoom_out, next, prev, travel) = ctx.input_mut(|i| {
-            let prev = i.consume_key(Modifiers::SHIFT, Key::Tab);
-            let next = i.consume_key(Modifiers::NONE, Key::Tab);
-            let zoom_in = i.consume_key(Modifiers::NONE, Key::Plus) || i.consume_key(Modifiers::NONE, Key::Equals);
-            let zoom_out = i.consume_key(Modifiers::NONE, Key::Minus);
-            (zoom_in, zoom_out, next, prev, crate::viewing::travel_keys(i))
-        });
-        if zoom_in {
-            self.zoom_by(1.5);
-        }
-        if zoom_out {
-            self.zoom_by(1.0 / 1.5);
-        }
-        if next {
-            self.select_step(true);
-        }
-        if prev {
-            self.select_step(false);
-        }
-        if let Some(t) = travel {
+        // The keys of the stitch cursor.
+        if let Some(t) = ctx.input_mut(crate::viewing::travel_keys) {
             self.travel(t);
         }
 
         // Object commands. Copy, cut and paste arrive as their own events, not as keys.
+        // A picture in the clipboard has no paste event.
+        let paste_key = &mut self.paste_key;
+        let asked = paste_key.is_asked();
+        let picture = ctx.input(|i| paste_key.no_text(&i.events, i.modifiers.command));
+        if paste_key.is_asked() {
+            ctx.request_repaint();
+        }
         let (copy, cut, paste_text) = ctx.input(|i| {
             let mut paste = None;
             let (mut copy, mut cut) = (false, false);
@@ -1786,9 +1825,7 @@ impl AppState {
             }
             (copy, cut, paste)
         });
-        let o = ctx.input_mut(|i| {
-            let rot_ccw = i.consume_shortcut(&commands::ROTATE_CCW);
-            let rot_cw = i.consume_shortcut(&commands::ROTATE_CW);
+        let nudge = ctx.input_mut(|i| {
             let big = i.modifiers.shift;
             let mut nudge = (0.0, 0.0);
             for (key, dx, dy) in [
@@ -1806,19 +1843,8 @@ impl AppState {
             } else {
                 self.settings.nudge_mm
             };
-            (
-                (
-                    i.consume_shortcut(&commands::DUPLICATE),
-                    i.consume_shortcut(&crate::join::JOIN),
-                ),
-                rot_cw,
-                rot_ccw,
-                i.consume_shortcut(&commands::MIRROR_H),
-                i.consume_shortcut(&commands::MIRROR_V),
-                (nudge.0 * step, nudge.1 * step),
-            )
+            (nudge.0 * step, nudge.1 * step)
         });
-        let ((duplicate, join), rot_cw, rot_ccw, mirror_h, mirror_v, nudge) = o;
         if copy {
             self.copy_selection(ctx);
         }
@@ -1829,61 +1855,27 @@ impl AppState {
             // Paste our own clipboard data; ignore plain text.
             match Clipboard::from_json(&text) {
                 Some(clip) => self.paste(Some(clip)),
+                // A picture that was copied after the objects.
+                None if self.paste_picture() => {}
                 None if self.clipboard.is_some() => self.paste(None),
                 None => {}
             }
         }
-        if duplicate {
-            self.duplicate_selection();
+        // A key of the user for Paste, and the system has no text.
+        if picture && !self.paste_picture() && asked && self.clipboard.is_some() {
+            self.paste(None);
         }
-        if join && self.selection.len() > 1 {
-            self.join_selection();
-        }
-        if rot_cw && !self.selection.is_empty() {
-            self.rotate_selection(90.0);
-        }
-        if rot_ccw && !self.selection.is_empty() {
-            self.rotate_selection(-90.0);
-        }
-        if mirror_h && !self.selection.is_empty() {
-            self.mirror_selection(true);
-        }
-        if mirror_v && !self.selection.is_empty() {
-            self.mirror_selection(false);
-        }
-        if nudge != (0.0, 0.0) {
+        // The arrow keys move the selected nodes of the Reshape tool.
+        let nodes = nudge != (0.0, 0.0) && self.tool == Tool::Reshape && self.nudge_nodes(nudge.0, nudge.1);
+        if nudge != (0.0, 0.0) && !nodes {
             self.nudge_selection(nudge.0, nudge.1);
         }
 
-        if undo {
-            self.undo();
-        }
-        if redo {
-            self.redo();
-        }
-        if del {
-            self.delete_selected();
-        }
-        if extents {
-            self.fit_requested = true;
-        }
-        if all {
-            self.select_all();
-        }
         if none {
             self.selection.clear();
         }
-        if start {
-            self.sequence_selected(tr("Move to Start"), |d, ids| d.move_objects_to_start(ids));
-        }
-        if end {
-            self.sequence_selected(tr("Move to End"), |d, ids| d.move_objects_to_end(ids));
-        }
-        if back {
-            self.sequence_selected(tr("Move Back One"), |d, ids| d.step_objects(ids, Step::Backward));
-        }
-        if forward {
-            self.sequence_selected(tr("Move Forward One"), |d, ids| d.step_objects(ids, Step::Forward));
+        for (cmd, repeat) in commands {
+            self.run_shortcut(cmd, repeat, ctx);
         }
     }
 
@@ -1940,7 +1932,13 @@ impl AppState {
     /// The line that says what to do now. It always shows, so the canvas
     /// and the threads do not move when a tool starts (ADR 0255).
     fn help_line(&mut self, ui: &mut egui::Ui) {
-        let (name, text, keys): (String, String, String) = if let Some(pick) = self.pick {
+        let (name, text, keys): (String, String, String) = if self.picture_area_waits() {
+            (
+                tr("Save Picture:").into(),
+                tr("Drag a box on the canvas.").into(),
+                tr("· Esc: cancel").into(),
+            )
+        } else if let Some(pick) = self.pick {
             (tr("Lettering on line:").into(), pick.prompt().into(), String::new())
         } else if let Some((prompt, state)) = self.sketch_status() {
             let keys = crate::i18n::fill("· {} · Esc: cancel", &[&state]);
@@ -1983,78 +1981,96 @@ impl AppState {
         let info = self.design_info();
         let mut open_info = false;
         self.help_line(ui);
-        // On a narrow screen (a phone) the row scrolls (P15 step 3).
-        let row = egui::ScrollArea::horizontal()
-            .id_salt("status_bar")
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
-        row.show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let d = self.doc.design();
-                // The size of the stitches, as Export and Design Info show it.
-                let size = info.size.or_else(|| d.extents().map(|b| (b.width(), b.height())));
-                let size = size.map_or(tr("empty").to_string(), |(w, h)| self.settings.units.fmt_size(w, h, 1));
-                ui.label(crate::i18n::fill("Objects: {}", &[&(d.objects().len())]));
+        scroll_row(ui, |ui| {
+            // With two designs side by side, the one of this line.
+            if self.beside.pair.is_some() {
+                ui.strong(self.tab_title(self.active_tab).0);
                 ui.separator();
-                ui.label(crate::i18n::fill("Colors: {}", &[&(d.sewn_color_blocks().len())]));
-                if let Some(pv) = &self.plan_view {
-                    let s = &pv.plan.stitches;
-                    ui.separator();
-                    ui.label(crate::i18n::fill(
-                        "Stitches: {}  Trims: {}",
-                        &[&(s.stitch_count()), &(s.trim_count())],
-                    ));
-                }
-                if let Some(m) = info.minutes {
-                    ui.separator();
-                    ui.label(crate::i18n::fill("Sew time: about {}", &[&(crate::info::time_text(m))]))
-                        .on_hover_text(tr(
-                            "Stitches at the speed of the machine; trims and color changes add time.",
-                        ));
-                }
-                if !info.issues.is_empty() {
-                    ui.separator();
-                    let (text, color) = if info.errors() > 0 {
-                        (
-                            crate::i18n::fill("⛔ {} problems", &[&info.issues.len()]),
-                            egui::Color32::from_rgb(220, 60, 50),
-                        )
-                    } else {
-                        (
-                            crate::i18n::fill("⚠ {} warnings", &[&info.issues.len()]),
-                            egui::Color32::from_rgb(230, 150, 20),
-                        )
-                    };
-                    let r = ui
-                        .add(egui::Button::new(egui::RichText::new(text).color(color)).frame(false))
-                        .on_hover_text(tr("Show the warnings in the Design info panel"));
-                    if r.clicked() {
-                        open_info = true;
-                    }
-                }
-                ui.separator();
-                ui.label(crate::i18n::fill("Size: {}", &[&size]));
+            }
+            let d = self.doc.design();
+            // The size of the stitches, as Export and Design Info show it.
+            let size = info.size.or_else(|| d.extents().map(|b| (b.width(), b.height())));
+            let size = size.map_or(tr("empty").to_string(), |(w, h)| self.settings.units.fmt_size(w, h, 1));
+            ui.label(crate::i18n::fill("Objects: {}", &[&(d.objects().len())]));
+            ui.separator();
+            ui.label(crate::i18n::fill("Colors: {}", &[&self.sewn_colors()]));
+            if let Some(pv) = &self.plan_view {
+                let s = &pv.plan.stitches;
                 ui.separator();
                 ui.label(crate::i18n::fill(
-                    "Zoom: {} %",
-                    &[&format!("{:.0}", self.view.zoom * 100.0)],
+                    "Stitches: {}  Trims: {}",
+                    &[&(s.stitch_count()), &(s.trim_count())],
                 ));
-                if let Some(p) = self.cursor_mm {
-                    ui.separator();
-                    let u = self.settings.units;
-                    let c = p - d.hoop.center;
-                    ui.label(format!("X {}  Y {}", u.fmt(c.x), u.fmt(c.y)));
+            }
+            if let Some(m) = info.minutes {
+                ui.separator();
+                ui.label(crate::i18n::fill("Sew time: about {}", &[&(crate::info::time_text(m))]))
+                    .on_hover_text(tr(
+                        "Stitches at the speed of the machine; trims and color changes add time.",
+                    ));
+            }
+            // The dangers that are off, also beside other warnings (ADR 0312).
+            if !info.quiet.is_empty() {
+                ui.separator();
+                let text = crate::i18n::fill("{} warnings switched off", &[&info.quiet.len()]);
+                let r = ui
+                    .add(egui::Button::new(egui::RichText::new(text).weak()).frame(false))
+                    .on_hover_text(tr("Show the warnings in the Design info panel"));
+                if r.clicked() {
+                    open_info = true;
                 }
-                if self.doc.is_modified() {
-                    ui.separator();
-                    ui.label("●").on_hover_text(tr("Changed since last save"));
+            }
+            if !info.issues.is_empty() {
+                ui.separator();
+                let (text, color) = if info.errors() > 0 {
+                    (
+                        crate::i18n::fill("⛔ {} problems", &[&info.issues.len()]),
+                        egui::Color32::from_rgb(220, 60, 50),
+                    )
+                } else {
+                    (
+                        crate::i18n::fill("⚠ {} warnings", &[&info.issues.len()]),
+                        egui::Color32::from_rgb(230, 150, 20),
+                    )
+                };
+                let r = ui
+                    .add(egui::Button::new(egui::RichText::new(text).color(color)).frame(false))
+                    .on_hover_text(tr("Show the warnings in the Design info panel"));
+                if r.clicked() {
+                    open_info = true;
                 }
-            });
+            }
+            ui.separator();
+            ui.label(crate::i18n::fill("Size: {}", &[&size]));
+            ui.separator();
+            ui.label(crate::i18n::fill(
+                "Zoom: {} %",
+                &[&format!("{:.0}", self.view.zoom * 100.0)],
+            ));
+            if let Some(p) = self.cursor_mm {
+                ui.separator();
+                let u = self.settings.units;
+                let c = p - d.ruler_origin();
+                ui.label(format!("X {}  Y {}", u.fmt(c.x), u.fmt(c.y)));
+            }
+            if self.doc.is_modified() {
+                ui.separator();
+                ui.label("●").on_hover_text(tr("Changed since last save"));
+            }
         });
         if open_info {
             self.focus_info = true;
             self.scroll_to_warnings = true;
         }
     }
+}
+
+/// One row that scrolls on a narrow screen (a phone; P15 step 3).
+fn scroll_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    egui::ScrollArea::horizontal()
+        .id_salt("status_bar")
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+        .show(ui, |ui| ui.horizontal(add));
 }
 
 impl AppState {
@@ -2073,12 +2089,7 @@ impl AppState {
             Tab::Clipart => tr("Clipart"),
             Tab::Start => tr("Start"),
             Tab::View(i) => return crate::i18n::fill("View {}", &[&(i + 3)]).into(),
-            Tab::Other => {
-                return match &self.other_design {
-                    Some(o) => crate::i18n::fill("Other: {}", &[&self.tab_title(o.tab).0]).into(),
-                    None => tr("Other Design").into(),
-                };
-            }
+            Tab::Other => tr("Other Design"),
             Tab::Exports => {
                 return match self.jobs.active() {
                     0 => tr("Exports").into(),
@@ -2114,14 +2125,17 @@ impl TabViewer for AppState {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
+        // With two designs side by side, the panels say which one they show.
+        if matches!(
+            tab,
+            Tab::Properties | Tab::Sequence | Tab::StitchList | Tab::DesignInfo | Tab::Styles
+        ) {
+            crate::beside::name_line(ui, self);
+        }
         match tab {
             Tab::Canvas => {
                 self.library_drawn = Some(false);
-                if self.tilt.on_canvas {
-                    crate::tilt::canvas(ui, self)
-                } else {
-                    canvas::show(ui, self)
-                }
+                crate::beside::pane(ui, self, false)
             }
             Tab::Properties => panels::properties(ui, self),
             Tab::Sequence => sequence_panel::show(ui, self),
@@ -2138,7 +2152,7 @@ impl TabViewer for AppState {
             Tab::Clipart => crate::clipart::panel(ui, self),
             Tab::Start => crate::start::page(ui, self),
             Tab::View(i) => crate::views::view_canvas(ui, self, *i as usize),
-            Tab::Other => crate::views::other_design(ui, self),
+            Tab::Other => crate::beside::pane(ui, self, true),
         }
     }
 
@@ -2159,7 +2173,7 @@ impl TabViewer for AppState {
                     *v = None;
                 }
             }
-            Tab::Other => self.other_design = None,
+            Tab::Other => self.close_view(true),
             Tab::Split => self.close_split(),
             // The × of a side panel puts it back on its icon bar (ADR 0246).
             t if is_side_panel(*t) && !self.panels_below => {
@@ -2185,6 +2199,12 @@ impl TabViewer for AppState {
             Tab::Library | Tab::Sequence => [false, true],
             _ => [true, true],
         }
+    }
+
+    /// The other design stays in the main window: a drag of objects goes to a
+    /// view of the window only (ADR 0319).
+    fn allowed_in_windows(&self, tab: &mut Tab) -> bool {
+        *tab != Tab::Other
     }
 
     fn clear_background(&self, tab: &Tab) -> bool {
@@ -2262,7 +2282,13 @@ impl EmbApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         };
         // Closing the window with unsaved changes asks first.
-        if ctx.input(|i| i.viewport().close_requested()) && !st.close_now {
+        // A locked kiosk asks for its password.
+        if st.kiosk_locked() && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            if let Some(k) = &mut st.kiosk {
+                k.ask.get_or_insert_default().hidden = false;
+            }
+        } else if ctx.input(|i| i.viewport().close_requested()) && !st.close_now {
             st.request(Pending::Quit);
             if !st.close_now {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -2274,7 +2300,7 @@ impl EmbApp {
         // a tab, and the window comes to the front. A browser has no other
         // process, so it only keeps the heartbeat of the backups.
         #[cfg(not(target_arch = "wasm32"))]
-        if !st.close_now && st.read_inbox(crate::clock::Instant::now()) {
+        if !st.close_now && !st.kiosk_locked() && st.read_inbox(crate::clock::Instant::now()) {
             show(ctx);
         }
         st.poll_jobs();
@@ -2285,6 +2311,29 @@ impl EmbApp {
         ctx.request_repaint_after(crate::one_program::POLL);
         #[cfg(target_arch = "wasm32")]
         ctx.request_repaint_after(crate::backup::HEARTBEAT);
+    }
+
+    /// One frame of the locked kiosk: only its screen. No key, no file that
+    /// drops on the window and no other window works (ADR 0347).
+    fn draw_locked_kiosk(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let st = &mut self.state;
+        let language = st.lang_override.as_deref().unwrap_or(&st.settings.language);
+        crate::workspace::apply_theme_in(&ctx, &st.settings, language);
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        let title = st.window_title();
+        if title != self.last_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.last_title = title;
+        }
+        egui::CentralPanel::default().show(ui, |ui| crate::kiosk::screen(ui, st));
+        // The orders go out as downloads.
+        #[cfg(target_arch = "wasm32")]
+        crate::web::poll(st, &ctx);
+        st.fonts.poll();
+        if st.poll_jobs() | st.poll_routes() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
     }
 
     /// One frame of the program: the keys, the panels and all windows. The
@@ -2317,6 +2366,14 @@ impl EmbApp {
         if ctx.input(|i| self.state.touches.note(pass, &i.events, i.time)) {
             self.state.touch_seen = true;
         }
+        if self.state.kiosk_locked() {
+            self.draw_locked_kiosk(ui);
+            return;
+        }
+        #[cfg(test)]
+        self.state.check_views_begin(&ctx);
+        self.state.beside_tick(&ctx);
+        self.state.poll_fabric_fill(&ctx);
         self.state.show_refused_change();
         // Ctrl+Plus, Ctrl+Minus and Ctrl+0: the text size of the settings
         // (egui's own keyboard zoom is off, so the setting keeps it).
@@ -2364,9 +2421,12 @@ impl EmbApp {
         }
         self.state.handle_shortcuts(&ctx);
         // Files dragged onto the window open as on the command line.
-        for f in ctx.input(|i| i.raw.dropped_files.clone()) {
-            self.state.open_any(f.path());
-        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let files = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        // In the browser they come when they are read.
+        #[cfg(target_arch = "wasm32")]
+        let files = crate::web::dropped(&ctx);
+        self.state.drop_files(&ctx, files);
         crate::color_pick::publish(&ctx, &self.state);
         crate::backup::recovery_window(&ctx, &mut self.state);
         crate::file::dialogs(&ctx, &mut self.state);
@@ -2412,6 +2472,15 @@ impl EmbApp {
         crate::needles::window(&ctx, st);
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
+        crate::compare_machines::window(&ctx, st);
+        crate::fabric_pictures::window(&ctx, st);
+        crate::kerning::window(&ctx, st);
+        crate::shortcuts::window(&ctx, st);
+        crate::characters::window(&ctx, st);
+        crate::thread_charts::window(&ctx, st);
+        crate::save_picture::window(&ctx, st);
+        crate::library_details::window(&ctx, st);
+        crate::report_window::window(&ctx, st);
         crate::stock::window(&ctx, st);
         crate::scripts::window(&ctx, st);
         crate::corners::windows(&ctx, st);
@@ -2437,6 +2506,8 @@ impl EmbApp {
         crate::color_fills::window(&ctx, st);
         crate::column_bands::window(&ctx, st);
         crate::fix_stitches::window(&ctx, st);
+        crate::stitch_edit::window(&ctx, st);
+        crate::branching::window(&ctx, st);
         crate::quilting::window(&ctx, st);
         crate::cutwork::window(&ctx, st);
         crate::artwork::windows(&ctx, st);
@@ -2446,6 +2517,9 @@ impl EmbApp {
         crate::alphabets::window(&ctx, st);
         crate::font_sheet::window(&ctx, st);
         crate::guides::window(&ctx, st);
+        crate::copying::ref_line_window(&ctx, st);
+        crate::shapes_window::window(&ctx, st);
+        st.drop_old_preview();
         crate::send::window(&ctx, st);
         st.poll_file_changes(crate::clock::Instant::now());
         crate::file_watch::window(&ctx, st);
@@ -2554,6 +2628,7 @@ impl EmbApp {
                 let _ = self.dock.set_active_tab(p);
             }
         }
+        crate::beside::sync(&mut self.dock, st);
         if !kiosk {
             st.open_tabs = self
                 .dock
@@ -2576,6 +2651,7 @@ impl EmbApp {
                     .show_leaf_close_all_buttons(false)
                     .show_leaf_collapse_buttons(false)
                     .show_inside(ui, st);
+                crate::beside::dock_done(&self.dock, st, ui.ctx());
                 crate::side_bars::fit_column(&mut self.dock, st, ui.ctx());
                 crate::side_bars::short_titles(&self.dock, st, ui.ctx());
             });
@@ -2596,7 +2672,7 @@ impl EmbApp {
             (std::mem::take(&mut st.focus_stitch_list), Tab::StitchList),
             (std::mem::take(&mut st.focus_info), Tab::DesignInfo),
             (std::mem::take(&mut st.focus_styles), Tab::Styles),
-            (std::mem::take(&mut st.focus_canvas), Tab::Canvas),
+            (std::mem::take(&mut st.focus_canvas), crate::beside::active_tab(st)),
             (std::mem::take(&mut st.focus_library), Tab::Library),
             (std::mem::take(&mut st.focus_clipart), Tab::Clipart),
         ];
@@ -2615,9 +2691,13 @@ impl EmbApp {
         if !kiosk {
             crate::side_bars::flyout(&ctx, st);
         }
+        // The objects of a drag to another design, over both views.
+        crate::carry::show(&ctx, st);
         // The lesson: its window and its marks over all the rest (the
         // canvas and the windows have their places of this frame).
         crate::lesson::frame(&ctx, st);
+        #[cfg(test)]
+        st.check_views(&self.dock);
     }
 }
 

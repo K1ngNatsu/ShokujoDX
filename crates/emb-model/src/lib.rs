@@ -16,13 +16,16 @@ use emb_geom::text;
 
 pub mod applique;
 pub mod applique_from;
+pub mod applique_pieces;
 pub mod arrange;
 pub mod backdrop;
 pub mod baseline;
 pub mod bling;
+pub mod branch;
 pub mod buttonhole;
 pub mod chart;
 pub mod colorway;
+mod copies;
 pub mod cross;
 pub mod cutwork;
 pub mod decor;
@@ -31,21 +34,32 @@ pub mod edit;
 pub mod editing;
 pub mod envelope;
 pub mod fabric;
+pub mod fabric_picture;
 pub mod family;
+pub mod file_settings;
+pub mod function;
+pub mod garment_size;
 pub mod history;
 pub mod hoop;
 pub mod hooping;
+mod hooping_cut;
+mod hooping_order;
 pub mod import;
+mod keep_order;
 pub mod keyboard;
 pub mod knockout;
 pub mod lace;
+pub mod letter_colors;
+pub mod letter_layout;
 pub mod lettering;
 pub mod link;
+mod loose;
 pub mod machine;
 pub mod mitre;
 pub mod monogram;
 pub mod motif;
 pub mod needles;
+mod new_settings;
 pub mod object;
 pub mod order;
 pub mod product;
@@ -55,11 +69,14 @@ pub mod quilt;
 pub mod quote;
 pub mod repeat;
 pub mod sequence;
+pub mod shape_library;
 pub mod shaping;
 pub mod sketch;
 pub mod sketch_link;
 pub mod split;
 pub mod stitch;
+pub mod stitch_points;
+pub mod stitch_type;
 pub mod stock;
 pub mod style;
 pub mod tartan;
@@ -70,9 +87,11 @@ pub mod thread_use;
 pub mod trace;
 pub mod vector;
 
-pub use applique::{AppliqueParams, AppliquePiece, DEFAULT_FABRIC_COLOR, TackDown, outline_edges};
+pub use applique::{
+    AppliqueParams, AppliquePiece, Cover, CutLine, DEFAULT_FABRIC_COLOR, EdgeStitch, TackDown, outline_edges,
+};
 pub use applique_from::{AppliqueError, AppliqueOrigin};
-pub use arrange::{Arrangement, BorderPlace, OffsetMake, OffsetSpec};
+pub use arrange::{Arrangement, ArrayWays, BorderPlace, LineSides, OffsetMake, OffsetSpec, OffsetTogether, WreathWays};
 pub use backdrop::Backdrop;
 pub use baseline::Baseline;
 pub use bling::{Bling, BlingFill, BlingLayout, Stone};
@@ -86,27 +105,37 @@ pub use design::{
 };
 pub use envelope::{Envelope, EnvelopeShape};
 pub use fabric::{Fabric, FabricCatalog, FabricChange, UnderlayWeight, Weave};
+pub use fabric_picture::{FabricFit, FabricPicture};
+pub use file_settings::{FilePart, FileSettings};
+pub use function::{FunctionKind, Inserted, SewUnit, StitchFunction, StitchPlace};
+pub use garment_size::GarmentSize;
 pub use history::{Document, MergeKey};
 pub use hoop::{HoopCatalog, HoopPosition, HoopPreset, HoopShape};
 pub use hooping::{Hooping, HoopingLayout, HoopingOut};
 pub use import::{design_from_stitches, objects_from_stitches, records_of_stitch_objects, stitch_subpaths};
 pub use keyboard::{KeyDesign, KeyObject, KeyboardCollection};
+pub use letter_colors::{LetterPiece, PartThread};
+pub use letter_layout::{
+    Fit, FitWay, Flourish, FlourishPlace, FlourishShape, LineLook, LineOrder, ShapeStyle, SpacingStep,
+};
 pub use lettering::{
     CutArea, FontKind, FontRef, Justify, Knockout, Letter, LetterConnection, LetterEdit, LetterOrder, LetterShape,
     LetterStitch, Lettering, PartTuning, SHAPE_CHAR, ShapeLetter, ShapeLetters, TextDirection, Underline,
 };
 pub use link::{LinkOp, ShapeLink};
+pub use loose::Loose;
 pub use machine::{MachineCatalog, MachineProfile, SewTimes};
 pub use monogram::{
-    Border, BorderShape, BorderStitch, MonogramRecord, MonogramSpec, MonogramStyle, MonogramTemplate, OrnamentPlace,
-    OrnamentShape, Ornaments,
+    Border, BorderShape, BorderStitch, LetterLook, MonogramRecord, MonogramSpec, MonogramStyle, MonogramTemplate,
+    MoreBorder, Ornament, OrnamentPart, OrnamentPlace, OrnamentShape, OrnamentSpot, OrnamentStitch, Ornaments,
 };
 pub use motif::{Motif, MotifRun};
 pub use needles::{NeedlePin, NeedlePlan, NeedleSetup};
 pub use object::{
-    Accordion, ColumnBand, ColumnPattern, Corner, CrossStyle, DesignObject, DirectionLine, FillParams, FillPattern,
-    Functions, LineBorder, MeanderTile, ObjectId, ObjectKind, Ripple, RunPass, RunStyle, RunningParams, SatinGeometry,
-    SatinParams, TrimMode, Underlay, UnderlayLayer,
+    Accordion, ColumnBand, ColumnPattern, Corner, CornerLimits, CrossStyle, DensityStep, DesignObject, DirectionLine,
+    FillParams, FillPattern, Functions, LineBorder, MeanderTile, ObjectId, ObjectKind, Ripple, RowEnds, RowOffsets,
+    RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, TieWhen, Ties, TrimMode,
+    Underlay, UnderlayLayer,
 };
 pub use product::{
     PhotoMask, PhotoPlacement, Placement, ProductExtra, ProductKind, ProductPart, ProductPicture, ProductView, Shade,

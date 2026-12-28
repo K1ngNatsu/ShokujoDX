@@ -287,7 +287,7 @@ pub fn run(r: &Reference, flat: bool) -> Measure {
         ms,
         bytes: laid.bytes(),
     });
-    let fabric = design.background.zip(look.fabric);
+    let fabric = design.background.zip(look.fabric.clone());
     let preset = emb_model::FabricCatalog::builtin().of(&design);
     let ground = Ground::of(&preset, &design);
     // With no topping, where a topping keeps the stitches on a pile.
@@ -340,7 +340,7 @@ pub fn run(r: &Reference, flat: bool) -> Measure {
             bytes: surface.bytes(),
         });
         if glow {
-            let p = emb_render::sheen::light(&surface, &dark, fabric);
+            let p = emb_render::sheen::light(&surface, &dark, fabric.clone());
             bare_shots.push(Shot {
                 name: format!("{}-{}-lights-off", r.name, z.name),
                 hash: hash(&p),
@@ -349,14 +349,14 @@ pub fn run(r: &Reference, flat: bool) -> Measure {
         }
         if let Some(bare) = &bare {
             let s = laid.surface_on(b, z.px_per_mm, &Default::default(), Some(bare));
-            let p = emb_render::sheen::light(&s, &Default::default(), fabric);
+            let p = emb_render::sheen::light(&s, &Default::default(), fabric.clone());
             bare_shots.push(Shot {
                 name: format!("{}-{}-no-topping", r.name, z.name),
                 hash: hash(&p),
                 picture: p,
             });
         }
-        let (p, ms) = timed(|| emb_render::sheen::light(&surface, &Default::default(), fabric));
+        let (p, ms) = timed(|| emb_render::sheen::light(&surface, &Default::default(), fabric.clone()));
         steps.push(Step {
             name: format!("light {}", z.name),
             ms,
@@ -364,7 +364,7 @@ pub fn run(r: &Reference, flat: bool) -> Measure {
         });
         if z.name == "close" {
             let s = laid.surface_on(b, z.px_per_mm, &low, Some(&ground));
-            let p = emb_render::sheen::light(&s, &low, fabric);
+            let p = emb_render::sheen::light(&s, &low, fabric.clone());
             viewer_shots.push(Shot {
                 name: format!("{}-{}-low", r.name, z.name),
                 hash: hash(&p),
@@ -372,7 +372,7 @@ pub fn run(r: &Reference, flat: bool) -> Measure {
             });
         }
         if z.name == "normal" {
-            let relief = emb_render::tilt::Relief::of(&surface, &Default::default(), fabric);
+            let relief = emb_render::tilt::Relief::of(&surface, &Default::default(), fabric.clone());
             let camera = emb_render::tilt::Camera {
                 center: b.center(),
                 px_per_mm: z.px_per_mm * 0.9,
@@ -460,7 +460,8 @@ pub fn fabrics() -> Vec<Measure> {
                 ms,
                 bytes: surface.bytes(),
             });
-            let (p, ms) = timed(|| emb_render::sheen::light(&surface, &Default::default(), Some((color, look))));
+            let (p, ms) =
+                timed(|| emb_render::sheen::light(&surface, &Default::default(), Some((color, look.clone()))));
             steps.push(Step {
                 name: format!("light {}", z.name),
                 ms,
@@ -499,7 +500,7 @@ pub fn stress(n: usize) -> Measure {
     let all = whole(&segments, &[]);
     let three_d = Look::three_d(Some(FabricLook::new(Weave::Plain)));
     for z in ZOOMS.iter().filter(|z| z.close_mm.is_none()) {
-        for (name, look) in [("flat", Look::default()), ("3D", three_d)] {
+        for (name, look) in [("flat", Look::default()), ("3D", three_d.clone())] {
             let (p, ms) = timed(|| {
                 raster::picture_at_look(&segments, &[], all, z.px_per_mm, THREAD_MM, Some(STRESS_FABRIC), &look)
             });
@@ -524,7 +525,7 @@ pub fn stress(n: usize) -> Measure {
         bytes: surface.bytes(),
     });
     let fabric = Some((STRESS_FABRIC, FabricLook::new(Weave::Plain)));
-    let (p, ms) = timed(|| emb_render::sheen::light(&surface, &Default::default(), fabric));
+    let (p, ms) = timed(|| emb_render::sheen::light(&surface, &Default::default(), fabric.clone()));
     steps.push(Step {
         name: "light 10/mm".into(),
         ms,
@@ -662,6 +663,8 @@ pub fn write_sew_files(dir: &Path) -> Result<(), String> {
         formats: Vec::new(),
         worksheet: true,
         approval: false,
+        colorways: false,
+        films: false,
         picture: false,
         svg: false,
         paper: emb_render::page::Paper::Letter,
@@ -669,6 +672,7 @@ pub fn write_sew_files(dir: &Path) -> Result<(), String> {
         barcode: emb_render::barcode::BarcodeKind::None,
         stone_template: false,
         stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        pattern: false,
         flat_picture: false,
         picture_dpi: crate::DEFAULT_DPI,
         clear_picture: false,

@@ -29,6 +29,11 @@ design folders and their subfolders, with a picture of each.
 | `width:<100`, `height:>50` | designs of a size in mm |
 | `fits:crown` | designs that fit a hoop |
 | `error:yes` | designs that cannot be read |
+| `customer:river`, `contact:lee`, `sales:hansen` | designs by the persons of the order |
+| `order:A-1042`, `ref:PO-77` | designs by the order number or the customer reference |
+| `due:<2026-11`, `ordered:2026-10-12` | designs by a date, a month or a year |
+| `status:approved`, `tag:sport` | designs by their status or a tag |
+| `due:none` | designs with no value (also for the others) |
 | `"two words"` | the two words together |
 
 With designs selected:
@@ -37,6 +42,11 @@ With designs selected:
 - **New from selected** makes a new design that is a copy of the selected
   design. The file does not change.
 - **Show in File Explorer** shows the file.
+- **Details…** changes the customer, the order number, the dates, the
+  status and the tags of the selected designs. A project keeps them in its
+  file. For a machine file, the program keeps them beside its settings: if
+  you move or rename the file, they go away. If the designs have different
+  values, **Clear** takes a value out of all of them.
 - **Output selected** makes the files of the output profile (machine
   files, worksheets, pictures) for each selected design, in a folder.
 - **Send to USB** sends the selected designs to the USB stick of the
@@ -48,6 +58,10 @@ To print or list the found designs:
   page.
 - **Design list (CSV)**: the designs and their numbers, for a
   spreadsheet.
+
+The library also shows the designs in **zip files**: a design of a zip file
+opens as a new design, and the zip file does not change. Clear **Look
+inside zip files** to leave them out.
 
 ## Clipart
 

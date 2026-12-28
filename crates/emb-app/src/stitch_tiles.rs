@@ -58,7 +58,7 @@ use emb_render::thread3d::Lighting;
 use emb_stitch::StitchPlan;
 
 use crate::app::AppState;
-use crate::canvas::{CanvasView, MeshLook, fitted_mesh, stitch_mesh};
+use crate::canvas::{CanvasView, MeshLook, stitch_mesh};
 use crate::viewing::ViewFilter;
 
 /// The memory of the lays of the designs that the views showed last: a
@@ -1992,10 +1992,8 @@ pub fn stress_plan(n: usize) -> StitchPlan {
         .collect();
     StitchPlan {
         stitches,
-        warnings: Vec::new(),
         spans,
-        stops: Vec::new(),
-        travel: Vec::new(),
+        ..StitchPlan::default()
     }
 }
 
@@ -2006,7 +2004,7 @@ pub fn moving_objects(st: &AppState) -> Vec<ObjectId> {
         Some(DragOp::Move { originals, .. } | DragOp::Scale { originals, .. } | DragOp::Rotate { originals, .. }) => {
             originals.iter().map(|o| o.id).collect()
         }
-        Some(DragOp::ReshapeNode { id, .. }) => vec![*id],
+        Some(DragOp::ReshapeNode { id, .. } | DragOp::ReshapeNodes { id, .. }) => vec![*id],
         _ => Vec::new(),
     }
 }
@@ -2082,7 +2080,7 @@ pub fn paint(
 ) {
     let view = st.view;
     if let Some(missing) = frame.missing.iter().copied().reduce(|a, b| a.union(b)) {
-        let mesh = fitted_mesh(rect, &view, segs, false, look, table).0;
+        let mesh = crate::canvas::fitted_mesh_with(rect, &view, segs, false, look, table, st.mesh_limit()).0;
         painter
             .with_clip_rect(missing.intersect(painter.clip_rect()))
             .add(Shape::mesh(mesh));
@@ -2097,7 +2095,9 @@ pub fn paint(
             .map(|from| crate::viewing::segments_where(st, from, None))
     };
     if let Some(over) = over {
-        painter.add(Shape::mesh(fitted_mesh(rect, &view, &over, false, look, table).0));
+        painter.add(Shape::mesh(
+            crate::canvas::fitted_mesh_with(rect, &view, &over, false, look, table, st.mesh_limit()).0,
+        ));
     }
     if st.show_jumps {
         let jumps: Vec<(emb_render::Segment, Color32)> = segs
@@ -2290,28 +2290,41 @@ fn changed_areas(old: &StitchPlan, old_back: &Transform, new: &StitchPlan, back:
         let far = 1.0e6;
         return vec![BBox::new(Point::new(-far, -far), Point::new(far, far))];
     }
-    let spans: HashMap<ObjectId, Range<usize>> = old.spans.iter().map(|s| (s.object, s.records.clone())).collect();
+    // (An object with another one in it has more than one span: they are
+    // compared one by one.)
+    let mut spans: HashMap<(ObjectId, usize), Range<usize>> = HashMap::new();
+    let mut parts: HashMap<ObjectId, usize> = HashMap::new();
+    let part = |id: ObjectId, parts: &mut HashMap<ObjectId, usize>| {
+        let n = parts.entry(id).or_insert(0);
+        *n += 1;
+        (id, *n)
+    };
+    for s in &old.spans {
+        spans.insert(part(s.object, &mut parts), s.records.clone());
+    }
+    parts.clear();
     let area = |plan: &StitchPlan, r: Range<usize>, t: &Transform| {
         BBox::from_points(plan.stitches.records[r].iter().map(|x| t.apply(x.pos))).map(|b| b.expand(1.0))
     };
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     for s in &new.spans {
-        seen.insert(s.object);
+        let key = part(s.object, &mut parts);
+        seen.insert(key);
         let records = &new.stitches.records[s.records.clone()];
         let same = spans
-            .get(&s.object)
+            .get(&key)
             .is_some_and(|r| old.stitches.records[r.clone()] == *records);
         if !same {
             out.extend(area(new, s.records.clone(), back));
-            if let Some(r) = spans.get(&s.object) {
+            if let Some(r) = spans.get(&key) {
                 out.extend(area(old, r.clone(), old_back));
             }
         }
     }
-    for s in &old.spans {
-        if !seen.contains(&s.object) {
-            out.extend(area(old, s.records.clone(), old_back));
+    for (key, r) in &spans {
+        if !seen.contains(key) {
+            out.extend(area(old, r.clone(), old_back));
         }
     }
     out

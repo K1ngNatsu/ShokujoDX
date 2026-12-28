@@ -15,8 +15,10 @@ use emb_geom::{BBox, Point};
 use emb_model::{HoopSelection, StitchKind, project};
 
 use crate::app::AppState;
+use crate::canvas_options::{Check, Quiet};
 use crate::file::Notice;
 use crate::i18n::tr;
+use crate::parts::Part;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
@@ -30,10 +32,12 @@ pub enum Format {
     Tap,
     Pec,
     U01,
+    Hus,
+    Sew,
 }
 
 impl Format {
-    pub const ALL: [Format; 10] = [
+    pub const ALL: [Format; 12] = [
         Format::Vp3,
         Format::Dst,
         Format::Pes,
@@ -44,6 +48,8 @@ impl Format {
         Format::Tap,
         Format::Pec,
         Format::U01,
+        Format::Hus,
+        Format::Sew,
     ];
 
     pub fn ext(self) -> &'static str {
@@ -58,6 +64,8 @@ impl Format {
             Format::Tap => "tap",
             Format::Pec => "pec",
             Format::U01 => "u01",
+            Format::Hus => "hus",
+            Format::Sew => "sew",
         }
     }
 
@@ -73,6 +81,8 @@ impl Format {
             Format::Tap => tr("TAP (Happy)"),
             Format::Pec => tr("PEC (Brother, the machine part of PES)"),
             Format::U01 => tr("U01 (Barudan, with the slow function)"),
+            Format::Hus => tr("HUS (Husqvarna Viking): a test"),
+            Format::Sew => tr("SEW (Janome): a test"),
         }
     }
 
@@ -82,10 +92,66 @@ impl Format {
     }
 }
 
+/// The name of the format `ext` in a list: a format that no machine has read
+/// yet is a test (ADR 0335).
+pub fn format_name(ext: &str) -> String {
+    let name = ext.to_uppercase();
+    if emb_formats::TEST_FORMATS.contains(&ext) {
+        return crate::i18n::fill("{} (test)", &[&name]);
+    }
+    name
+}
+
+/// The warning for a cut of the borer that leaves the field of the hoop.
+pub fn knife_out() -> String {
+    tr("With the offset in the file, the frame moves so far that a cut of the borer leaves the hoop field.").into()
+}
+
+/// The notes for the files of `d`, one or one for each hooping: a cut of the
+/// borer that leaves the field of its hoop (ADR 0334). It is a danger, so no
+/// switch stops it (ADR 0312).
+pub fn knife_notes(d: &emb_model::Design, c: &crate::output::Catalogs) -> Vec<String> {
+    let machine = d.machine.as_deref().and_then(|m| c.machines.get(m));
+    let borer = |m: &&emb_model::MachineProfile| m.borer().is_some() && d.threads.iter().any(|t| t.borer);
+    let Some(m) = machine.filter(borer) else {
+        return Vec::new();
+    };
+    let opts = emb_stitch::PlanOptions::for_machine(m);
+    let out = |d: &emb_model::Design, field: &emb_model::HoopPreset| {
+        let plan = emb_stitch::build_plan(d, &opts.clone().with_hoop(d, c.hoops), &mut Default::default());
+        m.knife_out(&plan.stitches, field).is_some()
+    };
+    let layout = d.hooping.as_ref().filter(|l| !l.hoopings.is_empty());
+    let any = match (layout, &d.hoop.selection) {
+        (Some(l), _) => c.hoops.get(&l.hoop).is_some_and(|hoop| {
+            d.hoopings(hoop).into_iter().enumerate().any(|(k, h)| {
+                let position = l.hoopings.get(k).and_then(|h| h.position);
+                let field = position.and_then(|p| hoop.position_preset(p));
+                out(&h.design, field.as_ref().unwrap_or(hoop))
+            })
+        }),
+        (None, HoopSelection::Preset { id }) => c.hoops.get(id).is_some_and(|hoop| out(d, hoop)),
+        (None, HoopSelection::OpenField) => false,
+    };
+    any.then(knife_out).into_iter().collect()
+}
+
+/// The text of a file that the program did not write.
+pub fn not_written(
+    ext: &str,
+    stitches: &emb_model::StitchDesign,
+    machine: Option<&emb_model::MachineProfile>,
+) -> String {
+    emb_formats::why_not_written(ext, stitches, machine)
+        .unwrap_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))
+}
+
 /// State of the open export dialog.
 #[derive(Debug, Clone)]
 pub struct ExportDialog {
     pub format: Format,
+    /// The whole design or a part of it (P28 Milestone 5).
+    pub part: Part,
 }
 
 /// The error of a design with no stitches.
@@ -113,7 +179,45 @@ pub struct Report {
     pub warnings: Vec<Issue>,
 }
 
+/// What files of the formats `exts` do not have of the design `d`: its
+/// functions at stitches (ADR 0282), and the file settings of its machine
+/// (ADR 0333). Without the notes that the user switched off, `off`; a danger
+/// stays (ADR 0312).
+pub fn format_notes<S: AsRef<str>>(
+    d: &emb_model::Design,
+    machines: &emb_model::MachineCatalog,
+    exts: impl IntoIterator<Item = S>,
+    off: &Quiet,
+) -> Vec<String> {
+    let machine = d.machine.as_deref().and_then(|m| machines.get(m));
+    exts.into_iter()
+        .flat_map(|e| told_notes(e.as_ref(), d, machine, off))
+        .collect()
+}
+
+/// The notes of one file that the user did not switch off, and each danger.
+pub fn told_notes(
+    ext: &str,
+    d: &emb_model::Design,
+    machine: Option<&emb_model::MachineProfile>,
+    off: &Quiet,
+) -> Vec<String> {
+    let notes = emb_formats::kinds_of_notes(ext, d, machine).into_iter();
+    notes
+        .filter(|(kind, _)| Check::of_note(*kind).told_with_files(off))
+        .map(|(_, text)| text)
+        .collect()
+}
+
 impl AppState {
+    /// What the files `exts` of the open design do not have, and what the user
+    /// must look at: for each window and command that writes or sends them.
+    pub fn output_notes<S: AsRef<str>>(&self, exts: impl IntoIterator<Item = S>) -> Vec<String> {
+        let mut notes = format_notes(self.doc.design(), &self.machines, exts, &self.settings.quiet_checks);
+        notes.extend(knife_notes(self.doc.design(), &self.catalogs()));
+        notes
+    }
+
     pub fn open_export(&mut self) {
         // The machine's default format, if it can be written; else DST.
         let default = self
@@ -125,13 +229,21 @@ impl AppState {
             .and_then(|m| Format::ALL.into_iter().find(|f| f.ext() == m.default_format))
             .filter(|f| f.not_ready().is_none())
             .unwrap_or(Format::Dst);
-        self.export = Some(ExportDialog { format: default });
+        self.export = Some(ExportDialog {
+            format: default,
+            part: Part::All,
+        });
     }
 
     /// Summary and checks for the current design.
     pub fn export_report(&mut self) -> Report {
         let plan = self.plan_view().plan.clone();
-        let d = self.doc.design();
+        self.report_of(self.doc.design(), &plan)
+    }
+
+    /// Summary and checks for the design `d` with its plan (the open design,
+    /// or a part of it).
+    pub fn report_of(&self, d: &emb_model::Design, plan: &emb_stitch::StitchPlan) -> Report {
         let s = &plan.stitches;
         let mut r = Report {
             size: s.extents().map(|b| (b.width(), b.height())),
@@ -177,6 +289,12 @@ impl AppState {
                                 ],
                             ),
                             at: Some(self.plan_to_canvas(rec.pos)),
+                        });
+                    }
+                    if let Some(p) = machine.and_then(|m| m.knife_out(s, h)) {
+                        r.warnings.push(Issue {
+                            text: knife_out(),
+                            at: Some(self.plan_to_canvas(p)),
                         });
                     }
                     if let Some(m) = machine
@@ -252,6 +370,29 @@ impl AppState {
         r
     }
 
+    /// Writes the machine file of a part of the design (ADR 0276). There is
+    /// no project file: the project has the whole design.
+    pub fn export_part_to(&mut self, path: &Path, format: Format, part: Part) -> Result<(), String> {
+        let made = self.design_part(part);
+        let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
+        let machine = self.machine_for_files(made.0.machine.as_deref());
+        let needles = self.catalogs().needle_plan(&made.0, &made.1.stitches);
+        let bytes = emb_formats::write_machine_with(
+            format.ext(),
+            &made.1.stitches,
+            stem.as_deref().unwrap_or(&made.0.name),
+            &crate::output::local_stamp(),
+            machine.as_ref(),
+            needles.as_ref(),
+        )
+        .ok_or_else(|| not_written(format.ext(), &made.1.stitches, machine.as_ref()))?;
+        crate::dialog::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.output_files
+            .record([path], &self.output_owner(self.part_key(part)));
+        self.message = crate::i18n::fill("Exported {}", &[&path.display()]);
+        Ok(())
+    }
+
     /// Writes the machine file and the project file next to it.
     pub fn export_to(&mut self, path: &Path, format: Format) -> Result<(), String> {
         if let Some(why) = format.not_ready() {
@@ -274,8 +415,9 @@ impl AppState {
             machine.as_ref(),
             needles.as_ref(),
         )
-        .ok_or_else(|| crate::i18n::fill("{} cannot be written", &[&format.label()]))?;
+        .ok_or_else(|| not_written(format.ext(), &plan.stitches, machine.as_ref()))?;
         emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.output_files.record([path], &self.output_owner(String::new()));
 
         // The native file next to the export (spec). If the design has no
         // project file yet, this becomes it.
@@ -308,6 +450,9 @@ impl AppState {
             // A file that the program knows: the time on the disk is its own.
             self.files_written(std::slice::from_ref(&native));
         }
+        let mut owner = self.output_owner(String::new());
+        owner.names.push(crate::output_files::key(&native));
+        self.output_files.record([path, native.as_path()], &owner);
         self.message = crate::i18n::fill("Exported {} (and {})", &[&(path.display()), &(native.display())]);
         Ok(())
     }
@@ -325,7 +470,30 @@ impl AppState {
 /// Shows the export dialog if it is open.
 pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     let Some(mut dlg) = st.export.clone() else { return };
-    let report = st.export_report();
+    if !st.has_part(dlg.part) {
+        dlg.part = Part::All;
+    }
+    let ext = dlg.format.ext();
+    let machine = st.machine_for_files(st.doc.design().machine.as_deref());
+    let (mut report, notes, no_room) = match dlg.part {
+        Part::All => (
+            st.export_report(),
+            format_notes(st.doc.design(), &st.machines, [ext], &st.settings.quiet_checks),
+            emb_formats::why_not_written(ext, &st.plan_view().plan.stitches, machine.as_ref()),
+        ),
+        part => {
+            let made = st.design_part(part);
+            (
+                st.report_of(&made.0, &made.1),
+                format_notes(&made.0, &st.machines, [ext], &st.settings.quiet_checks),
+                emb_formats::why_not_written(ext, &made.1.stitches, machine.as_ref()),
+            )
+        }
+    };
+    report
+        .warnings
+        .extend(notes.into_iter().map(|text| Issue { text, at: None }));
+    report.errors.extend(no_room.map(|text| Issue { text, at: None }));
     let mut close = false;
     let mut export = false;
     let mut show_at: Option<Point> = None;
@@ -358,6 +526,11 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
                         }
                     });
                 ui.end_row();
+                if [Part::Selection, Part::Embroidery].into_iter().any(|p| st.has_part(p)) {
+                    ui.label(tr("Design"));
+                    crate::parts::choice(ui, st, "export_part", &mut dlg.part);
+                    ui.end_row();
+                }
                 let d = st.doc.design();
                 let machine = d.machine.as_deref().and_then(|m| st.machines.get(m));
                 ui.label(tr("Machine"));
@@ -475,7 +648,14 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     // The browser trial: the machine file is a download.
     #[cfg(target_arch = "wasm32")]
     if export {
-        match st.download_machine_file(dlg.format) {
+        let written = match dlg.part {
+            Part::All => st.download_machine_file(dlg.format),
+            part => {
+                let name = format!("{}.{}", part.file_name(&st.doc.design().name), dlg.format.ext());
+                st.export_part_to(Path::new(&name), dlg.format, part)
+            }
+        };
+        match written {
             Ok(()) => st.export = None,
             Err(e) => {
                 st.notice = Some(Notice {
@@ -487,7 +667,7 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     if export {
-        let name = format!("{}.{}", st.doc.design().name, dlg.format.ext());
+        let name = format!("{}.{}", dlg.part.file_name(&st.doc.design().name), dlg.format.ext());
         let picked = crate::dialog::FileDialog::new()
             .set_title(tr("Export Machine File"))
             .add_filter(dlg.format.label(), &[dlg.format.ext()])
@@ -496,7 +676,11 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
             .save_file();
         if let Some(path) = picked {
             let path = crate::file::with_ext(&path, dlg.format.ext());
-            match st.export_to(&path, dlg.format) {
+            let written = match dlg.part {
+                Part::All => st.export_to(&path, dlg.format),
+                part => st.export_part_to(&path, dlg.format, part),
+            };
+            match written {
                 Ok(()) => {
                     st.export = None;
                     return;
@@ -539,6 +723,40 @@ mod tests {
             )
         });
         st
+    }
+
+    /// A SEW file has room for 12 colors: the program says so and writes no
+    /// file (ADR 0335). HUS has room.
+    #[test]
+    fn a_sew_file_with_too_many_colors_is_not_written() {
+        let mut st = state_with_line((0.0, 0.0), (20.0, 0.0));
+        let folder = tmp("sew");
+        let path = folder.join("a.sew");
+        st.export_to(&path, Format::Sew).unwrap();
+        assert!(path.exists());
+        st.doc.edit("Colors", |d| {
+            for k in 0..12u8 {
+                let t = d.add_thread(format!("{k}"), emb_model::Rgb(20 * k, 255 - 20 * k, 100));
+                let o = (*d.objects()[0]).clone();
+                d.add_object(t, o.kind);
+            }
+        });
+        let many = folder.join("b.sew");
+        let why = st.export_to(&many, Format::Sew).unwrap_err();
+        assert!(why.contains("12") && why.contains("13"), "{why}");
+        assert!(!many.exists());
+        st.export_to(&folder.join("b.hus"), Format::Hus).unwrap();
+        // The window draws with the reason.
+        st.export = Some(ExportDialog {
+            format: Format::Sew,
+            part: Part::All,
+        });
+        let ctx = crate::test_util::ready_context();
+        let mut out = ctx.run_ui(Default::default(), |ui| dialog(&ui.ctx().clone(), &mut st));
+        out.textures_delta.clear();
+        assert!(st.export.is_some());
+        assert_eq!([format_name("sew"), format_name("dst")], ["SEW (test)", "DST"]);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     fn tmp(name: &str) -> PathBuf {

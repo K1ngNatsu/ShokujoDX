@@ -2,7 +2,7 @@
 id: artwork
 title: Vector artwork and shaping
 group: design
-keywords: border position, inside, outside, centered, vector, artwork, svg, pdf, ai, emf, wmf, import, draw artwork, convert, to fill, to satin, to outline, to vector, recognize outlines, shaping, weld, intersect, exclude, combine, front minus back, back minus front, flatten, divide, remove overlaps, unlink, linked, keep originals, overlap, border trace, offsets, outlines, add border, export outlines, cutter
+keywords: parallel lines, border position, inside, outside, centered, vector, artwork, svg, pdf, ai, emf, wmf, import, draw artwork, convert, to fill, to satin, to outline, to vector, recognize outlines, shaping, weld, intersect, exclude, combine, front minus back, back minus front, flatten, divide, remove overlaps, unlink, linked, keep originals, overlap, border trace, offsets, outlines, add border, export outlines, cutter, center line
 ---
 # Vector artwork and shaping
 
@@ -78,6 +78,8 @@ Other commands of the panel:
 
 - **To Vector**: the selected embroidery objects become vector artwork
   (their outlines, no stitches).
+- **To Center Line**: each satin column, and each line that sews as a
+  column, becomes a running line along its middle.
 - **Recognize Objects**: stitch objects from a machine file become running
   objects, satin columns and fills, with the settings that their stitches
   show (spacing, angle, stitch length, underlay). A window shows the
@@ -88,6 +90,11 @@ Other commands of the panel:
   are different. In the list, clear the box of an object to keep its
   stitches as they are. **Make Objects** makes the change; one undo takes
   it back. The right-click menu of a stitch object also has this command.
+  Open **Limits** to set where a satin, a fill or a line ends: the widest
+  satin (a wider one becomes a fill), the longest stitch, the spacing and
+  the angle of fill rows, the shortest line and the fewest stitches of an
+  object. The picture, the list and the counts follow each change.
+  **Standard Values** sets them back. The program keeps your limits.
   To do it each time that you open a machine file, set **Recognize objects
   when a file opens** in Options. With **Outlines…**, open the outlines of
   the same design (a vector file that the other program saved). The
@@ -196,6 +203,16 @@ objects (**Outside**) or in them (**Inside**):
 
 To put a border around objects, use **Digitize > Border**: a plain border, a
 decorative border or a linked border. See [Drawing objects](digitizing).
+
+With more objects, **Objects** says how their outlines go together:
+**Together** makes one outline round the objects that touch, **Separate** one
+for each object in its own thread, and **Trimmed** stops the outline of an
+object at the outline of an object that is over it.
+
+**Beside lines** adds open lines beside the selected lines, on the left, on
+the right or on both sides, in the direction of the line. They end where the
+line ends. Where a line turns tighter than the distance, the new line cuts
+the corner. The canvas shows all lines before you add them.
 
 ## Export outlines
 

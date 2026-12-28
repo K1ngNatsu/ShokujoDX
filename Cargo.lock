@@ -1226,6 +1226,7 @@ dependencies = [
 name = "emb-app"
 version = "0.9.0"
 dependencies = [
+ "arboard",
  "chrono",
  "crc32fast",
  "eframe",
@@ -1251,6 +1252,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "sha2",
  "sysinfo",
  "toml",
  "wasm-bindgen",
@@ -1269,6 +1271,7 @@ dependencies = [
  "emb-model",
  "emb-stitch",
  "image",
+ "serde",
 ]
 
 [[package]]
@@ -1342,6 +1345,7 @@ dependencies = [
  "emb-model",
  "emb-render",
  "emb-stitch",
+ "flate2",
  "image",
  "serde",
  "serde_json",

@@ -404,12 +404,15 @@ pub(crate) mod tests {
         out.extend(crate::color_fills::SETTS.iter().map(|(name, _, _)| *name));
         out.extend(emb_model::lace::TEMPLATES.iter().map(|(name, _)| *name));
         out.extend(emb_model::ShapeOp::ALL.iter().map(|p| p.name()));
+        out.extend(emb_model::shape_library::LibShape::ALL.iter().map(|s| s.name()));
+        out.extend(emb_model::shape_library::ShapeGroup::ALL.iter().map(|g| g.name()));
         out.extend(crate::manipulate::ScaleFrom::ALL.iter().map(|(_, name)| *name));
         out.extend(emb_model::ConvertTo::ALL.iter().map(|p| p.name()));
         out.extend(emb_model::TextDirection::ALL.iter().map(|d| d.name()));
         out.extend(emb_model::ThreadKind::ALL.iter().map(|k| k.name()));
         out.extend(emb_letter::swatch::SwatchSetting::ALL.iter().map(|s| s.name()));
         out.push(crate::keyboard::BUILT_IN);
+        out.extend(crate::shortcuts::KEY_NAMES.map(|(key, _)| key));
         // The kinds and the parameters of the families, and the shapes of
         // the borders (P17 Milestone 8, ADR 0118).
         out.extend(emb_model::family::Kind::ALL.iter().map(|k| k.name()));
@@ -427,11 +430,17 @@ pub(crate) mod tests {
                 .iter()
                 .flat_map(|p| p.trims().iter().copied()),
         );
+        out.extend(emb_model::applique::Cover::ALL.iter().map(|c| c.name()));
         out.extend(emb_model::product::SWATCHES.iter().map(|(n, _)| *n));
         out.extend(
             emb_model::ProductKind::ALL
                 .iter()
                 .flat_map(|p| p.placements().iter().map(|pl| pl.name)),
+        );
+        out.extend(
+            emb_model::ProductKind::ALL
+                .iter()
+                .flat_map(|p| p.measures().into_iter().map(|m| m.name)),
         );
         out.extend(emb_library::SortKey::ALL.iter().map(|k| k.label()));
         out.extend(
@@ -445,6 +454,8 @@ pub(crate) mod tests {
         out.extend(emb_art::smart::SmartStitch::ALL.iter().map(|p| p.name()));
         out.extend(emb_model::quote::LineKind::ALL.iter().map(|k| k.label()));
         out.extend(emb_model::order::ROW_LABELS);
+        out.extend(emb_render::report::Section::ALL.iter().map(|k| k.label()));
+        out.extend(emb_model::order::DesignStatus::ALL.iter().map(|k| k.label()));
         out.extend(emb_model::stock::BuyReason::ALL.iter().map(|k| k.label()));
         out.extend(emb_sketch::Constraint::NAMES);
         out.extend(emb_sketch::edit::MESSAGES);
@@ -452,11 +463,18 @@ pub(crate) mod tests {
         out.extend(emb_model::sketch::RegionTo::ALL.map(|r| r.name()));
         out.extend(emb_model::cross::Part::all().into_iter().map(|p| p.name()));
         out.extend(emb_model::EnvelopeShape::ALL.iter().map(|s| s.name()));
+        // The looks of special fonts and the name of their second thread
+        // (P32, ADR 0342).
+        out.extend(emb_letter::special::Look::ALL.iter().map(|l| l.name()));
+        out.push("Letter color");
+        out.extend(emb_letter::scripts::Script::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::MonogramStyle::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::BorderShape::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::BorderStitch::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::OrnamentShape::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::OrnamentPlace::ALL.iter().map(|s| s.name()));
+        out.extend(emb_model::OrnamentSpot::ALL.iter().map(|s| s.name()));
+        out.extend(emb_model::OrnamentStitch::ALL.iter().map(|s| s.name()));
         out.extend(emb_art::photo::PhotoStyle::ALL.iter().map(|s| s.name()));
         out.extend(emb_render::barcode::BarcodeKind::ALL.iter().map(|k| k.label()));
         out.extend(emb_render::page::Paper::ALL.iter().map(|p| p.label()));
@@ -464,6 +482,7 @@ pub(crate) mod tests {
         out.extend(emb_model::ButtonholeShape::ALL.iter().map(|s| s.help()));
         // Names in constants of the app (shown with `tr(name)`).
         out.extend(crate::hoops::BOX_PLACES.iter().map(|(_, name)| *name));
+        out.extend(crate::keyboard::PICTURES.map(|p| p.0));
         out.extend(crate::kiosk::THREADS.iter().map(|(name, _)| *name));
         out.extend(crate::kiosk::PRODUCT_COLORS.iter().map(|(name, _)| *name));
         out.extend(crate::viewtools::PANELS.iter().map(|(_, name)| *name));

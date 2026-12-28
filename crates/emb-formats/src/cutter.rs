@@ -2,8 +2,9 @@
 //! piece as SVG or DXF, at real size, for a fabric cutting machine (a
 //! cutting plotter, a die-cut or laser program).
 //!
-//! The cut line is the outline of the piece (the placement line) and its
-//! holes; the caller can make it larger or smaller first. One SVG path or
+//! The cut line is the cutting line of the appliqué, at its distance from
+//! the outline, with the holes; without one it is the outline of the piece
+//! (`AppliquePiece::cut_rings`). One SVG path or
 //! one group of DXF polylines for each piece, named after the piece. The
 //! pieces keep their places in the design, so the cutter program shows
 //! them as they are on the design; it can move them on the fabric.
@@ -34,15 +35,13 @@ pub fn pieces_of(design: &emb_model::Design, ids: Option<&[emb_model::ObjectId]>
         if ids.is_some_and(|ids| !ids.contains(&o.id)) {
             continue;
         }
-        let emb_model::ObjectKind::Applique { pieces, .. } = &o.kind else {
+        let Some((pieces, params)) = o.kind.applique_pieces() else {
             continue;
         };
         let base = o.name.clone().unwrap_or_else(|| format!("Applique {}", n + 1));
         for (k, pc) in pieces.iter().enumerate() {
-            let rings: Vec<Vec<Point>> = std::iter::once(&pc.outer)
-                .chain(pc.holes.iter())
-                .flat_map(|path| path.flatten(0.05))
-                .map(|pl| pl.points.iter().map(|q| to_out.apply(*q)).collect())
+            let rings: Vec<Vec<Point>> = (pc.cut_rings(params, 0.05).iter())
+                .map(|ring| ring.iter().map(|q| to_out.apply(*q)).collect())
                 .collect();
             let name = if pieces.len() > 1 {
                 format!("{base} piece {}", k + 1)

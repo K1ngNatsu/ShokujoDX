@@ -37,17 +37,36 @@ pub fn hash01(seed: u64, i: u64) -> f64 {
     (z >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// Seed of the hand-stitch effect (needle path `i` has the seed + `i`).
+pub(crate) const HAND_SEED: u64 = 0x48414E44;
+
 /// Hand-stitch effect: moves each needle point but the first and the last
-/// by up to `amount` mm in a random direction.
-pub fn hand(points: &mut [Point], amount: f64, seed: u64) {
+/// by up to `amount` mm in a random direction. With `repeats`, the points
+/// have stitches that repeat ([`crate::running::bean`]): a point that is the
+/// point two before it stays on that point.
+pub fn hand(points: &mut [Point], amount: f64, seed: u64, repeats: bool) {
     if amount <= 0.0 || points.len() < 3 {
         return;
     }
     let n = points.len();
-    for (i, p) in points.iter_mut().enumerate().take(n - 1).skip(1) {
+    let before = if repeats { points.to_vec() } else { Vec::new() };
+    let again = |i: usize| repeats && i >= 2 && before[i] == before[i - 2];
+    // The last stitch repeats too: its other ends stay with the last point.
+    let mut end = n - 1;
+    while again(end) {
+        end -= 2;
+    }
+    for i in 1..n - 1 {
+        if i >= end && (i - end).is_multiple_of(2) {
+            continue;
+        }
+        if again(i) {
+            points[i] = points[i - 2];
+            continue;
+        }
         let a = std::f64::consts::TAU * hash01(seed, 2 * i as u64);
         let r = amount * hash01(seed, 2 * i as u64 + 1);
-        *p += Point::new(cos(a), sin(a)) * r;
+        points[i] += Point::new(cos(a), sin(a)) * r;
     }
 }
 
@@ -58,6 +77,31 @@ const FINE_MM: f64 = 0.05;
 /// column is narrow, denser where it is wide.
 pub fn auto_spacing_factor(w: f64) -> f64 {
     (1.0 + 0.3 * (3.0 - w) / 3.0).clamp(0.8, 1.3)
+}
+
+/// The auto-spacing factor of a table (sorted by width) for a column `w` mm
+/// wide: even between two lines, and the nearest line past the ends.
+fn table_factor(table: &[emb_model::DensityStep], w: f64) -> f64 {
+    let i = table.partition_point(|s| s.width_mm <= w);
+    let percent = match (i.checked_sub(1).and_then(|k| table.get(k)), table.get(i)) {
+        (Some(a), Some(b)) => {
+            let t = (w - a.width_mm) / (b.width_mm - a.width_mm);
+            a.percent + (b.percent - a.percent) * t
+        }
+        (Some(s), None) | (None, Some(s)) => s.percent,
+        (None, None) => 100.0,
+    };
+    percent_factor(percent)
+}
+
+/// A spacing in percent as a factor, from 25 % to 400 % (a wrong number
+/// must not ask for a needle point each 0.001 mm).
+pub fn percent_factor(percent: f64) -> f64 {
+    if percent.is_finite() {
+        (percent / 100.0).clamp(0.25, 4.0)
+    } else {
+        1.0
+    }
 }
 
 /// Point pairs across the column about `step` apart, with the spacing
@@ -73,6 +117,8 @@ fn spaced(col: &Column, p: &SatinParams, step: f64) -> Vec<(Point, Point)> {
     if p.spacing_at == 0.5 && !p.auto_spacing && p.accordion.is_none() {
         return col.sewn_pairs(step);
     }
+    let mut table: Vec<_> = p.spacing_table.iter().take(SatinParams::MAX_TABLE).copied().collect();
+    table.sort_by(|a, b| a.width_mm.total_cmp(&b.width_mm));
     let fine = col.pairs(FINE_MM);
     let f = p.spacing_at.clamp(0.0, 1.0);
     let at = |pr: &(Point, Point)| pr.0.lerp(pr.1, f);
@@ -90,7 +136,12 @@ fn spaced(col: &Column, p: &SatinParams, step: f64) -> Vec<(Point, Point)> {
             want *= a.factor(t);
         }
         if p.auto_spacing {
-            want *= auto_spacing_factor(pr.0.distance(pr.1));
+            let w = pr.0.distance(pr.1);
+            want *= if table.is_empty() {
+                auto_spacing_factor(w)
+            } else {
+                table_factor(&table, w)
+            };
         }
         if lens[i] - last >= want - 1e-9 {
             out.push(*pr);
@@ -103,13 +154,10 @@ fn spaced(col: &Column, p: &SatinParams, step: f64) -> Vec<(Point, Point)> {
     out
 }
 
-/// A turn sharper than this (the cosine between the two directions) is a
-/// corner for cap and lap corners.
-pub const CORNER_COS: f64 = 0.707;
-
-/// The parts of a line between its sharp corners, each `extend` mm longer
+/// The parts of a line between its sharp corners (a turn whose cosine is
+/// below `corner_cos`), each `extend` mm longer
 /// past each corner (not past the ends of the line).
-pub fn lap_parts(line: &Polyline, extend: f64) -> Vec<Vec<Point>> {
+pub fn lap_parts(line: &Polyline, extend: f64, corner_cos: f64) -> Vec<Vec<Point>> {
     let mut pts = line.points.clone();
     pts.dedup();
     if line.closed && pts.len() > 2 {
@@ -123,7 +171,7 @@ pub fn lap_parts(line: &Polyline, extend: f64) -> Vec<Vec<Point>> {
         parts.last_mut().expect("not empty").push(pts[i]);
         let (d0, d1) = ((pts[i] - pts[i - 1]).normalized(), (pts[i + 1] - pts[i]).normalized());
         if let (Some(d0), Some(d1)) = (d0, d1)
-            && d0.dot(d1) < CORNER_COS
+            && d0.dot(d1) < corner_cos
         {
             parts.push(vec![pts[i]]);
         }
@@ -167,11 +215,52 @@ mod tests {
         assert_ne!(hash01(7, 3), hash01(8, 3));
     }
 
+    /// P25 Milestone 4: the standard table gives the stitches of **Auto
+    /// spacing** with no table; another table; wrong tables.
+    #[test]
+    fn a_table_sets_the_spacing_at_each_width() {
+        use emb_model::DensityStep;
+        let wedge = SatinGeometry {
+            rail_a: Path::new().move_to(Point::new(0.0, 0.0)).line_to(Point::new(60.0, 0.0)),
+            rail_b: Path::new().move_to(Point::new(0.0, 0.5)).line_to(Point::new(60.0, 8.0)),
+            rungs: Vec::new(),
+        };
+        let col = Column::new(&wedge).unwrap();
+        let with = |table: Vec<DensityStep>| {
+            let p = SatinParams {
+                auto_spacing: true,
+                spacing_table: table,
+                ..SatinParams::default()
+            };
+            spaced_pairs(&col, &p, 0.2)
+        };
+        let formula = with(Vec::new());
+        assert_eq!(formula, with(SatinParams::standard_table()));
+        let step = |width_mm, percent| DensityStep { width_mm, percent };
+        // The order of the lines does not matter; 200 % is about half the
+        // pairs (the pairs are in steps of FINE_MM).
+        assert_eq!(
+            with(vec![step(5.0, 80.0), step(0.0, 130.0)]),
+            with(vec![step(0.0, 130.0), step(5.0, 80.0)])
+        );
+        let (one, two) = (with(vec![step(3.0, 100.0)]).len(), with(vec![step(3.0, 200.0)]).len());
+        assert!((0.45..0.62).contains(&(two as f64 / one as f64)), "{one} {two}");
+        for table in [
+            vec![step(0.0, 0.0)],
+            vec![step(0.0, -1e300), step(0.0, 1e300)],
+            vec![step(f64::NAN, f64::NAN); 5],
+            vec![step(2.0, f64::INFINITY); 100_000],
+        ] {
+            let n = with(table).len();
+            assert!((30..1500).contains(&n), "{n}");
+        }
+    }
+
     #[test]
     fn hand_moves_inner_points_only() {
         let mut pts: Vec<Point> = (0..10).map(|i| Point::new(f64::from(i), 0.0)).collect();
         let before = pts.clone();
-        hand(&mut pts, 0.5, 1);
+        hand(&mut pts, 0.5, 1, false);
         assert_eq!(pts[0], before[0]);
         assert_eq!(pts[9], before[9]);
         assert!(pts.iter().zip(&before).all(|(a, b)| a.distance(*b) <= 0.5 + 1e-9));
@@ -184,7 +273,7 @@ mod tests {
             points: vec![Point::new(0.0, 0.0), Point::new(10.0, 0.0), Point::new(10.0, 10.0)],
             closed: false,
         };
-        let parts = lap_parts(&line, 1.5);
+        let parts = lap_parts(&line, 1.5, emb_model::CornerLimits::default().corner_cos());
         assert_eq!(parts.len(), 2);
         assert_eq!(parts[0], vec![Point::new(0.0, 0.0), Point::new(11.5, 0.0)]);
         assert_eq!(parts[1], vec![Point::new(10.0, -1.5), Point::new(10.0, 10.0)]);

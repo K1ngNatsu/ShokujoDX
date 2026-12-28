@@ -2,7 +2,7 @@
 id: options
 title: Optionen
 group: reference
-keywords: optionen, einstellungen, voreinstellungen, darstellung, dunkel, hell, hoher kontrast, textgröße, sprache, einheiten, mm, zoll, raster, lineale, hilfslinien, einrasten, verschieben, pfeiltasten, sicherung, rahmenrand, sicherheitsabstand, einfügen, versatz beim duplizieren, zoomschritt, anzeigefarben, dichtegrenze, garnpreis, spule, unterfaden, währung, bildschirmkalibrierung, zurücksetzen, neue version, update, nach updates suchen, netzwerk, datenschutz, new version, check for updates
+keywords: optionen, einstellungen, voreinstellungen, darstellung, dunkel, hell, hoher kontrast, textgröße, sprache, einheiten, mm, zoll, raster, lineale, hilfslinien, einrasten, verschieben, pfeiltasten, sicherung, rahmenrand, sicherheitsabstand, einfügen, versatz beim duplizieren, zoomschritt, anzeigefarben, dichtegrenze, garnpreis, spule, unterfaden, währung, bildschirmkalibrierung, zurücksetzen, neue version, update, nach updates suchen, netzwerk, datenschutz, new version, check for updates, fadenkreuz, mausrad, scrollen, nullpunkt, warnungen ausschalten
 ---
 # Optionen
 
@@ -41,6 +41,9 @@ Farbe**, um eine Farbe zu wählen; sonst erscheint die Farbe des Designs.
   **Rasterabstand** und **Hauptlinie alle**.
 - **Lineale und Hilfslinien**: **Lineale zeigen** und **An Hilfslinien
   einrasten**; der **Fangabstand**.
+- **Gleich in X und Y**: Aus hat das Raster senkrecht einen anderen Abstand.
+- **Einrasten in**: **X und Y**, **Nur X** oder **Nur Y**. Bei nur einer
+  Richtung bleibt die andere Lage eines Punkts beim Zeiger.
 - **Sicherheitsabstand im Rahmen**: der Abstand innerhalb des
   Rahmenfelds. Stiche außerhalb davon bekommen eine Warnung.
 
@@ -53,15 +56,48 @@ klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte Größe.
 ## Maus und Tasten
 
 - **Verschieben**: Mit **Endloses Verschieben** (am Anfang ein) springt der
-  Zeiger auf die andere Seite der Zeichenfläche, wenn das Verschieben an
+  Zeiger auf die andere Seite der Arbeitsfläche, wenn das Verschieben an
   einen Rand kommt.
+- **Mausrad**: **Zoomt** (wie am Anfang) oder **Scrollt** die
+  Arbeitsfläche nach oben und unten, mit der Umschalttaste zur Seite. Dann
+  zoomen Strg und das Rad.
+- **Zeiger**: **Fadenkreuz über der Arbeitsfläche** zeigt zwei Linien durch
+  den Zeiger. **Beim Zeichnen am Rand scrollen** bewegt die Arbeitsfläche,
+  wenn Sie zeichnen oder ziehen und der Zeiger an ihrem Rand ist.
 - **Zahlenfelder**: Mit **Mausrad ändert den Wert** (am Anfang ein)
   ändert das Mausrad über einem Zahlenfeld oder Schieberegler den Wert pro
   Raste um einen Schritt.
 - **Verschieben mit Pfeiltasten** und **Verschieben mit Umschalt +
   Pfeil**: wie weit die Pfeiltasten die Auswahl verschieben.
+- **Tastatur**: **Tastenkürzel ändern** öffnet das Fenster der Tasten
+  (unten).
 - **Vergrößern und verkleinern um**: der Zoomschritt von Vergrößern und
   Verkleinern.
+
+## Die Tasten ändern
+
+**Hilfe > Hilfe > Tastenkürzel ändern** gibt jedem Befehl eine Taste.
+
+- Tippen Sie einen Teil eines Namens in das Suchfeld, klicken Sie auf die
+  Taste des Befehls, und drücken Sie dann die neue Taste. Esc ändert nichts.
+- Hat ein anderer Befehl die Taste, fragt das Programm: **Hier verwenden**
+  nimmt sie dem anderen Befehl weg. **Diese Tasten verwenden** geht nur, wenn
+  jede Taste einen einzigen Befehl hat.
+- Das **×** nimmt einem Befehl die Taste. Der Pfeil gibt die Standardtaste
+  zurück.
+- Einige Tasten ändern sich nicht: Esc, Eingabe, Leertaste, die Pfeiltasten,
+  die Tasten des Stichcursors, F1, F6 und die Tasten von Ausschneiden,
+  Kopieren und Einfügen. Strg und Alt zusammen tippen auf vielen Tastaturen
+  ein Zeichen (AltGr), also sind sie kein Tastenkürzel.
+- Ausschneiden, Kopieren und Einfügen können eine weitere Taste haben.
+- Eine Taste ohne Strg wirkt nie, während Sie in ein Feld tippen.
+- **Satz speichern** behält die Tasten unter einem Namen, damit Sie zwischen
+  Sätzen wechseln können. **Datei speichern** schreibt sie in eine Datei, und
+  **Datei öffnen** zeigt die Tasten einer Datei, zum Beispiel auf einem
+  anderen Computer.
+
+Die Tooltips, die Menüs und die Hilfe zeigen Ihre Tasten. Der Skizzenmodus
+hat eigene Tasten: **Skizze > Bedingungen > Skizzentasten**.
 
 ## Dateien und Sicherung
 
@@ -88,6 +124,15 @@ klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte Größe.
   ausgewählte Knoten seine Anfasser).
 
 ## Prüfungen und Preise
+
+**Warnungen** hat einen Schalter für jede Warnung der Designinfo. Eine
+Warnung mit ⚠ ist eine Gefahr für die Maschine oder das Design. Ist sie aus,
+zählt sie nicht mehr, aber sie bleibt in der zugeklappten Liste
+**Ausgeschaltet, aber eine Gefahr** am Ende der Warnungen. Stiche außerhalb
+des Rahmenfelds sind ein Fehler und haben keinen Schalter. Die Schalter
+gelten auch für die Hinweise, was eine Maschinendatei nicht hat. Die Fenster
+und Aufträge, die Dateien schreiben oder senden, nennen eine Gefahr immer,
+zum Beispiel Schnittlinien eines Bohrers, die nicht in der Datei sind.
 
 - **Dichtegrenze**: die Zahl der Garnlagen, die die Dichtekarte und die
   Designinfo erlauben (am Anfang 5). Die Designinfo erlaubt 3 Lagen mehr
@@ -121,7 +166,7 @@ Das Programm kann beim Start nach einer neuen Version suchen.
 
 ## Einstellungen an anderen Stellen
 
-- Die Maschinenzeiten und DST-Fadenschnitte: **Rahmen > Maschineneinstellungen**. Siehe [Maschinen und
+- Die Maschinenzeiten, die DST-Fadenschnitte und die Maschinendateien: **Rahmen > Maschineneinstellungen**. Siehe [Maschinen und
   Rahmen](machines-and-hoops).
 - Die Rahmenplatzierung und der automatische Anfang und das Ende:
   **Rahmen > Rahmenoptionen**.

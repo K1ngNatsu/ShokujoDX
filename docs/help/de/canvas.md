@@ -2,7 +2,7 @@
 id: canvas
 title: Die Arbeitsfläche und die Auswahl
 group: design
-keywords: andocken, angedockt, befehlsfenster, ecke, arbeitsfläche, zoom, verschieben, bewegen, ansicht, auswählen, auswahl, kreuzend, rahmen, lasso, schubsen, pfeil, griffe, skalieren, ausblenden, raster, hilfslinien, lineale, linealmarke, konstruktionslinie, konstruktionspunkt, gestrichelt, hilfslinie sperren, hilfslinienfarbe, schnittpunkt, einrasten, messen, ansichten, geteilte ansicht, übersicht, anderes design, vergleichen, nebeneinander, bereiche, dunkler modus
+keywords: andocken, angedockt, befehlsfenster, ecke, arbeitsfläche, zoom, verschieben, bewegen, ansicht, auswählen, auswahl, kreuzend, rahmen, lasso, schubsen, pfeil, griffe, skalieren, ausblenden, raster, hilfslinien, lineale, linealmarke, konstruktionslinie, konstruktionspunkt, gestrichelt, hilfslinie sperren, hilfslinienfarbe, schnittpunkt, einrasten, messen, ansichten, geteilte ansicht, übersicht, anderes design, vergleichen, nebeneinander, bereiche, dunkler modus, zwei Designs, beide Designs, in ein anderes Design kopieren, in ein anderes Design verschieben, auf einen Tab ziehen
 ---
 # Die Arbeitsfläche und die Auswahl
 
@@ -19,7 +19,7 @@ Arbeitsfläche ist die Rückseite der Maschine.
   Zeiger am Rand stehen, und die Ansicht bewegt sich mit der Maus weiter.
 - Doppelklicken Sie mit dem Mausrad, um das ganze Design so groß wie
   möglich zu sehen (**Ansicht > Auf Design zoomen**).
-- Drücken Sie **Pos1**, um den Rahmen und das ganze Design zu sehen
+- Drücken Sie [Pos1](key:ZoomExtents), um den Rahmen und das ganze Design zu sehen
   (**Ansicht > Alles zeigen**).
 - **+** und **-** zoomen hinein und heraus (**Ansicht > Vergrößern**,
   **Verkleinern**). Die Optionen legen den Zoomschritt fest.
@@ -33,13 +33,45 @@ Arbeitsfläche ist die Rückseite der Maschine.
 
 - **Ansicht > Übersicht** zeigt ein kleines Fenster mit dem ganzen Design.
   Ziehen Sie darin, um die Ansicht zu verschieben.
-- **Ansicht > Ansichten** hat:
+- **Ansicht > Zoom > Ansichten** hat:
   - **Geteilte Ansicht**: eine zweite Ansicht neben der ersten, mit eigenem
     Zoom und eigener Garnansicht. Benutzen Sie sie, um die echte Größe und
     ein Detail gleichzeitig zu sehen.
   - **Neue Ansicht**: bis zu drei weitere Ansichten des Designs.
-  - **Anderes Design**: ein anderes offenes Design neben diesem. Klicken
-    Sie auf **Dieses Design bearbeiten**, um daran zu arbeiten.
+  - **Anderes Design**: ein anderes offenes Design neben diesem (siehe
+    unten).
+
+## Zwei Designs nebeneinander
+
+**Ansicht > Zoom > Ansichten > Anderes Design** zeigt ein zweites offenes Design, und
+Sie können an beiden arbeiten. Derselbe Befehl oder das × über einer Ansicht
+führt zurück zu einer Ansicht.
+
+- Das aktive Design hat einen farbigen Rahmen, einen Stift und seinen Namen in
+  Fettschrift. Die Bereiche, die Fenster, die Tasten und Rückgängig wirken
+  nur auf dieses Design.
+- Klicken Sie in die andere Ansicht, um ihr Design zum aktiven zu machen.
+  Dieser erste Klick tut sonst nichts, aber das Ziehen eines Objekts geht
+  sofort. Das Mausrad zoomt die Ansicht unter dem Zeiger.
+- Jede Ansicht hat ihren eigenen Zoom, ihre Ansichtsoptionen und ihren
+  Stich-Player, und jedes Design seinen eigenen Rahmen und seine Maschine. Die
+  Liste über einer Ansicht zeigt dort ein anderes offenes Design. Für zwei
+  Ansichten eines Designs benutzen Sie **Neue Ansicht**.
+- Ziehen Sie Objekte in die andere Ansicht: Sie werden dorthin **kopiert**.
+  Halten Sie **Umschalt**, um sie zu **verschieben**. Ein Zeichen am Zeiger
+  sagt, was geschieht. Auf einem Touchscreen fragen Schaltflächen nach dem
+  Loslassen. **Esc** beendet das Ziehen. Loslassen neben den Ansichten nimmt
+  das Verschieben zurück.
+- Ziehen Sie Objekte auf den Tab eines Designs: Sie kommen dort an dieselbe
+  Stelle, auch wenn nur ein Design zu sehen ist.
+- Die Kopien behalten ihre Größe, und ihre Garnfarben kommen mit. Wie
+  beim Einfügen kommen die Verknüpfung mit einer Skizze und die ursprünglichen
+  Formen einer Applikation nicht mit. Das Ziehen
+  ist ein Rückgängig-Schritt in jedem Design, das sich ändert. Um ein
+  Verschieben zurückzunehmen, benutzen Sie Rückgängig in beiden Designs.
+- Auf einem hohen Bildschirm liegt eine Ansicht über der anderen. Auf einem
+  kleinen Bildschirm ist jede Ansicht ein Tab. Ziehen Sie die Linie zwischen
+  den Ansichten, um ihre Größe zu ändern.
 
 ## Objekte auswählen
 
@@ -49,9 +81,9 @@ Arbeitsfläche ist die Rückseite der Maschine.
 - Ziehen Sie einen Rahmen nach **rechts**: Er wählt die Objekte aus, die
   ganz im Rahmen sind. Ziehen Sie einen Rahmen nach **links**: Er wählt
   die Objekte aus, die er berührt.
-- **Tab** und **Umschalt+Tab** wählen das nächste und das vorherige Objekt
+- [Tab](key:SelectNext) und [Umschalt+Tab](key:SelectPrev) wählen das nächste und das vorherige Objekt
   der Stickreihenfolge aus.
-- **Strg+A** wählt alle Objekte aus.
+- [Strg+A](key:SelectAll) wählt alle Objekte aus.
 - **Lasso**, **Polygonauswahl** und **Linienauswahl** (Digitalisieren >
   Auswählen) wählen mit einer Linie aus, die Sie zeichnen: die Objekte in
   einer Freihandlinie, in einem Polygon oder die Objekte, die eine Linie
@@ -79,7 +111,7 @@ Arbeitsfläche ist die Rückseite der Maschine.
   und die Höhe als Zahlen fest. **Proportionen beibehalten** behält die
   Form. **Neigen** neigt die Auswahl: ↔ bewegt die Oberkante nach rechts,
   ↕ bewegt die rechte Seite nach unten (Grad).
-- **H** und **V** spiegeln die Auswahl; **Strg+R** dreht sie um 90°. Siehe
+- [H](key:MirrorH) und [V](key:MirrorV) spiegeln die Auswahl; [Strg+R](key:RotateCw) dreht sie um 90°. Siehe
   [Anordnen und die Stickreihenfolge](arranging) für alle Arten, zu
   drehen, auszurichten und zu kopieren.
 - Klicken Sie mit der rechten Maustaste auf die Auswahl, um ein Menü mit
@@ -87,11 +119,11 @@ Arbeitsfläche ist die Rückseite der Maschine.
 
 ## Ausblenden und zeigen
 
-- **Alt+V** blendet die ausgewählten Objekte auf dem Bildschirm aus, damit
-  Sie sehen, was darunter ist. Sie werden trotzdem gestickt. Alt+V ohne
+- [Alt+V](key:HideSelected) blendet die ausgewählten Objekte auf dem Bildschirm aus, damit
+  Sie sehen, was darunter ist. Sie werden trotzdem gestickt. [Alt+V](key:HideSelected) ohne
   Auswahl zeigt wieder alle Objekte. In der Reihenfolge hat ein
   ausgeblendetes Objekt ein durchgestrichenes Auge: Klicken Sie auf das
-  Auge, oder wählen Sie das Objekt aus und drücken Sie Alt+V, um es wieder
+  Auge, oder wählen Sie das Objekt aus und drücken Sie [Alt+V](key:HideSelected), um es wieder
   zu zeigen. Solange Objekte ausgeblendet sind, hat das Objektmenü
   (Rechtsklick) **Alle zeigen**.
 - **Ansicht > Filter** zeigt nur einige Objekte: **Nur diese Farben**,
@@ -118,6 +150,15 @@ Arbeitsfläche ist die Rückseite der Maschine.
   Touchscreen: halten Sie es gedrückt) für sein Menü: **Hilfslinie bei …
   hinzufügen** an dieser Stelle, **Konstruktionslinie**,
   **Konstruktionspunkt** und **Hilfslinien entfernen**.
+- Die Lineale, das Raster und die Felder X und Y zählen von der
+  Rahmenmitte. **Ansicht > Nullpunkt zur Auswahl** verschiebt diesen Nullpunkt
+  zu den gewählten Objekten, oder ziehen Sie aus der Ecke, in der sich die
+  Lineale treffen, zu einer Stelle auf der Arbeitsfläche. Ein Doppelklick
+  auf die Ecke setzt den Nullpunkt zurück. Das Design behält seinen
+  Nullpunkt.
+- **Ansicht > Fadenkreuz** zeigt zwei Linien durch den Zeiger. Daneben
+  sind **Nur in X einrasten**, **Nur in Y einrasten** und
+  **Am Rand scrollen**.
 - Doppelklicken Sie eine Marke (oder mit dem Auswahlwerkzeug eine
   Hilfslinie), um die Stelle der Hilfslinie von der Rahmenmitte aus
   einzugeben.

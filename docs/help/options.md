@@ -2,7 +2,7 @@
 id: options
 title: Options
 group: reference
-keywords: options, settings, preferences, appearance, dark, light, high contrast, text size, language, units, mm, inches, grid, rulers, guides, snap, nudge, arrow keys, backup, hoop margin, safety margin, paste, duplicate offset, zoom step, display colors, density limit, thread price, spool, bobbin, currency, screen calibration, reset, new version, update, check for updates, network, privacy, open tabs, one program
+keywords: keyboard shortcuts, change keys, options, settings, preferences, appearance, dark, light, high contrast, text size, language, units, mm, inches, grid, rulers, guides, snap, nudge, arrow keys, backup, hoop margin, safety margin, paste, duplicate offset, zoom step, display colors, density limit, thread price, spool, bobbin, currency, screen calibration, reset, new version, update, check for updates, network, privacy, open tabs, one program, crosshair, mouse wheel, scroll, ruler zero, origin, switch off warnings
 ---
 # Options
 
@@ -38,6 +38,9 @@ else the color of the theme shows.
   **Major line every**.
 - **Rulers and guides**: **Show rulers** and **Snap to guides**; the
   **Snap distance**.
+- **Same in X and Y**: off, the grid has another spacing up and down.
+- **Snap in**: **X and Y**, **X only** or **Y only**. With one direction,
+  the other place of a point stays where the pointer is.
 - **Hoop safety margin**: the distance inside the hoop field. Stitches
   outside it get a warning.
 
@@ -50,12 +53,41 @@ shows the real size. **Reset** sets the value of the operating system again.
 
 - **Pan**: with **Endless pan** (on at the start), the pointer goes to the
   other side of the canvas when a pan comes to an edge.
+- **Mouse wheel**: **Zooms** (as at the start), or **Scrolls** the canvas
+  up and down, with Shift to the sides. Then Ctrl and the wheel zoom.
+- **Pointer**: **Crosshair over the canvas** shows two lines through the
+  pointer. **Scroll at the edge while drawing** moves the canvas when you
+  draw or drag and the pointer is at its edge.
 - **Number fields**: with **Mouse wheel changes the value** (on at the
   start), the mouse wheel on a number field or a slider changes its value
   by one step for each notch.
 - **Arrow key nudge** and **Shift + arrow nudge**: how far the arrow keys
   move the selection.
+- **Keyboard**: **Change Shortcuts** opens the window of the keys (below).
 - **Zoom in and out by**: the zoom step of Zoom in and Zoom out.
+
+## Change the keys
+
+**Help > Help > Change Shortcuts** gives a key to each command.
+
+- Type a part of a name in the search field, click the key of the command,
+  then push the new key. Esc changes nothing.
+- If another command has the key, the program asks: **Use It Here** takes it
+  from the other command. **Use These Keys** works only when each key has
+  one command.
+- The **×** takes the key off a command. The arrow gives the standard key
+  back.
+- Some keys do not change: Esc, Enter, Space, the arrow keys, the keys of the
+  stitch cursor, F1, F6, and the keys of Cut, Copy and Paste. Ctrl and Alt
+  together type a character on many keyboards, so they are not a shortcut.
+- Cut, Copy and Paste can have one more key.
+- A key with no Ctrl never works while you type in a field.
+- **Save Set** keeps the keys with a name, so you can change between sets.
+  **Save File** writes them to a file, and **Open File** shows the keys of a
+  file, for example on another computer.
+
+The tooltips, the menus and the help show your keys. Sketch mode has its own
+keys: **Sketch > Constrain > Sketch Keys**.
 
 ## Files and backup
 
@@ -79,6 +111,14 @@ shows the real size. **Reset** sets the value of the operating system again.
   node shows its handles).
 
 ## Checks and prices
+
+**Warnings** has a switch for each warning of Design info. A warning with ⚠
+is a danger for the machine or the design. When it is off, it does not count
+any more, but it stays in the folded list **Switched off, but a danger** at
+the end of the warnings. Stitches outside the hoop field are an error and
+have no switch. The switches are also for the notes on what a machine file
+does not have. The windows and the jobs that write or send files always tell
+a danger, for example cut lines of a borer that are not in the file.
 
 - **Density limit**: the number of layers of thread that the density map
   and Design info allow (5 at the start). Design info allows 3 layers
@@ -111,7 +151,7 @@ The program can look for a new version when it starts.
 
 ## Settings in other places
 
-- The machine times and DST trims: **Hoop > Machine Settings**. See
+- The machine times, the DST trims and the machine files: **Hoop > Machine Settings**. See
   [Machines and hoops](machines-and-hoops).
 - The hoop placement and the auto start and end: **Hoop > Hoop Options**.
 - The shaping options: **Artwork > Combine Shapes**.

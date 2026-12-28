@@ -31,8 +31,21 @@ El tipo de recta (barra de propiedades y Propiedades del objeto):
 | Recta escultura | Puntadas triples y sencillas alternadas, para que la línea parezca una hilera de cuentas. |
 | Manual | Los puntos de la línea son los puntos de aguja. |
 
-**Triple** borda cada puntada tres veces (una puntada de frijol), para una
-línea más marcada. Los tipos de contorno de una línea son también:
+**3×** a **9×** en la lista junto al tipo de recta borda cada puntada
+ese número de veces (una puntada de frijol), para una línea más marcada.
+
+**Patrón propio** (para una recta escultura) ajusta sus dos tipos de
+puntadas: el largo, cuántas veces se borda cada puntada y cuántas van
+**seguidas**. Las puntadas se alargan o se acortan un poco para que
+quepa un número entero de ellas entre dos esquinas.
+
+**Puntadas más cortas en curvas** (en **Efectos**) mantiene cada puntada
+cerca de su línea: donde la línea se curva, las puntadas se acortan para
+que ninguna quede más lejos de la línea que la distancia que usted
+ajusta. 0,1 mm es un buen comienzo. Las partes rectas mantienen el largo
+ajustado. Funciona en líneas, ondas, redwork y ramificación.
+
+Los tipos de contorno de una línea son también:
 
 - **Hilera de motivos**: un motivo repetido a lo largo de la línea. Defina
   la **Longitud del motivo**, la **Altura del motivo** y el **Hueco**.
@@ -104,6 +117,44 @@ Algunos tipos de relleno tienen más ajustes en Propiedades del objeto: el
 meandro, la **Deformación 3D (esfera)** de un relleno de motivos, y los
 **Sellos de tallado** (formas grabadas en un tatami: las filas reciben
 puntos de aguja a lo largo de sus líneas).
+
+## Las filas de un relleno
+
+La parte **Filas** de las propiedades del objeto tiene más ajustes para los
+rellenos con filas rectas (tatami, degradado, división programada y
+división del usuario):
+
+- **Desplazamiento de las filas**: dónde están los puntos de aguja de cada
+  fila respecto a la fila anterior, en porcentaje de la longitud de
+  puntada. **Dos pasos** tiene un número después de una fila de ida y otro
+  después de una de vuelta; **Lista** tiene un número para cada fila. 50 % y
+  50 % da un dibujo de ladrillos; los pasos iguales y pequeños dan líneas
+  inclinadas.
+- **Al azar** mueve un poco los puntos de aguja de las filas, para que un
+  relleno grande no muestre líneas. El mismo objeto siempre recibe las
+  mismas puntadas.
+- **Extremos de las filas**: los **Extremos rectos** tienen dos puntos de
+  aguja en cada vuelta. Los **Extremos inclinados** tienen uno: menos hilo y
+  menos agujeros en el borde, bueno debajo de un borde bordado. Con los
+  **Extremos alternados**, una de cada dos filas termina un poco antes del
+  borde.
+- **Tiro en %** alarga más las filas largas que las cortas (como máximo 2 mm
+  en cada extremo). **Otro tiro en el extremo final** da una compensación
+  propia al extremo hacia el que apunta el ángulo.
+
+## Las partes de un relleno de satén
+
+Un relleno de satén de una forma con un agujero o una entrada se borda por
+partes. La parte **Secciones y desplazamientos** de las propiedades del
+objeto tiene sus ajustes:
+
+- **Superposición de las partes**: cuánto más pasa una parte por debajo de
+  la siguiente. Úsela cuando se vea tela entre dos partes.
+- **Ángulo propio lejos de la línea** (con una línea de dirección): el
+  ángulo de puntada de las partes a las que no llega la línea.
+- **Desplazamiento desde el borde**: a qué distancia del borde van las
+  puntadas de una parte a la siguiente. Este ajuste existe también para los
+  otros rellenos.
 
 ## Rellenos con líneas: líneas guía y líneas de división
 

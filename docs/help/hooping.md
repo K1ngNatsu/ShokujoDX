@@ -25,7 +25,9 @@ its number and color. In hooping mode:
 
 - **Auto Layout** makes the fewest hoopings of the hoop that cover the
   design, with split lines between them. A multi-position hoop gets a
-  hooping for each of its positions.
+  hooping for each of its positions. In a position with **Half turn**, the
+  hoop goes on the machine turned by half a turn: the canvas shows 180° at
+  the number of the hooping, and its machine file is turned too.
 - **Add Hooping** adds a hooping at the middle of the canvas. **Turn Hooping** turns the selected hooping 90° (the hoop goes on the fabric
   the other way). **Delete** deletes the selected hooping or split line.
 - **Split Line** draws a split line: click its points, then **Enter** or
@@ -34,8 +36,24 @@ its number and color. In hooping mode:
 - **Remove Split Lines** removes all split lines; each zone then goes to
   one hooping only. **Remove Hoopings** removes all hoopings.
 
+An object that fits the hooping with most of it stays whole. A satin
+column, lettering, cross stitch and the stitches of a machine file also go
+whole to another hooping if they fit there. A fill, an appliqué, a vector
+object and a line do not: they are cut at the split line. An object is
+also cut, or it goes to another hooping, if it would cover an object that
+must be on top of it. If the order cannot be right, a warning names the two
+objects. The program cuts so that the join does not show:
+
+- **Fill**: at the split line; the two parts overlap a little.
+- **Satin**: across the column between two stitches; the two parts
+  overlap a little.
+- **Lettering**: between two letters. Only a letter that is larger than
+  the hoop is cut, in its columns and fills.
+- **Cross stitch**: along its grid.
+- **Stitches** of a machine file: at a needle point, with tie stitches.
+
 Put split lines where a cut does not show, for example between two
-objects, or across a fill and not across lettering.
+objects, or across a fill or a column and not along it.
 
 ## Options
 
@@ -45,8 +63,9 @@ The panel **Hoop > Hooping Options** has:
 - **Margin**: the space between the field edge and the stitches.
 - **Field overlap**: how far the fields of two hoopings overlap at least
   (for Auto layout). The registration marks go there.
-- **Join overlap**: how far a cut fill goes into the next hooping, so no
-  fabric shows at the join.
+- **Join overlap**: how far a cut fill or satin column goes into the next
+  hooping, so no fabric shows at the join. The thread is thicker there: do
+  not make it larger than the error of your hooping needs.
 - **Registration marks**: crosses where two hoopings meet. The first
   hooping sews them last, the next one first. Put the marks of the new
   hooping on the marks that you sewed, then sew.
@@ -58,7 +77,8 @@ The panel **Hoop > Hooping Options** has:
   numbers.
 - **Output Hoopings** writes a machine file for each hooping (name_1,
   name_2, …), with the files of Output design, and a hooping sheet (PDF)
-  with the order and the places.
+  with the order and the places. The names have the text, the order number
+  and the running number that you set in Output Design.
 
 ## How to sew the hoopings
 

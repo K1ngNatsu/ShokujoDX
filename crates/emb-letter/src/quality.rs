@@ -692,6 +692,7 @@ pub fn fill_letter(font: &EmbFont, source: &Font, c: char) -> Option<EmbLetter> 
         fixed: false,
         tuning: Vec::new(),
         fill_parts: Vec::new(),
+        sizes: Vec::new(),
     })
 }
 

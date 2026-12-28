@@ -333,6 +333,7 @@ impl AppState {
     /// in a new tab.
     pub fn start_design(&mut self, mut d: emb_model::Design) {
         crate::backdrop::upright(&mut d);
+        self.end_design_windows();
         self.open_tab();
         // A blank tab stays and gets the design: it is another design for
         // the windows and the jobs of the old one.
@@ -757,6 +758,15 @@ fn fabric_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.label(t);
                     ui.end_row();
                 }
+                if let Some(id) = &dlg.choice {
+                    ui.weak(tr("Bobbin thread on the back"));
+                    let mut s = st.settings.clone();
+                    let machine = st.doc.design().machine.as_deref();
+                    let usual = s.bobbin_shares.of(None, machine);
+                    crate::setup::bobbin_share_ui(ui, &mut s.bobbin_shares.fabrics, id, usual);
+                    st.set_settings(s);
+                    ui.end_row();
+                }
             });
         ui.add_space(4.0);
         ui.checkbox(
@@ -1014,6 +1024,31 @@ mod tests {
         assert_eq!(h.st.doc.design().styles[0].name, "Small text");
         h.st.delete_style(0);
         assert!(h.st.doc.design().styles.is_empty());
+    }
+
+    /// P25 Milestone 2: the layers of **Own layers** go to another object
+    /// with a style.
+    #[test]
+    fn own_underlay_layers_go_with_a_style() {
+        let mut h = harness();
+        let ids = h.st.selection.in_sew_order(h.st.doc.design());
+        let layers = Underlay::Custom(vec![
+            emb_model::UnderlayLayer::CenterWalk { stitch_mm: 1.5 },
+            emb_model::UnderlayLayer::edge_walk(-0.3),
+        ]);
+        h.st.doc.edit("Layers", |d| {
+            if let Some(ObjectKind::Satin { params, .. }) = d.object_mut(ids[0]).map(|o| &mut o.kind) {
+                params.underlay = layers.clone();
+            }
+        });
+        h.st.selection.set(ids[0]);
+        h.st.new_style("Pile");
+        h.st.selection.set(ids[1]);
+        h.st.apply_style(0);
+        assert!(satins(&h.st)[..2].iter().all(|p| p.underlay == layers));
+        // The style is in the file with its layers.
+        let json = serde_json::to_string(&h.st.doc.design().styles).unwrap();
+        assert!(json.contains("\"stitch_mm\":1.5"), "{json}");
     }
 
     #[test]

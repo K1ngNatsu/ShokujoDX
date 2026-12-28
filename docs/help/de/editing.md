@@ -2,7 +2,7 @@
 id: editing
 title: Objekte ändern
 group: design
-keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich
+keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich, stopp an einem stich, farbwechsel im objekt, hinweis, Objekt in einem Objekt, Objekt einfügen, hier sticken, Überlappung, ohne Fadenschnitt, Stichart
 ---
 # Objekte ändern
 
@@ -15,14 +15,14 @@ werden kann, ist grau.
 - **Kopieren** (Strg+C), **Ausschneiden** (Strg+X) und **Einfügen**
   (Strg+V). Optionen > Bearbeiten legt fest, wohin Einfügen die Kopien
   setzt.
-- **Duplizieren** (Strg+D) erstellt eine Kopie etwas daneben. Die Optionen
+- **Duplizieren** ([Strg+D](key:Duplicate)) erstellt eine Kopie etwas daneben. Die Optionen
   legen den Abstand fest.
 - **Nach Auswahl einfügen** setzt die Kopien in der Stickreihenfolge
   direkt nach die ausgewählten Objekte, nicht ans Ende.
 - **Inhalte einfügen** fragt, wohin die Kopien kommen: **An derselben
   Stelle**, **Um einen Abstand versetzt**, **Auf dem Rahmen zentriert**,
   **Auf dem Stichcursor zentriert** oder **Erster Stich am Stichcursor**.
-- **Löschen** (Entf) löscht die Auswahl.
+- **Löschen** ([Entf](key:Delete)) löscht die Auswahl.
 
 ## Clipart
 
@@ -38,11 +38,13 @@ Siehe [Die Designbibliothek und Clipart](library).
 
 ## Auswählen
 
-- **Alles auswählen** (Strg+A), **Weiter** (Tab) und **Zurück**
-  (Umschalt+Tab).
+- **Alles auswählen** ([Strg+A](key:SelectAll)), **Weiter** ([Tab](key:SelectNext)) und **Zurück**
+  ([Umschalt+Tab](key:SelectPrev)).
 - **Am Stichcursor** wählt das Objekt aus, in dem der Stichcursor ist.
 - **Nach Farbe** wählt alle Objekte eines Garns aus. **Nach Art** wählt
-  alle Steppstichlinien, alle Satinsäulen oder alle Füllungen aus.
+  alle Steppstichlinien, alle Satinsäulen oder alle Füllungen aus oder die
+  Objekte einer Stichart: Jede Linien-, Säulen- und Füllart hat ihren Eintrag
+  mit der Anzahl der Objekte im Design.
 
 ## Teilen und verbinden
 
@@ -127,7 +129,16 @@ Siehe [Die Designbibliothek und Clipart](library).
   zweimal gestickt, und das Objekt endet, wo es beginnt. Gut für Umrisse
   ohne Fadenschnitte.
 - **Verzweigung**: Verbinden Sie die Linien zu einem Objekt, das mit den
-  wenigsten zweimal gestickten Linien gestickt wird.
+  wenigsten zweimal gestickten Linien gestickt wird. Sind Satinsäulen oder
+  Füllungen in der Auswahl, fragt ein Fenster nach der **Überlappung**, und
+  alle sticken als Einheit ohne Fadenschnitte: Jedes Objekt beginnt und endet
+  dort, wo es an ein anderes anschließt. Sie werden zu einer Gruppe, und Sie
+  können jedes weiterhin ändern. Eine Säule, die mit ihrer Mitte anschließt,
+  wird zu zwei Säulen, die sich dort treffen. Objekte mit mehr als 8 mm
+  Abstand behalten ihren Fadenschnitt. Ein Objekt wird nicht verbunden, wenn
+  dadurch ein nicht gewähltes Objekt darunter oder darüber käme; das Programm
+  sagt es Ihnen. Verwenden Sie Verzweigung erneut, wenn
+  Sie die Formen geändert haben.
 - **Form schließen** schließt offene Linien, Vektoren und Steinreihen mit
   einer geraden Linie. **Mit Kurve schließen** schließt sie mit einer
   Kurve, die die Enden fortsetzt.
@@ -168,3 +179,74 @@ ein weit entferntes Objekt derselben Farbe bekommt Verbindungsstiche, wo
 später gestickte Objekte den ganzen Weg bedecken) und **Langsam sticken**
 (nur U01-Dateien behalten es). Die Stichliste zeigt jede Funktion; siehe
 [Ein Design prüfen](checking).
+
+**Danach schneiden** hat zwei weitere Möglichkeiten für Wege, die Sie
+kennen: **Verbindungsstiche** (geradeaus zum nächsten Objekt derselben
+Farbe, bei jeder Entfernung) und **Sprung** (der Faden liegt lose, und Sie
+schneiden ihn von Hand). Beide schreiben keinen Fadenschnitt. Aber ein
+langer Sprung in einer DST-Datei ist eine Reihe von Sprüngen, und viele
+Maschinen schneiden dort den Faden. Eine VP3-Datei hat keine Sprünge: Dort
+ist der Weg eine einzige lange Bewegung zum nächsten Stich.
+
+Der Teil **Verbindungen** legt fest, wie der Faden hält und weitergeht:
+
+- **Vernähstiche bei**: **Fadenschnitte** (die normale Einstellung),
+  **Schnitten und langen Wegen** (auch wo der Weg zum nächsten Objekt länger
+  als die angegebene Länge ist) oder **Jedes Objekt** (an jedem Anfang und
+  Ende des Objekts).
+- **Anzahl und Länge**: normal 4 Stiche von 0,5 mm.
+- **Verbindungsstiche des Designs**: die Länge der Verbindungsstiche
+  zwischen den Objekten, für das ganze Design.
+
+### Mitten in einem Objekt
+
+Ein Stopp, ein Fadenschnitt oder ein Farbwechsel kann auch an einem Stich
+eines Objekts sein, ohne es zu teilen. Schalten Sie **Ansicht >
+Stichcursor** ein, bewegen Sie den Cursor zu dem Stich, dann klicken Sie im
+Bereich **Stiche > Am Stichcursor** auf:
+
+- **Hier stoppen**: Die Maschine stoppt, und danach geht das Objekt weiter.
+  Geben Sie in den Objekteigenschaften einen Hinweis für die Bedienung ein:
+  Das Arbeitsblatt und die Stichliste zeigen ihn.
+- **Faden hier schneiden**: Vernähstiche und ein Fadenschnitt. Das Objekt
+  geht an derselben Stelle weiter.
+- **Farbe hier wechseln**: Das Objekt geht mit einem anderen Faden weiter,
+  bis zu seinem Ende oder zu seinem nächsten Farbwechsel. Das nächste Objekt
+  hat wieder seinen eigenen Faden.
+- **Leere Stiche**: Die Nadel sticht mehrmals in dasselbe Loch, zum Beispiel
+  um den Faden zu halten. Die Anzahl steht in den Objekteigenschaften.
+- **Leere Sprünge**: Sprünge ohne Bewegung. Sie sind ein Befehl für manche
+  Industriemaschinen; viele Maschinen schneiden bei mehreren hintereinander
+  den Faden, oft bei 3.
+- **Nadel aus** und **Nadel ein**: Dazwischen bewegt sich der Rahmen ohne
+  Stiche am Objekt entlang. Mit **Nadel aus** am ersten Stich und ohne
+  **Nadel ein** ist das ganze Objekt ein Weg für den Rahmen, und die Maschine
+  schneidet vorher den Faden. Mitten in einem Objekt bekommt der Faden
+  Vernähstiche, wo die Nadel aus- und wieder eingeht, aber keinen
+  Fadenschnitt: Fügen Sie dafür **Faden hier schneiden** hinzu.
+- **Objekte hier sticken**: Die ausgewählten Objekte sticken innerhalb des
+  Objekts am Stichcursor, dann geht dieses Objekt weiter. Setzen Sie zuerst
+  den Cursor, dann wählen Sie die Objekte aus.
+- **Funktionen hier entfernen** nimmt sie weg.
+
+Objekteigenschaften > **Maschinenfunktionen** zeigt die Funktionen des
+Objekts in Stickreihenfolge. Klicken Sie auf eine, um den Cursor zu ihr zu
+bewegen. Eine Funktion gehört zu ihrem Objekt und zu ihrer Stelle auf dem
+Stoff: Wenn Sie das Objekt bewegen, drehen oder umformen oder seine Stiche
+ändern, bleibt die Funktion an dem Stich, der dieser Stelle am nächsten
+ist. Wenn Sie ein Objekt in Teile schneiden, behält jeder Teil seine
+Funktionen. Wenn Sie Objekte verbinden, fallen die Farbwechsel in ihnen
+weg, und das Programm sagt es Ihnen.
+
+Ein Design mit einem Stopp, einem Farbwechsel, **Nadel aus** oder einem
+anderen Objekt an einem Stich lässt sich in einer Programmversion, die diese
+nicht kennt, nicht öffnen: Sie würde ohne den Stopp, in der falschen Farbe,
+auf dem Weg des Rahmens oder in einer anderen Reihenfolge sticken.
+
+**Ein Objekt in einem anderen Objekt.** Bei gleichem Garn gehen bis 12 mm
+Verbindungsstiche zum Objekt und zurück, es gibt also keinen zusätzlichen
+Fadenschnitt. Ist der Weg länger, schneidet die Maschine hin und zurück;
+**Schneiden danach: Verbindungsstiche** stickt auch einen solchen Weg. Das
+Objekt kommt in der Reihenfolge direkt nach dem anderen; dort steht, in
+welchem Objekt es stickt. **Für sich allein** in den Objekteigenschaften
+nimmt es wieder heraus.

@@ -203,14 +203,59 @@ const SECTION_ROW_MM: f64 = 0.25;
 
 /// A column section: its geometry and the middles of its first and last
 /// lines (inside the shape).
+#[derive(Clone)]
 pub(crate) struct Section {
     pub geometry: SatinGeometry,
     pub ends: (Point, Point),
+    /// With an overlap: the lines past the start and past the end, from the
+    /// section out, that lie on the section next to it.
+    pub on: [Vec<(Point, Point)>; 2],
+}
+
+impl Section {
+    /// The outline of the section, without its overlaps.
+    fn outline(&self) -> Region {
+        let mut ring: Vec<Point> = self.geometry.rail_a.points().collect();
+        let other: Vec<Point> = self.geometry.rail_b.points().collect();
+        ring.extend(other.iter().rev());
+        Region::new(ring, Vec::new())
+    }
+
+    /// Puts the overlaps on the section, but not on a section that is in
+    /// `done`: an overlap goes under the section next to it, so its end and
+    /// the travel from there do not show.
+    fn overlapped(mut self, done: &[Region]) -> Section {
+        let on = std::mem::take(&mut self.on).map(|lines| {
+            let hidden = |l: &(Point, Point)| !done.iter().any(|r| r.contains(l.0.midpoint(l.1)));
+            if lines.iter().all(hidden) { lines } else { Vec::new() }
+        });
+        if on.iter().all(Vec::is_empty) {
+            return self;
+        }
+        let g = &self.geometry;
+        let plain: Vec<(Point, Point)> = g.rail_a.points().zip(g.rail_b.points()).collect();
+        let [before, after] = &on;
+        if let Some(l) = before.last() {
+            self.ends.0 = l.0.midpoint(l.1);
+        }
+        if let Some(l) = after.last() {
+            self.ends.1 = l.0.midpoint(l.1);
+        }
+        let lines: Vec<(Point, Point)> = before.iter().rev().chain(&plain).chain(after).copied().collect();
+        let (a, b): (Vec<Point>, Vec<Point>) = lines.iter().copied().unzip();
+        self.geometry = SatinGeometry {
+            rail_a: poly(&a),
+            rail_b: poly(&b),
+            rungs: lines[1..lines.len() - 1].to_vec(),
+        };
+        self
+    }
 }
 
 /// The column sections of `shape` for stitches at `angle_deg` (see the
-/// module comment), in design coordinates. `spacing` is the stitch spacing.
-pub(crate) fn column_sections(shape: &Shape, angle_deg: f64, spacing: f64) -> Vec<Section> {
+/// module comment), in design coordinates. `spacing` is the stitch spacing;
+/// `overlap` is how far a section goes over the section next to it.
+pub(crate) fn column_sections(shape: &Shape, angle_deg: f64, spacing: f64, overlap: f64) -> Vec<Section> {
     let to_rows = Transform::rotate_deg(-angle_deg);
     let from_rows = Transform::rotate_deg(angle_deg);
     let rings: Vec<Vec<Point>> = shape
@@ -232,6 +277,23 @@ pub(crate) fn column_sections(shape: &Shape, angle_deg: f64, spacing: f64) -> Ve
     // last stitch of a satin are slanted, so the two sections overlap by
     // that much and leave no gap.
     let past = |k: i64, s: &crate::fill::Seg| h / 2.0 + if touches(k, s) { spacing / 4.0 } else { 0.0 };
+    // With an overlap, a section goes on into the section next to it: the
+    // lines (their ends along the row, and the row) as wide as its first or
+    // last line, cut at the edge of the shape. It stops where less than half
+    // of the line is left (a hole or a bay starts there).
+    let extra_rows = (overlap.clamp(0.0, MAX_OVERLAP_MM) / h).round() as i64;
+    let further = |s: &crate::fill::Seg, dir: i64| -> Vec<(f64, f64, f64)> {
+        let mut at = (s.u0, s.u1);
+        (1..=extra_rows)
+            .map_while(|i| {
+                let row = by_k.get(&(s.k + dir * i))?;
+                let cut = |t: &crate::fill::Seg| (at.0.max(t.u0), at.1.min(t.u1));
+                let (u0, u1) = row.iter().map(cut).max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0)))?;
+                at = (u0, u1);
+                (u1 - u0 > (s.u1 - s.u0) / 2.0).then_some((u0, u1, s.v + dir as f64 * h * i as f64))
+            })
+            .collect()
+    };
     crate::fill::sections(rows.clone())
         .into_iter()
         .map(|sec| {
@@ -269,6 +331,13 @@ pub(crate) fn column_sections(shape: &Shape, angle_deg: f64, spacing: f64) -> Ve
             }
             a.push(a1);
             b.push(b1);
+            // The way on into the section next to it.
+            let on = |s: &crate::fill::Seg, dir: i64| -> Vec<(Point, Point)> {
+                further(s, dir)
+                    .into_iter()
+                    .map(|(u0, u1, v)| (back(u0, v), back(u1, v)))
+                    .collect()
+            };
             Section {
                 ends: (
                     back((first.u0 + first.u1) / 2.0, first.v),
@@ -279,10 +348,14 @@ pub(crate) fn column_sections(shape: &Shape, angle_deg: f64, spacing: f64) -> Ve
                     rail_b: poly(&b),
                     rungs,
                 },
+                on: [on(&first, -1), on(&last, 1)],
             }
         })
         .collect()
 }
+
+/// The largest overlap of two sections, mm.
+const MAX_OVERLAP_MM: f64 = 10.0;
 
 /// Lines across the shape along a direction line are this far apart, in mm.
 const GUIDED_STEP_MM: f64 = 0.5;
@@ -291,7 +364,7 @@ const GUIDED_STEP_MM: f64 = 0.5;
 const MIN_LEFT_MM2: f64 = 1.0;
 
 /// The column sections along a direction line (see the module comment).
-pub(crate) fn guided_sections(shape: &Shape, dir: &DirectionLine, spacing: f64) -> Vec<Section> {
+pub(crate) fn guided_sections(shape: &Shape, dir: &DirectionLine, spacing: f64, overlap: f64) -> Vec<Section> {
     let mut out = Vec::new();
     let mut covered: Vec<Region> = Vec::new();
     let mut flush = |run: &mut Vec<(Point, Point)>, out: &mut Vec<Section>| {
@@ -301,6 +374,7 @@ pub(crate) fn guided_sections(shape: &Shape, dir: &DirectionLine, spacing: f64) 
             let mut ring = a.clone();
             ring.extend(b.iter().rev());
             covered.push(Region::new(ring, Vec::new()));
+            let on = go_on(shape, run, overlap);
             out.push(Section {
                 ends: (
                     run[0].0.midpoint(run[0].1),
@@ -311,6 +385,7 @@ pub(crate) fn guided_sections(shape: &Shape, dir: &DirectionLine, spacing: f64) 
                     rail_b: poly(&b),
                     rungs: std::mem::take(run),
                 },
+                on,
             });
         }
         run.clear();
@@ -337,10 +412,40 @@ pub(crate) fn guided_sections(shape: &Shape, dir: &DirectionLine, spacing: f64) 
         && let (Some(first), Some(last)) = (dir.points.first(), dir.points.last())
     {
         let chord = *last - *first;
-        let angle = emb_geom::math::to_degrees(emb_geom::math::atan2(chord.y, chord.x)) + dir.angle_deg;
-        out.extend(column_sections(&Shape { regions: left }, angle, spacing));
+        let angle = dir
+            .rest_angle_deg
+            .unwrap_or_else(|| emb_geom::math::to_degrees(emb_geom::math::atan2(chord.y, chord.x)) + dir.angle_deg);
+        // The rest goes a little under the sections of the line.
+        let left = if overlap > 0.0 {
+            let grown = region::offset(&left, overlap.min(MAX_OVERLAP_MM), Join::Miter);
+            region::intersection(&grown, &shape.regions)
+        } else {
+            left
+        };
+        out.extend(column_sections(&Shape { regions: left }, angle, spacing, overlap));
     }
     out
+}
+
+/// The lines of a section straight on past both its ends by `overlap`, as
+/// long as they are in the shape (another section is there), for
+/// [`Section::on`].
+fn go_on(shape: &Shape, run: &[(Point, Point)], overlap: f64) -> [Vec<(Point, Point)>; 2] {
+    let inside = |p: Point| shape.regions.iter().any(|r| r.contains(p));
+    let steps = (overlap.clamp(0.0, MAX_OVERLAP_MM) / SECTION_ROW_MM).round() as i64;
+    let more = |at: (Point, Point), before: (Point, Point)| {
+        let Some(d) = (at.0.midpoint(at.1) - before.0.midpoint(before.1)).normalized() else {
+            return Vec::new();
+        };
+        (1..=steps)
+            .map(|i| d * (SECTION_ROW_MM * i as f64))
+            .map(|v| (at.0 + v, at.1 + v))
+            // The ends of the line are on the edge: look a little in.
+            .take_while(|line| [0.02, 0.5, 0.98].iter().all(|t| inside(line.0.lerp(line.1, *t))))
+            .collect()
+    };
+    let n = run.len();
+    [more(run[0], run[1]), more(run[n - 1], run[n - 2])]
 }
 
 fn columns(
@@ -367,16 +472,136 @@ fn columns(
     };
     let spacing = p.spacing_mm.max(MIN_SPACING_MM);
     let mut todo = match &p.direction {
-        Some(dir) if dir.points.len() >= 2 => guided_sections(shape, dir, spacing),
-        _ => column_sections(shape, p.angle_deg, spacing),
+        Some(dir) if dir.points.len() >= 2 => guided_sections(shape, dir, spacing, p.section_overlap_mm),
+        _ => column_sections(shape, p.angle_deg, spacing, p.section_overlap_mm),
     };
-    sew_sections(&mut todo, &params, entry, sewer);
+    // A fill with own settings of its parts is to look good: the travel to
+    // the next part goes round the parts that are sewn (on top of their long
+    // stitches it shows), and with no way round them its needle path starts
+    // again, as in the other fills (ADR 0210, ADR 0261).
+    let many = todo.len() > MAX_COMPARED;
+    if p.has_part_settings() {
+        let mut best: Option<(Sewer, f64)> = None;
+        for ways in [Ways::Middle, Ways::Edge].into_iter().filter(|_| !many) {
+            let mut round = sewer.clone();
+            round.track_sewn();
+            if !sew_round(&todo, &params, entry, &mut round, ways) {
+                break;
+            }
+            let shows = round.shown_mm(p.hand_mm);
+            if best
+                .as_ref()
+                .is_none_or(|(b, most)| round.no_more_trims(b) && shows < *most)
+            {
+                best = Some((round, shows));
+            }
+        }
+        match best {
+            Some((round, _)) => *sewer = round,
+            // Very many parts: the travel takes the short way.
+            None => sew_sections(&mut todo, &params, entry, sewer, Ways::Middle),
+        }
+        return;
+    }
+    // The other fills sew the nearest part next, with the travel along the
+    // edge. Only where that travel shows on sewn stitches, the way round the
+    // sewn parts is made too (two ways), and the best one is used, but only
+    // if it has no more trims and shows less.
+    let start = (todo.len() > 1 && !many).then(|| (sewer.clone(), todo.clone()));
+    sew_sections(&mut todo, &params, entry, sewer, Ways::Middle);
+    let Some((start, todo)) = start else { return };
+    let mut most = sewer.shown_mm(p.hand_mm) - MIN_GAIN_MM;
+    if most < 0.0 {
+        return;
+    }
+    let before = sewer.clone();
+    for ways in [Ways::Middle, Ways::Edge] {
+        let mut round = start.clone();
+        round.track_sewn_joined();
+        if !sew_round(&todo, &params, entry, &mut round, ways) {
+            return;
+        }
+        if round.no_more_trims(&before) {
+            let shows = round.shown_mm(p.hand_mm);
+            if shows <= most {
+                // The next way must be better than this one.
+                most = shows - 1e-6;
+                *sewer = round;
+            }
+        }
+    }
+}
+
+/// [`sew_sections`] with a sewer that goes round the sewn parts. `false` if
+/// it stopped: more than [`MAX_WORK`].
+fn sew_round(todo: &[Section], params: &SatinParams, entry: Point, sewer: &mut Sewer, ways: Ways) -> bool {
+    let travel = sewer.travel();
+    travel.limit_work(MAX_WORK);
+    sew_sections(&mut todo.to_vec(), params, entry, sewer, ways);
+    let done = !travel.out_of_work();
+    travel.limit_work(u64::MAX);
+    done
+}
+
+/// The most work to find the ways round the sewn parts
+/// ([`Travel::limit_work`]): a part of a second.
+const MAX_WORK: u64 = 50_000_000;
+
+/// Where the travel between the parts of a column fill starts and ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ways {
+    /// In the middle of the last line of a part and of the first line of the
+    /// next one: the shortest way where the two meet.
+    Middle,
+    /// On the edge, at the last needle point of a part and the first one of
+    /// the next: the way along the edge does not go across the parts.
+    Edge,
+}
+
+/// The ways to sew the parts of a fill are compared for at most this
+/// many parts (the time).
+const MAX_COMPARED: usize = 400;
+/// The way round the sewn parts must show this much less travel, mm.
+const MIN_GAIN_MM: f64 = 0.5;
+
+/// [`sew_sections`] looks for a clean way to at most this many parts.
+const MAX_WAYS: usize = 8;
+
+/// `true` if the way from `at` to the nearer end of the section `s` crosses
+/// no stitches that are sewn.
+fn clean(sewer: &Sewer, s: &Section, at: Point, ways: Ways) -> bool {
+    let forward = s.ends.0.distance(at) <= s.ends.1.distance(at);
+    let near = if forward { s.ends.0 } else { s.ends.1 };
+    let line = if forward {
+        s.geometry.rungs.first()
+    } else {
+        s.geometry.rungs.last()
+    };
+    match (ways, line) {
+        (Ways::Edge, Some(l)) => sewer.has_clean_way(l.0),
+        _ => sewer.has_clean_way(near),
+    }
+}
+
+/// The end of `line` nearest `p`.
+fn end_near(line: (Point, Point), p: Point) -> Point {
+    if line.0.distance(p) <= line.1.distance(p) {
+        line.0
+    } else {
+        line.1
+    }
 }
 
 /// Sews column sections, each time the one with an end nearest to the
 /// needle, with travel inside the shape to its start.
-pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry: Point, sewer: &mut Sewer) {
+pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry: Point, sewer: &mut Sewer, ways: Ways) {
+    let overlaps = todo.iter().any(|s| s.on.iter().any(|l| !l.is_empty()));
+    let mut done: Vec<Region> = Vec::new();
     while !todo.is_empty() {
+        if sewer.tracks_sewn() && sewer.travel().out_of_work() {
+            // Too large: the caller takes another way.
+            return;
+        }
         let at = sewer.needle().unwrap_or(entry);
         // Ties go to the first section, so the result is deterministic.
         let mut best = (f64::INFINITY, 0);
@@ -386,8 +611,28 @@ pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry:
                 best = (d, i);
             }
         }
-        let sec = todo.remove(best.1);
-        let Some(pts) = crate::satin::satin_with(&sec.geometry, params, at, None, true, &[], &[]) else {
+        // Where the way to the nearest part crosses parts that are sewn, a
+        // part that is a little farther, with a clean way, goes first (only
+        // when the sewer goes round the sewn parts).
+        if sewer.tracks_sewn() && !clean(sewer, &todo[best.1], at, ways) {
+            let mut near: Vec<(f64, usize)> = todo
+                .iter()
+                .map(|s| s.ends.0.distance(at).min(s.ends.1.distance(at)))
+                .zip(0..)
+                .collect();
+            near.sort_by(|a, b| a.0.total_cmp(&b.0));
+            near.truncate(MAX_WAYS);
+            if let Some(&(_, i)) = near.iter().find(|(_, i)| clean(sewer, &todo[*i], at, ways)) {
+                best.1 = i;
+            }
+        }
+        let mut sec = todo.remove(best.1);
+        if overlaps {
+            let outline = sec.outline();
+            sec = sec.overlapped(&done);
+            done.push(outline);
+        }
+        let Some((pts, _)) = crate::satin::satin_with(&sec.geometry, params, at, None, true, &[], &[]) else {
             continue;
         };
         // The first needle point can be a little outside (pull
@@ -398,13 +643,25 @@ pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry:
         } else {
             sec.ends.1
         };
-        sewer.go_to(near);
+        let forward = near == sec.ends.0;
+        let rungs = &sec.geometry.rungs;
+        let (first, last) = if forward {
+            (rungs.first(), rungs.last())
+        } else {
+            (rungs.last(), rungs.first())
+        };
+        match (ways, first, pts.first()) {
+            (Ways::Edge, Some(&line), Some(&p)) => sewer.go_to_row(p, end_near(line, p)),
+            _ => sewer.go_to(near),
+        }
         sewer.stitch(pts);
         // The same for the travel to the next section: it starts in the
         // middle of the last line, along the last stitch.
         if !todo.is_empty() {
-            let far = if near == sec.ends.0 { sec.ends.1 } else { sec.ends.0 };
-            sewer.stitch([far]);
+            match (ways, last, sewer.needle()) {
+                (Ways::Edge, Some(&line), Some(n)) => sewer.end_row(end_near(line, n)),
+                _ => sewer.stitch([if forward { sec.ends.1 } else { sec.ends.0 }]),
+            }
         }
     }
 }
@@ -1024,6 +1281,7 @@ mod tests {
             direction: Some(emb_model::DirectionLine {
                 points,
                 angle_deg: 90.0,
+                rest_angle_deg: None,
             }),
             ..FillParams::default().with_pattern(FillPattern::Columns {
                 column: ColumnPattern::Satin,
@@ -1160,5 +1418,142 @@ mod tests {
         let level = steps.iter().filter(|d| d.x.abs() > 2.0 && d.y.abs() < 0.01).count();
         let upright = steps.iter().filter(|d| d.y.abs() > 2.0 && d.x.abs() < 0.01).count();
         assert!(level > 50 && upright > 50, "{level} {upright}");
+    }
+
+    /// P25 Milestone 5: the parts of a satin fill go on into each other by
+    /// the overlap and stay in the shape; the travel keeps its margin and
+    /// goes round the parts that are sewn.
+    #[test]
+    fn sections_overlap_and_travel_keeps_its_margin() {
+        let c = Point::new(20.0, 20.0);
+        let outer = emb_geom::Path::ellipse(c, 15.0, 12.0).flatten(0.05);
+        let hole = emb_geom::Path::ellipse(c, 5.0, 5.0).flatten(0.05);
+        let shape = Shape::new(&outer, &hole);
+        let height = |overlap: f64| -> f64 {
+            column_sections(&shape, 0.0, 0.4, overlap)
+                .into_iter()
+                .map(|s| s.overlapped(&[]))
+                .map(|s| s.ends.0.distance(s.ends.1))
+                .sum()
+        };
+        let (none, some) = (height(0.0), height(1.5));
+        assert!(some > none + 2.0, "{none} {some}");
+        assert!(height(1e9) < 4.0 * none, "the overlap stops at the hole and the edge");
+        let sew = |section_overlap_mm: f64, travel_margin_mm: f64| {
+            let travel = Travel::with_margin(&shape, travel_margin_mm);
+            let mut sewer = Sewer::new(&travel, 3.0);
+            let p = FillParams {
+                angle_deg: 0.0,
+                section_overlap_mm,
+                ..FillParams::default().with_pattern(FillPattern::Columns {
+                    column: emb_model::ColumnPattern::Satin,
+                })
+            };
+            super::sew(&shape, &p, Point::ZERO, &mut sewer);
+            sewer.finish()
+        };
+        for (overlap, margin) in [(0.0, 0.0), (1.5, 1.0), (1e9, 1e9), (f64::NAN, f64::NAN), (-5.0, -5.0)] {
+            let runs = sew(overlap, margin);
+            assert!(inside(&shape.inset(-0.5), &runs), "{overlap} {margin}");
+            assert!(runs.iter().map(Vec::len).sum::<usize>() < 2000);
+        }
+    }
+
+    fn star(points: usize, deep: f64) -> Shape {
+        let pts: Vec<Point> = (0..2 * points)
+            .map(|k| {
+                let (s, c) = emb_geom::math::sin_cos_deg(180.0 * k as f64 / points as f64);
+                Point::new(c, s) * if k % 2 == 0 { 29.0 } else { 29.0 * deep }
+            })
+            .collect();
+        Shape::new(
+            &[Polyline {
+                points: pts,
+                closed: true,
+            }],
+            &[],
+        )
+    }
+
+    /// The audit of P25: the way round the sewn parts is used only where it
+    /// has no more trims and shows less travel than the way of before.
+    #[test]
+    fn satin_fills_keep_the_better_way() {
+        let (mut better, mut same) = (0, 0);
+        for i in 0..60 {
+            let shape = star(5 + i % 5, 0.5 + 0.1 * (i % 4) as f64);
+            let p = FillParams {
+                angle_deg: 9.0 * i as f64,
+                ..FillParams::default().with_pattern(FillPattern::Columns {
+                    column: emb_model::ColumnPattern::Satin,
+                })
+            };
+            let travel = Travel::new(&shape);
+            let mut now = Sewer::new(&travel, 3.0);
+            super::sew(&shape, &p, Point::ZERO, &mut now);
+            // The nearest part next, with no look at the sewn parts.
+            let mut before = Sewer::new(&travel, 3.0);
+            let params = SatinParams {
+                spacing_mm: p.spacing_mm,
+                pull_compensation_mm: p.pull_compensation_mm,
+                underlay: Underlay::None,
+                split_mm: p.stitch_length_mm,
+                ..SatinParams::default()
+            };
+            let mut todo = column_sections(&shape, p.angle_deg, p.spacing_mm, 0.0);
+            sew_sections(&mut todo, &params, Point::ZERO, &mut before, Ways::Middle);
+            assert!(now.no_more_trims(&before), "{i}");
+            let (a, b) = (now.shown_mm(0.0), before.shown_mm(0.0));
+            if now.runs == before.runs {
+                same += 1;
+            } else {
+                assert!(a <= b - MIN_GAIN_MM, "{i}: {a} mm shows, {b} mm before");
+                better += 1;
+            }
+        }
+        assert!(better > 5 && same > 5, "{better} {same}");
+    }
+
+    /// The audit of P25: the standard margin as a number is the standard.
+    #[test]
+    fn the_standard_travel_margin_is_no_own_setting() {
+        let sew = |travel_margin_mm: f64| {
+            let p = FillParams {
+                travel_margin_mm,
+                angle_deg: 20.0,
+                ..FillParams::default().with_pattern(FillPattern::Columns {
+                    column: emb_model::ColumnPattern::Satin,
+                })
+            };
+            let shape = star(6, 0.6);
+            let travel = Travel::with_margin(&shape, travel_margin_mm);
+            let mut sewer = Sewer::new(&travel, 3.0);
+            super::sew(&shape, &p, Point::ZERO, &mut sewer);
+            (p.has_part_settings(), sewer.finish())
+        };
+        assert!(!sew(0.3).0 && sew(0.5).0);
+        assert_eq!(sew(0.3), sew(0.0));
+    }
+
+    /// The audit of P25: the searches for a way round the sewn parts stop at
+    /// a limit of their work, and the fill then sews in the short way.
+    #[test]
+    fn the_way_round_the_parts_has_a_limit() {
+        let shape = star(8, 0.6);
+        let travel = Travel::new(&shape);
+        let mut sewer = Sewer::new(&travel, 3.0);
+        sewer.track_sewn();
+        travel.limit_work(10);
+        let mut todo = column_sections(&shape, 20.0, 0.4, 0.0);
+        sew_sections(
+            &mut todo,
+            &SatinParams::default(),
+            Point::ZERO,
+            &mut sewer,
+            Ways::Middle,
+        );
+        assert!(travel.out_of_work() && !todo.is_empty());
+        travel.limit_work(u64::MAX);
+        assert!(!travel.out_of_work());
     }
 }

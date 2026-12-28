@@ -26,8 +26,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use emb_geom::{BBox, Path, PathCmd, Point, math, region, text};
 use emb_model::{
     AppliqueParams, AppliquePiece, ColumnPattern, CrossStyle, Design, DesignObject, FillParams, FillPattern, Functions,
-    ObjectKind, Rgb, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, TackDown, ThreadChart, TrimMode,
-    UnderlayLayer,
+    ObjectKind, Rgb, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, TackDown,
+    ThreadChart, ThreadId, TrimMode, UnderlayLayer,
 };
 
 use super::{NAMESPACE, at_fraction, length};
@@ -58,9 +58,15 @@ const RUNG_OUT: f64 = 0.1;
 /// Tolerance to flatten rails, in mm.
 const FLAT_MM: f64 = 0.05;
 
+/// The parts of a lettering object as they sew, each with its thread
+/// (`emb_stitch::object::sewn_parts`). Empty: the lettering cannot sew.
+pub type LettersOf<'a> = &'a dyn Fn(&DesignObject) -> Vec<(ThreadId, ObjectKind)>;
+
 /// Writes `design` as an SVG file of Ink/Stitch (one mm is one unit of the
-/// file). `underlay_of` gives the underlay layers of fills and columns.
-pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf) -> Written {
+/// file). `underlay_of` gives the underlay layers of fills and columns, and
+/// `letters_of` the parts of lettering in their sew order: Ink/Stitch sews in
+/// the order of the file.
+pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf, letters_of: LettersOf) -> Written {
     let bbox = design
         .objects()
         .iter()
@@ -73,8 +79,10 @@ pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf) -> Written {
     let shift = Point::new(MARGIN_MM, MARGIN_MM) - bbox.min;
     let (w, h) = (bbox.width() + 2.0 * MARGIN_MM, bbox.height() + 2.0 * MARGIN_MM);
     let mut wr = Writer {
+        threads: &design.threads,
         shift,
         underlay_of,
+        letters_of,
         body: String::new(),
         symbols: BTreeSet::new(),
         guide_marker: false,
@@ -83,6 +91,9 @@ pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf) -> Written {
         n: 0,
     };
     let objects = design.objects();
+    if (objects.iter()).any(|o| o.kind.sews() && design.thread(o.thread).is_some_and(|t| t.borer)) {
+        wr.warn(Warning::Setting(text::tr("Borer")));
+    }
     let mut done: HashSet<usize> = HashSet::new();
     for (i, o) in objects.iter().enumerate() {
         if done.contains(&i) {
@@ -228,6 +239,8 @@ fn norm(a: f64) -> f64 {
 enum Warning {
     /// An object type that Ink/Stitch does not have (translated).
     Type(&'static str),
+    /// Lettering that the stitch engine does not sew.
+    TooLarge,
     /// A setting that Ink/Stitch does not have (translated).
     Setting(&'static str),
     /// A fill type that is written as tatami.
@@ -239,8 +252,10 @@ enum Warning {
 }
 
 struct Writer<'a> {
+    threads: &'a [emb_model::Thread],
     shift: Point,
     underlay_of: UnderlayOf<'a>,
+    letters_of: LettersOf<'a>,
     body: String,
     /// The command symbols that the file uses.
     symbols: BTreeSet<&'static str>,
@@ -265,6 +280,10 @@ impl Writer<'_> {
                 Warning::Type(t) => text::fill(
                     "{} object(s) of the type \"{}\" are not written: Ink/Stitch does not have them.",
                     &[n, t],
+                ),
+                Warning::TooLarge => text::fill(
+                    "{} lettering object(s) are not written: they are too large to sew.",
+                    &[n],
                 ),
                 Warning::Setting(s) => text::fill(
                     "The setting \"{}\" is not written: Ink/Stitch does not have it ({} object(s)).",
@@ -384,11 +403,26 @@ impl Writer<'_> {
         if f.slow {
             self.warn(Warning::Setting(text::tr("Slow")));
         }
+        // Ink/Stitch has lock stitches at each way or at a trim only.
+        match f.ties.when {
+            emb_model::TieWhen::Always => params.push(("force_lock_stitches", "true".into())),
+            emb_model::TieWhen::Far { .. } => self.warn(Warning::Setting(text::tr("Lock stitches"))),
+            emb_model::TieWhen::Trim => {}
+        }
+        if f.ties.stitches != 0 || f.ties.length_mm != 0.0 {
+            self.warn(Warning::Setting(text::tr("Lock stitches")));
+        }
+        if last && matches!(f.trim, TrimMode::Run | TrimMode::Jump) {
+            self.warn(Warning::Setting(text::tr("Connectors")));
+        }
     }
 
     /// Writes the object `o` with the geometry and the settings of `kind`
     /// (its own, or a part of a lettering object).
     fn object(&mut self, o: &DesignObject, kind: &ObjectKind, color: Rgb, gradient: Option<&[(u32, Rgb)]>) {
+        if !o.stitch_functions.is_empty() {
+            self.warn(Warning::Setting(text::tr("Functions at a stitch")));
+        }
         let label = o.name.as_deref();
         let ids: Vec<String> = match kind {
             ObjectKind::Fill { outer, holes, params } => {
@@ -408,8 +442,15 @@ impl Writer<'_> {
                     }))
                 ));
                 let mut ids = Vec::new();
-                let n = l.parts().count();
-                for (i, part) in l.parts().enumerate() {
+                // The letters in the order in which they sew (ADR 0297).
+                let color_of = |t: ThreadId| self.threads.iter().find(|x| x.id == t).map_or(color, |x| x.color);
+                let sewn = (self.letters_of)(o);
+                if sewn.is_empty() && l.parts().next().is_some() {
+                    self.warn(Warning::TooLarge);
+                }
+                let parts: Vec<(Rgb, &ObjectKind)> = sewn.iter().map(|(t, k)| (color_of(*t), k)).collect();
+                let n = parts.len();
+                for (i, (color, part)) in parts.into_iter().enumerate() {
                     let last = i + 1 == n;
                     ids.extend(match part {
                         ObjectKind::Fill { outer, holes, params } => {
@@ -419,6 +460,7 @@ impl Writer<'_> {
                             self.satin(o, part, geometry, params, color, None, "   ", last)
                         }
                         ObjectKind::Running { path, params } => self.running(o, path, params, color, None, "   ", last),
+                        ObjectKind::Applique { pieces, params } => self.applique(o, pieces, params, color),
                         _ => Vec::new(),
                     });
                 }
@@ -490,11 +532,38 @@ impl Writer<'_> {
         if p.pull_compensation_mm > 0.0 {
             params.push(("pull_compensation_mm", num(p.pull_compensation_mm)));
         }
+        if matches!(p.pattern, FillPattern::Gradient { .. }) && p.row_offsets.is_some() {
+            self.warn(Warning::Setting(text::tr("Offset of the rows")));
+        }
+        if p.pattern.has_rows() {
+            if p.pull_percent > 0.0 {
+                params.push(("pull_compensation_percent", num(p.pull_percent)));
+            }
+            if p.pull_b_mm.is_some_and(|b| (b - p.pull_compensation_mm).abs() > 1e-9) {
+                self.warn(Warning::Setting(text::tr("Other pull at the far end")));
+            }
+            if p.pattern.has_row_offsets() && p.row_random_percent > 0.0 {
+                self.warn(Warning::Setting(text::tr("Random")));
+            }
+            if !p.row_ends.is_square() {
+                self.warn(Warning::Setting(text::tr("Row ends")));
+            }
+        }
         let mut guides: &[Vec<Point>] = &[];
         let mut target = None;
         let mut paint = hex(color);
         match &p.pattern {
-            FillPattern::Tatami => params.push(("fill_method", "tatami_fill".into())),
+            FillPattern::Tatami => {
+                params.push(("fill_method", "tatami_fill".into()));
+                match p.row_offsets {
+                    Some(emb_model::RowOffsets::Step {
+                        forward_percent: a,
+                        back_percent: b,
+                    }) if (a - b).abs() < 1e-9 && a > 0.0 && a <= 100.0 => params.push(("staggers", num(100.0 / a))),
+                    Some(_) => self.warn(Warning::Setting(text::tr("Offset of the rows"))),
+                    None => {}
+                }
+            }
             FillPattern::Square => {
                 params.push(("fill_method", "tatami_fill".into()));
                 params.push(("staggers", "1".into()));
@@ -568,14 +637,15 @@ impl Writer<'_> {
         }
         // The underlay: rows at angles; one spacing and one inset for all.
         let layers = (self.underlay_of)(kind).unwrap_or_default();
-        let rows: Vec<(f64, f64, f64)> = layers
+        let rows: Vec<(f64, f64, f64, f64)> = layers
             .iter()
             .filter_map(|l| match *l {
                 UnderlayLayer::Tatami {
                     inset_mm,
                     spacing_mm,
                     angle_deg,
-                } => Some((inset_mm, spacing_mm, angle_deg)),
+                    stitch_mm,
+                } => Some((inset_mm, spacing_mm, angle_deg, stitch_mm)),
                 _ => None,
             })
             .collect();
@@ -584,18 +654,24 @@ impl Writer<'_> {
         }
         match rows.first() {
             None => params.push(("fill_underlay", "false".into())),
-            Some(&(inset, spacing, _)) => {
+            Some(&(inset, spacing, _, stitch)) => {
                 if rows
                     .iter()
                     .any(|r| (r.0 - inset).abs() > 1e-6 || (r.1 - spacing).abs() > 1e-6)
                 {
                     self.warn(Warning::Setting(text::tr("Underlay layers with other spacings")));
                 }
+                if rows.iter().any(|r| (r.3 - stitch).abs() > 1e-6) {
+                    self.warn(Warning::Setting(text::tr("Underlay layers with other stitch lengths")));
+                }
                 params.push(("fill_underlay", "true".into()));
                 let angles: Vec<String> = rows.iter().map(|r| num(norm(-(p.angle_deg + r.2)))).collect();
                 params.push(("fill_underlay_angle", angles.join(" ")));
                 params.push(("fill_underlay_row_spacing_mm", num(spacing)));
                 params.push(("fill_underlay_inset_mm", num(inset)));
+                if stitch > 0.0 {
+                    params.push(("fill_underlay_max_stitch_length_mm", num(stitch)));
+                }
             }
         }
         if let Some(a) = &p.accordion {
@@ -612,6 +688,12 @@ impl Writer<'_> {
         }
         if !p.stamps.is_empty() {
             self.warn(Warning::Setting(text::tr("Carving stamps")));
+        }
+        if p.has_part_settings() {
+            self.warn(Warning::Setting(text::tr("Sections and travel")));
+        }
+        if p.underlay_by_section {
+            self.warn(Warning::Setting(text::tr("Underlay for each section")));
         }
         if p.trapunto {
             self.warn(Warning::Setting(text::tr("Trapunto")));
@@ -701,7 +783,14 @@ impl Writer<'_> {
             ColumnPattern::Zigzag => params.push(("satin_method", "zigzag".into())),
             other => self.warn(Warning::ColumnType(other.name())),
         }
-        params.push(("zigzag_spacing_mm", num(p.spacing_mm)));
+        // The file has one spacing: that of the thread of the column, for
+        // the column types that have it.
+        let thread = if p.pattern.has_satin_top() {
+            p.thread_percent
+        } else {
+            100.0
+        };
+        params.push(("zigzag_spacing_mm", num(p.spacing_mm * thread / 100.0)));
         let pull = p.pull_compensation_mm;
         match p.pull_b_mm {
             Some(b) if (b - pull).abs() > 1e-9 => {
@@ -715,11 +804,19 @@ impl Writer<'_> {
         }
         if !p.short_stitches {
             params.push(("short_stitch_inset", "0".into()));
+        } else {
+            if p.short_percent > 0.0 {
+                params.push(("short_stitch_inset", num(p.short_percent)));
+            }
+            if p.short_distance_mm > 0.0 {
+                params.push(("short_stitch_distance_mm", num(p.short_distance_mm)));
+            }
         }
         params.push(("max_stitch_length_mm", num(p.split_mm)));
         params.push(("reverse_rails", "none".into()));
         for (on, name) in [
             (p.liquid, text::tr("Liquid effect")),
+            (p.repeats > 1, text::tr("Repeat each stitch")),
             (p.auto_spacing, text::tr("Auto spacing")),
             (p.accordion.is_some(), text::tr("Accordion spacing")),
             (p.jagged_mm > 0.0, text::tr("Jagged edge")),
@@ -741,17 +838,30 @@ impl Writer<'_> {
     fn satin_underlay(&mut self, kind: &ObjectKind, params: &mut Params) {
         let layers = (self.underlay_of)(kind).unwrap_or_default();
         let mut walks = 0;
+        // The stitch length of the first walk (the file has one for all).
+        let mut walk_mm = None;
+        let mut other_lengths = false;
+        // The stitch lengths of the walks that have one of their own.
+        let mut lengths: Params = Vec::new();
+        let mut length = |name, mm: f64| {
+            if mm > 0.0 && !lengths.iter().any(|(n, _)| *n == name) {
+                lengths.push((name, num(mm)));
+            }
+        };
         let mut edge = None;
         let mut zigzag = None;
         let mut order_ok = true;
         let mut stage = 0;
         for l in &layers {
             let s = match *l {
-                UnderlayLayer::CenterWalk => {
+                UnderlayLayer::CenterWalk { stitch_mm } => {
+                    length("center_walk_underlay_stitch_length_mm", stitch_mm);
+                    other_lengths |= (*walk_mm.get_or_insert(stitch_mm) - stitch_mm).abs() > 1e-6;
                     walks += 1;
                     0
                 }
-                UnderlayLayer::EdgeWalk { inset_mm } => {
+                UnderlayLayer::EdgeWalk { inset_mm, stitch_mm } => {
+                    length("contour_underlay_stitch_length_mm", stitch_mm);
                     if edge.replace(inset_mm).is_some() {
                         order_ok = false;
                     }
@@ -776,6 +886,9 @@ impl Writer<'_> {
         if !order_ok {
             self.warn(Warning::Setting(text::tr("Underlay order")));
         }
+        if other_lengths {
+            self.warn(Warning::Setting(text::tr("Underlay layers with other stitch lengths")));
+        }
         if walks > 0 {
             params.push(("center_walk_underlay", "true".into()));
             params.push(("center_walk_underlay_repeats", (2 * walks).to_string()));
@@ -789,6 +902,7 @@ impl Writer<'_> {
             params.push(("zigzag_underlay_inset_mm", num(inset)));
             params.push(("zigzag_underlay_spacing_mm", num(spacing)));
         }
+        params.extend(lengths);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -832,6 +946,9 @@ impl Writer<'_> {
                     }
                     params.push(("stroke_method", "zigzag_stitch".into()));
                     params.push(("zigzag_spacing_mm", num(b.column.spacing_mm)));
+                    if b.column.repeats > 1 {
+                        self.warn(Warning::Setting(text::tr("Repeat each stitch")));
+                    }
                     if b.column.pull_compensation_mm > 0.0 {
                         params.push(("stroke_pull_compensation_mm", num(b.column.pull_compensation_mm)));
                     }
@@ -840,6 +957,8 @@ impl Writer<'_> {
             }
             if b.corner != emb_model::Corner::Mitre {
                 self.warn(Warning::Setting(text::tr("Corners")));
+            } else if !b.limits.is_standard() {
+                self.warn(Warning::Setting(text::tr("Corner limits")));
             } else if b.corner_turn != emb_model::LineBorder::DEFAULT_TURN {
                 // Ink/Stitch turns the stitches of a column at corners in
                 // its own way.
@@ -854,7 +973,11 @@ impl Writer<'_> {
                 RunStyle::Manual => params.push(("stroke_method", "manual_stitch".into())),
                 RunStyle::Sculpture => {
                     params.push(("stroke_method", "running_stitch".into()));
-                    params.push(("bean_stitch_repeats", "1 0".into()));
+                    let beans = match &p.sculpt {
+                        Some(s) => pattern(s, |k| (k.times.max(1) / 2).to_string()),
+                        None => "1 0".into(),
+                    };
+                    params.push(("bean_stitch_repeats", beans));
                 }
                 RunStyle::Backstitch => {
                     params.push(("stroke_method", "running_stitch".into()));
@@ -871,7 +994,17 @@ impl Writer<'_> {
                     self.warn(Warning::Setting(text::tr("Repeats")));
                 }
             }
-            params.push(("running_stitch_length_mm", num(p.stitch_length_mm)));
+            let lengths = match &p.sculpt {
+                Some(s) if p.style == RunStyle::Sculpture && s.first.stitch_mm != s.second.stitch_mm => {
+                    pattern(s, |k| num(k.stitch_mm))
+                }
+                Some(s) if p.style == RunStyle::Sculpture => num(s.first.stitch_mm),
+                _ => num(p.stitch_length_mm),
+            };
+            params.push(("running_stitch_length_mm", lengths));
+        }
+        if p.curve_gap_mm > 0.0 && p.border.is_none() {
+            params.push(("running_stitch_tolerance_mm", num(p.curve_gap_mm)));
         }
         match p.pass {
             RunPass::Once => {}
@@ -971,18 +1104,42 @@ impl Writer<'_> {
                 ids.push(w.path(&d, style, &pr, Some(&label), "  "));
             }
         };
+        // As the stitch engine: a ring with no room for the line is left out.
+        let moved = |by: f64| -> Vec<region::Region> {
+            match emb_model::applique::line_outside(by) {
+                0.0 => regions.clone(),
+                by => pieces.iter().flat_map(|piece| piece.moved(by, FLAT_MM)).collect(),
+            }
+        };
+        let cut = (p.cut_line.as_ref())
+            .map(|c| (c, rings(&moved(c.outside_mm))))
+            .filter(|(_, line)| !line.is_empty());
         if p.placement {
             let params = vec![
                 ("stroke_method", "running_stitch".into()),
                 ("running_stitch_length_mm", num(p.placement_stitch_mm)),
             ];
-            step(self, format!("{name} placement"), rings(&regions), params, &thin, true);
+            let line = rings(&moved(p.placement_outside_mm));
+            step(self, format!("{name} placement"), line, params, &thin, true);
         }
+        if p.frame_out {
+            self.warn(Warning::Setting(text::tr("Frame out at the stops")));
+        }
+        // With a cut line, the stop to cut is after it.
+        let has_cut = cut.is_some();
+        if let Some((c, line)) = cut {
+            let params = vec![
+                ("stroke_method", "running_stitch".into()),
+                ("running_stitch_length_mm", num(c.stitch_mm)),
+            ];
+            step(self, format!("{name} cutting line"), line, params, &thin, p.trim_stop);
+        }
+        let trim_stop = p.trim_stop && !has_cut;
         let inset = rings(&region::offset(&regions, -p.tack_inset_mm, region::Join::Miter));
         match p.tack_down {
             TackDown::Run => {
                 let params = vec![("stroke_method", "running_stitch".into())];
-                step(self, format!("{name} tack-down"), inset, params, &thin, p.trim_stop);
+                step(self, format!("{name} tack-down"), inset, params, &thin, trim_stop);
             }
             TackDown::Zigzag => {
                 let params = vec![
@@ -990,7 +1147,7 @@ impl Writer<'_> {
                     ("zigzag_spacing_mm", num(p.tack_spacing_mm)),
                 ];
                 let style = format!("fill:none;stroke:{};stroke-width:{}", hex(color), num(p.tack_width_mm));
-                step(self, format!("{name} tack-down"), inset, params, &style, p.trim_stop);
+                step(self, format!("{name} tack-down"), inset, params, &style, trim_stop);
             }
             TackDown::None => {}
         }
@@ -1002,13 +1159,22 @@ impl Writer<'_> {
                 region::Join::Round,
             ));
             let style = format!("fill:none;stroke:{};stroke-width:{}", hex(color), num(p.cover_width_mm));
+            // An edge stitch is a column with E stitches.
+            let mut satin = p.cover_satin.clone();
+            if let Some(edge) = p.cover_edge {
+                satin.pattern = ColumnPattern::EStitch;
+                satin.spacing_mm = p.cover_prong_mm;
+                if edge == emb_model::EdgeStitch::Blanket {
+                    self.warn(Warning::Setting(text::tr("Blanket stitch")));
+                }
+            }
             for ring in middle {
                 let kind = ObjectKind::Satin {
                     geometry: SatinGeometry::from_centerline(&ring, p.cover_width_mm),
-                    params: p.cover_satin.clone(),
+                    params: satin.clone(),
                 };
                 let mut params: Params = vec![("satin_column", "true".into())];
-                self.column_params(&p.cover_satin, &mut params);
+                self.column_params(&satin, &mut params);
                 self.satin_underlay(&kind, &mut params);
                 let d = self.d(&ring);
                 ids.push(self.path(&d, &style, &params, Some(&format!("{name} cover")), "  "));
@@ -1058,6 +1224,15 @@ impl Writer<'_> {
         }
         ids
     }
+}
+
+/// The list of a setting for each stitch of the pattern of a sculpture run.
+fn pattern(s: &Sculpt, value: impl Fn(&SculptPart) -> String) -> String {
+    [&s.first, &s.second]
+        .into_iter()
+        .flat_map(|k| (0..k.in_a_row.clamp(1, Sculpt::MAX_IN_A_ROW)).map(|_| value(k)))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The line of a gradient with no line: across the rows, from one side of

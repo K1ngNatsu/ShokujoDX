@@ -20,12 +20,22 @@ keywords: format, file, extension, read, write, open, import, export, dst, vp3, 
 | TBF | Tajima, with needles and colors | yes |
 | TAP | Happy | no |
 | U01 | Barudan, with the slow function | no |
+| HUS | Husqvarna Viking (a test) | yes |
+| SEW | Janome (a test) | yes |
 
 For a format with no colors, **Output Design** can write thread color
 files (INF, EDR, COL) next to the machine file. TBF and U01 files have the
 needle of each color (see **Hoop > Needles**); for DST, TAP and EXP the
 worksheet gives the needle sequence to type on the machine. DST and TAP have no trim
 code: see **Hoop > Machine Settings**.
+
+**HUS** and **SEW** are a test: the program and another reader read these
+files back, but no machine has sewn one yet. Use VP3 for a Husqvarna
+Viking and JEF for a Janome if the machine reads them, and test a HUS or a
+SEW file on scrap fabric first. A stop is a color change to the same color
+in both. A SEW file has at most 12 colors, and a stop counts as one: the
+program says so and does not write a design with more. A SEW file has no
+trim code: the machine cuts the thread at a long jump.
 
 ## Machine files the program reads
 
@@ -86,6 +96,16 @@ Font…** converts a lettering font of Ink/Stitch: see [Lettering](lettering).
 | EMBFONT, BDF, FON | yes | EMBFONT | Embroidery fonts and alphabets; bitmap fonts. |
 | TTF, OTF | yes | no | TrueType and OpenType fonts of the computer. |
 | ZIP | yes | yes | Asset packages; the files of Send by email. |
+
+## Projects and older versions of the program
+
+A project (EMBPROJ) opens in an older version of the program if that version
+can sew it in the same way. If the design has a setting that version 0.9.0
+does not know, for example repeated satin stitches, own lock stitches or
+letters with a thread of their own, that version says that the file is newer
+and does not open it. It does not know a second backdrop picture and pictures
+of fabrics: it opens the design without them, and when it saves the design,
+they are gone.
 
 ## Names of machines and formats
 

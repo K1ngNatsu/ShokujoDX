@@ -73,8 +73,9 @@ pub(super) const DIGITIZE: &[Panel] = &[
         title: "Basic Shapes",
         main: false,
         items: &[
-            Small(&[t(Tool::Rectangle), t(Tool::RoundRect), t(Tool::Ellipse)]),
-            Small(&[t(Tool::Star)]),
+            // The long names in one column: the panel is narrow.
+            Small(&[t(Tool::Rectangle), t(Tool::RoundRect), t(Tool::LibraryShape)]),
+            Small(&[t(Tool::Ellipse), t(Tool::Star)]),
         ],
     },
     Panel {
@@ -85,7 +86,10 @@ pub(super) const DIGITIZE: &[Panel] = &[
     Panel {
         title: "Decorate",
         main: false,
-        items: &[Large(Cmd::Borders), Small(&[Cmd::Buttonholes, Cmd::Blends])],
+        items: &[
+            Large(Cmd::Borders),
+            Small(&[Cmd::Buttonholes, Cmd::Blends, t(Tool::Sections)]),
+        ],
     },
     Panel {
         title: "Appliqué",
@@ -93,7 +97,8 @@ pub(super) const DIGITIZE: &[Panel] = &[
         items: &[
             Large(t(Tool::Applique)),
             Small(&[Cmd::ConvertToApplique, Cmd::AppliqueFromSelection, Cmd::CombineApplique]),
-            Small(&[Cmd::BackToOriginal, Cmd::CutterFile]),
+            Small(&[t(Tool::FabricFill), Cmd::MergePieces, Cmd::BackToOriginal]),
+            Small(&[Cmd::FabricPictures, Cmd::CutterFile, Cmd::PatternSheet]),
         ],
     },
 ];
@@ -107,6 +112,7 @@ pub(super) const LETTERING: &[Panel] = &[
             Large(t(Tool::Lettering)),
             Small(&[Cmd::Fonts, Cmd::Alphabets, Cmd::LetteringOnLine]),
             Small(&[Cmd::FontTestSheet, Cmd::LetteringFromShapes, Cmd::MakeLettersAgain]),
+            Small(&[Cmd::BadgeLettering, Cmd::Kerning, Cmd::Characters]),
         ],
     },
     Panel {
@@ -354,7 +360,7 @@ pub(super) const ARTWORK: &[Panel] = &[
         items: &[
             Large(Cmd::PictureTools),
             Small(&[t(Tool::CropRect), t(Tool::CropEllipse), t(Tool::CropPolygon)]),
-            Small(&[Cmd::EditPictureOutside]),
+            Small(&[Cmd::LoadPicture, Cmd::PastePicture, Cmd::EditPictureOutside]),
         ],
     },
     Panel {
@@ -395,7 +401,7 @@ pub(super) const ARTWORK: &[Panel] = &[
                 Cmd::ToVector,
             ]),
             Small(&[Cmd::RecognizeObjects, Cmd::RecognizeOutlines, Cmd::VectorToSketch]),
-            Small(&[Cmd::LetteringFromShapes]),
+            Small(&[Cmd::LetteringFromShapes, Cmd::ToCenterLine]),
         ],
     },
     Panel {
@@ -475,9 +481,30 @@ pub(super) const STITCHES: &[Panel] = &[
         ],
     },
     Panel {
+        title: "At the Stitch Cursor",
+        main: false,
+        items: &[
+            Small(&[
+                Cmd::AtStitch(AtStitch::Stop),
+                Cmd::AtStitch(AtStitch::Trim),
+                Cmd::AtStitch(AtStitch::Color),
+            ]),
+            Small(&[
+                Cmd::AtStitch(AtStitch::EmptyStitches),
+                Cmd::AtStitch(AtStitch::EmptyJumps),
+                Cmd::AtStitch(AtStitch::Clear),
+            ]),
+            Small(&[
+                Cmd::AtStitch(AtStitch::NeedleOut),
+                Cmd::AtStitch(AtStitch::NeedleIn),
+                Cmd::AtStitch(AtStitch::Object),
+            ]),
+        ],
+    },
+    Panel {
         title: "Clean Stitches",
         main: false,
-        items: &[Large(Cmd::FixStitches)],
+        items: &[Large(Cmd::FixStitches), Large(Cmd::StitchCount)],
     },
 ];
 
@@ -552,7 +579,7 @@ pub(super) const ARRANGE: &[Panel] = &[
         items: &[
             Small(&[Cmd::RotateCcw, Cmd::RotateCw, Cmd::Rotate180]),
             Small(&[Cmd::MirrorH, Cmd::MirrorV, Cmd::CenterInHoop]),
-            Small(&[t(Tool::MirrorLine), t(Tool::RefPoints)]),
+            Small(&[t(Tool::MirrorLine), t(Tool::RefPoints), t(Tool::RefLine)]),
             Custom(rotate_skew, &[]),
         ],
     },
@@ -594,7 +621,7 @@ pub(super) const ARRANGE: &[Panel] = &[
                 Cmd::MirrorMerge(false, true),
                 Cmd::MirrorMerge(true, true),
             ]),
-            Small(&[Cmd::Reflect]),
+            Small(&[Cmd::Reflect, Cmd::CopyAgain, f(Flag::CopyDrag)]),
         ],
     },
     Panel {
@@ -610,7 +637,7 @@ pub(super) const ARRANGE: &[Panel] = &[
             Small(&[Cmd::ToEnd, Cmd::BackColor, Cmd::ForwardColor]),
             Small(&[Cmd::ClickOrder, Cmd::OptimizeColors, Cmd::GroupByColor]),
             Small(&[Cmd::OptimizeOrder, Cmd::CapOrder, Cmd::ClosestJoin]),
-            Small(&[Cmd::QuickerToSew]),
+            Small(&[Cmd::QuickerToSew, f(Flag::JoinDrawn)]),
         ],
     },
 ];
@@ -627,7 +654,10 @@ pub(super) const COLOR: &[Panel] = &[
     Panel {
         title: "Thread Chart",
         main: true,
-        items: &[Custom(chart_pick, &[]), Small(&[Cmd::MatchChart, Cmd::ImportChart])],
+        items: &[
+            Custom(chart_pick, &[]),
+            Small(&[Cmd::MatchChart, Cmd::ThreadCharts, Cmd::ImportChart]),
+        ],
     },
     Panel {
         title: "Colorways",
@@ -640,7 +670,7 @@ pub(super) const COLOR: &[Panel] = &[
     Panel {
         title: "Fabric Color",
         main: false,
-        items: &[Custom(background_pick, &[])],
+        items: &[Custom(background_pick, &[]), Large(Cmd::FabricPictures)],
     },
 ];
 
@@ -720,6 +750,17 @@ pub(super) const VIEW: &[Panel] = &[
             Small(&[t(Tool::ConstructionLine), t(Tool::ConstructionPoint)]),
             Small(&[f(Flag::SnapGrid), f(Flag::SnapGuides), f(Flag::SnapObjects)]),
             Custom(
+                pointer_column,
+                &[
+                    f(Flag::Crosshair),
+                    f(Flag::SnapX),
+                    f(Flag::SnapY),
+                    f(Flag::EdgeScroll),
+                    Cmd::RulerZeroAtSelection,
+                    Cmd::ResetRulerZero,
+                ],
+            ),
+            Custom(
                 workspace_more,
                 &[Cmd::RemoveGuides, f(Flag::DarkMode), Cmd::ResetPanels],
             ),
@@ -793,23 +834,36 @@ pub(super) const OUTPUT: &[Panel] = &[
             Large(Cmd::Export),
             Large(Cmd::SendToUsb),
             Large(Cmd::OutputDesign),
-            Small(&[Cmd::SendToUsbChoose, Cmd::SendByEmail, Cmd::BatchOutput]),
+            Small(&[Cmd::OutputNow, Cmd::BatchOutput]),
+            Small(&[Cmd::SendToUsbChoose, Cmd::SendByEmail]),
         ],
     },
     Panel {
         title: "Print",
         main: true,
-        items: &[Large(Cmd::PrintPreview), Large(Cmd::TestSwatches)],
+        items: &[
+            Large(Cmd::PrintPreview),
+            Large(Cmd::ReportSettings),
+            Large(Cmd::TestSwatches),
+        ],
     },
     Panel {
         title: "Other Files",
         main: false,
-        items: &[Small(&[Cmd::ExportSvg, Cmd::ExportOutlines, Cmd::ExportInkstitch])],
+        items: &[
+            Large(Cmd::SavePicture),
+            Small(&[Cmd::ExportSvg, Cmd::ExportOutlines, Cmd::ExportInkstitch]),
+        ],
     },
     Panel {
         title: "Orders",
         main: false,
-        items: &[Large(Cmd::OrderDetails), Large(Cmd::Quote), Large(Cmd::ThreadStock)],
+        items: &[
+            Large(Cmd::OrderDetails),
+            Large(Cmd::Quote),
+            Large(Cmd::ThreadStock),
+            Large(Cmd::CompareMachines),
+        ],
     },
     Panel {
         title: "Product",
@@ -953,8 +1007,12 @@ pub(super) const HELP: &[Panel] = &[
             Large(Cmd::HelpContents),
             Large(Cmd::FindCommand),
             Large(Cmd::StartPage),
-            Small(&[Cmd::KeyboardShortcuts, Cmd::HelpTopic("troubleshooting"), Cmd::About]),
-            Small(&[Cmd::HelpTopic("whats-new"), Cmd::CheckUpdates]),
+            Small(&[
+                Cmd::KeyboardShortcuts,
+                Cmd::ChangeShortcuts,
+                Cmd::HelpTopic("troubleshooting"),
+            ]),
+            Small(&[Cmd::HelpTopic("whats-new"), Cmd::CheckUpdates, Cmd::About]),
         ],
     },
     Panel {

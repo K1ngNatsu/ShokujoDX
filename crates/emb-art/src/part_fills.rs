@@ -49,7 +49,7 @@ use emb_model::{FillParams, FillPattern, ObjectKind, StitchDesign, Underlay, Und
 
 use crate::autotrace::{self, TraceSettings};
 use crate::part_objects::{Item, clean, points_of, run_item};
-use crate::parts::{self, Part, PartKind};
+use crate::parts::{self, Limits, Part, PartKind};
 use crate::reduce::{NONE, Reduced};
 
 /// A leg within this angle of the mean angle of its part is a row, degrees.
@@ -192,6 +192,9 @@ pub struct RowLayer {
     /// The stitches from the first row to the last (stitch `k` ends at
     /// point `k + 1` of the points).
     pub stitches: Range<usize>,
+    /// The number of the first and of the last needle point of each row in
+    /// the points.
+    pub ends: Vec<(usize, usize)>,
 }
 
 /// The rows of the needle points of a part of rows, in layers (see the
@@ -200,6 +203,11 @@ pub struct RowLayer {
 /// where the direction of the rows changes and the next row keeps it (else
 /// the leg is not a row).
 pub fn row_layers(points: &[Point]) -> Vec<RowLayer> {
+    row_layers_within(points, ROW_DEG)
+}
+
+/// As [`row_layers`], with rows at most `row_deg` from the mean angle.
+fn row_layers_within(points: &[Point], row_deg: f64) -> Vec<RowLayer> {
     let (pts, index) = clean(points);
     let legs = parts::legs(&pts);
     let n = legs.len();
@@ -216,10 +224,10 @@ pub fn row_layers(points: &[Point]) -> Vec<RowLayer> {
         let mean = (c != 0.0 || s != 0.0).then(|| emb_geom::math::to_degrees(emb_geom::math::atan2(s, c)) / 2.0);
         let new_layer = match mean {
             None => true,
-            Some(m) if line_diff(a, m) <= ROW_DEG => false,
+            Some(m) if line_diff(a, m) <= row_deg => false,
             Some(_) => {
                 // A new direction that the next row keeps, else not a row.
-                if rows.get(i + 1).is_none_or(|&j| line_diff(angle(j), a) > ROW_DEG) {
+                if rows.get(i + 1).is_none_or(|&j| line_diff(angle(j), a) > row_deg) {
                     continue;
                 }
                 true
@@ -241,13 +249,22 @@ pub fn row_layers(points: &[Point]) -> Vec<RowLayer> {
         .map(|ks| RowLayer {
             rows: ks.iter().map(|&k| pts[legs[k].start..=legs[k].end].to_vec()).collect(),
             stitches: index[legs[ks[0]].start]..index[legs[ks[ks.len() - 1]].end],
+            ends: ks.iter().map(|&k| (index[legs[k].start], index[legs[k].end])).collect(),
         })
         .collect()
 }
 
 /// All the rows of the needle points of a part of rows (all layers).
 pub fn rows_of(points: &[Point]) -> Vec<Vec<Point>> {
-    row_layers(points).into_iter().flat_map(|l| l.rows).collect()
+    rows_within(points, ROW_DEG)
+}
+
+/// As [`rows_of`], with rows at most `row_deg` from the mean angle.
+fn rows_within(points: &[Point], row_deg: f64) -> Vec<Vec<Point>> {
+    row_layers_within(points, row_deg)
+        .into_iter()
+        .flat_map(|l| l.rows)
+        .collect()
 }
 
 /// The most common length of the stitches inside rows: the stitches
@@ -558,7 +575,7 @@ pub fn rows_area(rows: &[Vec<Point>], angle_deg: f64, spacing: f64) -> Vec<(Path
 /// turn stitch go from the line of one row to the next, and the needle
 /// point between two stitches can be at any place between (P24
 /// Milestone 5).
-fn row_line(t: &[Point]) -> f64 {
+pub(crate) fn row_line(t: &[Point]) -> f64 {
     match t {
         [a, .., b] if t.len() <= 3 => (a.y + b.y) / 2.0,
         _ => median(t.iter().map(|p| p.y).collect()).unwrap_or(0.0),
@@ -658,7 +675,7 @@ fn layers(rings: &[Vec<Point>], top: &RowsShape, under: &[(Range<usize>, Vec<Poi
         let along_length: f64 = legs.iter().filter(|l| along(l)).map(|l| l.len()).sum();
         if along_length >= ALONG * length && d <= EDGE_NEAR_MM && length >= EDGE_LENGTH * perimeter {
             flush(&mut rows, &mut sums, &mut out);
-            out.push(UnderlayLayer::EdgeWalk { inset_mm: round2(d) });
+            out.push(UnderlayLayer::edge_walk(round2(d)));
             continue;
         }
         // The legs across the inside are rows (in a narrow shape a row is
@@ -751,13 +768,14 @@ fn tatami_of(
         inset_mm: round2(inset),
         spacing_mm: round2(shape.spacing_mm),
         angle_deg: if angle <= -90.0 { 90.0 } else { angle },
+        stitch_mm: 0.0,
     })
 }
 
 /// Two underlay layers are the same (angles as lines).
 fn alike(a: &UnderlayLayer, b: &UnderlayLayer) -> bool {
     match (a, b) {
-        (UnderlayLayer::EdgeWalk { inset_mm: x }, UnderlayLayer::EdgeWalk { inset_mm: y }) => {
+        (UnderlayLayer::EdgeWalk { inset_mm: x, .. }, UnderlayLayer::EdgeWalk { inset_mm: y, .. }) => {
             (x - y).abs() <= LAYER_INSET_MM
         }
         (
@@ -765,11 +783,13 @@ fn alike(a: &UnderlayLayer, b: &UnderlayLayer) -> bool {
                 inset_mm: x,
                 spacing_mm: s,
                 angle_deg: p,
+                ..
             },
             UnderlayLayer::Tatami {
                 inset_mm: y,
                 spacing_mm: t,
                 angle_deg: q,
+                ..
             },
         ) => (x - y).abs() <= LAYER_INSET_MM && (s / t - 1.0).abs() <= LAYER_SPACING && line_diff(*p, *q) <= LAYER_DEG,
         _ => false,
@@ -799,6 +819,7 @@ fn underlay_setting(found: Vec<UnderlayLayer>, rings: &[Vec<Point>]) -> Underlay
                 inset_mm: *inset_mm,
                 spacing_mm: *spacing_mm,
                 angle_deg,
+                stitch_mm: 0.0,
             })
             .collect(),
         _ => Vec::new(),
@@ -843,8 +864,8 @@ pub(crate) struct FillGroup {
 const LIGHTER: f64 = 0.8;
 
 /// The settings of a part of rows: of its densest layer.
-pub(crate) fn part_shape(s: &StitchDesign, part: &Part) -> Option<RowsShape> {
-    row_layers(&points_of(s, &part.records))
+pub(crate) fn part_shape(s: &StitchDesign, part: &Part, lim: &Limits) -> Option<RowsShape> {
+    row_layers_within(&points_of(s, &part.records), lim.row_angle_deg)
         .iter()
         .filter_map(|l| rows_shape(&l.rows))
         .min_by(|a, b| a.spacing_mm.total_cmp(&b.spacing_mm))
@@ -859,10 +880,11 @@ pub(crate) fn part_members(
     parts: &[Part],
     i: usize,
     under: &[usize],
+    lim: &Limits,
 ) -> Option<Vec<(RowsShape, Member)>> {
     let part = &parts[i];
     let pts = points_of(s, &part.records);
-    let layers = row_layers(&pts);
+    let layers = row_layers_within(&pts, lim.row_angle_deg);
     let shapes: Vec<Option<RowsShape>> = layers.iter().map(|l| rows_shape(&l.rows)).collect();
     let base = part.records.start;
     // The records of each layer: from its first row to the first row of
@@ -923,7 +945,7 @@ pub(crate) fn can_be_travel(part: &Part) -> bool {
 
 /// The items of a group of rows: a fill object for each part of their
 /// area, with the records of the rows, of their underlay and of the travel.
-pub(crate) fn fill_items(s: &StitchDesign, parts: &[Part], g: &FillGroup, items: &mut Vec<Item>) {
+pub(crate) fn fill_items(s: &StitchDesign, parts: &[Part], g: &FillGroup, lim: &Limits, items: &mut Vec<Item>) {
     let all: Vec<Vec<Point>> = g.members.iter().flat_map(|m| m.rows.iter().cloned()).collect();
     let stitches = |items: &mut Vec<Item>| {
         let mut records: Vec<Range<usize>> = g.members.iter().flat_map(|m| m.records.iter().cloned()).collect();
@@ -941,10 +963,14 @@ pub(crate) fn fill_items(s: &StitchDesign, parts: &[Part], g: &FillGroup, items:
     // that starts with a row or two before it turns) are a part of the area.
     let mut area_rows = all.clone();
     for &t in &g.travel {
-        area_rows.extend(rows_of(&points_of(s, &parts[t].records)).into_iter().filter(|r| {
-            let (a, b) = (r[0], r[r.len() - 1]);
-            line_diff(angle_of(b.x - a.x, b.y - a.y), shape.angle_deg) <= ROW_DEG
-        }));
+        area_rows.extend(
+            rows_within(&points_of(s, &parts[t].records), lim.row_angle_deg)
+                .into_iter()
+                .filter(|r| {
+                    let (a, b) = (r[0], r[r.len() - 1]);
+                    line_diff(angle_of(b.x - a.x, b.y - a.y), shape.angle_deg) <= lim.row_angle_deg
+                }),
+        );
     }
     let areas = rows_area(&area_rows, shape.angle_deg, shape.spacing_mm);
     if areas.is_empty() {
@@ -1012,6 +1038,13 @@ pub(crate) fn fill_items(s: &StitchDesign, parts: &[Part], g: &FillGroup, items:
     } else {
         FillPattern::Tatami
     };
+    // The rows of a satin that is too wide for the limit of the user have
+    // one long stitch each: the fill has the normal stitch length.
+    let stitch_length_mm = if lim.satin_max_mm > 0.0 && shape.stitch_length_mm > lim.satin_max_mm {
+        shape.stitch_length_mm.min(FillParams::default().stitch_length_mm)
+    } else {
+        shape.stitch_length_mm
+    };
     for (k, (outer, holes)) in areas.into_iter().enumerate() {
         let mut recs: Vec<Range<usize>> = std::mem::take(&mut records[k])
             .into_iter()
@@ -1025,7 +1058,7 @@ pub(crate) fn fill_items(s: &StitchDesign, parts: &[Part], g: &FillGroup, items:
         let params = FillParams {
             spacing_mm: round2(shape.spacing_mm),
             angle_deg: shape.angle_to_keep(),
-            stitch_length_mm: shape.stitch_length_mm,
+            stitch_length_mm,
             pull_compensation_mm: 0.0,
             underlay: underlay_setting(found, &area_rings[k]),
             pattern: pattern.clone(),

@@ -26,8 +26,8 @@ Wenn Sie den Stoff ändern:
 - Neue Objekte bekommen immer die Einstellungen des Stoffs.
 - Das Fenster fragt nach den vorhandenen Objekten: Jedes Objekt behält
   seine eigenen Einstellungen, geändert um den Unterschied zwischen den
-  zwei Stoffen. Objekte ohne Unterlage oder mit einer benutzerdefinierten
-  Unterlage behalten ihre Unterlage.
+  zwei Stoffen. Objekte ohne Unterlage oder mit eigenen Lagen behalten ihre
+  Unterlage.
 - Das **Stickvlies** und das **Deckvlies** kommen auf das Arbeitsblatt.
   Entfernen Sie das Häkchen **Deckvlies** im Bereich Stile für eine
   Stickerei ohne Deckvlies: Auf einem Handtuch oder Fleece zeigt die
@@ -42,8 +42,10 @@ ein Objekt aus (eine Füllung, eine Satinsäule, eine Linie oder einen
 Schriftzug) und klicken Sie auf **Ausgabe > Drucken > Testmuster**.
 
 - **Einstellung**: die Einstellung, die sich von Kopie zu Kopie ändert:
-  Abstand, Stichlänge, Zugausgleich, Breite, Winkel, Unterlage, Neigung
-  oder Bandüberlappung. Die
+  Abstand, Stichlänge, Zugausgleich, Breite, Winkel, Unterlage, Neigung,
+  Bandüberlappung und die Einstellungen der zugeklappten Teile: Abstand von
+  der Kurve, zufällige Reihen, Zug in Prozent, Überlappung der Teile,
+  Abstand für das Garn, kurze Stiche, längste Spitze und Eckenüberlappung. Die
   Liste zeigt nur die Einstellungen, die die ausgewählten Objekte haben.
 - **Ab**, **Bis** und **Kopien**: die Werte der ersten und der letzten
   Kopie und die Zahl der Kopien. Die Stufen dazwischen sind gleich. Für

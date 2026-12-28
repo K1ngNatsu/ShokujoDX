@@ -19,7 +19,7 @@ use emb_geom::Transform;
 use emb_model::{Design, DesignObject, ObjectId, ObjectKind, Step};
 
 use crate::a11y::Named;
-use crate::app::{AppState, SEQ_BACK, SEQ_END, SEQ_FORWARD, SEQ_START};
+use crate::app::AppState;
 use crate::canvas::color32;
 use crate::i18n::tr;
 
@@ -43,6 +43,18 @@ pub struct PlaceEdit {
     /// The field shows for the first time: it takes the keys, with all of
     /// its text selected.
     fresh: bool,
+}
+
+#[cfg(test)]
+impl PlaceEdit {
+    /// The field of the row of `id`, as after a double-click on its number.
+    pub fn of(id: ObjectId) -> Self {
+        PlaceEdit {
+            id,
+            text: String::new(),
+            fresh: true,
+        }
+    }
 }
 
 /// The id of the field of [`PlaceEdit`] (one at a time).
@@ -109,6 +121,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         return;
     }
 
+    st.seq_inside = design.inserted().into_iter().map(|(id, i)| (id, i.host)).collect();
     let mut slots: Vec<Slot> = Vec::new();
     let mut hovered_now = None;
     let blocks = design.color_blocks();
@@ -119,7 +132,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     }
     let index: std::collections::HashMap<ObjectId, usize> =
         design.objects().iter().enumerate().map(|(i, o)| (o.id, i)).collect();
-    let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    // With two designs side by side, the list of each keeps its scroll place.
+    let salt = st.beside.pair.as_ref().map(|_| st.doc_id);
+    let list = egui::ScrollArea::vertical().id_salt(("sequence", salt));
+    let scroll = list.auto_shrink([false, false]).show(ui, |ui| {
         edge_scroll(ui);
         ui.spacing_mut().item_spacing.y = 2.0;
         let width = ui.available_width();
@@ -240,7 +256,12 @@ fn mergeable(ui: &egui::Ui, st: &mut AppState, design: &Design) -> usize {
 }
 
 fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
-    let blocks = design.color_blocks().len();
+    // An object with a color change inside has more than its color block.
+    let blocks = if design.objects().iter().any(|o| o.threads().len() > 1) {
+        st.sewn_colors()
+    } else {
+        design.color_blocks().len()
+    };
     let avoidable = mergeable(ui, st, design);
     ui.horizontal_wrapped(|ui| {
         ui.label(crate::i18n::fill(
@@ -257,17 +278,25 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let has_sel = !st.selection.is_empty();
-        let fmt = |s| ui.ctx().format_shortcut(s);
+        let key = |c| {
+            crate::shortcuts::text(c)
+                .map(|k| format!("  ({k})"))
+                .unwrap_or_default()
+        };
         let buttons = [
-            ("⏮", tr("Move to start (sew first)"), fmt(&SEQ_START)),
-            ("⏶", tr("Move Back One"), fmt(&SEQ_BACK)),
-            ("⏷", tr("Move Forward One"), fmt(&SEQ_FORWARD)),
-            ("⏭", tr("Move to end (sew last, on top)"), fmt(&SEQ_END)),
+            ("⏮", tr("Move to start (sew first)"), key(crate::ribbon::Cmd::ToStart)),
+            ("⏶", tr("Move Back One"), key(crate::ribbon::Cmd::BackOne)),
+            ("⏷", tr("Move Forward One"), key(crate::ribbon::Cmd::ForwardOne)),
+            (
+                "⏭",
+                tr("Move to end (sew last, on top)"),
+                key(crate::ribbon::Cmd::ToEnd),
+            ),
         ];
         for (i, (icon, tip, key)) in buttons.into_iter().enumerate() {
             let r = ui
                 .add_enabled(has_sel, egui::Button::new(icon).min_size(Vec2::new(26.0, 20.0)))
-                .on_hover_text(format!("{}  ({key})", tr(tip)))
+                .on_hover_text(format!("{}{key}", tr(tip)))
                 .named(tr(tip));
             if r.clicked() {
                 match i {
@@ -334,7 +363,7 @@ fn improve_menu(ui: &mut egui::Ui, st: &mut AppState, design: &Design, avoidable
         ))
         .clicked()
     {
-        st.resequence(tr("Optimize color changes"), Design::optimize_color_changes);
+        st.fewer_colors(tr("Optimize color changes"), Design::optimize_color_changes);
         ui.close();
     }
     if ui
@@ -435,27 +464,33 @@ fn block_header(ui: &mut egui::Ui, st: &mut AppState, design: &Design, rect: Rec
         Stroke::new(1.0, text_color.gamma_multiply(0.4)),
         egui::StrokeKind::Outside,
     );
-    p.text(
-        Pos2::new(rect.left() + 46.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        format!(
-            "{}. {}",
-            block_index + 1,
-            thread.map(|t| t.name.as_str()).unwrap_or("?")
-        ),
-        FontId::proportional(13.0),
-        text_color,
-    );
     let mut right = crate::kit::count(ids.len(), "1 object", "{} objects");
     if !same_thread.is_empty() {
         right = format!("↻ {right}");
     }
-    p.text(
+    let count = p.text(
         Pos2::new(rect.right() - 8.0, rect.center().y),
         Align2::RIGHT_CENTER,
         right,
         FontId::proportional(12.0),
         v.weak_text_color(),
+    );
+    // The name of the part (P28 Milestone 1), else the name of the thread.
+    let name = thread.map_or("?", |t| t.name.as_str());
+    let part = thread.map_or("", |t| t.part.trim());
+    let name = if part.is_empty() {
+        name.to_string()
+    } else {
+        format!("{part} · {name}")
+    };
+    one_line(
+        ui,
+        ui.painter(),
+        Pos2::new(rect.left() + 46.0, rect.center().y),
+        format!("{}. {name}", block_index + 1),
+        FontId::proportional(13.0),
+        text_color,
+        count.left() - 6.0,
     );
 
     let resp = if same_thread.is_empty() {
@@ -555,6 +590,12 @@ fn object_row(
     );
     p.rect_filled(thumb, 3.0, v.extreme_bg_color);
     paint_thumbnail(&p, thumb.shrink(if compact { 2.0 } else { 3.0 }), obj, color);
+    // The other threads of an object with a color change inside.
+    for (k, t) in obj.threads().iter().skip(1).take(4).enumerate() {
+        let c = design.thread(*t).map_or(Color32::GRAY, |t| color32(t.color));
+        let at = Pos2::new(thumb.left() - 7.0, thumb.top() + 5.0 + 8.0 * k as f32);
+        p.circle(at, 3.0, c, egui::Stroke::new(1.0, v.weak_text_color()));
+    }
 
     let text_color = if selected {
         v.selection.stroke.color
@@ -616,7 +657,13 @@ fn object_row(
             ui,
             &p,
             detail_at,
-            detail(obj),
+            match st.seq_inside.get(&obj.id) {
+                Some(host) => {
+                    let text = crate::stitch_functions::inside_text(st.doc.design(), *host);
+                    format!("{text} · {}", detail(obj))
+                }
+                None => detail(obj),
+            },
             FontId::proportional(11.0),
             v.weak_text_color(),
             right,
@@ -722,9 +769,16 @@ fn move_to_place(st: &mut AppState, design: &Design, id: ObjectId, text: &str) {
 /// A short description of the stitch settings and machine functions, for
 /// the second line of a row.
 fn detail(obj: &DesignObject) -> String {
-    let f = crate::functions::summary(&obj.functions);
-    let s = stitch_detail(obj);
-    if f.is_empty() { s } else { format!("{s} · {f}") }
+    let mut out = stitch_detail(obj);
+    for f in [
+        crate::functions::summary(&obj.functions),
+        crate::stitch_functions::summary(&obj.stitch_functions),
+    ] {
+        if !f.is_empty() {
+            out = format!("{out} · {f}");
+        }
+    }
+    out
 }
 
 fn stitch_detail(obj: &DesignObject) -> String {
@@ -742,10 +796,21 @@ pub(crate) fn kind_detail(kind: &ObjectKind) -> String {
             (None, Some(_)) => tr("Motif run").into(),
             (None, None) if params.cut => fill("Cut line · {}", &[&mm1(params.stitch_length_mm)]),
             (None, None) => {
-                let kind = if params.repeats >= 3 {
-                    tr("Bean stitch")
-                } else {
-                    tr("Running")
+                if params.style == emb_model::RunStyle::Sculpture
+                    && let Some(s) = &params.sculpt
+                {
+                    let lengths = format!("{} / {}", mm1(s.first.stitch_mm), mm1(s.second.stitch_mm));
+                    return fill("{} · {}", &[&tr("Sculpture run"), &lengths]);
+                }
+                let kind = match params.repeats {
+                    // (An even number sews one time more.)
+                    5.. => format!(
+                        "{} {}×",
+                        tr("Bean stitch"),
+                        params.repeats.min(emb_stitch::running::MAX_REPEATS) | 1
+                    ),
+                    3.. => tr("Bean stitch").to_string(),
+                    _ => tr("Running").to_string(),
                 };
                 fill("{} · {}", &[&kind, &mm1(params.stitch_length_mm)])
             }

@@ -2,7 +2,7 @@
 id: canvas
 title: El lienzo y la selección
 group: design
-keywords: acoplar, acoplada, ventana de comando, esquina, lienzo, zoom, desplazar, mover, vista, seleccionar, selección, cruce, cuadro, lazo, empujar, flecha, tiradores, escalar, ocultar, cuadrícula, guías, reglas, marcador de regla, línea de construcción, punto de construcción, discontinua, bloquear guía, color de guía, intersección, ajustar, medir, vistas, vista dividida, vista general, otro diseño, comparar, lado a lado, paneles, modo oscuro
+keywords: acoplar, acoplada, ventana de comando, esquina, lienzo, zoom, desplazar, mover, vista, seleccionar, selección, cruce, cuadro, lazo, empujar, flecha, tiradores, escalar, ocultar, cuadrícula, guías, reglas, marcador de regla, línea de construcción, punto de construcción, discontinua, bloquear guía, color de guía, intersección, ajustar, medir, vistas, vista dividida, vista general, otro diseño, comparar, lado a lado, paneles, modo oscuro, dos diseños, ambos diseños, copiar a otro diseño, mover a otro diseño, arrastrar a una pestaña
 ---
 # El lienzo y la selección
 
@@ -19,7 +19,7 @@ la parte trasera de la máquina.
   moviéndose con el ratón.
 - Haga doble clic con la rueda del ratón para ver todo el diseño, tan
   grande como quepa (**Ver > Zoom al diseño**).
-- Pulse **Inicio** para ver el bastidor y todo el diseño (**Ver > Zoom a
+- Pulse [Inicio](key:ZoomExtents) para ver el bastidor y todo el diseño (**Ver > Zoom a
   la extensión**).
 - **+** y **-** acercan y alejan (**Ver > Acercar**, **Alejar**). Opciones
   define el paso del zoom.
@@ -33,13 +33,43 @@ la parte trasera de la máquina.
 
 - **Ver > Vista general** muestra una ventana pequeña con todo el diseño.
   Arrastre en ella para mover la vista.
-- **Ver > Vistas** tiene:
+- **Ver > Zoom > Vistas** tiene:
   - **Vista dividida**: una segunda vista junto a la primera, con su propio
     zoom y su aspecto de hilo. Úsela para ver el tamaño real y un detalle
     a la vez.
   - **Vista nueva**: hasta tres vistas más del diseño.
-  - **Otro diseño**: otro diseño abierto junto a este. Haga clic en
-    **Editar este diseño** para trabajar en él.
+  - **Otro diseño**: otro diseño abierto junto a este (vea más abajo).
+
+## Dos diseños lado a lado
+
+**Ver > Zoom > Vistas > Otro diseño** muestra un segundo diseño abierto, y puede
+trabajar en los dos. El mismo comando, o la × sobre una vista, vuelve a una
+sola vista.
+
+- El diseño activo tiene un marco de color, un lápiz y su nombre en negrita.
+  Los paneles, las ventanas, las teclas y Deshacer actúan solo sobre este
+  diseño.
+- Haga clic en la otra vista para activar su diseño. Este primer clic no hace
+  nada más, pero arrastrar un objeto funciona enseguida. La rueda del ratón
+  hace zoom en la vista que está bajo el puntero.
+- Cada vista tiene su propio zoom, sus opciones de vista y su reproductor de
+  puntadas, y cada diseño su propio bastidor y su máquina. La lista sobre una
+  vista muestra allí otro diseño abierto. Para dos vistas de un diseño, use
+  **Vista nueva**.
+- Arrastre objetos a la otra vista: se **copian** allí. Mantenga **Mayús**
+  para **moverlos**. Una marca junto al puntero dice qué ocurre. En una
+  pantalla táctil, unos botones preguntan después de soltar. **Esc** termina
+  el arrastre. Si los suelta fuera de las vistas, vuelven a su lugar.
+- Arrastre objetos a la pestaña de un diseño: llegan allí al mismo lugar,
+  también cuando solo se ve un diseño.
+- Las copias conservan su tamaño, y sus colores de hilo van con ellas. Como
+  al pegar, el enlace con un boceto y las formas originales de un aplique no
+  van con ellas. El
+  arrastre es un paso de deshacer en cada diseño que cambia. Para anular un
+  movimiento, use Deshacer en los dos diseños.
+- En una pantalla alta, una vista está encima de la otra. En una pantalla
+  pequeña, cada vista es una pestaña. Arrastre la línea entre las vistas para
+  cambiar su tamaño.
 
 ## Seleccionar objetos
 
@@ -49,9 +79,9 @@ la parte trasera de la máquina.
 - Arrastre un cuadro hacia la **derecha**: selecciona los objetos que
   están del todo dentro del cuadro. Arrastre un cuadro hacia la
   **izquierda**: selecciona los objetos que toca.
-- **Tab** y **Mayús+Tab** seleccionan el objeto siguiente y el anterior
+- [Tab](key:SelectNext) y [Mayús+Tab](key:SelectPrev) seleccionan el objeto siguiente y el anterior
   del orden de bordado.
-- **Ctrl+A** selecciona todos los objetos.
+- [Ctrl+A](key:SelectAll) selecciona todos los objetos.
 - **Lazo**, **Selección poligonal** y **Selección por línea** (Digitalizar
   > Seleccionar) seleccionan con una línea que usted dibuja: los objetos
   dentro de una línea a mano alzada, dentro de un polígono, o los objetos
@@ -78,7 +108,7 @@ la parte trasera de la máquina.
   y el alto como números. **Mantener proporciones** conserva la forma.
   **Inclinar** inclina la selección: ↔ mueve el borde superior a la
   derecha, ↕ mueve el lado derecho hacia abajo (grados).
-- **H** y **V** reflejan la selección; **Ctrl+R** la gira 90°. Vea
+- [H](key:MirrorH) y [V](key:MirrorV) reflejan la selección; [Ctrl+R](key:RotateCw) la gira 90°. Vea
   [Organizar y el orden de bordado](arranging) para todas las formas de
   girar, alinear y copiar.
 - Haga clic derecho en la selección para un menú con los comandos de
@@ -86,11 +116,11 @@ la parte trasera de la máquina.
 
 ## Ocultar y mostrar
 
-- **Alt+V** oculta en pantalla los objetos seleccionados, para ver lo que
-  hay debajo. Se siguen bordando. Alt+V sin nada seleccionado muestra de
+- [Alt+V](key:HideSelected) oculta en pantalla los objetos seleccionados, para ver lo que
+  hay debajo. Se siguen bordando. [Alt+V](key:HideSelected) sin nada seleccionado muestra de
   nuevo todos los objetos. En el panel Secuencia, un objeto oculto tiene
   un ojo tachado: haga clic en el ojo, o seleccione el objeto y pulse
-  Alt+V, para mostrarlo de nuevo. Mientras haya objetos ocultos, el menú
+  [Alt+V](key:HideSelected), para mostrarlo de nuevo. Mientras haya objetos ocultos, el menú
   del objeto (clic derecho) tiene **Mostrar todo**.
 - **Ver > Filtro** muestra solo algunos objetos: **Solo estos colores**,
   **Ocultar los demás** y **Mostrar colores** (una lista con una casilla
@@ -114,6 +144,14 @@ la parte trasera de la máquina.
   clic derecho en una regla (en una pantalla táctil, manténgala pulsada)
   para su menú: **Añadir guía en** ese lugar, **Línea de construcción**,
   **Punto de construcción** y **Quitar guías**.
+- Las reglas, la cuadrícula y los campos X e Y cuentan desde el centro del
+  bastidor. **Ver > Cero en la selección** mueve este cero a los objetos
+  seleccionados, o arrastre desde la esquina donde se unen las reglas hasta
+  un lugar del lienzo. Un doble clic en la esquina devuelve el cero. El
+  diseño guarda su cero.
+- **Ver > Cruz de líneas** muestra dos líneas que pasan por el puntero.
+  Al lado están **Ajustar solo en X**, **Ajustar solo en Y** y
+  **Desplazar en el borde**.
 - Haga doble clic en un marcador (o en una línea guía con la herramienta
   Seleccionar) para escribir el lugar de la guía, desde el centro del
   bastidor.

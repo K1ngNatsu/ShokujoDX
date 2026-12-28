@@ -2,7 +2,7 @@
 id: artwork
 title: Gráficos vectoriales y formas
 group: design
-keywords: posición del borde, dentro, fuera, centrado, vector, arte, gráfico, svg, pdf, ai, emf, wmf, importar, dibujar arte, convertir, a relleno, a satén, a contorno, a vector, reconocer contornos, formas, soldar, intersecar, excluir, combinar, frente menos fondo, fondo menos frente, aplanar, dividir, quitar superposiciones, desvincular, vinculado, conservar originales, superposición, trazado de borde, desplazamientos, contornos, añadir borde, exportar contornos, plóter
+keywords: líneas paralelas, posición del borde, dentro, fuera, centrado, vector, arte, gráfico, svg, pdf, ai, emf, wmf, importar, dibujar arte, convertir, a relleno, a satén, a contorno, a vector, reconocer contornos, formas, soldar, intersecar, excluir, combinar, frente menos fondo, fondo menos frente, aplanar, dividir, quitar superposiciones, desvincular, vinculado, conservar originales, superposición, trazado de borde, desplazamientos, contornos, añadir borde, exportar contornos, plóter, línea central
 ---
 # Gráficos vectoriales y formas
 
@@ -86,6 +86,8 @@ Otros comandos del panel:
 
 - **A vector**: los objetos de bordado seleccionados pasan a ser gráficos
   vectoriales (sus contornos, sin puntadas).
+- **A línea central**: cada columna de satén, y cada línea que se borda como
+  columna, pasa a ser una línea de puntada recta a lo largo de su centro.
 - **Reconocer objetos**: los objetos de puntadas de un archivo de máquina
   pasan a ser objetos de puntada recta, columnas de satén y rellenos, con
   los ajustes que muestran sus puntadas (espaciado, ángulo, largo de
@@ -97,7 +99,13 @@ Otros comandos del panel:
   son diferentes. En la lista, desmarque la casilla de un objeto para
   mantener sus puntadas como están. **Crear objetos** hace el cambio; un
   deshacer lo quita. El menú contextual de un objeto de puntadas también
-  tiene este comando. Para hacerlo cada vez que abre un archivo de
+  tiene este comando. Abra **Límites** para definir dónde acaba un satén,
+  un relleno o una línea: el satén más ancho (uno más ancho se convierte
+  en relleno), la puntada más larga, la separación y el ángulo de las
+  filas de relleno, la línea más corta y el mínimo de puntadas de un
+  objeto. La imagen, la lista y los números siguen cada cambio. **Valores
+  estándar** los devuelve. El programa guarda sus límites. Para hacerlo
+  cada vez que abre un archivo de
   máquina, active **Reconocer objetos al abrir un archivo** en las
   opciones. Con **Contornos…**, abra los contornos del mismo diseño (un
   archivo vectorial que guardó el otro programa). Los contornos se colocan
@@ -212,6 +220,17 @@ los objetos seleccionados (**Fuera**) o dentro de ellos (**Dentro**):
 Para poner un borde alrededor de los objetos, use **Digitalizar > Borde**:
 un borde simple, un borde decorativo o un borde vinculado. Vea [Dibujar
 objetos](digitizing).
+
+Con más objetos, **Objetos** dice cómo van juntos sus contornos: **Juntos**
+hace un contorno alrededor de los objetos que se tocan, **Separados** uno para
+cada objeto en su propio hilo, y **Recortados** termina el contorno de un
+objeto en el contorno de un objeto que está encima.
+
+**Junto a líneas** añade líneas abiertas al lado de las líneas seleccionadas,
+a la izquierda, a la derecha o en ambos lados, en la dirección de la línea.
+Terminan donde termina la línea. Donde una línea gira más cerrado que la
+distancia, la línea nueva corta la esquina. El lienzo muestra todas las líneas
+antes de añadirlas.
 
 ## Exportar contornos
 

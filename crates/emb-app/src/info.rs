@@ -18,6 +18,7 @@ use emb_model::{HoopSelection, ObjectId, ObjectKind, Rgb, StitchKind};
 
 use crate::app::AppState;
 use crate::canvas::color32;
+use crate::canvas_options::Check;
 use crate::i18n::{fill, tr};
 
 /// Rows or columns closer than this are "too dense" (mm).
@@ -53,6 +54,8 @@ pub enum Severity {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Issue {
     pub severity: Severity,
+    /// The check of a warning, for its switch (ADR 0312). `None`: an error.
+    pub check: Option<Check>,
     pub object: Option<ObjectId>,
     pub text: String,
     /// Where to look, in canvas coordinates.
@@ -73,6 +76,8 @@ pub struct ColorInfo {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DesignInfo {
+    /// The warnings about a danger that the user switched off (ADR 0312).
+    pub quiet: Vec<Issue>,
     pub size: Option<(f64, f64)>,
     pub objects: usize,
     pub stitches: usize,
@@ -181,7 +186,7 @@ impl AppState {
                         colors[block].length_mm += p.distance(r.pos);
                     }
                 }
-                StitchKind::Jump => info.jumps += 1,
+                StitchKind::Jump | StitchKind::FrameOut => info.jumps += 1,
                 StitchKind::Trim => info.trims += 1,
                 StitchKind::Stop => info.stops += 1,
                 StitchKind::Slow | StitchKind::Fast => {}
@@ -200,8 +205,8 @@ impl AppState {
             prev = Some((r.kind, r.pos));
         }
         // Thread use, on the fabric of the design (P11 Milestone 1).
-        let thickness = self.fabrics.of(d).thickness_mm;
-        let thread = emb_model::thread_use::thread_use(s, thickness);
+        let sewing = self.catalogs().sewing(d);
+        let thread = emb_model::thread_use::thread_use(s, sewing);
         for (c, u) in colors.iter_mut().zip(&thread.colors) {
             c.thread_mm = u.top_mm;
         }
@@ -218,7 +223,7 @@ impl AppState {
             let buy = emb_model::stock::threads_to_buy(
                 &self.settings.thread_stock,
                 s,
-                thickness,
+                sewing,
                 quantity,
                 self.settings.thread_prices.spool_m,
             );
@@ -229,6 +234,7 @@ impl AppState {
         if let Some(p) = needles.as_ref().filter(|p| !p.changes.is_empty()) {
             info.issues.push(Issue {
                 severity: Severity::Warning,
+                check: Some(Check::Needles),
                 object: None,
                 text: crate::i18n::fill(
                     "The design has more threads than the machine has needles: {} thread changes. See Hoop > Needles.",
@@ -252,28 +258,54 @@ impl AppState {
             HoopSelection::OpenField => None,
         };
         let back = d.from_hoop_transform();
+        let machine = d.machine.as_deref().and_then(|m| self.machines.get(m));
+        if let Some(p) = machine.zip(hoop).and_then(|(m, h)| m.knife_out(s, h)) {
+            info.issues.push(Issue {
+                severity: Severity::Warning,
+                check: Some(Check::BorerOut),
+                object: None,
+                text: crate::export::knife_out(),
+                at: Some(back.apply(p)),
+            });
+        }
+        let mut seen = std::collections::HashSet::new();
         for span in &plan.spans {
             let id = span.object;
+            // An object with another one inside it has two spans or more: its
+            // stitches count together, and each fault shows one time.
+            if !seen.insert(id) {
+                continue;
+            }
+            let own: Vec<&[emb_model::StitchRecord]> = (plan.spans.iter())
+                .filter(|s| s.object == id)
+                .map(|s| &recs[s.records.clone()])
+                .collect();
             let r = &recs[span.records.clone()];
-            let mut issue = |severity, text: String, at: Option<Point>| {
+            let mut issue = |check: Option<Check>, text: String, at: Option<Point>| {
                 info.issues.push(Issue {
-                    severity,
+                    severity: if check.is_some() {
+                        Severity::Warning
+                    } else {
+                        Severity::Error
+                    },
+                    check,
                     object: Some(id),
                     text,
                     at,
                 });
             };
-            let stitches = r.iter().filter(|x| x.kind == StitchKind::Stitch);
+            let all = || own.iter().flat_map(|r| r.iter());
+            let stitches = all().filter(|x| x.kind == StitchKind::Stitch);
             if let Some(h) = hoop {
                 if let Some(p) = stitches.clone().find(|x| !h.contains(x.pos, 0.0)) {
                     issue(
-                        Severity::Error,
+                        None,
                         tr("Stitches outside the hoop field").into(),
                         Some(back.apply(p.pos)),
                     );
                 } else if let Some(p) = stitches.clone().find(|x| !h.contains(x.pos, self.margin_mm)) {
                     issue(
-                        Severity::Warning,
+                        Some(Check::HoopMargin),
                         crate::i18n::fill(
                             "Stitches outside the {} safety margin",
                             &[&crate::workspace::units().fmt_dec(self.margin_mm, 0)],
@@ -282,21 +314,25 @@ impl AppState {
                     );
                 }
             }
-            let short: Vec<Point> = r
-                .windows(2)
+            let short: Vec<Point> = own
+                .iter()
+                .flat_map(|r| r.windows(2))
                 .filter(|w| w[0].kind == StitchKind::Stitch && w[1].kind == StitchKind::Stitch)
                 .filter(|w| {
                     let len = w[0].pos.distance(w[1].pos);
-                    len > 1e-6 && len < opts.min_stitch_mm - 1e-9
+                    len > 1e-6 && len < opts.check_shortest_mm() - 1e-9
                 })
                 .map(|w| w[1].pos)
                 .collect();
             if let Some(&p) = short.first() {
                 issue(
-                    Severity::Warning,
+                    Some(Check::ShortStitches),
                     crate::i18n::fill(
                         "Stitches shorter than {}: {} (thread breaks)",
-                        &[&crate::workspace::units().fmt_dec(opts.min_stitch_mm, 1), &short.len()],
+                        &[
+                            &crate::workspace::units().fmt_dec(opts.check_shortest_mm(), 1),
+                            &short.len(),
+                        ],
                     ),
                     Some(back.apply(p)),
                 );
@@ -306,10 +342,10 @@ impl AppState {
             let applique = d
                 .object(id)
                 .is_some_and(|o| matches!(o.kind, ObjectKind::Applique { .. } | ObjectKind::Lettering(_)));
-            let trims = r.iter().filter(|x| x.kind == StitchKind::Trim).count();
+            let trims = all().filter(|x| x.kind == StitchKind::Trim).count();
             if trims > MANY_TRIMS && !applique {
                 issue(
-                    Severity::Warning,
+                    Some(Check::ManyTrims),
                     crate::i18n::fill(
                         "{} trims in one object (slow to sew; try another start or end point)",
                         &[&trims],
@@ -321,13 +357,13 @@ impl AppState {
                 ObjectKind::Lettering(l) => l.size_warning(),
                 _ => None,
             }) {
-                issue(Severity::Warning, text, r.first().map(|x| back.apply(x.pos)));
+                issue(Some(Check::LetterSize), text, r.first().map(|x| back.apply(x.pos)));
             }
             if let Some(text) = d.object(id).and_then(|o| match &o.kind {
                 ObjectKind::Lettering(l) => l.missing_warning(),
                 _ => None,
             }) {
-                issue(Severity::Warning, text, r.first().map(|x| back.apply(x.pos)));
+                issue(Some(Check::MissingLetters), text, r.first().map(|x| back.apply(x.pos)));
             }
             let dense = d.object(id).and_then(|o| match &o.kind {
                 ObjectKind::Fill { params, .. } => {
@@ -340,7 +376,7 @@ impl AppState {
             });
             if let Some((what, spacing)) = dense.filter(|(_, s)| *s < DENSE_MM) {
                 issue(
-                    Severity::Warning,
+                    Some(Check::Density),
                     crate::i18n::fill(
                         what,
                         &[
@@ -370,6 +406,7 @@ impl AppState {
                 if on_stitches > TRAVEL_ON_STITCHES_MM {
                     info.issues.push(Issue {
                         severity: Severity::Warning,
+                        check: Some(Check::Travel),
                         object: Some(id),
                         text: fill(
                             "Travel shows on top of sewn stitches: {}; View > Travel That Shows marks it",
@@ -381,6 +418,7 @@ impl AppState {
                 if let Some(p) = longest(Shows::OnFabric).filter(|p| p.length() >= TRAVEL_ON_FABRIC_MM) {
                     info.issues.push(Issue {
                         severity: Severity::Warning,
+                        check: Some(Check::Travel),
                         object: Some(id),
                         text: fill(
                             "Travel shows on the fabric: {} in one piece; View > Travel That Shows marks it",
@@ -396,6 +434,7 @@ impl AppState {
             let at = w.object.and_then(|id| d.bbox_of(&[id])).map(|b| b.center());
             info.issues.push(Issue {
                 severity: Severity::Warning,
+                check: Some(Check::NoStitches),
                 object: w.object,
                 text: crate::i18n::fill("No stitches: {}", &[&crate::i18n::tr(&w.message)]),
                 at,
@@ -410,6 +449,7 @@ impl AppState {
             if emb_stitch::order::cap_order(d) != ids {
                 info.issues.push(Issue {
                     severity: Severity::Warning,
+                    check: Some(Check::CapOrder),
                     object: None,
                     text: tr(
                         "Cap frame: the sew order is not from the center out; Arrange > Sew Order > Cap Order makes it",
@@ -423,7 +463,7 @@ impl AppState {
         if emb_stitch::lace::is_lace(d, &self.fabrics) {
             for part in emb_stitch::lace::loose_parts(d, &plan) {
                 info.issues.push(Issue {
-                    severity: Severity::Warning,
+                    severity: Severity::Warning, check: Some(Check::LooseLace),
                     object: Some(part.object),
                     text: crate::i18n::fill(
                         "Loose lace part: {} of thread that touches no other part; it falls off when the stabilizer washes away",
@@ -460,6 +500,7 @@ impl AppState {
             {
                 info.issues.push(Issue {
                     severity: Severity::Warning,
+                    check: Some(Check::BuildUp),
                     object: None,
                     text: crate::i18n::fill(
                         "Thread builds up: {} layers on {} (limit {}); View > Density Map shows it",
@@ -474,6 +515,18 @@ impl AppState {
             }
         }
         info.issues.sort_by_key(|i| i.severity);
+        // The warnings that the user switched off: a danger for the machine
+        // or the design stays in a list of its own (ADR 0312).
+        let off = &self.settings.quiet_checks;
+        if !off.is_empty() {
+            let is_off = |i: &Issue| i.check.is_some_and(|c| off.contains(&c));
+            let (quiet, shown): (Vec<Issue>, Vec<Issue>) = info.issues.drain(..).partition(is_off);
+            info.issues = shown;
+            info.quiet = quiet
+                .into_iter()
+                .filter(|i| i.check.is_some_and(Check::danger))
+                .collect();
+        }
         info
     }
 
@@ -518,6 +571,14 @@ fn stitch_object_issues(
             g.1 += f.length_mm;
         }
         for ((id, kind), (n, length, at)) in groups {
+            let check = match kind {
+                0 => Check::LongStitches,
+                1 => Check::SameThread,
+                2 => Check::LongJumps,
+                3 => Check::ShortPieces,
+                4 => Check::Locks,
+                _ => Check::Travel,
+            };
             let text = match kind {
                 0 => fill(
                     "Stitches longer than {}: {} (Stitches > Fix Stitches splits them)",
@@ -545,6 +606,7 @@ fn stitch_object_issues(
             };
             info.issues.push(Issue {
                 severity: Severity::Warning,
+                check: Some(check),
                 object: Some(id),
                 text,
                 at: Some(at),
@@ -580,6 +642,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             .join(", ")
     });
     let order = order.filter(|s| !s.is_empty());
+    let status = st.doc.design().status;
     let fits = match (&st.doc.design().hoop.selection, info.size) {
         (HoopSelection::OpenField, Some((w, h))) => {
             let names = st.hoops_that_fit(w, h);
@@ -647,6 +710,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                     if let Some(c) = &info.cost {
                         row(tr("Thread cost"), c.clone());
                     }
+                }
+                if let Some(s) = status {
+                    row(tr("Status"), tr(s.label()).into());
                 }
                 if let Some(o) = &order {
                     row(tr("Customer order"), o.clone());
@@ -750,18 +816,33 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
 pub fn warnings_list(ui: &mut egui::Ui, st: &mut AppState, info: &DesignInfo) {
     if info.issues.is_empty() {
         ui.strong(tr("No warnings"));
-        return;
+    } else {
+        ui.strong(crate::i18n::fill("Warnings ({})", &[&(info.issues.len())]));
+        ui.weak(tr("Click a warning to select the object."));
+        issue_rows(ui, st, &info.issues);
     }
-    ui.strong(crate::i18n::fill("Warnings ({})", &[&(info.issues.len())]));
-    ui.weak(tr("Click a warning to select the object."));
+    if !info.quiet.is_empty() {
+        egui::CollapsingHeader::new(crate::i18n::fill(
+            "Switched off, but a danger ({})",
+            &[&info.quiet.len()],
+        ))
+        .id_salt("quiet_warnings")
+        .show(ui, |ui| issue_rows(ui, st, &info.quiet));
+    }
+}
+
+/// The rows of [`warnings_list`]. A right click on a row switches its check
+/// off or on.
+fn issue_rows(ui: &mut egui::Ui, st: &mut AppState, issues: &[Issue]) {
     let mut picked = None;
+    let mut switch = None;
     let d = st.doc.design();
     let index: std::collections::HashMap<emb_model::ObjectId, usize> =
         d.objects().iter().enumerate().map(|(i, o)| (o.id, i)).collect();
     // The rows are one line high (long texts are cut, with all of the text
     // on hover), so a row out of view takes the height of the first row only.
     let mut row_h = None;
-    for (i, issue) in info.issues.iter().enumerate() {
+    for (i, issue) in issues.iter().enumerate() {
         if let Some(h) = row_h {
             let probe = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), h));
             if !ui.is_rect_visible(probe) {
@@ -794,9 +875,35 @@ pub fn warnings_list(ui: &mut egui::Ui, st: &mut AppState, info: &DesignInfo) {
         if r.inner.clicked() {
             picked = Some(i);
         }
+        if let Some(check) = issue.check {
+            r.inner.context_menu(|ui| {
+                ui.weak(check.label());
+                let off = st.settings.quiet_checks.contains(&check);
+                let text = if off {
+                    tr("Switch This Warning On")
+                } else {
+                    tr("Switch This Warning Off")
+                };
+                if ui
+                    .button(text)
+                    .on_hover_text(tr("For all designs. Options > Checks and Prices has all switches."))
+                    .clicked()
+                {
+                    switch = Some(check);
+                    ui.close();
+                }
+            });
+        }
+    }
+    if let Some(check) = switch {
+        let mut s = st.settings.clone();
+        if !s.quiet_checks.remove(&check) {
+            s.quiet_checks.insert(check);
+        }
+        st.set_settings(s);
     }
     if let Some(i) = picked {
-        st.show_issue(&info.issues[i]);
+        st.show_issue(&issues[i]);
     }
 }
 
@@ -1093,5 +1200,31 @@ mod tests {
             });
             out.textures_delta.clear();
         }
+    }
+
+    /// Each fault of an object with another one inside shows one time.
+    #[test]
+    fn an_object_in_two_pieces_has_each_fault_once() {
+        let mut h = crate::test_util::Harness::empty();
+        let square = |r: f64, spacing_mm: f64| ObjectKind::Fill {
+            outer: emb_geom::Path::rect(emb_geom::BBox::new(Point::new(-r, -r), Point::new(r, r))),
+            holes: Vec::new(),
+            params: emb_model::FillParams {
+                spacing_mm,
+                ..Default::default()
+            },
+        };
+        let host = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let host = d.add_object(t, square(10.0, 0.15));
+            let guest = d.add_object(t, square(2.0, 0.4));
+            d.insert_into(host, emb_model::StitchPlace::at(Point::ZERO), &[guest]);
+            host
+        });
+        let plan = h.st.plan_view().plan.clone();
+        assert_eq!(plan.spans.iter().filter(|s| s.object == host).count(), 2);
+        let info = h.st.design_info();
+        let dense = info.issues.iter().filter(|i| i.text.contains("too high"));
+        assert_eq!(dense.count(), 1, "{:?}", info.issues);
     }
 }

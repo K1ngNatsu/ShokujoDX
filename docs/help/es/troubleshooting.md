@@ -171,7 +171,7 @@ qué hace el comando y qué necesita antes. La ayuda (F1) dice más.
 
 ## No encuentro un comando
 
-Pulse **Ctrl+K** y escriba una parte de su nombre. El tema de ayuda de
+Pulse [Ctrl+K](key:FindCommand) y escriba una parte de su nombre. El tema de ayuda de
 cada pestaña de la cinta lista todos sus comandos. En el modo simple,
 algunos comandos solo están en la cinta completa: desactive el modo simple
 (**Ayuda > Modo simple**).

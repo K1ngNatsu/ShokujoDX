@@ -134,7 +134,7 @@ impl Embroidery {
         let width = ((b.width() * px_per_mm).ceil() as u32).clamp(1, 16_384);
         let height = ((b.height() * px_per_mm).ceil() as u32).clamp(1, 16_384);
         let lighting = look.lighting.unwrap_or_default();
-        let fabric = background.zip(look.fabric);
+        let fabric = background.zip(look.fabric.clone());
         let (bx, by) = (width.div_ceil(BLOCK), height.div_ceil(BLOCK));
         let count = (bx * by) as usize;
         let next = AtomicUsize::new(0);
@@ -178,7 +178,7 @@ impl Embroidery {
                                     );
                                     Surface::empty(corner, px_per_mm, w, h, &lighting)
                                 });
-                            out.push((k, block_picture(&s, &lighting, fabric, background)));
+                            out.push((k, block_picture(&s, &lighting, fabric.clone(), background)));
                         }
                     })
                 })

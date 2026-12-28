@@ -46,6 +46,27 @@ wählen Sie zuerst die Marke, dann das Modell.
   dass sie den Faden schneiden soll. Ändern Sie **Sprünge für einen
   Fadenschnitt** und **Länge jedes Sprungs** nur, wenn Ihre Maschine nicht
   schneidet oder zu oft schneidet.
+- **Maschinendateien** (zuerst geschlossen): was die Dateien dieser Maschine
+  haben. Ändern Sie es nur, wenn Ihre Maschine es braucht:
+  - **Am Anfang**: ein Stopp vor dem ersten Stich, **Leere Sprünge** (manche
+    Maschinen benutzen sie als Befehl) und **Leere Stiche** (weitere Einstiche
+    im ersten Loch).
+  - **Am Ende**: **Leere Sprünge**, ein Stopp vor dem Endcode und für DST das
+    Byte 1A nach dem Endcode.
+  - **Keine Fadenschnitte**: für eine Maschine ohne Fadenschneider. Sie
+    schneiden die Fäden von Hand. **Aber ein Fadenschnitt am Ende** behält den
+    letzten.
+  - **Stopp beim Farbwechsel** (TBF und U01): ein Stopp anstelle des Codes, der
+    die Nadel wechselt.
+  - **Keine Codes für langsam und schnell** (U01).
+  - **Kürzester Stich**: Das Programm lässt kürzere auf einer Linie weg. Die
+    Vernähstiche bekommen diese Länge. Schmaler Satin und Schnittlinien
+    behalten ihre Stiche; die Designinfo sagt Ihnen, wie viele kürzer sind.
+
+  Die Stiche auf der Arbeitsfläche, die Zeit, die Blätter und alle Dateien
+  folgen. Das Fenster zeigt nicht, was das Format der Maschine nicht enthalten
+  kann, und sagt es in seiner letzten Zeile: Zum Beispiel schneidet die
+  Maschine einer PES-Datei an jedem Sprung.
 - **Köpfe**, **Ein Stück einspannen**, **Rahmenwechsel** und **Die nächsten
   Stücke einspannen, während die Maschine stickt**: für die Laufzeit eines
   Auftrags. Siehe [Aufträge, Angebote und Laufzeiten](quotes).
@@ -104,7 +125,9 @@ Nadel der nächsten Farbe. **Nadeln** (Rahmen > Maschine und Rahmen) zeigt:
   Garne, die zu wechseln sind.
 - **Nadelfolge**: die Nadel jeder Farbe in Stickreihenfolge. Tippen Sie sie
   für DST-, TAP- und EXP-Dateien an der Maschine ein; TBF- und U01-Dateien
-  haben die Nadeln.
+  haben die Nadeln. In DST-, TAP- und EXP-Dateien hat ein Stopp den Code eines
+  Farbwechsels, darum hat er auch einen Eintrag: Tippen Sie seine Nadel noch
+  einmal ein.
 - **Diese Fäden auf der Maschine lassen**: Nachdem Sie das Design gestickt
   haben, sind seine Garne auf den Nadeln. Das nächste Design benutzt sie,
   wo es kann, damit Sie weniger Garne wechseln. **Maschinenfäden löschen**
@@ -165,6 +188,9 @@ benutzen sie zuerst.
 und **Höhe** des Felds und den **Eckenradius**. Die Größe ist das
 stickbare Feld, nicht der Rahmen selbst. Ein Mehrpositionsrahmen hat
 **Positionen**: die Mitte jeder Position von der Rahmenmitte aus.
+**Halbe Drehung** ist für einen Rahmen, der in dieser Position um eine
+halbe Drehung gedreht an die Maschine kommt. **Gedrehte Position
+hinzufügen** macht aus der ersten Seite eines solchen Rahmens die zweite.
 **Bearbeiten** und **Löschen** ändern Ihre Rahmen.
 
 ## Rahmenoptionen

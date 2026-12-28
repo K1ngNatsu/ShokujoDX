@@ -29,6 +29,7 @@ use crate::file::Pending;
 use crate::functions::Func;
 use crate::i18n::tr;
 use crate::icons::{self, Drawing, Icon};
+use crate::stitch_functions::AtStitch;
 use crate::vectors::ArtworkImport;
 use crate::viewing::{Travel, ViewFilter};
 

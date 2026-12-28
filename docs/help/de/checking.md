@@ -2,7 +2,7 @@
 id: checking
 title: Ein Design prüfen
 group: production
-keywords: prüfen, neigen, neigeansicht, drehen, lupe, vergleichen, vorher und nachher, durchscheinen, hohes garn, fadenrisse, lichtvorgaben, vorschau, stich-player, abspielen, stickablauf, simulieren, stichcursor, verbindungsstiche, stichliste, funktionen, designinfo, warnungen, dichtekarte, lagen, aufbau, garnansicht, 3d, licht, einstichpunkte, sprünge, fadenschnitte, produkt, t-shirt, mockup, wiederholungen, endlos, freigabe, stickzeit, stichzahl
+keywords: prüfen, neigen, neigeansicht, drehen, lupe, vergleichen, vorher und nachher, durchscheinen, hohes garn, fadenrisse, lichtvorgaben, vorschau, stich-player, abspielen, stickablauf, simulieren, stichcursor, verbindungsstiche, stichliste, funktionen, designinfo, warnungen, dichtekarte, lagen, aufbau, garnansicht, 3d, licht, einstichpunkte, sprünge, fadenschnitte, produkt, t-shirt, mockup, wiederholungen, endlos, freigabe, stickzeit, stichzahl, Stichzahl ändern, Dichte einer Maschinendatei, kurze Stiche, Stiche löschen
 ---
 # Ein Design prüfen
 
@@ -47,6 +47,17 @@ Fadenschnitt, Stopp und Farbwechsel, mit seiner Stelle, seiner Länge und
 seiner Farbe. Klicken Sie auf eine Zeile, um den Stichcursor dorthin zu
 setzen. **Nur Funktionen** zeigt nur die Sprünge, Fadenschnitte,
 Farbwechsel und Stopps.
+
+**Länge** zeigt nur die Stiche in einem Längenbereich, zum Beispiel die
+unter 0,5 mm.
+
+Die Stiche eines Stichobjekts (eine als Stiche geöffnete Maschinendatei)
+können Sie in der Liste ändern. Klicken Sie auf eine Zeile, um ihren Stich
+auszuwählen, mit **Strg** oder **Umschalt** weitere; **Alles auswählen**
+wählt alle Stiche der Liste aus. **Löschen** entfernt sie in einem Schritt,
+und **Auf der Leinwand** öffnet mit ihnen das Werkzeug Umformen. Für einen
+einzelnen Stich geben Sie seine Stelle oder seine Länge ein. Die anderen
+Objekte machen ihre Stiche aus ihrer Form; die Liste zeigt sie nur.
 
 ## Designinfo
 
@@ -211,6 +222,15 @@ sichtbare Verbindungsstiche gibt es keine Reparatur: Die Designinfo
 zeigt, wo sie sind. Auf der Befehlszeile machen `emb-cli check` und
 `emb-cli fix` dasselbe für eine Datei.
 
+**Stiche > Stiche bereinigen > Stichzahl ändern** gibt den Stichen einer
+Maschinendatei eine andere Dichte: Geben Sie die gewünschte Zahl der Stiche
+oder die Änderung in Prozent ein. Die Reihen der Füllungen und die Stiche
+der Säulen rücken näher zusammen oder weiter auseinander, in derselben
+Fläche und mit demselben Muster. Laufstiche, Unterlage und Vernähstiche
+bleiben, daher ist nicht jede Zahl möglich; das Fenster zeigt, von wo bis
+wo. Es wirkt auf die ausgewählten Stichobjekte, oder auf alle, wenn nichts
+ausgewählt ist.
+
 ## Das Produkt
 
 **Ausgabe > Produkt** zeigt das Design in seiner echten Größe auf einem
@@ -231,7 +251,7 @@ auf der linken Brust: Legen Sie seine Stelle in der Liste **Andere
 Designs auf dem Produkt** fest. Es erscheint auf der Arbeitsfläche und
 im Bild und wird nicht gestickt. Ein Kleidungsstück hat eine
 Vorder- und eine Rückseite: **Seite** im Fenster Produkt (oder
-**Produkt drehen**, Strg+Umschalt+T) zeigt die andere Seite, und das
+**Produkt drehen**, [Strg+Umschalt+T](key:TurnProduct)) zeigt die andere Seite, und das
 Design kommt an dieselbe Stelle darauf. Jedes andere Design ist auf
 einer Seite. Mit **Beide Seiten im Bild** zeigt das gespeicherte Bild
 Vorder- und Rückseite nebeneinander. Die Farbfelder unter **Farbe**
@@ -240,6 +260,14 @@ die Besatzteile des Produkts (zum Beispiel der Kragen eines Polos, die
 Vorderteile oder der Schirm einer Kappe, die Bündchen eines
 Sweatshirts) eine zweite Farbe; entfernen Sie ein Teil in
 **Besatzteile**, damit es die Produktfarbe hat.
+
+**Größe** legt fest, wie groß das Produkt ist, damit Sie ein
+Logo von 80 mm so sehen, wie es auf einem kleinen oder großen Hemd ist. Die
+Buchstaben sind Beispiele: Messen Sie das flach gelegte Kleidungsstück, und
+legen Sie seine **Breite** und **Länge** fest. **Vom Produkt messen** zeigt,
+wie weit das Design vom Kragen, der Schulter, dem Saum, der Mittellinie und
+anderen Linien entfernt ist. Ändern Sie eine Zahl, und das Design geht
+dorthin. Nicht für eine Kappe.
 
 Für ein Foto Ihres eigenen Produkts öffnet **Foto bearbeiten…** das
 Fenster **Produktfoto**. **Farbe wählen** und ein Klick auf das Produkt

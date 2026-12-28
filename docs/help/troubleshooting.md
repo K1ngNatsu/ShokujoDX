@@ -159,7 +159,7 @@ what the command does and what it needs first. The help (F1) tells more.
 
 ## I cannot find a command
 
-Push **Ctrl+K** and type a part of its name. The help topic of each ribbon
+Push [Ctrl+K](key:FindCommand) and type a part of its name. The help topic of each ribbon
 tab lists all its commands. In simple mode, some commands are only on the
 full ribbon: turn simple mode off (**Help > Simple Mode**).
 

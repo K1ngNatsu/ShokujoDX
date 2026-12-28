@@ -41,6 +41,9 @@ use crate::running;
 pub const SHORT_DIST_MM: f64 = 0.25;
 /// A short stitch ends this fraction of the column width before the rail.
 pub const SHORT_INSET: f64 = 0.15;
+/// The largest settings of the short stitches.
+pub const MAX_SHORT_DIST_MM: f64 = 1.0;
+pub const MAX_SHORT_INSET: f64 = 0.4;
 /// The underlay of a column of a letter stops this far before another
 /// part of the letter, in mm: the top stitches of that part go past its
 /// outline (pull compensation), and a joint is not a sharp line (ADR 0163).
@@ -53,6 +56,8 @@ const LIQUID_STEP_MM: f64 = 0.5;
 const JAGGED_SEED: u64 = 0x4A47;
 /// Stitch length of center walk and edge walk underlay.
 pub const WALK_LEN_MM: f64 = 2.0;
+/// The farthest that an underlay goes past the edge of its object, mm.
+pub(crate) const MAX_OUTSET_MM: f64 = 10.0;
 /// The step of the middle line and of the test of a straight line in a
 /// column for [`Column::way_in`], mm.
 const MIDDLE_STEP_MM: f64 = 0.25;
@@ -543,23 +548,30 @@ pub(crate) fn inset_pairs(pairs: &[(Point, Point)], inset: f64) -> Vec<(Point, P
 }
 
 pub(crate) fn walk(points: Vec<Point>) -> Vec<Point> {
-    running::running_points(&Polyline { points, closed: false }, WALK_LEN_MM)
+    walk_with(points, WALK_LEN_MM)
+}
+
+fn walk_with(points: Vec<Point>, stitch_mm: f64) -> Vec<Point> {
+    running::running_points(&Polyline { points, closed: false }, stitch_mm)
+}
+
+/// The stitch length of an underlay layer: its own, or `standard`.
+pub(crate) fn layer_stitch(stitch_mm: f64, standard: f64) -> f64 {
+    if stitch_mm > 0.0 { stitch_mm } else { standard }
 }
 
 /// The underlay layers that `Auto` selects for a column of this width.
 pub fn auto_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
     if mean_width > AUTO_WIDE_MM {
         vec![
-            UnderlayLayer::EdgeWalk {
-                inset_mm: AUTO_INSET_MM,
-            },
+            UnderlayLayer::edge_walk(AUTO_INSET_MM),
             UnderlayLayer::Zigzag {
                 inset_mm: AUTO_INSET_MM,
                 spacing_mm: AUTO_ZIGZAG_SPACING_MM,
             },
         ]
     } else if mean_width >= AUTO_MIN_MM {
-        vec![UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK]
     } else {
         Vec::new()
     }
@@ -581,7 +593,7 @@ pub fn double_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
             },
         ]
     } else {
-        vec![UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK]
     }
 }
 
@@ -589,7 +601,7 @@ pub fn double_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
 /// columns only.
 pub fn light_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
     if mean_width > AUTO_WIDE_MM {
-        vec![UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK]
     } else {
         Vec::new()
     }
@@ -601,8 +613,8 @@ pub fn heavy_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
     let inset_mm = AUTO_INSET_MM.min(mean_width * 0.25);
     if mean_width > AUTO_WIDE_MM {
         vec![
-            UnderlayLayer::CenterWalk,
-            UnderlayLayer::EdgeWalk { inset_mm },
+            UnderlayLayer::CENTER_WALK,
+            UnderlayLayer::edge_walk(inset_mm),
             UnderlayLayer::Zigzag {
                 inset_mm,
                 spacing_mm: HEAVY_ZIGZAG_SPACING_MM,
@@ -610,14 +622,14 @@ pub fn heavy_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
         ]
     } else if mean_width >= AUTO_MIN_MM {
         vec![
-            UnderlayLayer::CenterWalk,
+            UnderlayLayer::CENTER_WALK,
             UnderlayLayer::Zigzag {
                 inset_mm,
                 spacing_mm: HEAVY_ZIGZAG_SPACING_MM,
             },
         ]
     } else {
-        vec![UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK]
     }
 }
 
@@ -629,15 +641,15 @@ pub fn lace_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
     if mean_width >= AUTO_MIN_MM {
         let inset_mm = AUTO_INSET_MM.min(mean_width * 0.25);
         vec![
-            UnderlayLayer::EdgeWalk { inset_mm },
-            UnderlayLayer::EdgeWalk { inset_mm },
+            UnderlayLayer::edge_walk(inset_mm),
+            UnderlayLayer::edge_walk(inset_mm),
             UnderlayLayer::Zigzag {
                 inset_mm,
                 spacing_mm: HEAVY_ZIGZAG_SPACING_MM,
             },
         ]
     } else {
-        vec![UnderlayLayer::CenterWalk, UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK, UnderlayLayer::CENTER_WALK]
     }
 }
 
@@ -650,29 +662,30 @@ pub fn underlay_layers(u: &Underlay, mean_width: f64) -> Vec<UnderlayLayer> {
         Underlay::Double => double_underlay(mean_width),
         Underlay::Lace => lace_underlay(mean_width),
         Underlay::None => Vec::new(),
-        Underlay::Custom(l) => l.clone(),
+        Underlay::Custom(l) => l.iter().take(UnderlayLayer::MAX_LAYERS).cloned().collect(),
     }
 }
 
 /// Needle points of one underlay layer, from the start of the column to the end and back.
 fn underlay_layer(col: &Column, layer: &UnderlayLayer) -> Vec<Point> {
     match *layer {
-        UnderlayLayer::CenterWalk => {
+        UnderlayLayer::CenterWalk { stitch_mm } => {
             let mids: Vec<Point> = col.even_pairs(0.5).iter().map(|(a, b)| a.midpoint(*b)).collect();
-            let mut pts = walk(mids);
+            let mut pts = walk_with(mids, layer_stitch(stitch_mm, WALK_LEN_MM));
             let back: Vec<Point> = pts.iter().rev().skip(1).copied().collect();
             pts.extend(back);
             pts
         }
-        UnderlayLayer::EdgeWalk { inset_mm } => {
-            let pairs = inset_pairs(&col.even_pairs(0.5), inset_mm);
-            let mut pts = walk(pairs.iter().map(|p| p.0).collect());
-            pts.extend(walk(pairs.iter().rev().map(|p| p.1).collect()));
+        UnderlayLayer::EdgeWalk { inset_mm, stitch_mm } => {
+            let len = layer_stitch(stitch_mm, WALK_LEN_MM);
+            let pairs = inset_pairs(&col.even_pairs(0.5), inset_mm.max(-MAX_OUTSET_MM));
+            let mut pts = walk_with(pairs.iter().map(|p| p.0).collect(), len);
+            pts.extend(walk_with(pairs.iter().rev().map(|p| p.1).collect(), len));
             pts
         }
         UnderlayLayer::Zigzag { inset_mm, spacing_mm } => {
             let step = spacing_mm.max(0.2) / 2.0;
-            let pairs = inset_pairs(&thin_across(col.even_pairs(step), step), inset_mm);
+            let pairs = inset_pairs(&thin_across(col.even_pairs(step), step), inset_mm.max(-MAX_OUTSET_MM));
             let mut pts: Vec<Point> = pairs
                 .iter()
                 .enumerate()
@@ -777,10 +790,20 @@ pub(crate) fn thin_across(pairs: Vec<(Point, Point)>, step: f64) -> Vec<(Point, 
 pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point> {
     let (comp_a, comp_b) = (p.pull_compensation_mm, p.pull_b_mm.unwrap_or(p.pull_compensation_mm));
     let n = pairs.len();
+    let short_dist = if p.short_distance_mm > 0.0 {
+        p.short_distance_mm.min(MAX_SHORT_DIST_MM)
+    } else {
+        SHORT_DIST_MM
+    };
+    let short_inset = if p.short_percent > 0.0 {
+        (p.short_percent / 100.0).min(MAX_SHORT_INSET)
+    } else {
+        SHORT_INSET
+    };
     // Needle point on the side of stitch j, before compensation.
     let side = |j: usize| if j.is_multiple_of(2) { pairs[j].0 } else { pairs[j].1 };
     // The stitches on the side of stitch j are crowded: its needle point
-    // is nearer than SHORT_DIST_MM to the line of the pair two before it
+    // is nearer than `short_dist` to the line of the pair two before it
     // (on the inside of a tight curve the needle points come close; where
     // the stitches meet the side at a small angle, the lines of the
     // stitches come close; ADR 0180).
@@ -790,7 +813,7 @@ pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point>
             Some(u) => u.cross(side(j) - q).abs(),
             None => side(j).distance(side(j - 2)),
         };
-        d < SHORT_DIST_MM
+        d < short_dist
     };
     let mut out: Vec<Point> = Vec::with_capacity(n * 2);
     for (j, &(a, b)) in pairs.iter().enumerate() {
@@ -807,7 +830,7 @@ pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point>
             }
             // Short stitch: every second stitch on a side with crowded stitches.
             if p.short_stitches && j >= 2 && (j / 2) % 2 == 1 && crowded(j) {
-                pt = this - u * (SHORT_INSET * w);
+                pt = this - u * (short_inset * w);
             }
         }
         // Auto split of a long stitch from the previous needle point (not
@@ -841,6 +864,17 @@ pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point>
 /// The column starts at the end nearer to `entry`; if `exit` is set, it
 /// starts at the end farther from `exit` instead, so it ends near `exit`.
 pub fn satin(g: &SatinGeometry, p: &SatinParams, entry: Point, exit: Option<Point>) -> Option<Vec<Point>> {
+    satin_with(g, p, entry, exit, false, &[], &[]).map(|(points, _)| points)
+}
+
+/// As [`satin`], also with the number of needle points of the underlay: they
+/// come first.
+pub(crate) fn satin_marked(
+    g: &SatinGeometry,
+    p: &SatinParams,
+    entry: Point,
+    exit: Option<Point>,
+) -> Option<(Vec<Point>, usize)> {
     satin_with(g, p, entry, exit, false, &[], &[])
 }
 
@@ -861,7 +895,7 @@ pub(crate) fn satin_on(
     exit: Option<Point>,
     sewn: &[Vec<Vec<Point>>],
     before: &[Vec<Vec<Point>>],
-) -> Option<Vec<Point>> {
+) -> Option<(Vec<Point>, usize)> {
     satin_with(g, p, entry, exit, false, sewn, before)
 }
 
@@ -1031,7 +1065,7 @@ pub(crate) fn satin_with(
     across: bool,
     sewn: &[Vec<Vec<Point>>],
     before: &[Vec<Vec<Point>>],
-) -> Option<Vec<Point>> {
+) -> Option<(Vec<Point>, usize)> {
     let mut col = Column::new(g)?;
     let (s, e) = (col.start(), col.end());
     let (ms, me) = (s.0.midpoint(s.1), e.0.midpoint(e.1));
@@ -1070,7 +1104,7 @@ pub(crate) fn satin_with(
     let way = || way_cell.get_or_init(|| Way::new(&col));
     for layer in &layers {
         // Puff: no rows across the column, they press the foam flat.
-        if p.puff && !matches!(layer, UnderlayLayer::CenterWalk | UnderlayLayer::EdgeWalk { .. }) {
+        if p.puff && !matches!(layer, UnderlayLayer::CenterWalk { .. } | UnderlayLayer::EdgeWalk { .. }) {
             continue;
         }
         let points = underlay_layer(&col, layer);
@@ -1089,6 +1123,8 @@ pub(crate) fn satin_with(
         walk_to(&mut out, points.first(), way);
         out.extend(points);
     }
+    // The needle points of the underlay, with no doubles (as at the end).
+    let under = out.windows(2).filter(|w| w[0] != w[1]).count() + usize::from(!out.is_empty());
     // Puff: no end stitches at an end that a part sewn before covers.
     let capped = |end: (Point, Point)| !in_parts(end.0.midpoint(end.1), before);
     if p.puff && capped(col.start()) {
@@ -1148,12 +1184,17 @@ pub(crate) fn satin_with(
     } else {
         top.len()
     };
-    out.extend(&top[..keep]);
+    if p.repeats > 1 {
+        // Each top stitch sews again on the same needle points.
+        out.extend(running::bean(&top[..keep], p.repeats));
+    } else {
+        out.extend(&top[..keep]);
+    }
     if p.puff && capped(col.end()) {
         out.extend(puff_cap(&col, false));
     }
     out.dedup();
-    Some(out)
+    Some((out, under))
 }
 
 /// How far puff end stitches go into the column, and past its end, in mm.
@@ -1661,7 +1702,7 @@ mod tests {
             ],
         };
         let p = SatinParams {
-            underlay: Underlay::Custom(vec![UnderlayLayer::EdgeWalk { inset_mm: 0.4 }]),
+            underlay: Underlay::Custom(vec![UnderlayLayer::edge_walk(0.4)]),
             ..plain(0.4)
         };
         // The bar: from the inside of the stem to the right, with gaps of
@@ -1678,7 +1719,11 @@ mod tests {
             let top = satin(&g, &plain(0.4), Point::new(10.0, 0.0), None).unwrap().len();
             pts[..pts.len() - top].to_vec()
         };
-        let on = under(satin_on(&g, &p, Point::new(10.0, 0.0), None, std::slice::from_ref(&bar), &[]).unwrap());
+        let on = under(
+            satin_on(&g, &p, Point::new(10.0, 0.0), None, std::slice::from_ref(&bar), &[])
+                .unwrap()
+                .0,
+        );
         // The underlay is left out on the bar.
         assert!(
             on.iter().all(|&q| !emb_geom::region::ring_contains(&bar[0], q)),
@@ -1768,7 +1813,7 @@ mod tests {
             rungs: vec![(Point::new(2.0, 2.0), Point::new(0.0, 0.0))],
         };
         let p = SatinParams {
-            underlay: Underlay::Custom(vec![UnderlayLayer::EdgeWalk { inset_mm: 0.4 }]),
+            underlay: Underlay::Custom(vec![UnderlayLayer::edge_walk(0.4)]),
             ..plain(0.4)
         };
         let part = vec![vec![
@@ -1778,7 +1823,9 @@ mod tests {
             Point::new(-0.5, 8.5),
         ]];
         let top = satin(&g, &plain(0.4), Point::new(1.0, 8.0), None).unwrap().len();
-        let all = satin_on(&g, &p, Point::new(1.0, 8.0), None, std::slice::from_ref(&part), &[]).unwrap();
+        let all = satin_on(&g, &p, Point::new(1.0, 8.0), None, std::slice::from_ref(&part), &[])
+            .unwrap()
+            .0;
         let under = &all[..all.len() - top];
         let column: Vec<Point> = [
             (-0.1, 8.1),
@@ -1825,7 +1872,7 @@ mod tests {
         ]];
         let near = |pts: &[Point]| pts.iter().filter(|q| q.x < 6.0 + JOINT_MARGIN_MM).count();
         let all = satin(&g, &p, Point::ZERO, None).unwrap();
-        let on = satin_on(&g, &p, Point::ZERO, None, &[other], &[]).unwrap();
+        let on = satin_on(&g, &p, Point::ZERO, None, &[other], &[]).unwrap().0;
         let top = satin(&g, &plain(0.4), Point::ZERO, None).unwrap();
         assert!(near(&on) < near(&all), "{} of {}", near(&on), near(&all));
         // There, only the top stitches and a walk across.
@@ -1911,6 +1958,61 @@ mod tests {
                 .iter()
                 .any(|p| (p.x - 5.0).abs() < 1e-9 && (p.y == 0.0 || p.y == 3.0))
         );
+    }
+
+    /// P25 Milestone 4: each top stitch sews three times on its needle
+    /// points, the underlay one time; the spacing for the thread; the
+    /// distance and the length of the short stitches.
+    #[test]
+    fn repeats_thread_and_short_stitch_settings() {
+        let line = Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0));
+        let g = SatinGeometry::from_centerline(&line, 4.0);
+        let sew = |p: &SatinParams| satin(&g, p, Point::ZERO, None).unwrap();
+        let base = SatinParams::default();
+        let bare = SatinParams {
+            underlay: Underlay::None,
+            ..base.clone()
+        };
+        let three = |p: &SatinParams| SatinParams {
+            repeats: 3,
+            ..p.clone()
+        };
+        let (one, bean) = (sew(&bare), sew(&three(&bare)));
+        assert_eq!(bean, crate::running::bean(&one, 3));
+        let under = sew(&base).len() - one.len();
+        assert_eq!(sew(&three(&base)).len(), under + bean.len());
+        // A 60 weight thread: 82 % of the spacing, more stitches.
+        let thin = sew(&SatinParams {
+            thread_percent: 80.0,
+            ..bare.clone()
+        });
+        let direct = sew(&SatinParams {
+            spacing_mm: bare.spacing_mm * 0.8,
+            ..bare.clone()
+        });
+        assert_eq!(thin, direct);
+        // A tight curve: a longer distance shortens more stitches, a larger
+        // percent makes them shorter.
+        let arc = Path::ellipse(Point::ZERO, 3.0, 3.0);
+        let g = SatinGeometry::from_centerline(&arc, 4.0);
+        let inside = |p: &SatinParams| {
+            let pts = satin(&g, p, Point::ZERO, None).unwrap();
+            let r: Vec<f64> = pts.iter().map(|q| q.length()).filter(|r| *r < 2.9).collect();
+            let least = r.iter().copied().fold(f64::INFINITY, f64::min);
+            let short: Vec<f64> = r.iter().copied().filter(|r| *r > least + 0.3).collect();
+            (short.len(), short.iter().copied().fold(0.0, f64::max))
+        };
+        let (n, far) = inside(&bare);
+        let (_, farther) = inside(&SatinParams {
+            short_percent: 30.0,
+            ..bare.clone()
+        });
+        assert!(n > 10 && farther > far + 0.4, "{n} {far} {farther}");
+        let (none, _) = inside(&SatinParams {
+            short_distance_mm: 0.01,
+            ..bare
+        });
+        assert_eq!(none, 0);
     }
 
     #[test]
@@ -2170,7 +2272,9 @@ mod tests {
         let past_end = |pts: &[Point]| pts.iter().filter(|q| q.x > 30.3).count();
         let past_start = |pts: &[Point]| pts.iter().filter(|q| q.x < -0.3).count();
         // The other part sews after this one: both ends are closed.
-        let after = satin_on(&col, &p, Point::ZERO, None, std::slice::from_ref(&other), &[]).unwrap();
+        let after = satin_on(&col, &p, Point::ZERO, None, std::slice::from_ref(&other), &[])
+            .unwrap()
+            .0;
         assert!(past_end(&after) > 0 && past_start(&after) > 0);
         // It sewed before: the end in it is not closed again, the start is.
         let before = satin_on(
@@ -2181,7 +2285,8 @@ mod tests {
             std::slice::from_ref(&other),
             std::slice::from_ref(&other),
         )
-        .unwrap();
+        .unwrap()
+        .0;
         assert_eq!(past_end(&before), 0);
         assert!(past_start(&before) > 0);
     }
@@ -2224,7 +2329,7 @@ mod tests {
         assert!(matches!(wide[2], UnderlayLayer::Zigzag { .. }));
         assert_eq!(
             lace_underlay(0.8),
-            vec![UnderlayLayer::CenterWalk, UnderlayLayer::CenterWalk]
+            vec![UnderlayLayer::CENTER_WALK, UnderlayLayer::CENTER_WALK]
         );
         let p = SatinParams {
             underlay: Underlay::Lace,
@@ -2238,13 +2343,13 @@ mod tests {
     #[test]
     fn auto_underlay_by_width() {
         assert_eq!(auto_underlay(3.0).len(), 2);
-        assert_eq!(auto_underlay(1.5), vec![UnderlayLayer::CenterWalk]);
+        assert_eq!(auto_underlay(1.5), vec![UnderlayLayer::CENTER_WALK]);
         assert!(auto_underlay(0.5).is_empty());
-        assert_eq!(light_underlay(3.0), vec![UnderlayLayer::CenterWalk]);
+        assert_eq!(light_underlay(3.0), vec![UnderlayLayer::CENTER_WALK]);
         assert!(light_underlay(1.5).is_empty());
         assert_eq!(heavy_underlay(3.0).len(), 3);
         assert_eq!(heavy_underlay(1.5).len(), 2);
-        assert_eq!(heavy_underlay(0.5), vec![UnderlayLayer::CenterWalk]);
+        assert_eq!(heavy_underlay(0.5), vec![UnderlayLayer::CENTER_WALK]);
         let count = |u: Underlay| {
             let p = SatinParams {
                 underlay: u,

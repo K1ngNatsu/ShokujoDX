@@ -2,7 +2,7 @@
 id: lettering
 title: Schrift und Monogramme
 group: design
-keywords: schrift, text, name, schriftart, aussparung, überlappung, stickschrift, truetype, opentype, größenbereich, kleine schrift, höhe, buchstabenabstand, zeilenabstand, unterschneidung, ausrichten, grundlinie, bogen, kreis, linie, hülle, schrifteffekte, stickreihenfolge, fadenschnitte, sprünge, buchstabe, umformen, alphabet, bitmapschrift, monogramm, initialen, teamnamen, namensliste, csv, tastatur-designs, kiosk, geschäft, gehrung, gehrungsecken, ecke, fett, kursiv, unterstrichen, stil, senkrecht, gestapelt, textrichtung
+keywords: schrift, text, name, schriftart, aussparung, überlappung, stickschrift, truetype, opentype, größenbereich, kleine schrift, höhe, buchstabenabstand, zeilenabstand, unterschneidung, ausrichten, grundlinie, bogen, kreis, linie, hülle, schrifteffekte, stickreihenfolge, fadenschnitte, sprünge, buchstabe, umformen, alphabet, bitmapschrift, monogramm, initialen, teamnamen, namensliste, csv, tastatur-designs, kiosk, geschäft, gehrung, gehrungsecken, ecke, fett, kursiv, unterstrichen, stil, senkrecht, gestapelt, textrichtung, besondere schrift, umrissschrift, zwei farben, schaumstoff, applikation, griechisch, kyrillisch, schriften zusammenführen, teams, dateiname, passwort, sperren, banner
 ---
 # Schrift und Monogramme
 
@@ -144,6 +144,42 @@ Teils; das Schriftobjekt setzt den Abstand. Nach der Umwandlung zeigt eine
 Notiz die Lizenz der Schrift. Prüfen Sie, ob die Lizenz Ihnen die Nutzung
 erlaubt.
 
+### Besondere Schriften
+
+Weitere Schriftpakete haben Schriften mit besonderem Aussehen:
+
+- **Umriss- und Zweifarbenschriften**: Umrisse, Buchstaben mit einem Rand und
+  Buchstaben mit einem Schatten. Eine zweifarbige Schrift bringt ihr zweites
+  Garn mit; Sie ändern es in den Objekteigenschaften.
+- **Schaumstoff- und Applikationsschriften**: breite Säulen für eine
+  Schaumstoffplatte und Buchstaben aus Stoff. Die Buchstaben einer
+  Applikationsschrift werden als eine Applikation gestickt: Die Maschine hält
+  einmal für den Stoff und einmal zum Schneiden an. Kleine Teile wie Akzente
+  sind Stiche, kein Stoff.
+- **Monogrammschriften**: Drei Buchstaben ergeben einen Kreis oder eine
+  Raute. Benutzen Sie sie im Monogramm-Fenster.
+- **Griechisch und Kyrillisch**: zwei Schriften mit diesen Buchstaben. Sie
+  sind ein Test: Menschen, die diese Schriften lesen, haben sie noch nicht
+  geprüft. Sehen Sie sich das Testblatt an, bevor Sie sticken.
+- **Hebräisch**: Hebrew Sans (ab 8 mm) und Hebrew Slab (ab 10 mm), mit den
+  Schlussformen, Geresch, Gerschajim, Maqaf und dem Schekelzeichen und mit
+  lateinischen Buchstaben. Der Text geht von rechts nach links. Auch diese
+  Buchstaben sind ein Test. Die Schriften haben keine Vokalzeichen (Nikud):
+  Das Programm zeigt, welche Zeichen nicht gestickt werden.
+
+**Besondere Schrift erstellen …** in der Schriftliste erstellt eine solche
+Schrift aus einer Stickschrift. Sie ist eine Schrift von Ihnen; die erste
+Schrift bleibt, wie sie ist.
+
+**In Stickschrift umwandeln** hat weitere Einstellungen in geschlossenen
+Teilen:
+
+- **Auch die Buchstaben von**: griechische, kyrillische oder hebräische
+  Buchstaben, wenn die Schrift sie hat (auch ein Test).
+- **Striche**: wie die Buchstaben zu Säulen werden: die Serifen, der Winkel,
+  an dem ein Strich getrennt wird, die Ecken und wie weit die Säulen
+  überlappen. Die Standardeinstellungen passen für die meisten Schriften.
+
 ## Arabisch, Devanagari und Ligaturen
 
 Mit einer TrueType- oder OpenType-Schrift formt das Programm den Text so,
@@ -234,6 +270,109 @@ Wählen Sie die Schrift aus. Die Objekteigenschaften haben:
   ihre beiden Striche nacheinander gestickt werden; manche Ecken bleiben
   deshalb ein Aufhören und Anfangen.
 
+## Abstand, Breite und Neigung
+
+Öffnen Sie **Abstand und Form** in den Objekteigenschaften:
+
+- **Buchstabenbreite** macht die Buchstaben schmaler oder breiter, und
+  **Neigen** kippt sie nach rechts oder links. Die Höhe bleibt.
+- **Abstand nach Buchstabenzahl** ist eine Tabelle: Kurze Wörter bekommen
+  mehr Abstand zwischen ihren Buchstaben, lange Wörter weniger.
+
+**Schrift > Unterschneidung** öffnet die Tabelle der Paare einer Schrift,
+zum Beispiel A und V. Eine Änderung gilt für alle Schriftzüge in dieser
+Schrift. Sie steht in einer eigenen Datei von Ihnen: Die Schrift selbst
+ändert sich nicht. **Vom Schriftzug übernehmen** macht Paare aus den
+Buchstaben, die Sie mit dem Werkzeug Umformen verschoben haben, und **Von
+Schrift kopieren** nimmt die Tabelle einer anderen Schrift. Die Buchstaben
+dieses Textes bleiben, wo sie sind.
+
+**Ausrichten > Blocksatz** macht alle Zeilen so lang wie die längste.
+
+## Einen Text an eine Länge anpassen
+
+**An Länge anpassen > Jede Zeile hat eine feste Länge** hält jede Zeile so
+lang wie **Länge**, auch wenn sich der Text ändert. **Zuerst ändern** sagt,
+was sich ändert: **Abstand**, **Breite** oder **Größe**. Wenn sich die
+Buchstaben berühren oder zu schmal werden, ändert sich auch die Größe. Mit
+**Nur zu langer Text** bleiben kurze Namen, wie sie sind. Die
+Objekteigenschaften zeigen eine Warnung, wenn die Buchstaben kleiner als
+der Größenbereich der Schrift werden.
+
+## Text um ein Oval und Abzeichen
+
+**Grundlinie** hat zwei Ovale. Stellen Sie **Breite des Ovals**, **Höhe des
+Ovals** und **Neigung** ein. Das Werkzeug Umformen hat Griffe für die
+Seiten und die Neigung. Auf einer Kurve oder Schräge können die Buchstaben
+auch aufrecht stehen.
+
+**Schrift > Abzeichen-Schriftzug** macht ein Abzeichen: einen Text oben auf
+einem Bogen, einen Text in der Mitte und einen Text unten, der richtig
+herum steht. Es ist ein Objekt. Jeder Text behält seinen Platz, wenn Sie
+einen anderen ändern.
+
+## Die Reihenfolge der Buchstaben
+
+**Stickreihenfolge** hat zwei weitere Einstellungen für Text:
+
+- **Von rechts nach links** stickt jede Zeile vom letzten Buchstaben an und
+  jeden Buchstaben von seiner rechten Seite.
+- **Zeilenfolge**: **Von oben**, **Von unten** oder **Hin und zurück**.
+
+**Buchstaben auf der Grundlinie verbinden** verbindet die Buchstaben eines
+Wortes mit Laufstichen auf der Grundlinie, ohne Fadenschnitt. Verwenden Sie
+es, wo diese Stiche sichtbar sein dürfen oder eine Kante sie bedeckt.
+
+## Sticharten der Buchstaben
+
+Unter **Satin** gibt **Säulenart** den Buchstaben einen anderen Stich:
+Zickzack, E-Stich, Motive, Kontur und mehr. Unter **Füllung** macht
+**Füllart** dasselbe für Buchstaben mit Füllungen. **Gezackter Rand** macht
+die Kanten ungleichmäßig wie Fell. Der Text bleibt Text: Sie können darin
+schreiben. Offene Arten haben mehr Fadenschnitte als Satin, weil keine
+Stiche den Weg der Nadel verdecken.
+
+## Zeichen, die nicht auf der Tastatur sind
+
+**Schrift > Zeichen** zeigt alle Zeichen der Schrift. Geben Sie einen
+Buchstaben ein, um ihn mit seinen Akzenten zu sehen, einen Namen wie Herz
+oder einen Code wie U+20AC. Ein Klick setzt das Zeichen beim Cursor in den
+Text.
+
+## Buchstaben in mehreren Farben
+
+**Farben** in den Objekteigenschaften gibt den Buchstaben der Reihe nach die
+Garne des Designs: **Jeder Buchstabe**, **Jedes Wort** oder **Jede Zeile**.
+Klicken Sie in der Reihe auf ein Garn, um es herauszunehmen. **Ein Garn**
+gibt allen Buchstaben wieder das Garn des Objekts. Für einen einzelnen
+Buchstaben wählen Sie ihn mit dem Werkzeug Umformen und stellen Sie sein
+**Garn** ein; **Wort** und **Textzeile** geben das Garn den Buchstaben um
+ihn herum. Auch der Zierschwung und die Unterstreichung können ein eigenes
+Garn haben.
+
+Das Programm stickt die Buchstaben eines Garns zusammen, mit den wenigsten
+Farbwechseln. Buchstaben, die sich überlappen, wie in Schreibschriften,
+behalten ihre Reihenfolge und brauchen deshalb mehr Wechsel.
+
+Ein Buchstabe eines Alphabets, den Sie aus Objekten mit zwei oder mehr
+Garnen machen, behält seine Farben: **Farbe 2 der Schrift** und so weiter
+wählen ihre Garne.
+
+Programme einer früheren Version können ein Design mit solchen Buchstaben
+nicht öffnen, und auch keines mit Text auf einem Oval oder Abzeichen, mit
+angepasster Länge, mit einem Zierschwung, mit eigener Neigung oder Breite
+oder mit Buchstaben, die von rechts nach links gestickt werden.
+
+Ein Farbwechsel an einem Stich endet bei den nächsten Buchstaben, die ein
+eigenes Garn haben.
+
+## Zierschwünge
+
+**Zierschwung** (unter den Schaltflächen **Stil**) setzt eine Verzierung an
+die Enden jeder Textzeile oder darunter: einen Schwung, Schnörkel oder
+Blätter. Sie ändert sich mit dem Text, der Schrift und der Höhe. Stellen
+Sie ihren Platz und ihre Größe ein.
+
 ## Fett, kursiv und unterstrichen
 
 Die Schaltflächen **Stil** sind in den **Objekteigenschaften** des
@@ -308,6 +447,19 @@ gehen.
 (.bdf, .fon). **Exportieren** schreibt das Alphabet. **Umbenennen** und
 **Löschen** ändern es.
 
+Die Farben der Objekte bleiben: Ein Buchstabe aus Objekten mit zwei Garnen hat
+zwei Farben in der Schrift. Ein Applikationsobjekt ergibt einen Buchstaben aus
+Stoff.
+
+**Ab Höhe** erstellt eine weitere Fassung eines Buchstabens für große Schrift,
+zum Beispiel mit mehr Einzelheiten. Mit 0 gilt der Buchstabe für alle Höhen.
+Die Liste unter den Buchstaben zeigt die Fassungen; ein Klick löscht eine.
+
+**Schriften zusammenführen** erstellt ein neues Alphabet aus zwei
+Stickschriften, zum Beispiel aus einer Schrift und den Akzenten einer anderen.
+Die Buchstaben bekommen die Höhe der ersten Schrift. Die zwei Schriften
+bleiben, wie sie sind.
+
 ## Einen Buchstaben einer Schrift korrigieren
 
 Sie können einen Buchstaben einer Stickschrift ändern, auch bei einer
@@ -354,6 +506,15 @@ mit einem Rand und Ornamenten.
 
 Wenn ein Monogramm ausgewählt ist, ändert das Fenster es.
 
+Geschlossene Teile des Fensters haben mehr:
+
+- **Stiche der Initialen**: ein anderer Stichtyp für die Buchstaben.
+- **Weitere Ränder**: bis zu vier Ränder, einer um den anderen, jeder mit
+  eigener Form, eigenem Stich, eigener Farbe und eigenem Abstand.
+- **Einzelne Ornamente**: bis zu acht, jedes mit eigenem Platz, eigener Größe,
+  Farbe und eigenem Stich. **Aus den ausgewählten Objekten** und **Aus einer
+  Datei …** machen ein Ornament aus einem Ihrer Designs.
+
 ## Teamnamen
 
 **Schrift > Teamnamen** erstellt ein Design mit vielen Namen (und
@@ -369,7 +530,31 @@ Nummern):
    höchstens so breit ist.
 4. **Jeden Namen speichern…** schreibt eine Maschinendatei für jeden Namen
    in einen Ordner. **Alles in einem Design** setzt alle Namen in ein
-   Design (einen neuen Tab), Farbe für Farbe, für eine Einspannung.
+   Design (einen neuen Tab), Farbe für Farbe, und so viele
+   Einspannungen, wie die Namen brauchen. **Einspannungen ausgeben** schreibt
+   eine Datei für jede Einspannung (siehe [Designs größer als der
+   Rahmen](hooping)). In einem Rahmen mit mehr als einer Position und ohne
+   Rahmen bleiben die Namen in einem Teil.
+
+Das Garn eines Buchstabens gilt für die Namen nach seiner Stelle: Ist der
+erste Buchstabe blau, hat jeder Name einen blauen ersten Buchstaben. Ein Wort
+oder eine Zeile mit nur einem Garn gibt es an das ganze Wort oder die ganze
+Zeile weiter, und Garne im Wechsel wechseln weiter. Ein Buchstabe nach dem
+Ende des Textes im Design bekommt das Garn des Objekts. Andere Änderungen an
+einem Buchstaben (Unterschneidung, Drehung) bleiben nur, wenn der Name an
+dieser Stelle denselben Buchstaben hat.
+
+**Spalte für den Dateinamen hinzufügen** erstellt eine Spalte, die nicht
+gestickt wird: Ihre Werte kommen in den Dateinamen jedes Namens, zum Beispiel
+eine Auftragsnummer. Zeichen, die ein Dateisystem nicht annimmt, werden zu
+„_“. **Jeden Namen speichern…** überschreibt nie eine Datei, die nicht aus den
+Namen dieses Designs ist.
+
+**Meine Teams** bewahrt Listen auf, um sie wieder zu benutzen: Tippen Sie den
+**Namen des Teams** und klicken Sie auf **Team speichern**. **Benutzen** setzt
+die Namen eines Teams in die Liste des Designs. Die Teams sind Dateien im
+Ordner `teams` neben den Einstellungen des Programms. Das Programm sendet sie
+nirgendwohin.
 
 ## Tastatur-Designs
 
@@ -380,12 +565,50 @@ Sie die **Sammlung**, tippen Sie den **Text**, legen Sie **Höhe** und
 eigene Sammlung zu erstellen, wählen Sie Objekte aus und klicken Sie auf
 **Die Auswahl dieser Taste zuordnen**.
 
+Das Programm hat vier Sammlungen: Buchstaben mit Schatten, Spielklötzchen,
+Medaillen und Buchstaben mit einer Blume. Für eine Taste Ihrer eigenen
+Sammlung:
+
+- **Gezeichnet für die Großbuchstabenhöhe**: Das Design behält seine Größe
+  neben den anderen Tasten, zum Beispiel ein Kleinbuchstabe. Ist dies aus,
+  wird die Höhe des Designs zur Höhe eines Großbuchstabens.
+- **Abstand zur nächsten Taste** und **Unter der Grundlinie** legen den Platz
+  des Designs fest. Klicken Sie auf **Platz speichern**.
+
 ## Der Schrift-Kiosk
 
 **Schrift > Schrift-Kiosk** ist ein großer Bildschirm für ein Geschäft:
 ein Produkt, ein Name, eine Schrift und eine Garnfarbe, dann speichern,
 ausgeben oder auf USB senden. Siehe [Anleitung: ein Name auf einem
 Bogen](tutorial-lettering).
+
+**Kiosk-Einstellungen** im Kiosk hat die Einstellungen für den Inhaber des
+Geschäfts: ein **Banner** (zum Beispiel der Name des Geschäfts), die
+**Höchstzahl Buchstaben** eines Textes, **Zwei Zeilen**, **Monogramme** und ein
+**Passwort**. Besucher sehen die Stickschriften des Programms und seiner
+Schriftpakete. **Schriften** in den Einstellungen wählt andere aus, auch
+Schriften, die Sie erstellt haben. Hat ein Text mehr Buchstaben als die Grenze
+oder als ein Monogramm aufnimmt, zeigt der Kiosk, welche Buchstaben nicht
+gestickt werden. **Design speichern** wartet, bis alle Buchstaben gestickt
+werden und das Design in den Rahmen passt.
+
+Mit einem Passwort öffnet sich der Kiosk gesperrt. Ein Besucher kann einen
+Namen machen und auf **Design speichern** klicken: Das Projekt und die
+Maschinendatei kommen in den Ordner der **Aufträge**, und keine Datei wird
+überschrieben. **Kiosk verlassen** und die Schließen-Taste des Fensters fragen
+nach dem Passwort. Das Programm startet wieder im gesperrten Kiosk, bis Sie ihn
+mit dem Passwort verlassen.
+
+Die Sperre hält Besucher im Kiosk. Sie ist kein Schutz des Computers: Wer die
+anderen Programme oder die Dateien des Computers benutzen kann, kann das
+Programm beenden oder das Passwort entfernen. Benutzen Sie für einen Computer,
+der mit Besuchern allein ist, auch den Kioskmodus seines Systems.
+
+**Sie kennen das Passwort nicht mehr?** Beenden Sie das Programm mit dem
+Task-Manager des Computers. Löschen Sie die Datei `kiosk.json` im
+Einstellungsordner des Programms (Windows: `%APPDATA%\ShokujoDX`). Der Kiosk
+hat dann kein Passwort. Auch seine anderen Einstellungen sind weg; Ihre
+Designs, Schriften und Teams bleiben.
 
 ## Tipps
 

@@ -467,6 +467,54 @@ mod tests {
     use super::*;
     use crate::test_util::Harness;
 
+    /// A package from any place: the names of its files cannot lead out of the
+    /// folder, a file with wrong numbers is no font, and a very large file is
+    /// refused (the review of P32).
+    #[test]
+    fn a_hostile_package_does_no_harm() {
+        let base = std::env::temp_dir().join(format!("emb-assets-bad-{}", std::process::id()));
+        std::fs::remove_dir_all(&base).ok();
+        let fonts = base.join("home/fonts");
+        let dirs = [(AssetKind::Fonts, fonts.clone())];
+        let good = emb_letter::bundled::embroidery("Block Sans").unwrap().to_json();
+        let up = |n: &str| format!("{}/{n}", AssetKind::Fonts.package_folder());
+        let files: Vec<(String, Vec<u8>)> = [
+            "../../a.embfont",
+            "..\\..\\b.embfont",
+            "/c.embfont",
+            "C:\\d.embfont",
+            "x/../../../e.embfont",
+            "..",
+        ]
+        .iter()
+        .map(|n| (up(n), good.clone().into_bytes()))
+        .collect();
+        let mut h = Harness::empty();
+        h.st.save_settings = false;
+        h.st.import_package(&crate::share::zip(&files), &dirs).ok();
+        let outside: Vec<_> = (std::fs::read_dir(&base).unwrap().flatten().map(|e| e.file_name()))
+            .chain(
+                std::fs::read_dir(base.join("home"))
+                    .unwrap()
+                    .flatten()
+                    .map(|e| e.file_name()),
+            )
+            .collect();
+        assert_eq!(outside, ["home", "fonts"], "nothing goes out of the folder");
+        // The fonts themselves.
+        for bad in [
+            good.replacen("\"advance_mm\":", "\"advance_mm\":1e999,\"x\":", 1),
+            good.replacen("\"advance_mm\":", "\"advance_mm\":NaN,\"x\":", 1),
+            good.replacen("\"cap_height_mm\":", "\"cap_height_mm\":-1e300,\"x\":", 1),
+            format!("{{\"letters\":{}", "[".repeat(500_000)),
+            good[..good.len() / 2].to_string(),
+        ] {
+            assert!(bad != good);
+            assert!(emb_letter::EmbFont::from_json(&bad).is_err());
+        }
+        std::fs::remove_dir_all(&base).ok();
+    }
+
     #[test]
     fn a_package_goes_to_another_computer() {
         let base = std::env::temp_dir().join(format!("emb-assets-{}", std::process::id()));

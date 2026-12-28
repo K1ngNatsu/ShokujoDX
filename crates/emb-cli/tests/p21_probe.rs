@@ -295,6 +295,7 @@ fn letter_steps(rings: Vec<Vec<Point>>, cap: f64) -> Steps {
         fixed: false,
         tuning: Vec::new(),
         fill_parts: Vec::new(),
+        sizes: Vec::new(),
     };
     let outline: Vec<Vec<Point>> = rings.iter().filter(|r| r.len() > 2).map(scale).collect();
     let (routed, _) = emb_letter::route::route_with_splits_dir(
@@ -917,6 +918,7 @@ fn probe_p21_font_times() {
             fixed: false,
             tuning: Vec::new(),
             fill_parts: Vec::new(),
+            sizes: Vec::new(),
         };
         let outline: Vec<Vec<Point>> = rings.iter().map(scale).collect();
         emb_letter::route::route_with_splits_dir(&letter, cap, Some(&outline), false, emb_letter::route::threads())

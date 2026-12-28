@@ -61,7 +61,7 @@ Cada cambio es un paso de deshacer; un arrastre es un paso.
   restricción adecuada, recortar, dividir o extender en el clic, redondear
   o achaflanar una esquina, construcción, desplazamiento, espejo, patrones,
   borrar sus restricciones, o borrarla.
-- **Deshacer** (Ctrl+Z) y **Rehacer** funcionan como en el resto del
+- **Deshacer** ([Ctrl+Z](key:Undo)) y **Rehacer** funcionan como en el resto del
   programa.
 
 ## Dibujar

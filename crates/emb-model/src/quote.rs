@@ -191,6 +191,8 @@ pub fn thread_count(s: &StitchDesign) -> usize {
     let mut unnamed = 0;
     for i in 0..s.color_count() {
         match s.threads.get(i) {
+            // The borer is no thread.
+            Some(t) if t.borer => {}
             Some(t) => {
                 let look = ThreadLook::of(t);
                 if !seen.iter().any(|x| crate::needles::same_thread(x, &look)) {

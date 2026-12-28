@@ -20,6 +20,8 @@ keywords: format, datei, endung, lesen, schreiben, öffnen, importieren, exporti
 | TBF | Tajima, mit Nadeln und Farben | ja |
 | TAP | Happy | nein |
 | U01 | Barudan, mit der Langsam-Funktion | nein |
+| HUS | Husqvarna Viking (ein Test) | ja |
+| SEW | Janome (ein Test) | ja |
 
 Für ein Format ohne Farben kann **Design ausgeben** Garnfarbdateien (INF,
 EDR, COL) neben die Maschinendatei schreiben. TBF- und U01-Dateien haben
@@ -27,6 +29,16 @@ die Nadel jeder Farbe (siehe **Rahmen > Nadeln**); für DST, TAP und EXP
 gibt das Arbeitsblatt die Nadelfolge an, die Sie an der Maschine
 eintippen. DST und TAP haben keinen Code für den Fadenschnitt: siehe
 **Rahmen > Maschineneinstellungen**.
+
+**HUS** und **SEW** sind ein Test: Das Programm und ein anderes
+Leseprogramm lesen diese Dateien richtig, aber noch keine Maschine hat eine
+gestickt. Nehmen Sie VP3 für eine Husqvarna Viking und JEF für eine Janome,
+wenn die Maschine sie liest, und testen Sie eine HUS- oder SEW-Datei zuerst
+auf Reststoff. Ein Stopp ist in beiden ein Farbwechsel zur selben Farbe.
+Eine SEW-Datei hat höchstens 12 Farben, und ein Stopp zählt als eine: Das
+Programm sagt es und schreibt kein Design mit mehr. Eine SEW-Datei hat
+keinen Code für den Fadenschnitt: Die Maschine schneidet den Faden an einem
+langen Sprung.
 
 ## Maschinendateien, die das Programm liest
 
@@ -88,6 +100,16 @@ um: siehe [Schrift](lettering).
 | EMBFONT, BDF, FON | ja | EMBFONT | Stickschriften und Alphabete; Bitmap-Schriften. |
 | TTF, OTF | ja | nein | TrueType- und OpenType-Schriften des Computers. |
 | ZIP | ja | ja | Ressourcenpakete; die Dateien von Per E-Mail senden. |
+
+## Projekte und ältere Versionen des Programms
+
+Ein Projekt (EMBPROJ) öffnet sich in einer älteren Version des Programms, wenn
+diese es gleich sticken kann. Hat das Design eine Einstellung, die Version
+0.9.0 nicht kennt, zum Beispiel wiederholte Satinstiche, eigene Vernähstiche
+oder Buchstaben mit eigenem Garn, dann meldet diese Version, dass die Datei
+neuer ist, und öffnet sie nicht. Ein zweites Hintergrundbild und Stoffbilder
+kennt sie nicht: Sie öffnet das Design ohne sie, und wenn sie es speichert,
+sind sie weg.
 
 ## Namen von Maschinen und Formaten
 

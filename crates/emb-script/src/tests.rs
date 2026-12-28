@@ -207,6 +207,42 @@ fn settings_are_maps_and_whole_numbers_fit() {
 }
 
 #[test]
+fn functions_at_stitches() {
+    let d = design();
+    let id = d.objects()[0].id.0;
+    let t = d.objects()[0].thread.0;
+    let src = format!(
+        "let f = functions({id}); f.push(#{{at: [1, 2.5], kind: \"stop\", note: \"Foam\"}}); f.push(#{{at: [3, 4], kind: \"color\", to: {t}}});
+         set_functions({id}, f); print(functions({id}).len());"
+    );
+    let out = run_default(&src, &d, &[]).unwrap();
+    assert_eq!(out.messages, vec!["2".to_string()]);
+    let list = &out.design.objects()[0].stitch_functions;
+    assert_eq!(list[0].place.at, emb_geom::Point::new(1.0, 2.5));
+    assert_eq!(list[0].kind, emb_model::FunctionKind::Stop { note: "Foam".into() });
+    // Another object that sews inside it.
+    let guest = d.objects()[1].id;
+    let src = format!(
+        "set_functions({id}, [#{{at: [1, 2], kind: \"object\", id: {}}}]);",
+        guest.0
+    );
+    let out = run_default(&src, &d, &[]).unwrap();
+    assert!(out.design.inserted().contains_key(&guest));
+    // A thread that is not there, a place that is no number, another word.
+    for bad in [
+        "#{at: [3, 4], kind: \"color\", to: 999}",
+        "#{at: [1e300, 4], kind: \"trim\"}",
+        "#{at: [3, 4], kind: \"dance\"}",
+        "#{at: [3, 4], kind: \"object\", id: 999}",
+    ] {
+        assert!(
+            run_default(&format!("set_functions({id}, [{bad}]);"), &d, &[]).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
 fn transforms_threads_order_and_shaping() {
     let d = design();
     let ids: Vec<u64> = d.objects().iter().map(|o| o.id.0).collect();

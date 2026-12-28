@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 /// The version of the index file. A new version (a change of the entry or
 /// of the stitch engine) makes the next scan read all files again.
-pub const INDEX_VERSION: u32 = 3;
+pub const INDEX_VERSION: u32 = 4;
 
 /// The longest side of a thumbnail, in pixels.
 pub const THUMB_PX: f64 = 160.0;
@@ -54,6 +54,9 @@ pub struct Entry {
     pub thumb: Option<String>,
     /// Why the file could not be read.
     pub error: Option<String>,
+    /// The customer, the order, the status and the tags (ADR 0273).
+    #[serde(default, skip_serializing_if = "crate::Details::is_empty")]
+    pub details: crate::Details,
 }
 
 /// The index of a library.
@@ -117,6 +120,11 @@ pub struct ScanReport {
 /// The design files in the library folders and their subfolders, sorted
 /// by path. Folders whose name starts with `.` are left out.
 pub fn find_files(roots: &[PathBuf]) -> Vec<ScanFile> {
+    find(roots, false)
+}
+
+/// As [`find_files`]; with `zips` also the designs in zip files.
+fn find(roots: &[PathBuf], zips: bool) -> Vec<ScanFile> {
     let mut out = Vec::new();
     for (root, dir) in roots.iter().enumerate() {
         let mut stack = vec![dir.clone()];
@@ -130,12 +138,16 @@ pub fn find_files(roots: &[PathBuf]) -> Vec<ScanFile> {
                     if !hidden {
                         stack.push(path);
                     }
+                    continue;
+                }
+                let modified = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_secs());
+                if zips && !hidden && meta.is_file() && crate::zip::is_zip(&path) {
+                    out.extend(in_zip(root, path, meta.len(), modified));
                 } else if meta.is_file() && crate::is_design_file(&extension(&path)) {
-                    let modified = meta
-                        .modified()
-                        .ok()
-                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                        .map_or(0, |d| d.as_secs());
                     out.push(ScanFile {
                         root,
                         path,
@@ -153,6 +165,35 @@ pub fn find_files(roots: &[PathBuf]) -> Vec<ScanFile> {
     out
 }
 
+/// The designs in the zip file `path`. A damaged archive gives one file,
+/// its own: the library shows that it cannot be read. A design that lies
+/// beside the archive with the same name and size is left out (the zip
+/// file of Send by Email has copies of the files beside it).
+fn in_zip(root: usize, path: PathBuf, bytes: u64, modified: u64) -> Vec<ScanFile> {
+    let Ok(members) = crate::zip::list(&path) else {
+        return vec![ScanFile {
+            root,
+            path,
+            bytes,
+            modified,
+        }];
+    };
+    let copy = |m: &crate::zip::Member| {
+        let beside = path.with_file_name(m.name.rsplit('/').next().unwrap_or(&m.name));
+        std::fs::metadata(beside).is_ok_and(|x| x.is_file() && x.len() == m.size)
+    };
+    members
+        .into_iter()
+        .filter(|m| crate::is_design_file(&extension(Path::new(&m.name))) && !copy(m))
+        .map(|m| ScanFile {
+            root,
+            path: m.name.split('/').fold(path.clone(), |p, part| p.join(part)),
+            bytes: m.size,
+            modified,
+        })
+        .collect()
+}
+
 /// Brings `old` up to date with the files in `roots`. Unchanged files keep
 /// their entries; new and changed files are read (see [`read_entry`]).
 /// Thumbnails go to `thumbs` (none if `None`); the thumbnails of removed
@@ -163,9 +204,20 @@ pub fn scan(
     roots: &[PathBuf],
     old: &Index,
     thumbs: Option<&Path>,
+    progress: impl FnMut(usize, usize) -> bool,
+) -> (Index, ScanReport) {
+    scan_with(roots, old, thumbs, false, progress)
+}
+
+/// As [`scan`]; with `zips` also the designs in zip files (ADR 0274).
+pub fn scan_with(
+    roots: &[PathBuf],
+    old: &Index,
+    thumbs: Option<&Path>,
+    zips: bool,
     mut progress: impl FnMut(usize, usize) -> bool,
 ) -> (Index, ScanReport) {
-    let files = find_files(roots);
+    let files = find(roots, zips);
     // By path: a list of folders that changed does not read all files again.
     // Only the folder of an entry is made again.
     let before: std::collections::HashMap<&Path, &Entry> = old.entries.iter().map(|e| (e.path.as_path(), e)).collect();
@@ -271,6 +323,7 @@ pub fn read_entry(roots: &[PathBuf], f: &ScanFile, thumbs: Option<&Path>) -> Ent
         notes: String::new(),
         thumb: None,
         error: None,
+        details: crate::Details::default(),
     };
     let (stitches, design) = match load_stitches(&f.path, &format) {
         Ok((s, design)) => {
@@ -280,6 +333,7 @@ pub fn read_entry(roots: &[PathBuf], f: &ScanFile, thumbs: Option<&Path>) -> Ent
                 }
                 e.machine = d.machine.clone();
                 e.notes = d.notes.clone();
+                e.details = crate::Details::of(d);
             }
             (s, design)
         }
@@ -339,8 +393,12 @@ pub fn read_stitches(path: &Path) -> Result<StitchDesign, String> {
 
 /// The stitches of a design file, and the design of a project file.
 fn load_stitches(path: &Path, ext: &str) -> Result<(StitchDesign, Option<emb_model::Design>), String> {
+    if ext == "zip" {
+        // A damaged archive (`in_zip`).
+        return Err(crate::zip::list(path).err().unwrap_or_default());
+    }
     if ext == project::FILE_EXTENSION {
-        let d = project::load(path).map_err(|e| e.to_string())?;
+        let d = crate::zip::load_project(path)?;
         let machines = MachineCatalog::builtin();
         let opts = d
             .machine
@@ -358,12 +416,14 @@ fn load_stitches(path: &Path, ext: &str) -> Result<(StitchDesign, Option<emb_mod
 /// `.edr` or `.col`), if there is one.
 pub fn read_machine_file(path: &Path) -> Result<StitchDesign, String> {
     let ext = extension(path);
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let bytes = crate::zip::read_file(path)?;
     let mut s = emb_formats::read_machine(&ext, &bytes)?;
     if s.threads.is_empty() {
         for c in emb_formats::colors::EXTENSIONS {
             let side = path.with_extension(c);
-            if let Some(threads) = std::fs::read(&side).ok().and_then(|b| emb_formats::colors::read(c, &b))
+            if let Some(threads) = crate::zip::read_file(&side)
+                .ok()
+                .and_then(|b| emb_formats::colors::read(c, &b))
                 && !threads.is_empty()
             {
                 s.threads = threads;
@@ -582,6 +642,35 @@ pub(crate) mod tests {
         }
         std::fs::remove_dir_all(&a).ok();
         std::fs::remove_dir_all(&b).ok();
+    }
+
+    /// The designs in a zip file (ADR 0274): each one has an entry, a
+    /// damaged archive has one, and a copy of a file beside it has none.
+    #[test]
+    fn a_scan_finds_the_designs_in_zip_files() {
+        let root = tmp("zips");
+        let thumbs = root.join(".thumbs");
+        let dst = emb_formats::write_machine("dst", &square(20.0, 2), "t", "20260101000000").unwrap();
+        std::fs::write(root.join("copy.dst"), &dst).unwrap();
+        let zip = crate::zip::tests::make(&[("pack/rose.dst", &dst), ("copy.dst", &dst), ("info.txt", b"x")], true);
+        std::fs::write(root.join("p.zip"), &zip).unwrap();
+        std::fs::write(root.join("bad.zip"), &zip[..200]).unwrap();
+        let roots = vec![root.clone()];
+        let (plain, _) = scan(&roots, &Index::default(), None, |_, _| true);
+        assert_eq!(plain.entries.len(), 1, "only with the option");
+        let (index, report) = scan_with(&roots, &Index::default(), Some(&thumbs), true, |_, _| true);
+        assert_eq!((report.read, report.failed), (3, 1), "{:?}", index.entries);
+        let rose = index.entry(&root.join("p.zip").join("pack").join("rose.dst")).unwrap();
+        assert_eq!(
+            (rose.folder.as_str(), rose.file.as_str(), rose.colors),
+            ("p.zip/pack", "rose.dst", 2)
+        );
+        assert!(thumbs.join(rose.thumb.as_ref().unwrap()).is_file());
+        let bad = index.entry(&root.join("bad.zip")).unwrap();
+        assert!(bad.error.as_deref().is_some_and(|e| e.contains("damaged")), "{bad:?}");
+        let (_, report) = scan_with(&roots, &index, Some(&thumbs), true, |_, _| true);
+        assert_eq!((report.read, report.kept), (0, 3), "nothing changed");
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

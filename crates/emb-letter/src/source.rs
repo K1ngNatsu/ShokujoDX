@@ -45,6 +45,12 @@ pub trait LetterSource {
     fn letter(&self, c: char) -> Option<u32>;
     fn advance(&self, letter: u32) -> f64;
     fn kerning(&self, left: u32, right: u32) -> f64;
+    /// The space that the kerning table of the user adds between two
+    /// characters (in the order of the text), on top of the kerning of the
+    /// font ([`crate::kerning`], ADR 0291).
+    fn pair_change(&self, _left: char, _right: char) -> f64 {
+        0.0
+    }
     /// The parts of a letter. `scale` (mm for each unit) and `stitch` choose
     /// between satin and fill where the source can.
     fn parts(&self, letter: u32, stitch: LetterStitch, scale: f64) -> Vec<ObjectKind>;
@@ -70,6 +76,19 @@ pub trait LetterSource {
     /// the order of the parts (empty: none), for the parts that
     /// [`LetterSource::parts`] gives with `stitch` and `scale`.
     fn tuning(&self, _letter: u32, _stitch: LetterStitch, _scale: f64) -> Vec<PartTuning> {
+        Vec::new()
+    }
+    /// The threads of the colors of the font (P32, ADR 0340).
+    fn colors(&self) -> &[crate::embfont::FontColor] {
+        &[]
+    }
+    /// The kind of a special font (P32, ADR 0342).
+    fn special(&self) -> Option<crate::special::Special> {
+        None
+    }
+    /// All characters that the source has a letter for, in the order of
+    /// their codes, with no spaces and no characters without a shape.
+    fn characters(&self) -> Vec<char> {
         Vec::new()
     }
     /// The glyphs of one line of text, shaped (see [`crate::shape`]): the
@@ -109,6 +128,10 @@ fn size_range_from(ratio: f64, stitch: LetterStitch, min_satin: f64, min_height:
 }
 
 impl LetterSource for Font {
+    fn characters(&self) -> Vec<char> {
+        Font::characters(self)
+    }
+
     fn font_ref(&self) -> FontRef {
         Font::font_ref(self)
     }
@@ -140,6 +163,10 @@ impl LetterSource for Font {
 
     fn kerning(&self, left: u32, right: u32) -> f64 {
         Font::kerning(self, left as u16, right as u16)
+    }
+
+    fn pair_change(&self, left: char, right: char) -> f64 {
+        self.pairs.change(left, right) * self.cap_height
     }
 
     /// The columns of the letter in the order of their route (P20

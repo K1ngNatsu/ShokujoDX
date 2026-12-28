@@ -82,7 +82,7 @@ pub fn underlay(u: &Underlay) -> &'static str {
         Underlay::Double => tr("Double"),
         Underlay::Lace => tr("Lace"),
         Underlay::None => tr("None"),
-        Underlay::Custom(_) => tr("Custom"),
+        Underlay::Custom(_) => tr("Own layers"),
     }
 }
 
@@ -97,7 +97,9 @@ pub fn underlay_help(u: &Underlay) -> &'static str {
             "For free-standing lace: a run along the edge two times, so its threads lock, then a zigzag or rows across it.",
         ),
         Underlay::None => tr("No underlay. Use it for small text and thin details."),
-        Underlay::Custom(_) => tr("Underlay layers set one by one."),
+        Underlay::Custom(_) => tr(
+            "You select the layers, their spacing, angle and distance from the edge. The list starts with the layers that sew now. In lettering, all letters get the same layers: those of most letters of now.",
+        ),
     }
 }
 

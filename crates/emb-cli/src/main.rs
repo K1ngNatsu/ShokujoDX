@@ -13,8 +13,9 @@ Usage:
       .10o, .100, .u01, .dat and the other formats of emb_formats; a file
       with no colors takes them from a .inf, .edr or .col file next to it),
       then write a machine file (.dst, .vp3, .pes, .pec, .exp, .jef, .xxx,
-      .tbf, .tap, .u01), the stitch list as JSON (.json) or the design
-      picture as SVG (.svg).
+      .tbf, .tap, .u01; .hus and .sew as a test), the stitch list as JSON (.json) or the design
+      picture as SVG (.svg). A design in hoopings gets a machine file for
+      each hooping (<output>_1.dst, <output>_2.dst, ...).
   emb-cli inkstitch <design> <out.svg>
       Write a design (.embproj, .svg) as an SVG file with the settings of
       Ink/Stitch: fills, satin columns and lines with their stitch types
@@ -25,10 +26,10 @@ Usage:
       map over 5 layers of thread and, for free-standing lace, the parts
       that touch no other part.
   emb-cli output <input>... --dir <dir> [--machine <id>] [--format vp3,dst]
-                 [--worksheet] [--approval] [--picture] [--svg] [--csv] [--paper a4|letter]
+                 [--worksheet] [--approval] [--colorways] [--films] [--picture] [--svg] [--csv] [--paper a4|letter]
                  [--fabric <id>] [--barcode none|code39|code128] [--clearance <mm>]
                  [--flat-picture] [--dpi <72-600>] [--clear-picture] [--sewout-gif]
-                 [--replace]
+                 [--pattern] [--replace]
       Batch output: for each input, the machine files (default: the format
       of the machine), the project file, and the worksheet (PDF), approval
       sheet (PDF), picture (PNG) and SVG picture when asked. --csv writes designs.csv
@@ -36,6 +37,10 @@ Usage:
       (--flat-picture: the flat look), 254 dots for each inch (--dpi) and
       the fabric color (--clear-picture: no background, for a web shop).
       --sewout-gif writes the sew-out animation (<name> sew-out.gif).
+      --pattern writes the pieces of the appliques at full size (<name>
+      pattern.pdf); the worksheet gets their numbers.
+      A design in hoopings gets a machine file for each hooping
+      (<name>_1.vp3, <name>_2.vp3, ...); the other files have all of it.
       A project in the folder with the same name and another design stays;
       --replace writes over it (also for script --out).
   emb-cli library <folder>... [--search <text>] [--sort name|folder|date|size|stitches|colors|format]
@@ -92,7 +97,7 @@ Usage:
       <name>_1.vp3, <name>_2.vp3, ... (one for each hooping).
   emb-cli font <font.ttf> <out.embfont> --name <family> [--style <style>]
                [--stitch auto|satin|fill] [--small-text] [--weight <n>]
-               [--sets latin,kana,kanji]
+               [--sets latin,greek,cyrillic,hebrew,kana,kanji]
       Convert a TrueType or OpenType font, or a bitmap font (.bdf, .fon:
       the largest size), to an embroidery font (ADR 0016, 0021).
       --small-text: a font for letters 4 to 6 mm high (satin columns from
@@ -122,11 +127,25 @@ Usage:
       (ADR 0113).
       --weight: the weight of a variable font (700: Bold); --face: the
       face of a font collection.
-      --sets: the characters of the font (latin: the default; kana: the
-      kana and the Japanese punctuation; kanji: the 2,136 jōyō kanji,
+      --sets: the characters of the font (latin: the default; greek,
+      cyrillic and hebrew: the letters of these scripts, as a test, ADR
+      0343; kana: the kana and the Japanese punctuation; kanji: the 2,136 jōyō kanji,
       P20 Milestone 6).
       --tuned: mark the font as a tuned font (the font lists show it
       first).
+      How the columns are found (ADR 0341): --plain-serifs (small serifs
+      get no column of their own), --break-angle <degrees> (a stroke is two
+      columns where it turns more), --no-mitre (no mitre corners),
+      --overlap <part> (how far a column goes into another one, as a part
+      of its width).
+  emb-cli font-merge <a.embfont> <b.embfont> <out.embfont> --name <family>
+                     [--replace-letters]
+      Write a font with the letters of both fonts (ADR 0340). A letter that
+      both have is that of the first font, or with --replace-letters that of
+      the second font. Check that both licenses let you do this.
+  emb-cli font-special <in.embfont> <out.embfont> --look <look> --name <family>
+      Make a special font from an embroidery font (ADR 0342). The looks:
+      outline, satin-outline, edge, shadow, foam, applique, round, diamond.
   emb-cli font-inkstitch <font folder or font.json> <out.embfont>
       Convert a lettering font of Ink/Stitch (a folder with font.json,
       LICENSE and ltr.svg) to an embroidery font (ADR 0136). It prints the
@@ -147,7 +166,11 @@ Usage:
       each with its value under it. The setting is spacing, stitch-length,
       pull-compensation, width, angle (degrees), underlay (none, light,
       auto, heavy, double; --from and --to are not needed), lean (degrees)
-      or band-overlap (ADR 0171). Lengths in mm.
+      or band-overlap (ADR 0171), distance-from-the-curve,
+      random-rows (percent), pull-in-percent, overlap-of-the-parts,
+      spacing-for-the-thread (percent), short-stitches (percent),
+      longest-point (half widths) or corner-overlap (percent; ADR 0263).
+      Lengths in mm.
   emb-cli mcp
       An MCP server for the AI agent of the user (ADR 0176): the agent (an
       MCP client) starts it and talks to it on standard input and output
@@ -197,6 +220,7 @@ Usage:
       the trims of words. --face: the face of a font collection (.ttc; 0 is
       the first). --letters: one line for each character and size too.
   emb-cli letter-faults [--proof <pictures.json>] [--judged <judged.json>] [--shapes]
+                        [--sets greek|cyrillic|hebrew [--source <font.ttf>]]
       The letter fault bench (P21): the letters A-Z, a-z and 0-9 of the
       four embroidery fonts with a source font in the program, as the
       embroidery font and as lettering in the source font, sewn at 25 mm
@@ -210,6 +234,8 @@ Usage:
       --shapes: the letters as lettering in the source font and as
       lettering from shapes (P23, ADR 0182): the outlines of the letters in
       one line, as the text of a logo with no font.
+      --sets: the letters of this script in the bundled TrueType fonts that
+      have them, or in the font file of --source (ADR 0343).
   emb-cli shapes-sheet <family> <out.embproj> [--style <style>] [--text <text>] [--sizes <mm>] [--outlines <out.svg>]
       A text (default: Hamburgefonstiv 2026) in a bundled TrueType font,
       at a capital height of 25 mm (the first of --sizes): the lettering of
@@ -265,9 +291,16 @@ fn library(
         .map(|f| std::fs::canonicalize(f).map_err(|e| format!("{f}: {e}")))
         .collect::<Result<_, _>>()?;
     let old = index_file.map(emb_library::Index::load).unwrap_or_default();
+    // The details of the machine files, beside the index file.
+    let details = index_file
+        .and_then(Path::parent)
+        .map(|d| emb_library::DetailsStore::load(&d.join("details.json")))
+        .transpose()?
+        .unwrap_or_default();
     let thumbs = index_file.and_then(Path::parent).map(|d| d.join("thumbnails"));
     let t = Instant::now();
-    let (index, report) = emb_library::scan(&roots, &old, thumbs.as_deref(), |_, _| true);
+    let (mut index, report) = emb_library::scan_with(&roots, &old, thumbs.as_deref(), true, |_, _| true);
+    index.take_details(&details);
     let scan_s = t.elapsed().as_secs_f64();
     if let Some(f) = index_file {
         index.save(f).map_err(|e| format!("{}: {e}", f.display()))?;
@@ -344,6 +377,8 @@ fn run(args: &[String]) -> Result<(), String> {
         formats: Vec::new(),
         worksheet: false,
         approval: false,
+        colorways: false,
+        films: false,
         picture: false,
         svg: false,
         paper: emb_render::page::Paper::Letter,
@@ -351,6 +386,7 @@ fn run(args: &[String]) -> Result<(), String> {
         barcode: emb_render::barcode::BarcodeKind::Code128,
         stone_template: true,
         stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        pattern: false,
         flat_picture: false,
         picture_dpi: emb_cli::DEFAULT_DPI,
         clear_picture: false,
@@ -368,6 +404,9 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut font_sets: Vec<String> = vec!["latin".to_string()];
     let mut extend_ends = false;
     let mut tuned_font = false;
+    let mut finder = emb_letter::stroke::Finder::default();
+    let mut replace_letters = false;
+    let mut look: Option<String> = None;
     let mut all_letters = false;
     let mut face: u32 = 0;
     let (mut audit_source, mut audit_proof): (Option<PathBuf>, Option<PathBuf>) = (None, None);
@@ -406,6 +445,9 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             "--worksheet" => out.worksheet = true,
             "--approval" => out.approval = true,
+            "--colorways" => out.colorways = true,
+            "--films" => out.films = true,
+            "--pattern" => out.pattern = true,
             "--picture" => out.picture = true,
             "--svg" => out.svg = true,
             "--flat-picture" => out.flat_picture = true,
@@ -439,6 +481,24 @@ fn run(args: &[String]) -> Result<(), String> {
             "--name" => name = Some(it.next().ok_or("--name needs a font name")?.clone()),
             "--style" => style = it.next().ok_or("--style needs a style name")?.clone(),
             "--small-text" => small_text = true,
+            "--plain-serifs" => finder.plain_serifs = true,
+            "--no-mitre" => finder.mitre = false,
+            "--break-angle" => {
+                finder.break_deg = it
+                    .next()
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .filter(|v| emb_letter::stroke::Finder::BREAK_DEG.contains(v))
+                    .ok_or("--break-angle needs a number of degrees from 30 to 150")?
+            }
+            "--overlap" => {
+                finder.overlap = it
+                    .next()
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .filter(|v| emb_letter::stroke::Finder::OVERLAP.contains(v))
+                    .ok_or("--overlap needs a part of the width from 0 to 0.4")?
+            }
+            "--look" => look = Some(it.next().ok_or("--look needs a look")?.clone()),
+            "--replace-letters" => replace_letters = true,
             "--corrections" => corrections = Some(PathBuf::from(it.next().ok_or("--corrections needs a file")?)),
             "--route" => route_letters = true,
             "--weight" => {
@@ -458,9 +518,11 @@ fn run(args: &[String]) -> Result<(), String> {
                     .collect();
                 if let Some(bad) = font_sets
                     .iter()
-                    .find(|s| !["latin", "kana", "kanji"].contains(&s.as_str()))
+                    .find(|s| !["latin", "kana", "kanji", "greek", "cyrillic", "hebrew"].contains(&s.as_str()))
                 {
-                    return Err(format!("--sets: {bad} is not latin, kana or kanji"));
+                    return Err(format!(
+                        "--sets: {bad} is not latin, greek, cyrillic, hebrew, kana or kanji"
+                    ));
                 }
             }
             "--extend" => extend_ends = true,
@@ -670,16 +732,18 @@ fn run(args: &[String]) -> Result<(), String> {
                 emb_cli::plan_options(&emb_model::Design::new(""), machine)?;
             }
             let input = read_fabric(input, &out.fabric)?;
-            let (s, warnings) = stitches(&input, machine)?;
+            let (files, warnings) = emb_cli::convert(&input, Path::new(output), machine)?;
             for w in warnings {
                 eprintln!("warning: {w}");
             }
-            emb_cli::write_output_for(&input, &s, Path::new(output), machine)?;
-            println!(
-                "wrote {output}: {} stitches, {} colors",
-                s.stitch_count(),
-                s.color_count()
-            );
+            for (path, s) in files {
+                println!(
+                    "wrote {}: {} stitches, {} colors",
+                    path.display(),
+                    s.stitch_count(),
+                    s.color_count()
+                );
+            }
             Ok(())
         }
         ["inkstitch", input, output] => {
@@ -688,7 +752,11 @@ fn run(args: &[String]) -> Result<(), String> {
                     "{input}: a design (.embproj, .svg) is needed, not a machine file"
                 ));
             };
-            let w = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+            let w = emb_formats::inkstitch::write::write_inkstitch(
+                &d,
+                &emb_stitch::object::underlay_layers,
+                &emb_stitch::object::sewn_parts,
+            );
             emb_geom::file::write(Path::new(output), &w.svg).map_err(|e| format!("{output}: {e}"))?;
             for line in &w.warnings {
                 eprintln!("note: {line}");
@@ -756,7 +824,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         ["output", inputs @ ..] if !inputs.is_empty() => {
             let dir = dir.ok_or("output needs --dir <folder>")?;
-            let mut lines = vec![emb_render::sheet::csv_header().to_string()];
+            let mut rows = Vec::new();
             let mut failed = 0;
             let mut names = std::collections::BTreeSet::new();
             for input in inputs {
@@ -778,7 +846,7 @@ fn run(args: &[String]) -> Result<(), String> {
                                 dir.display()
                             );
                         }
-                        lines.push(emb_render::sheet::csv_line(&data));
+                        rows.push(emb_render::sheet::csv_row(&data));
                     }
                     Err(e) => {
                         eprintln!("{input}: {e}");
@@ -788,7 +856,7 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             if csv {
                 let path = dir.join("designs.csv");
-                emb_geom::file::write(&path, lines.join("\n") + "\n")
+                emb_geom::file::write(&path, emb_render::sheet::csv_file(&rows))
                     .map_err(|e| format!("{}: {e}", path.display()))?;
                 println!("wrote {}", path.display());
             }
@@ -868,6 +936,11 @@ fn run(args: &[String]) -> Result<(), String> {
                 let axes: Vec<(&str, f32)> = font_weight.map(|w| ("wght", w)).into_iter().collect();
                 let font =
                     emb_letter::Font::from_bytes_with(bytes, face, &axes).map_err(|e| format!("{input}: {e}"))?;
+                let font = if finder == Default::default() {
+                    font
+                } else {
+                    font.with_finder(finder)
+                };
                 let mut chars: Vec<char> = Vec::new();
                 for set in &font_sets {
                     chars.extend(match set.as_str() {
@@ -877,6 +950,9 @@ fn run(args: &[String]) -> Result<(), String> {
                             v
                         }
                         "kanji" => emb_letter::japanese::kanji(),
+                        s if let Some(s) = emb_letter::scripts::Script::ALL.into_iter().find(|x| x.word() == s) => {
+                            s.chars()
+                        }
                         _ => emb_letter::embfont::default_chars(),
                     });
                 }
@@ -939,6 +1015,41 @@ fn run(args: &[String]) -> Result<(), String> {
             );
             Ok(())
         }
+        ["font-special", input, output] => {
+            let source = emb_letter::EmbFont::load(Path::new(input))?;
+            let word = look.ok_or("font-special needs --look <look>")?;
+            let look = emb_letter::special::Look::ALL
+                .into_iter()
+                .find(|l| l.word() == word)
+                .ok_or_else(|| {
+                    let words: Vec<&str> = emb_letter::special::Look::ALL.iter().map(|l| l.word()).collect();
+                    format!("--look: {word} is not one of {}", words.join(", "))
+                })?;
+            let name = name.ok_or("font-special needs --name <family>")?;
+            let f = emb_letter::special::make(&source, look, &name)?;
+            f.save(Path::new(output))?;
+            println!(
+                "wrote {output}: {} letters, {:.1}-{:.0} mm",
+                f.letters.len(),
+                f.min_height_mm,
+                f.max_height_mm
+            );
+            Ok(())
+        }
+        ["font-merge", first, second, output] => {
+            let mut f = emb_letter::EmbFont::load(Path::new(first))?;
+            let from = emb_letter::EmbFont::load(Path::new(second))?;
+            let count = f.merge(&from, replace_letters);
+            f.family = name.ok_or("font-merge needs --name <family>")?;
+            f.style = style;
+            f.save(Path::new(output))?;
+            println!(
+                "wrote {output}: {} letters, {count} of {}",
+                f.letters.len(),
+                from.family
+            );
+            Ok(())
+        }
         ["font-inkstitch", input, output] => {
             let c = emb_letter::inkstitch::convert_inkstitch_font(Path::new(input))?;
             for w in &c.warnings {
@@ -990,7 +1101,8 @@ fn run(args: &[String]) -> Result<(), String> {
                 made.letters(),
                 made.bbox().ok_or("the font has none of these characters")?,
             );
-            let design = made.into_design(&format!("{family} test sheet"));
+            let mut design = made.into_design(&format!("{family} test sheet"));
+            emb_letter::special::set_up_all(&mut design, source.as_ref());
             emb_model::project::save(&design, Path::new(output)).map_err(|e| format!("{output}: {e}"))?;
             println!(
                 "wrote {output}: {letters} letters at {} sizes, {:.0} x {:.0} mm",
@@ -1036,6 +1148,9 @@ fn run(args: &[String]) -> Result<(), String> {
             let opts = emb_cli::file_check_options(&input, machine)?;
             let (fixed, n) = emb_art::file_check::fix(&s, &opts, fixes);
             emb_cli::write_output_for(&input, &fixed, Path::new(output), machine)?;
+            for n in emb_cli::notes_for(&input, Path::new(output), machine) {
+                eprintln!("note: {n}");
+            }
             println!(
                 "wrote {output}: {} color changes joined, {} short stitches removed, {} long stitches split, {} long jumps trimmed, {} lock stitches added",
                 n.joined, n.removed, n.split, n.trimmed, n.locked
@@ -1082,7 +1197,28 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         ["letter-faults"] => {
-            let fonts = if from_shapes {
+            let script = emb_letter::scripts::Script::ALL
+                .into_iter()
+                .find(|s| font_sets.iter().any(|n| n == s.word()));
+            let fonts = if let Some(script) = script {
+                // The measure of a script (ADR 0343), in the font of --source
+                // or in the fonts of the program.
+                let chars = script.letters();
+                let one = |f: &emb_letter::Font, n: &str| emb_cli::letter_faults::run_font(f, n, &chars);
+                match &audit_source {
+                    Some(p) => {
+                        let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                        let font =
+                            emb_letter::Font::from_bytes(bytes, face).map_err(|e| format!("{}: {e}", p.display()))?;
+                        vec![one(&font, &p.file_stem().unwrap_or_default().to_string_lossy())]
+                    }
+                    None => emb_cli::letter_faults::FONTS
+                        .iter()
+                        .filter_map(|(_, family, style)| Some(one(&emb_letter::bundled::font(family, style)?, family)))
+                        .filter(|f| !f.letters.is_empty())
+                        .collect(),
+                }
+            } else if from_shapes {
                 emb_cli::letter_faults::run_shapes(&emb_cli::letter_faults::chars())
             } else {
                 emb_cli::letter_faults::run()
@@ -1161,7 +1297,16 @@ fn run(args: &[String]) -> Result<(), String> {
             } else {
                 sheet_sizes
             };
-            let chars = emb_letter::sheet::characters(&sheet_chars);
+            // Those of a converted font (the audit says which are not there),
+            // and the other ones of this font.
+            let mut known = emb_letter::embfont::default_chars();
+            known.extend(
+                emb_letter::LetterSource::characters(&f)
+                    .into_iter()
+                    .filter(|c| !known.contains(c))
+                    .collect::<Vec<_>>(),
+            );
+            let chars = emb_letter::sheet::characters_of(&sheet_chars, &known);
             let rows = emb_cli::fontaudit::audit(&f, source.as_ref(), &chars, &sizes);
             print!("{}", emb_cli::fontaudit::table(&f, &rows, &sizes));
             if let Some(source) = &source {
@@ -1193,7 +1338,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 if let emb_cli::Input::Design(d) = &input {
                     data.notes = d.notes.clone();
                     data.order = d.order.clone();
-                    data.background = d.background;
+                    data.set_background(d);
                 }
                 let pages = emb_render::sheet::quote_sheet(&data, &q, &quote.currency, out.paper);
                 emb_geom::file::write(f, emb_render::pdf::write(&pages, &format!("{name} quote")))

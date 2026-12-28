@@ -76,7 +76,7 @@ The status line under the canvas shows:
 
 ## Save the design and write the machine file
 
-1. Click **Save** (or push **Ctrl+S**), and give the design a name. The
+1. Click **Save** (or push [Ctrl+S](key:Save)), and give the design a name. The
    program saves the design as an `.embproj` file. Keep this file: it has
    the shapes and the settings, so you can change the design later.
 2. Click **Output > Machine File > Export**. The window shows the file format of

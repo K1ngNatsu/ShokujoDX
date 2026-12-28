@@ -22,7 +22,9 @@ use serde_json::Value;
 use crate::{Design, ModelError};
 
 pub const FORMAT: &str = "emb-project";
-pub const VERSION: u64 = 1;
+/// The newest file version. A design has version 2 only when it needs it
+/// ([`version_of`], ADR 0281): older programs open the other designs.
+pub const VERSION: u64 = 2;
 pub const FILE_EXTENSION: &str = "embproj";
 
 /// The largest distance from the origin that a project file can have (1 km).
@@ -52,8 +54,20 @@ pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> 
     {
         return Some(text::tr("the trim distance of the design is out of range").into());
     }
+    if design
+        .travel_stitch_mm
+        .is_some_and(|l| !Design::TRAVEL_STITCHES_MM.contains(&l))
+    {
+        return Some(text::tr("the length of the travel stitches is out of range").into());
+    }
+    if design.frame_out.is_some_and(|p| !in_range(p)) {
+        return Some(text::tr("the place where the frame goes out to is out of range").into());
+    }
     if !lines_in_range(design) {
         return Some(text::tr("a line or a point of the design is out of range").into());
+    }
+    if let Some(why) = design.wrong_pictures() {
+        return Some(why.into());
     }
     if before.is_none()
         && let Some(o) = kept_originals(design).find(|o| !points_in_range(o))
@@ -110,13 +124,15 @@ fn lines_in_range(d: &Design) -> bool {
         && anchor(&d.start_end.start)
         && anchor(&d.start_end.end)
         && d.guides.iter().all(|g| size(g.pos))
+        && d.ruler_zero.is_none_or(in_range)
         && d.marks.iter().all(|m| match m.shape {
             MarkShape::Line { through, angle_deg } => in_range(through) && size(angle_deg),
             MarkShape::Point { at } => in_range(at),
         })
         && d.backdrop
-            .as_ref()
-            .is_none_or(|b| in_range(b.origin) && size(b.width_mm))
+            .iter()
+            .chain(&d.pictures)
+            .all(|b| in_range(b.origin) && size(b.width_mm))
         && d.hooping.as_ref().is_none_or(|h| {
             h.hoopings.iter().all(|x| in_range(x.center))
                 && h.splits.iter().flatten().all(|p| in_range(*p))
@@ -127,7 +143,12 @@ fn lines_in_range(d: &Design) -> bool {
         && d.repeat
             .as_ref()
             .is_none_or(|r| in_range(r.step_x) && in_range(r.step_y))
-        && d.monograms.iter().all(|m| in_range(m.center))
+        && d.monograms.iter().all(|m| in_range(m.center) && m.spec.is_right())
+}
+
+/// `true` if the place of a function at a stitch can be a place of a design.
+pub fn place_is_right(p: &crate::StitchPlace) -> bool {
+    in_range(p.at) && p.along.is_finite() && p.along.abs() <= MAX_COORD_MM
 }
 
 /// `true` if each point of the object is in range: its paths, its start and
@@ -137,6 +158,7 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
     use crate::ObjectKind;
     let size = |v: f64| v.is_finite() && v.abs() <= MAX_COORD_MM;
     if ![o.start, o.end].into_iter().flatten().all(in_range)
+        || !o.stitch_functions.iter().all(|f| place_is_right(&f.place))
         || !o.kind.paths().flat_map(emb_geom::Path::points).all(in_range)
     {
         return false;
@@ -166,18 +188,42 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
             .as_ref()
             .is_none_or(|r| r.target.is_none_or(in_range) && r.guide.iter().all(|p| in_range(*p))),
         ObjectKind::Lettering(l) => {
-            l.edits
-                .iter()
-                .all(|e| in_range(e.offset) && size(e.kern_mm) && size(e.scale))
+            l.edits.iter().all(|e| {
+                in_range(e.offset)
+                    && size(e.kern_mm)
+                    && size(e.scale)
+                    && e.shape.as_ref().is_none_or(|s| size(s.height_mm))
+            }) && size(l.height_mm)
+                && size(l.letter_spacing_mm)
+                && l.spacing_table.iter().all(|s| size(s.spacing_mm))
+                && size(l.slant_deg)
+                && l.flourish.is_none_or(|f| size(f.size_percent))
+                && l.fit.is_none_or(|f| size(f.length_mm))
+                && l.lines
+                    .iter()
+                    .all(|x| size(x.height_mm) && size(x.width_percent) && size(x.spacing_mm))
+                && size(l.width_percent)
                 && match &l.baseline {
                     crate::Baseline::Straight => true,
                     crate::Baseline::Arc { radius_mm, .. } | crate::Baseline::Circle { radius_mm, .. } => {
                         size(*radius_mm)
                     }
                     crate::Baseline::Path { path } => path.points().all(in_range),
+                    crate::Baseline::Oval {
+                        rx_mm, ry_mm, tilt_deg, ..
+                    } => size(*rx_mm) && size(*ry_mm) && size(*tilt_deg),
+                    crate::Baseline::Badge {
+                        rx_mm,
+                        ry_mm,
+                        middle_percent,
+                    } => size(*rx_mm) && size(*ry_mm) && size(*middle_percent),
                 }
         }
         ObjectKind::Sketch(s) => s.sketch().points.iter().all(|p| in_range(p.pos)),
+        ObjectKind::Applique { pieces, .. } => pieces
+            .iter()
+            .filter_map(|p| p.picture)
+            .all(|f| in_range(f.offset) && size(f.angle_deg)),
         ObjectKind::CrossStitch(_) => o.control_bbox().is_none_or(|b| in_range(b.min) && in_range(b.max)),
         ObjectKind::Bling(b) => match &b.layout {
             crate::BlingLayout::Stones { points } => points.iter().all(|p| in_range(*p)),
@@ -185,6 +231,15 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
         },
         _ => true,
     }
+}
+
+/// `true` if each point of `kind` is in range (an object that is not in the
+/// design itself: a part of an ornament).
+pub fn kind_in_range(kind: &crate::ObjectKind) -> bool {
+    let mut d = Design::new("");
+    let t = d.add_thread("", crate::Rgb(0, 0, 0));
+    let id = d.add_object(t, kind.clone());
+    d.object(id).is_some_and(points_in_range)
 }
 
 /// The first place of a product view that is out of range, or a photo that
@@ -205,6 +260,12 @@ fn product_out_of_range(v: &crate::ProductView) -> Option<String> {
         {
             return Some(text::tr("the mask of the photo is too large").into());
         }
+    }
+    if let Some(s) = &v.size
+        && !(crate::garment_size::WIDTH_MM.contains(&s.width_mm)
+            && crate::garment_size::LENGTH_MM.contains(&s.length_mm))
+    {
+        return Some(text::tr("the size of the product is out of range").into());
     }
     if !in_range(v.origin) {
         return Some(text::tr("the product is out of range").into());
@@ -227,11 +288,25 @@ struct ProjectOut<'a> {
     design: &'a Design,
 }
 
+/// The file version that `design` needs. An older program leaves out what
+/// it does not know, with no message. A design has version 2, which such a
+/// program refuses, when it has a setting that version 0.9.0 cannot read or
+/// would sew in another way with no word (ADR 0281): one of an object
+/// or of the design (`new_settings`). Pictures do not change what sews.
+pub fn version_of(design: &Design) -> u64 {
+    let needs = crate::new_settings::in_object;
+    let new = crate::new_settings::in_design(design)
+        || design.objects().iter().any(|o| needs(o))
+        || kept_originals(design).any(needs)
+        || (design.product.iter().flat_map(|p| &p.extras)).any(|e| version_of(&e.design) > 1);
+    if new { 2 } else { 1 }
+}
+
 /// Writes a design as a project file string.
 pub fn to_string(design: &Design) -> String {
     let out = ProjectOut {
         format: FORMAT,
-        version: VERSION,
+        version: version_of(design),
         design,
     };
     let mut s = serde_json::to_string_pretty(&out).expect("a design always serializes");
@@ -268,8 +343,9 @@ pub fn from_str(s: &str) -> Result<Design, ModelError> {
         .get_mut("design")
         .map(Value::take)
         .ok_or_else(|| ModelError::UnsupportedProject(text::tr("design is missing").into()))?;
-    let design: Design = serde_json::from_value(design_value)?;
+    let mut design: Design = serde_json::from_value(design_value)?;
     validate(&design)?;
+    design.settle_inserted();
     Ok(design)
 }
 
@@ -311,7 +387,8 @@ pub fn load(path: &std::path::Path) -> Result<Design, ModelError> {
 /// Add one step for each new version.
 fn migrate(_root: &mut Value, version: u64) -> Result<(), ModelError> {
     match version {
-        VERSION => Ok(()),
+        // Version 2 only has more fields.
+        1..=VERSION => Ok(()),
         v => Err(ModelError::UnsupportedProject(text::fill(
             "no migration from version {}",
             &[&v],
@@ -325,6 +402,13 @@ fn validate(design: &Design) -> Result<(), ModelError> {
         what: text::tr("project file"),
         message,
     };
+    let mut picture_ids = BTreeSet::new();
+    if let Some(p) = design.fabric_pictures.iter().find(|p| !picture_ids.insert(p.id)) {
+        return Err(invalid(text::fill(
+            "the picture number {} is used more than once",
+            &[&p.id],
+        )));
+    }
     let mut thread_ids = BTreeSet::new();
     for t in &design.threads {
         if !thread_ids.insert(t.id) {
@@ -347,10 +431,10 @@ fn validate(design: &Design) -> Result<(), ModelError> {
         if !object_ids.insert(o.id) {
             return Err(invalid(text::fill("object id {} is used more than once", &[&o.id.0])));
         }
-        if !thread_ids.contains(&o.thread) {
+        if let Some(t) = o.threads().into_iter().find(|t| !thread_ids.contains(t)) {
             return Err(invalid(text::fill(
                 "object {} uses thread {}, which is not in the palette",
-                &[&o.id.0, &o.thread.0],
+                &[&o.id.0, &t.0],
             )));
         }
     }
@@ -422,6 +506,7 @@ mod tests {
                         inset_mm: 1.0,
                         spacing_mm: 2.0,
                         angle_deg: 120.0,
+                        stitch_mm: 0.0,
                     }]),
                     ..FillParams::default()
                 },
@@ -655,6 +740,32 @@ mod tests {
         assert!(matches!(from_str(&to_string(&d)), Err(ModelError::Invalid { .. })));
     }
 
+    /// P25 Milestone 6: the length of the travel stitches of a file.
+    #[test]
+    fn the_travel_stitches_are_in_range() {
+        let mut d = Design::new("t");
+        for (v, ok) in [
+            (None, true),
+            (Some(3.0), true),
+            (Some(0.0), false),
+            (Some(f64::NAN), false),
+        ] {
+            d.travel_stitch_mm = v;
+            assert_eq!(out_of_range(&d, None).is_none(), ok, "{v:?}");
+        }
+    }
+
+    #[test]
+    fn the_place_of_the_frame_is_in_range() {
+        let mut d = sample();
+        for (p, ok) in [(Point::new(3.0, -90.0), true), (Point::new(2e6, 0.0), false)] {
+            d.frame_out = Some(p);
+            assert_eq!(from_str(&to_string(&d)).is_ok(), ok, "{p:?}");
+        }
+        d.frame_out = Some(Point::new(f64::NAN, 0.0));
+        assert!(out_of_range(&d, None).is_some());
+    }
+
     #[test]
     fn rejects_coordinates_out_of_range() {
         let mut d = sample();
@@ -802,6 +913,37 @@ mod tests {
         assert!(out_of_range(&with(shapes(Point::new(3.0 * MAX_COORD_MM, 4.0), 10.0)), None).is_some());
         assert!(out_of_range(&with(shapes(Point::ZERO, 0.0)), None).is_some());
         assert!(out_of_range(&with(shapes(Point::ZERO, f64::NAN)), None).is_some());
+    }
+
+    #[test]
+    fn a_wrong_place_of_a_function_is_out_of_range() {
+        let with = |at: Point, along: f64| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Red", crate::Rgb(200, 0, 0));
+            let path = emb_geom::Path::new()
+                .move_to(Point::ZERO)
+                .line_to(Point::new(10.0, 0.0));
+            let params = crate::RunningParams::default();
+            let id = d.add_object(t, crate::ObjectKind::Running { path, params });
+            let mut place = crate::StitchPlace::at(at);
+            place.along = along;
+            let f = crate::StitchFunction::new(place, crate::FunctionKind::Trim);
+            d.object_mut(id).unwrap().stitch_functions = vec![f];
+            d
+        };
+        let good = with(Point::new(5.0, 0.0), 0.5);
+        assert!(out_of_range(&good, None).is_none());
+        assert!(from_str(&to_string(&good)).is_ok());
+        for (at, along) in [
+            (Point::new(f64::NAN, 0.0), 0.5),
+            (Point::new(0.0, f64::INFINITY), 0.5),
+            (Point::new(1e9, 0.0), 0.5),
+            (Point::new(5.0, 0.0), f64::NAN),
+            (Point::new(5.0, 0.0), 1e300),
+        ] {
+            assert!(out_of_range(&with(at, along), None).is_some(), "{at:?} {along}");
+        }
+        assert!(from_str(&to_string(&with(Point::new(1e9, 0.0), 0.5))).is_err());
     }
 
     #[test]

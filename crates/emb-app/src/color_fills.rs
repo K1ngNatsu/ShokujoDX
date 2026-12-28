@@ -127,7 +127,7 @@ impl AppState {
             for (i, (pick, params)) in layers.iter().enumerate() {
                 let thread = &match pick {
                     Pick::Thread(t) => *t,
-                    Pick::Color(name, rgb) => match d.threads.iter().find(|t| t.color == *rgb) {
+                    Pick::Color(name, rgb) => match d.threads.iter().find(|t| t.color == *rgb && !t.borer) {
                         Some(t) => t.id,
                         None => d.add_thread(name.clone(), *rgb),
                     },
@@ -159,6 +159,7 @@ impl AppState {
                 }
                 ids.push(new);
             }
+            d.replace_inserted(&[id], &ids);
             ids
         });
         self.selection.set_all(ids);
@@ -436,6 +437,37 @@ mod tests {
         });
         h.st.selection.set(id);
         id
+    }
+
+    /// Puts `guest` into a new fill round it.
+    fn put_inside(h: &mut Harness, guest: ObjectId) -> ObjectId {
+        h.st.doc.edit("in", |d| {
+            let b = d.bbox_of(&[guest]).unwrap().expand(5.0);
+            let host = d.add_object(
+                d.objects()[0].thread,
+                ObjectKind::Fill {
+                    outer: emb_geom::Path::rect(b),
+                    holes: Vec::new(),
+                    params: Default::default(),
+                },
+            );
+            let at = emb_model::StitchPlace::at(b.center());
+            assert_eq!(d.insert_into(host, at, &[guest]), 1);
+            host
+        })
+    }
+
+    #[test]
+    fn a_tartan_inside_an_object_stays_there() {
+        let mut h = Harness::empty();
+        one_fill(&mut h);
+        let guest = h.st.selected()[0];
+        let host = put_inside(&mut h, guest);
+        h.st.selection.set(guest);
+        assert!(h.st.make_tartan(&Sett::parse("K4 R8 G4", 0.5, true).unwrap()));
+        let inside = h.st.doc.design().inserted();
+        assert_eq!(inside.len(), 3);
+        assert!(inside.values().all(|i| i.host == host));
     }
 
     #[test]

@@ -11,7 +11,7 @@
 use emb_geom::Point;
 use serde::{Deserialize, Serialize};
 
-use crate::{FontRef, Rgb};
+use crate::{ColumnPattern, FillPattern, FontRef, LetterStitch, Rgb};
 
 /// How the initials stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -221,6 +221,205 @@ impl Default for Ornaments {
     }
 }
 
+/// The most borders and ornaments of a monogram (P32, ADR 0344).
+pub const MAX_BORDERS: usize = 4;
+pub const MAX_ORNAMENTS: usize = 8;
+/// The most objects of one ornament that comes from a design.
+pub const MAX_ORNAMENT_PARTS: usize = 400;
+
+/// One more border, round the borders before it (P32, ADR 0344).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MoreBorder {
+    #[serde(default)]
+    pub border: Border,
+    /// The type of the column of a satin border.
+    #[serde(default, skip_serializing_if = "is_satin")]
+    pub column: ColumnPattern,
+    pub color: Rgb,
+}
+
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
+}
+
+fn is_satin(c: &ColumnPattern) -> bool {
+    *c == ColumnPattern::Satin
+}
+
+/// Where one ornament goes: beside, over or under the initials.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OrnamentSpot {
+    #[default]
+    Left,
+    Right,
+    Top,
+    Bottom,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl OrnamentSpot {
+    pub const ALL: [OrnamentSpot; 8] = [
+        OrnamentSpot::Left,
+        OrnamentSpot::Right,
+        OrnamentSpot::Top,
+        OrnamentSpot::Bottom,
+        OrnamentSpot::TopLeft,
+        OrnamentSpot::TopRight,
+        OrnamentSpot::BottomLeft,
+        OrnamentSpot::BottomRight,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            OrnamentSpot::Left => "Left",
+            OrnamentSpot::Right => "Right",
+            OrnamentSpot::Top => "Above",
+            OrnamentSpot::Bottom => "Below",
+            OrnamentSpot::TopLeft => "Above, left",
+            OrnamentSpot::TopRight => "Above, right",
+            OrnamentSpot::BottomLeft => "Below, left",
+            OrnamentSpot::BottomRight => "Below, right",
+        }
+    }
+
+    /// The direction from the middle of the initials: -1, 0 or 1 for each
+    /// axis (Y down).
+    pub fn direction(self) -> (f64, f64) {
+        match self {
+            OrnamentSpot::Left => (-1.0, 0.0),
+            OrnamentSpot::Right => (1.0, 0.0),
+            OrnamentSpot::Top => (0.0, -1.0),
+            OrnamentSpot::Bottom => (0.0, 1.0),
+            OrnamentSpot::TopLeft => (-1.0, -1.0),
+            OrnamentSpot::TopRight => (1.0, -1.0),
+            OrnamentSpot::BottomLeft => (-1.0, 1.0),
+            OrnamentSpot::BottomRight => (1.0, 1.0),
+        }
+    }
+}
+
+/// The stitch of one ornament.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OrnamentStitch {
+    /// A fill (the scroll: a triple run).
+    #[default]
+    Fill,
+    /// A satin column along the edge.
+    SatinLine,
+    /// A triple run along the edge.
+    Triple,
+}
+
+impl OrnamentStitch {
+    pub const ALL: [OrnamentStitch; 3] = [OrnamentStitch::Fill, OrnamentStitch::SatinLine, OrnamentStitch::Triple];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            OrnamentStitch::Fill => "Fill",
+            OrnamentStitch::SatinLine => "Satin line",
+            OrnamentStitch::Triple => "Triple run",
+        }
+    }
+}
+
+/// An object of an ornament that comes from a design, with its color.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OrnamentPart {
+    pub color: Rgb,
+    pub kind: crate::ObjectKind,
+    /// Its other threads, its machine functions and its start and end. `None`:
+    /// a part that the program makes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loose: Option<Box<crate::Loose>>,
+}
+
+impl OrnamentPart {
+    /// A part that the program makes.
+    pub fn new(color: Rgb, kind: crate::ObjectKind) -> OrnamentPart {
+        OrnamentPart {
+            color,
+            kind,
+            loose: None,
+        }
+    }
+
+    /// The object `o` of the design `d` as a part.
+    pub fn of(d: &crate::Design, o: &crate::DesignObject) -> Option<OrnamentPart> {
+        Some(OrnamentPart {
+            color: d.thread(o.thread)?.color,
+            kind: o.kind.clone(),
+            loose: Some(Box::new(crate::Loose::of(d, o))),
+        })
+    }
+
+    pub fn transform(&mut self, t: &emb_geom::Transform) {
+        self.kind.transform(t);
+        if let Some(l) = &mut self.loose {
+            l.transform(t);
+        }
+    }
+}
+
+/// One ornament with a place, a size and a color of its own (P32, ADR 0344).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Ornament {
+    #[serde(default)]
+    pub shape: OrnamentShape,
+    #[serde(default)]
+    pub spot: OrnamentSpot,
+    /// The size of its longer side, in mm.
+    pub size_mm: f64,
+    pub color: Rgb,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub stitch: OrnamentStitch,
+    /// The pattern of its fill.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub pattern: FillPattern,
+    /// The objects of a design of the user, in place of `shape`: they keep
+    /// their stitches and their colors.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub design: Vec<OrnamentPart>,
+    /// The name of that design, for the list.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub design_name: String,
+    /// The pictures of the fabrics that the objects of `design` have, each one
+    /// time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fabrics: Vec<crate::FabricPicture>,
+}
+
+impl Ornament {
+    pub fn new(shape: OrnamentShape, spot: OrnamentSpot, color: Rgb) -> Ornament {
+        Ornament {
+            shape,
+            spot,
+            size_mm: 6.0,
+            color,
+            stitch: OrnamentStitch::Fill,
+            pattern: FillPattern::Tatami,
+            design: Vec::new(),
+            design_name: String::new(),
+            fabrics: Vec::new(),
+        }
+    }
+}
+
+/// The stitches of the initials (P32, ADR 0344).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct LetterLook {
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub stitch: LetterStitch,
+    #[serde(default, skip_serializing_if = "is_satin")]
+    pub column: ColumnPattern,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub pattern: FillPattern,
+}
+
 /// Everything about a monogram except the initials.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MonogramSpec {
@@ -235,6 +434,20 @@ pub struct MonogramSpec {
     pub letter_color: Rgb,
     pub border_color: Rgb,
     pub ornament_color: Rgb,
+    /// The stitches of the initials. An older program drops this setting and
+    /// the ones below: the objects in the design stay the same.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub letters: LetterLook,
+    /// The type of the column of a satin border.
+    #[serde(default, skip_serializing_if = "is_satin")]
+    pub border_column: ColumnPattern,
+    /// The borders round `border` (at most [`MAX_BORDERS`] with it).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_borders: Vec<MoreBorder>,
+    /// Ornaments with a place and a color of their own (at most
+    /// [`MAX_ORNAMENTS`] with those of `ornaments`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_ornaments: Vec<Ornament>,
 }
 
 impl MonogramSpec {
@@ -249,7 +462,57 @@ impl MonogramSpec {
             letter_color: Rgb(25, 35, 90),
             border_color: Rgb(180, 140, 40),
             ornament_color: Rgb(180, 140, 40),
+            letters: LetterLook::default(),
+            border_column: ColumnPattern::Satin,
+            more_borders: Vec::new(),
+            more_ornaments: Vec::new(),
         }
+    }
+
+    /// The number of ornaments of `ornaments`.
+    pub fn first_ornaments(&self) -> usize {
+        match (self.ornaments.shape, self.ornaments.place) {
+            (OrnamentShape::None, _) => 0,
+            (_, OrnamentPlace::All) => 4,
+            _ => 2,
+        }
+    }
+
+    /// The first spot with no ornament.
+    pub fn free_spot(&self) -> Option<OrnamentSpot> {
+        let first = self.first_ornaments() > 0;
+        let sides = first && self.ornaments.place != OrnamentPlace::TopBottom;
+        let ends = first && self.ornaments.place != OrnamentPlace::Sides;
+        OrnamentSpot::ALL.into_iter().find(|s| {
+            let taken = match s {
+                OrnamentSpot::Left | OrnamentSpot::Right => sides,
+                OrnamentSpot::Top | OrnamentSpot::Bottom => ends,
+                _ => false,
+            };
+            !taken && !self.more_ornaments.iter().any(|o| o.spot == *s)
+        })
+    }
+
+    /// `true` if the numbers and the lists of the spec can be those of a
+    /// monogram (a file can have any).
+    pub fn is_right(&self) -> bool {
+        let size = |v: f64| v.is_finite() && v.abs() <= crate::project::MAX_COORD_MM;
+        let border = |b: &Border| size(b.width_mm) && size(b.margin_mm);
+        size(self.height_mm)
+            && size(self.ornaments.size_mm)
+            && border(&self.border)
+            && self.more_borders.len() < MAX_BORDERS
+            && self.more_borders.iter().all(|b| border(&b.border))
+            && self.more_ornaments.len() <= MAX_ORNAMENTS
+            && self.more_ornaments.iter().all(|o| {
+                size(o.size_mm)
+                    && o.fabrics.len() <= crate::fabric_picture::MAX_FABRIC_PICTURES
+                    && o.fabrics.iter().all(|f| f.is_right())
+                    && o.design.len() <= MAX_ORNAMENT_PARTS
+                    && o.design.iter().all(|p| {
+                        crate::project::kind_in_range(&p.kind) && p.loose.as_ref().is_none_or(|l| l.is_right())
+                    })
+            })
     }
 }
 
@@ -279,7 +542,12 @@ impl MonogramTemplate {
     }
 
     pub fn from_json(s: &str) -> Result<MonogramTemplate, String> {
-        serde_json::from_str(s).map_err(|e| e.to_string())
+        let t: MonogramTemplate = serde_json::from_str(s).map_err(|e| e.to_string())?;
+        if t.spec.is_right() {
+            Ok(t)
+        } else {
+            Err(emb_geom::text::tr("a number of the monogram is out of range").into())
+        }
     }
 
     /// The templates that come with the app, in `font` (a bundled
@@ -358,5 +626,51 @@ mod tests {
         )
         .unwrap();
         assert_eq!(min.border, Border::default());
+        // A monogram of today has nothing of P32 in its file.
+        let text = serde_json::to_string(&min).unwrap();
+        for new in ["letters", "border_column", "more_borders", "more_ornaments"] {
+            assert!(!text.contains(new), "{text}");
+        }
+    }
+
+    #[test]
+    fn more_borders_and_ornaments_round_trip_and_have_limits() {
+        let mut t = MonogramTemplate::builtin(&FontRef::embroidery("Block Sans", "")).remove(0);
+        t.spec.letters.stitch = LetterStitch::Fill;
+        t.spec.letters.pattern = FillPattern::Spiral;
+        let more = MoreBorder {
+            border: Border::default(),
+            column: ColumnPattern::EStitch,
+            color: Rgb(1, 2, 3),
+        };
+        t.spec.more_borders = vec![more; 3];
+        let mut o = Ornament::new(OrnamentShape::Star, OrnamentSpot::TopLeft, Rgb(9, 8, 7));
+        o.design = vec![OrnamentPart {
+            loose: None,
+            color: Rgb(5, 5, 5),
+            kind: crate::ObjectKind::Running {
+                path: emb_geom::Path::new().move_to(Point::ZERO).line_to(Point::new(5.0, 5.0)),
+                params: Default::default(),
+            },
+        }];
+        t.spec.more_ornaments = vec![o; 8];
+        assert_eq!(MonogramTemplate::from_json(&t.to_json()).unwrap(), t);
+        assert_eq!(t.spec.free_spot(), Some(OrnamentSpot::Left));
+        let bad = |f: &dyn Fn(&mut MonogramSpec)| {
+            let mut t = t.clone();
+            f(&mut t.spec);
+            assert!(!t.spec.is_right());
+            assert!(MonogramTemplate::from_json(&t.to_json()).is_err());
+        };
+        bad(&|s| s.more_borders.push(more));
+        bad(&|s| s.more_ornaments.push(s.more_ornaments[0].clone()));
+        bad(&|s| s.more_borders[1].border.margin_mm = 1e9);
+        bad(&|s| s.more_ornaments[7].size_mm = -1e9);
+        bad(&|s| {
+            s.more_ornaments[2].design[0].kind = crate::ObjectKind::Running {
+                path: emb_geom::Path::new().move_to(Point::ZERO).line_to(Point::new(5e9, 5.0)),
+                params: Default::default(),
+            }
+        });
     }
 }

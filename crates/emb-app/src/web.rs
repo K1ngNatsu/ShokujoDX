@@ -43,8 +43,6 @@ fn uploaded(name: String, bytes: Vec<u8>, then: Then) {
 enum Then {
     /// File > Open: a design, a machine file, artwork or a picture.
     Open,
-    /// A picture as the backdrop (Load Picture, Replace).
-    Backdrop,
     /// A picture as the backdrop, then the Picture to Design wizard on it.
     Wizard,
     /// The command that asked for it goes on ([`upload_then`]).
@@ -103,6 +101,39 @@ pub fn write_download(path: &std::path::Path, bytes: &[u8]) -> Result<(), String
         return Ok(());
     }
     download(&name, bytes)
+}
+
+/// The files that the user dropped on the page: their names and bytes.
+static DROPS: Mutex<Vec<(std::path::PathBuf, Vec<u8>)>> = Mutex::new(Vec::new());
+
+/// The files that the user dropped on the page and that are read now. The
+/// browser reads a file in the background, so it comes in a later frame.
+pub fn dropped(ctx: &eframe::egui::Context) -> Vec<std::path::PathBuf> {
+    static READY: Mutex<Vec<std::path::PathBuf>> = Mutex::new(Vec::new());
+    for file in ctx.input(|i| i.raw.dropped_files.clone()) {
+        let ctx = ctx.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let path = file.path().to_path_buf();
+            let read = file.bytes_async().await;
+            match (read, DROPS.lock(), READY.lock(), NOTICES.lock()) {
+                (Ok(bytes), Ok(mut d), Ok(mut r), _) => {
+                    d.push((path.clone(), bytes));
+                    r.push(path);
+                }
+                (Err(e), _, _, Ok(mut n)) => n.push(format!("{}: {e}", path.display())),
+                _ => {}
+            }
+            ctx.request_repaint();
+        });
+    }
+    READY.lock().map(|mut r| std::mem::take(&mut *r)).unwrap_or_default()
+}
+
+/// The bytes of the dropped file `path`, one time.
+pub fn take_dropped(path: &std::path::Path) -> Option<Vec<u8>> {
+    let mut d = DROPS.lock().ok()?;
+    let k = d.iter().position(|(p, _)| p == path)?;
+    Some(d.remove(k).1)
 }
 
 /// The zip file of a folder, as one download (see [`write_download`]).
@@ -239,16 +270,15 @@ pub fn upload() {
     ask_for_file("Designs, machine files, artwork and pictures".into(), all, Then::Open);
 }
 
-/// Asks the browser for a picture: it becomes the backdrop and, with
-/// `wizard`, the Picture to Design wizard opens on it. The desktop asks
+/// Asks the browser for a picture: it becomes the backdrop, and the
+/// Picture to Design wizard opens on it. The desktop asks
 /// with the dialog of the system; in the browser that dialog is not there,
 /// and the command only said so (the owner, 2026-11-23).
-pub fn upload_picture(wizard: bool) {
-    let then = if wizard { Then::Wizard } else { Then::Backdrop };
+pub fn upload_picture() {
     ask_for_file(
         crate::i18n::tr("Pictures (PNG, JPEG, BMP, TIFF, GIF)").to_string(),
         crate::backdrop::FILE_TYPES.to_vec(),
-        then,
+        Then::Wizard,
     );
 }
 
@@ -1217,7 +1247,6 @@ pub fn poll(st: &mut AppState, ctx: &eframe::egui::Context) {
     for (name, bytes, then) in uploads {
         match then {
             Then::Open => st.open_upload(&name, bytes),
-            Then::Backdrop => st.import_bitmap_bytes(bytes, &name),
             Then::Wizard => {
                 st.import_bitmap_bytes(bytes, &name);
                 if st.doc.design().backdrop.is_some() {
@@ -1244,7 +1273,10 @@ pub fn poll(st: &mut AppState, ctx: &eframe::egui::Context) {
             }
         }
     }
-    download_zip();
+    // A job writes more files of the folder of its output.
+    if st.jobs.active() == 0 {
+        download_zip();
+    }
     if let Some(n) = NOTICES.lock().ok().and_then(|mut n| n.pop()) {
         st.message = n;
     }
@@ -1311,9 +1343,22 @@ impl AppState {
     /// Save in the browser: the project file as a download.
     pub fn download_project(&mut self) -> bool {
         let name = format!("{}.{}", self.doc.design().name, project::FILE_EXTENSION);
+        self.download_project_to(std::path::Path::new(&name))
+    }
+
+    /// The project file `path` as a download, or in the zip file of its
+    /// folder ([`write_download`]). The design takes the name of the file.
+    pub fn download_project_to(&mut self, path: &std::path::Path) -> bool {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().into_owned())
+            && stem != self.doc.design().name
+        {
+            self.doc
+                .edit(crate::i18n::tr("Rename design"), |d| d.name.clone_from(&stem));
+        }
         let saved = project::checked_string(self.doc.design())
             .map_err(|e| e.to_string())
-            .and_then(|text| download(&name, text.as_bytes()));
+            .and_then(|text| write_download(path, text.as_bytes()));
         match saved {
             Ok(()) => {
                 self.doc.mark_saved();
@@ -1348,7 +1393,7 @@ impl AppState {
             machine.as_ref(),
             needles.as_ref(),
         )
-        .ok_or_else(|| crate::i18n::fill("{} cannot be written", &[&format.label()]))?;
+        .ok_or_else(|| crate::export::not_written(format.ext(), &plan.stitches, machine.as_ref()))?;
         let file = format!("{name}.{}", format.ext());
         download(&file, &bytes)?;
         self.message = crate::i18n::fill("Exported {}", &[&file]);

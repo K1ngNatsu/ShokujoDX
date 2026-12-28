@@ -91,7 +91,7 @@ pub(crate) const MIN_AREA_MM2: f64 = 0.01;
 /// from the end of one to the start of the next in the default **Trim
 /// over** less this, in mm: the needle is at the end of a satin stitch,
 /// which pull compensation makes longer than the column.
-const JOIN_MARGIN_MM: f64 = 0.15;
+pub(crate) const JOIN_MARGIN_MM: f64 = 0.15;
 /// Two letters are joined if the gap between the end of one and the start
 /// of the next ([`letter_jump`]) is at most the default **Trim over** less
 /// this, in mm.
@@ -1014,7 +1014,7 @@ fn lead_after(a: &ShapeLetter, next: &FoundLetter) -> Option<Point> {
 
 /// The point of `b` nearest `a` and its distance from `a` (rings as
 /// closed polygons; the nearest pair has a corner of one of them).
-fn nearest_between(a: &[Vec<Point>], b: &[Vec<Point>]) -> Option<(f64, Point)> {
+pub(crate) fn nearest_between(a: &[Vec<Point>], b: &[Vec<Point>]) -> Option<(f64, Point)> {
     let on = |p: Point, s: Point, e: Point| {
         let d = e - s;
         let len = d.dot(d);
@@ -1328,6 +1328,7 @@ fn columns_in(
         fixed: false,
         tuning: Vec::new(),
         fill_parts: Vec::new(),
+        sizes: Vec::new(),
     };
     let mut outline: Vec<Vec<Point>> = in_units.iter().map(scale).collect();
     // The joins in the coordinates of the route: at the capital height of

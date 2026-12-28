@@ -439,6 +439,7 @@ impl Design {
                             },
                             corner: column.map(|b| b.corner).unwrap_or_default(),
                             corner_turn: column.map_or(LineBorder::DEFAULT_TURN, |b| b.corner_turn),
+                            limits: column.map(|b| b.limits).unwrap_or_default(),
                         }),
                         ..base
                     },
@@ -477,6 +478,7 @@ impl Design {
                     group: None,
                     locked: kept.is_some_and(|o| o.locked),
                     functions: kept.map(|o| o.functions).unwrap_or_default(),
+                    stitch_functions: kept.map(|o| o.stitch_functions.clone()).unwrap_or_default(),
                     kind,
                 };
                 self.objects

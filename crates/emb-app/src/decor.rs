@@ -153,6 +153,7 @@ impl AppState {
             if let Some(obj) = d.object_mut(new) {
                 obj.group = Some(g);
             }
+            d.replace_inserted(&[o.id], &[o.id, new]);
             d.blends.push(BlendRecord { group: g });
             vec![o.id, new]
         });
@@ -180,6 +181,7 @@ impl AppState {
             if let Some(obj) = d.object_mut(id) {
                 obj.group = Some(g);
             }
+            d.replace_inserted(&[top], &[top, id]);
             id
         });
         self.selection.set(new);
@@ -589,6 +591,37 @@ mod tests {
         let st = &mut h.st;
         let mut out = h.ctx.run_ui(input, |ui| windows(ui.ctx(), st));
         out.textures_delta.clear();
+    }
+
+    /// Puts `guest` into a new fill round it.
+    fn put_inside(h: &mut Harness, guest: ObjectId) -> ObjectId {
+        h.st.doc.edit("in", |d| {
+            let b = d.bbox_of(&[guest]).unwrap().expand(5.0);
+            let host = d.add_object(
+                d.objects()[0].thread,
+                ObjectKind::Fill {
+                    outer: emb_geom::Path::rect(b),
+                    holes: Vec::new(),
+                    params: Default::default(),
+                },
+            );
+            let at = emb_model::StitchPlace::at(b.center());
+            assert_eq!(d.insert_into(host, at, &[guest]), 1);
+            host
+        })
+    }
+
+    #[test]
+    fn a_blend_inside_an_object_stays_there() {
+        let mut h = Harness::empty();
+        let (guest, second) = fill(&mut h);
+        let host = put_inside(&mut h, guest);
+        h.st.selection.set(guest);
+        assert!(h.st.make_blend(second));
+        h.st.add_blend_layer();
+        let inside = h.st.doc.design().inserted();
+        assert_eq!(inside.len(), 3);
+        assert!(inside.values().all(|i| i.host == host));
     }
 
     #[test]
