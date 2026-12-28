@@ -27,6 +27,9 @@ struct Effect<'a> {
     suffix: &'a str,
 }
 
+/// The room for the value of a slider, screen points.
+const VALUE_WIDTH: f32 = 72.0;
+
 /// A slider for an effect. A drag is one undo step.
 fn slider(
     ui: &mut egui::Ui,
@@ -46,6 +49,11 @@ fn slider(
     let mut v = value;
     ui.horizontal(|ui| {
         ui.label(label).on_hover_text(help);
+        // A long label in an inner part: the slider gets shorter, so the
+        // value stays in the panel.
+        let left = ui.available_width() - VALUE_WIDTH;
+        let width = &mut ui.spacing_mut().slider_width;
+        *width = left.clamp(30.0, width.max(30.0));
         let resp = ui.add(
             crate::workspace::slider(&mut v, range)
                 .clamping(egui::SliderClamping::Edits)

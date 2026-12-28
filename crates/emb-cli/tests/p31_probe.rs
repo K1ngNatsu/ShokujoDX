@@ -340,9 +340,30 @@ fn new_designs() {
         let mut d = Design::new("new");
         let t = d.add_thread("a", Rgb(200, 0, 0));
         let mut kind = old_kind(&mut r);
+        let old = kind.clone();
         new_settings(&mut r, &mut kind);
         let id = d.add_object(t, kind);
         let name = format!("design {k}");
+        let longest = |d: &Design| {
+            let s = plan(d).0;
+            let w = s
+                .records
+                .windows(2)
+                .filter(|w| w[1].kind == emb_model::StitchKind::Stitch);
+            w.map(|w| w[0].pos.distance(w[1].pos)).fold(0.0, f64::max)
+        };
+        if std::env::var_os("P31_LONG").is_some() {
+            let mut before = Design::new("old");
+            before.add_thread("a", Rgb(200, 0, 0));
+            before.add_object(t, old);
+            let (a, b) = (longest(&before), longest(&d));
+            if b > a.max(7.5) + 0.5 {
+                println!(
+                    "{name}: {a:.1} -> {b:.1} {}",
+                    project::to_string(&d).replace(['\n', ' '], "")
+                );
+            }
+        }
         sound(&d, &name);
         let text = project::to_string(&d);
         let back = project::from_str(&text).unwrap();

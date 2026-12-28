@@ -60,7 +60,10 @@ impl AppState {
     pub fn selected_blend(&self) -> Option<(u32, Vec<ObjectId>)> {
         let d = self.doc.design();
         let groups = self.selection.ids().iter().filter_map(|id| d.object(*id)?.group);
-        let g = groups.into_iter().find(|g| d.is_blend(*g))?;
+        // (Each group one time: a design can have thousands of objects.)
+        let groups: std::collections::BTreeSet<u32> = groups.collect();
+        let known = d.blend_groups();
+        let g = groups.into_iter().find(|g| known.contains(g))?;
         Some((g, d.blend_layers(g))).filter(|(_, l)| !l.is_empty())
     }
 
@@ -71,11 +74,23 @@ impl AppState {
             Some((_, layers)) => layers[0],
             None => self.selection.single()?,
         };
+        if self.selected_blend().is_some_and(|(_, l)| self.locked_blend(&l)) {
+            return None;
+        }
         let o = self.doc.design().object(id)?;
         (!o.locked && o.kind.takes_blend()).then_some(id)
     }
 
     fn no_blend(&mut self) -> bool {
+        let d = self.doc.design();
+        let ids = match self.selected_blend() {
+            Some((_, layers)) => layers,
+            None => self.selection.single().into_iter().collect(),
+        };
+        if ids.iter().any(|id| d.object(*id).is_some_and(|o| o.locked)) {
+            self.message = tr("The object, or a layer of its blend, is locked. Unlock it first.").into();
+            return false;
+        }
         self.message = tr(
             "Select one satin column, or one fill whose stitches are rows or rings (not Maze or Stipple, for example).",
         )
@@ -98,6 +113,9 @@ impl AppState {
         let Some(first) = d.object(id).map(|o| o.thread) else {
             return false;
         };
+        if self.refuse_linked(&[id]) {
+            return false;
+        }
         let ids = self
             .doc
             .edit(tr("Color blend"), |d| d.make_blend(id, &[first, second], &TWO));
@@ -111,6 +129,9 @@ impl AppState {
         let Some(id) = self.blend_target() else {
             return self.no_blend();
         };
+        if self.refuse_linked(&[id]) {
+            return false;
+        }
         let label = fill("Blend {}", &[&crate::i18n::tr(&blend.name)]);
         let Some(ids) = self.doc.edit(label, |d| d.apply_blend(id, blend, threads)) else {
             return false;
@@ -290,6 +311,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let mine: Arc<user_items::Items<Blend>> = user_items::cached::<Blend>(ctx);
     let selected = st.selected_blend();
+    let height = crate::dock::list_height(st.canvas_rect, 660.0);
     crate::dock::docked(
         crate::kit::Window::new(tr("Blends")).id(egui::Id::new("Blends")),
         ctx,
@@ -299,20 +321,24 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .open(&mut open)
     .resizable(false)
     .default_width(400.0)
+    .default_height(height)
     .show(ctx, |ui| {
-        if let Some((g, layers)) = &selected {
-            layers_ui(ui, st, *g, layers);
-            ui.separator();
-            crate::stitch_control::folded(ui, tr("Change to another blend"), "blend_change")
-                .show(ui, |ui| choose(ui, st, &mine));
-        } else {
-            ui.label(tr("Select one fill or satin column, and choose a blend."))
-                .on_hover_text(tr(crate::words::BLEND_HELP));
-            choose(ui, st, &mine);
-            ui.separator();
-            two_colors(ui, st);
-        }
-        files(ui, st, selected.as_ref().map(|(_, l)| l.as_slice()));
+        // Eight layers and the list are higher than a small screen.
+        egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+            if let Some((g, layers)) = &selected {
+                layers_ui(ui, st, *g, layers);
+                ui.separator();
+                crate::stitch_control::folded(ui, tr("Change to another blend"), "blend_change")
+                    .show(ui, |ui| choose(ui, st, &mine));
+            } else {
+                ui.label(tr("Select one fill or satin column, and choose a blend."))
+                    .on_hover_text(tr(crate::words::BLEND_HELP));
+                choose(ui, st, &mine);
+                ui.separator();
+                two_colors(ui, st);
+            }
+            files(ui, st, selected.as_ref().map(|(_, l)| l.as_slice()));
+        });
     });
     st.blends.open = open;
 }
@@ -700,6 +726,14 @@ mod tests {
         assert_eq!((back.name.as_str(), &back.layers), ("Mine", &b.layers));
         // Another one in its place: no more layers than it has.
         let two = &blends()[0];
+        // A locked layer: nothing changes, and the message says why.
+        let last = h.st.selected_blend().unwrap().1[2];
+        let lock = |h: &mut Harness, on: bool| h.st.doc.edit("lock", |d| d.object_mut(last).unwrap().locked = on);
+        lock(&mut h, true);
+        assert!(!h.st.use_blend(two, BlendThreads::OfTheDesign));
+        assert!(h.st.message.contains("locked"), "{}", h.st.message);
+        assert_eq!(h.st.doc.design().objects().len(), 3);
+        lock(&mut h, false);
         assert!(h.st.use_blend(two, BlendThreads::OfTheDesign));
         assert_eq!(h.st.selected_blend().unwrap().1.len(), 2);
         assert_eq!(h.st.doc.design().objects().len(), 2);

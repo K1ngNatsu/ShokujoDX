@@ -174,6 +174,40 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of P31 (2026-12-27)
+
+After the seven milestones (ADR 0320 to 0327): the change read again with
+the list of the lessons of the audits before, and probes with random input
+(`crates/emb-cli/tests/p31_probe.rs`). The probes were 600 random old designs
+compared with the program of before the phase (all the same to the bit),
+30,000 random designs with the new settings (sewn, saved, mirrored and cut
+in hoopings), 30,000 files with wrong numbers, and a fill of 400 x 300 mm of
+each type with each new setting.
+
+**Fixed.**
+
+- **Blends** (ADR 0327): the travel of an object below went under a layer of
+  a blend as if the layer covered it, also where the layer has no rows. Such
+  a layer, and the density profile of a curved fill, cover nothing now.
+- The rows of a motif fill that a blend leaves out turned the needle path
+  around: the thread went back through the shape. The needle goes there and
+  back by the rows that sew.
+- Column fills: a layer that starts away from the end of the shape went there
+  with one long stitch.
+- A new blend in the place of an old one removed a locked layer. The program does
+  not make the blend and says why. Linked objects make no blend.
+- **Damaged files**: the center of a circular fill, an offset or a spiral
+  1 km from the shape, and a motif with a point far away, took up to 80
+  seconds. The center goes at most 3 m away, and only the rings that come to
+  the shape are made. (A circular fill and a motif of before P31 had it too.)
+- **My Assets**: an import wrote over a motif, a pattern, a stamp or a blend
+  of the user with the same file name. The new one gets a number.
+- **Windows**: the Blends window with many layers was higher than a small
+  screen. The values of the hand look were cut off in Spanish and Japanese at
+  1366 points.
+
+**Not checked.** No sew-outs. See `open-work.md`, section 5.
+
 ## Audit of P30 (2026-12-27)
 
 After Milestones 1 to 5 of P30 (ADR 0310 to 0317): a read of the change of

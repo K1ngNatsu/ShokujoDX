@@ -346,6 +346,24 @@ mod tests {
         assert!(d.apply_style(5, &ids).is_empty());
     }
 
+    /// The rows of a layer of a blend are no part of a style: an object with
+    /// the style sews all its rows, and a layer keeps its own rows.
+    #[test]
+    fn a_style_does_not_take_the_rows_of_a_layer() {
+        let (mut d, ids) = design();
+        let share = crate::RowShare::of_layers(&[[30.0; 5]])[0];
+        let layer = ids[0];
+        d.object_mut(layer).unwrap().kind.set_share(Some(share));
+        let mut current = CurrentProperties::default();
+        assert!(current.take_from(&d.object(layer).unwrap().kind));
+        assert!(current.satin.share.is_none() && current.fill.share.is_none());
+        let mut kind = d.object(layer).unwrap().kind.clone();
+        current.satin.spacing_mm = 0.7;
+        current.fill.spacing_mm = 0.7;
+        assert!(current.apply_to(&mut kind));
+        assert_eq!(kind.blend_densities(), [30.0; 5]);
+    }
+
     #[test]
     fn style_from_and_update_from_objects() {
         let (d, ids) = design();

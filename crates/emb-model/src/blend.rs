@@ -423,19 +423,30 @@ impl Design {
         layers.filter(|o| o.kind.takes_blend()).map(|o| o.id).collect()
     }
 
-    /// The group is a blend: it has a record, or its objects share their rows
-    /// (a copy of a blend).
-    pub fn is_blend(&self, group: u32) -> bool {
+    /// The groups that are blends: they have a record, or their objects share
+    /// their rows (a copy of a blend).
+    pub fn blend_groups(&self) -> std::collections::HashSet<u32> {
         let shared = |k: &ObjectKind| match k {
             ObjectKind::Satin { params, .. } => params.share.is_some(),
             ObjectKind::Fill { params, .. } => params.share.is_some(),
             _ => false,
         };
-        self.blends.iter().any(|b| b.group == group)
-            || (self.objects().iter())
-                .filter(|o| o.group == Some(group) && shared(&o.kind))
-                .count()
-                > 1
+        let mut out: std::collections::HashSet<u32> = self.blends.iter().map(|b| b.group).collect();
+        let mut one = std::collections::HashSet::new();
+        for g in (self.objects().iter())
+            .filter(|o| shared(&o.kind))
+            .filter_map(|o| o.group)
+        {
+            if !one.insert(g) {
+                out.insert(g);
+            }
+        }
+        out
+    }
+
+    /// The group is a blend ([`Design::blend_groups`]).
+    pub fn is_blend(&self, group: u32) -> bool {
+        self.blend_groups().contains(&group)
     }
 
     /// Gives the layers `ids` (in sew order) their densities.
@@ -453,14 +464,8 @@ impl Design {
     /// layers go first. `None`: the object is locked or has no rows to share.
     pub fn apply_blend(&mut self, id: ObjectId, blend: &Blend, threads: BlendThreads) -> Option<Vec<ObjectId>> {
         let o = self.object(id)?;
-        if o.locked || !o.kind.takes_blend() || !blend.is_sound() {
+        if o.locked || !o.kind.takes_blend() || !blend.is_sound() || self.other_layers(id).is_err() {
             return None;
-        }
-        if let Some(g) = o.group.filter(|g| self.is_blend(*g)) {
-            for other in self.blend_layers(g).into_iter().filter(|x| *x != id) {
-                self.remove_object(other);
-            }
-            self.blends.retain(|b| b.group != g);
         }
         let from_design = self.threads.clone();
         let colors: Vec<ThreadId> = (blend.layers.iter())
@@ -491,8 +496,16 @@ impl Design {
         if colors.len() > MAX_LAYERS || colors.iter().any(|t| self.thread(*t).is_none()) {
             return None;
         }
-        let group = self.new_group_id();
         let base = o.kind.clone();
+        let old = o.group;
+        let others = self.other_layers(id).ok()?;
+        if !others.is_empty() {
+            for other in others {
+                self.remove_object(other);
+            }
+            self.blends.retain(|b| Some(b.group) != old);
+        }
+        let group = self.new_group_id();
         let at = self.index_of(id)?;
         let mut ids = vec![id];
         for (k, thread) in colors.iter().enumerate().skip(1) {
@@ -515,6 +528,16 @@ impl Design {
         self.replace_inserted(&[id], &ids);
         self.blends.push(BlendRecord { group });
         Some(ids)
+    }
+
+    /// The other layers of the blend that `id` is in (they go when a new
+    /// blend is made of it). An error: one of them is locked.
+    fn other_layers(&self, id: ObjectId) -> Result<Vec<ObjectId>, ()> {
+        let group = self.object(id).and_then(|o| o.group).filter(|g| self.is_blend(*g));
+        let mut all = group.map_or_else(Vec::new, |g| self.blend_layers(g));
+        all.retain(|x| *x != id);
+        let locked = |x: &ObjectId| self.object(*x).is_none_or(|o| o.locked);
+        if all.iter().any(locked) { Err(()) } else { Ok(all) }
     }
 
     fn densities_of(&self, layers: &[ObjectId]) -> Vec<Densities> {
@@ -715,6 +738,11 @@ mod tests {
         let after = d.object(ids[0]).unwrap().kind.blend_densities();
         assert_eq!(before, [100.0, 75.0, 50.0, 25.0, 0.0]);
         assert!(after == before || after == [0.0, 25.0, 50.0, 75.0, 100.0]);
+        // A locked layer stays, so the blend does too.
+        d.object_mut(ids[1]).unwrap().locked = true;
+        assert_eq!(d.apply_blend(ids[0], find("Peacock"), BlendThreads::OfTheBlend), None);
+        assert_eq!((d.objects().len(), d.threads.len()), (2, 5));
+        d.object_mut(ids[1]).unwrap().locked = false;
         // A type with no rows has no blend.
         if let ObjectKind::Fill { params, .. } = &mut d.object_mut(ids[0]).unwrap().kind {
             params.pattern = FillPattern::Maze;

@@ -62,7 +62,7 @@ fn cover_rings(kind: &ObjectKind, to_out: &Transform) -> Vec<Vec<Point>> {
             r
         }
         ObjectKind::Satin { geometry, params }
-            if params.pattern.is_satin() && params.spacing_mm <= COVER_SPACING_MM =>
+            if params.pattern.is_satin() && params.share.is_none() && params.spacing_mm <= COVER_SPACING_MM =>
         {
             let side = |p: &Path| -> Vec<Point> { rings(p).into_iter().flatten().collect() };
             let mut ring = side(&geometry.rail_a);
@@ -77,6 +77,10 @@ fn cover_rings(kind: &ObjectKind, to_out: &Transform) -> Vec<Vec<Point>> {
 fn dense_fill(p: &FillParams) -> bool {
     p.spacing_mm <= COVER_SPACING_MM
         && p.active_layout().hole_mm == 0.0
+        // The layer of a blend and the profile of a curved fill have open
+        // places. (An old accordion profile covers, as before.)
+        && p.active_share().is_none()
+        && !(p.has_curve_profile() && p.active_accordion().is_some())
         && matches!(
             p.pattern,
             FillPattern::Tatami
@@ -370,6 +374,18 @@ mod tests {
 
     fn trims(recs: &[emb_model::StitchRecord]) -> usize {
         recs.iter().filter(|r| r.kind == StitchKind::Trim).count()
+    }
+
+    /// A layer of a blend is open at one of its ends: it hides no travel.
+    #[test]
+    fn a_layer_of_a_blend_covers_nothing() {
+        let cover = rect(-1.0, -1.0, 41.0, 11.0);
+        let (mut d, a, b) = design(TrimMode::Hidden, 30.0, cover, Vec::new());
+        let top = d.objects()[2].id;
+        let share = emb_model::RowShare::of_layers(&[[0.0, 25.0, 50.0, 75.0, 100.0]])[0];
+        d.object_mut(top).unwrap().kind.set_share(Some(share));
+        let plan = build_plan(&d, &PlanOptions::default(), &mut Default::default());
+        assert_eq!(trims(&between(&plan, a, b)), 1);
     }
 
     #[test]

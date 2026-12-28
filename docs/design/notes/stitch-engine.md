@@ -85,6 +85,7 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 - Cutwork (ADR 0051) is `emb_model::cutwork` (`RunningParams::cut`: no locks, a trim between parts; one object and color for each needle).
 
 - The layers of a blend share the rows (P31, ADR 0327): `emb_model::blend::RowShare` says which rows a layer sews, by the number of the row (counted from the first row of the shape) and its place from 0 to 1. The tatami rows ask it in `fill.rs`; the curved types and the motif rows go through `emb_stitch::density::Rows` (which also has the accordion profile of these types); the pairs of a column in `effects::spaced_pairs`. A new type with rows needs its place in `FillParams::has_density_profile` and one of these calls. Rows must have the same numbers in each layer: do not choose them by the needle position. A column that sews from its end counts from the other end (`from_the_end`).
+- A type or a setting with open places must cover nothing in `hidden.rs` (`dense_fill`) and in the check of the fabric that shows through (`emb_render::check::covers`).
 - With rows left out, a fill that goes there and back must turn by the rows that it sews, not by the number of the row (the motif rows went back through the shape).
 
 ## Sew order and colors

@@ -603,6 +603,24 @@ the roadmap.
   the next one does not follow (ADR 0315).
 - Lines beside a satin column go beside its middle line (ADR 0317).
 
+### Decorative stitching (the audit of P31)
+
+- The handles of Pattern Layout are for one object. The layers of a blend
+  get another center, size or turn with the fields of Object Properties
+  (ADR 0320, ADR 0327).
+- With another shape for one layer of a blend (Reshape), the rows of the
+  layers do not fit together any more (ADR 0327).
+- A blend of a contour fill comes together in points: the thread is thick
+  there, as in a contour fill of one color (ADR 0327).
+- A cord wider than about 8 mm with its zigzag is not possible: a stitch over
+  it would be longer than the longest stitch of the machine. With a wide
+  cord and a wide spacing of the zigzag, a stitch can be cut on the cord
+  (ADR 0326).
+- Ink/Stitch has no shared rows, stamps, cords, hand looks and pattern
+  layouts. The writer says for each object what does not fit.
+- Sew-outs of the pattern fills, the stamps, the cord and the blends are not
+  made yet.
+
 ## 6. Not planned
 
 These have no public description, or the owner decided against them.

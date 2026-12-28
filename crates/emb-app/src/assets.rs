@@ -40,14 +40,18 @@ pub enum AssetKind {
     Blends,
 }
 
-/// `path`, or with a number after the name if there is such a file.
-fn free_name(path: &Path) -> PathBuf {
+/// `path`, or with a number after the name if there is such a file with
+/// something else than `bytes` in it.
+fn free_name(path: &Path, bytes: &[u8]) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let ext = path.extension().unwrap_or_default().to_string_lossy().into_owned();
-    (2..)
-        .map(|k| path.with_file_name(format!("{stem}-{k}.{ext}")))
-        .find(|p| !p.exists())
-        .unwrap_or_else(|| path.to_path_buf())
+    let mut to = path.to_path_buf();
+    let mut k = 2;
+    while to.exists() && !std::fs::read(&to).is_ok_and(|old| old == bytes) {
+        to = path.with_file_name(format!("{stem}-{k}.{ext}"));
+        k += 1;
+    }
+    to
 }
 
 impl AssetKind {
@@ -266,11 +270,7 @@ impl AppState {
             if own && to.exists() {
                 // An item of another person can have the name of an item of
                 // the user: that one stays.
-                if std::fs::read(&to).is_ok_and(|old| old == *bytes) {
-                    n += 1;
-                    continue;
-                }
-                to = free_name(&to);
+                to = free_name(&to, bytes);
             }
             emb_geom::file::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
             n += 1;
@@ -615,6 +615,30 @@ mod tests {
         h.st.import_package(&crate::share::zip(&files), &dirs(&to)).unwrap();
         assert_eq!(h.st.settings.my_stones.len(), 1);
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// An item of another person with the file name of an item of the user:
+    /// both are there, and the same file is there one time.
+    #[test]
+    fn an_import_does_not_write_over_an_item_of_the_user() {
+        let dir = std::env::temp_dir().join(format!("emb-assets-over-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let blend = |i: usize| {
+            let mut b = emb_model::blend::blends().swap_remove(i);
+            b.name = "Mine".into();
+            serde_json::to_vec(&b).unwrap()
+        };
+        std::fs::write(dir.join("mine.embblend"), blend(0)).unwrap();
+        let mut h = Harness::empty();
+        for _ in 0..2 {
+            let files = [("mine.embblend".to_string(), blend(1))];
+            h.st.import_assets_into(AssetKind::Blends, &dir, &files).unwrap();
+        }
+        assert_eq!(std::fs::read(dir.join("mine.embblend")).unwrap(), blend(0));
+        assert_eq!(std::fs::read(dir.join("mine-2.embblend")).unwrap(), blend(1));
+        assert_eq!(crate::user_items::list_in::<Blend>(&dir).len(), 2);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
