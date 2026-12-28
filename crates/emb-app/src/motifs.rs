@@ -23,6 +23,8 @@ pub struct MotifsWindow {
     /// The motifs, and when their files were read (egui time): not read in
     /// each frame.
     list: Option<(f64, std::sync::Arc<MotifList>)>,
+    /// The files of the user that do not show, for a note.
+    unread: Vec<String>,
     /// The tool that places one motif.
     pub place: crate::motif_ui::PlaceMotif,
 }
@@ -318,6 +320,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         _ => {
             let l = std::sync::Arc::new(library());
             st.motifs_window.list = Some((now, l.clone()));
+            let unread = |d: PathBuf| crate::user_items::unread_in::<Motif>(&d);
+            st.motifs_window.unread = motifs_dir().map(unread).unwrap_or_default();
             l
         }
     };
@@ -376,6 +380,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             });
         });
+        if !w.unread.is_empty() {
+            let names = w.unread.join(", ");
+            ui.add(egui::Label::new(crate::i18n::fill("Files that cannot be read: {}", &[&names])).wrap());
+        }
         ui.separator();
         ui.horizontal(|ui| {
             use_it |= crate::kit::main_button(ui, has_selection, tr("Use for the Selection"))

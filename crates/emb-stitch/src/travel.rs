@@ -1247,6 +1247,12 @@ impl<'a> Sewer<'a> {
         }
     }
 
+    /// The length of the needle path, mm, and how often it started again.
+    pub(crate) fn path_mm(&self) -> (f64, usize) {
+        let long = |r: &Vec<Point>| r.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
+        (self.runs.iter().map(long).sum(), self.runs.len())
+    }
+
     pub fn finish(self) -> Vec<Vec<Point>> {
         self.runs.into_iter().filter(|r| r.len() >= 2).collect()
     }

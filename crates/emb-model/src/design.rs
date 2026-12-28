@@ -503,6 +503,7 @@ impl Design {
             start: None,
             end: None,
             group: None,
+            blend: None,
             locked: false,
             functions: Default::default(),
             stitch_functions: Vec::new(),
@@ -534,6 +535,7 @@ impl Design {
         let (own, kinds): (Vec<ThreadId>, Vec<ObjectKind>) = parts.into_iter().unzip();
         let refs: Vec<&ObjectKind> = kinds.iter().collect();
         let shares = crate::function::share_functions_of(&old.stitch_functions, &own, &refs);
+        let blends = crate::blend::blends_of_parts(old.blend, &refs);
         let new: Vec<ObjectId> = kinds
             .into_iter()
             .zip(shares)
@@ -542,6 +544,7 @@ impl Design {
                 let new = self.insert_object(i + k, thread, kind);
                 if let Some(o) = self.object_mut(new) {
                     o.group = old.group;
+                    o.blend = blends[k];
                     o.functions = old.functions;
                     o.stitch_functions = stitch_functions;
                     o.functions.stop = old.functions.stop && k + 1 == n;

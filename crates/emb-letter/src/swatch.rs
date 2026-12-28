@@ -585,6 +585,7 @@ pub fn swatches(
         // A group of the copy (the bands of a column, the layers of a
         // tartan) is a new group of its own.
         let mut groups = std::collections::BTreeMap::new();
+        let mut blends = std::collections::BTreeMap::new();
         let mut ids = std::collections::HashMap::new();
         for o in &objects {
             let mut kind = o.kind.clone();
@@ -604,6 +605,12 @@ pub fn swatches(
                 new.name = o.name.clone();
                 new.functions = o.functions;
                 new.stitch_functions = stitch_functions;
+            }
+            if let Some(b) = o.blend {
+                let blend = *blends.entry(b).or_insert_with(|| out.new_blend_id());
+                if let Some(new) = out.object_mut(id) {
+                    new.blend = Some(blend);
+                }
             }
             if let Some(g) = o.group {
                 let group = *groups.entry(g).or_insert_with(|| out.new_group_id());

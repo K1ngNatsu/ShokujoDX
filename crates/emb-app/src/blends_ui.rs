@@ -55,16 +55,17 @@ impl BlendsWindow {
 const TWO: [Densities; 2] = [[100.0, 75.0, 50.0, 25.0, 0.0], [0.0, 25.0, 50.0, 75.0, 100.0]];
 
 impl AppState {
-    /// The blend that the selection is in: its group and its layers in sew
-    /// order.
+    /// The blend that the selection is in: its number and its layers in sew
+    /// order. With objects of more than one blend, the blend of the first
+    /// selected layer.
     pub fn selected_blend(&self) -> Option<(u32, Vec<ObjectId>)> {
         let d = self.doc.design();
-        let groups = self.selection.ids().iter().filter_map(|id| d.object(*id)?.group);
-        // (Each group one time: a design can have thousands of objects.)
-        let groups: std::collections::BTreeSet<u32> = groups.collect();
-        let known = d.blend_groups();
-        let g = groups.into_iter().find(|g| known.contains(g))?;
-        Some((g, d.blend_layers(g))).filter(|(_, l)| !l.is_empty())
+        // (The blends are found one time: a design can have thousands of
+        // objects.)
+        let known = d.blend_ids();
+        let mut of = self.selection.ids().iter().filter_map(|id| d.object(*id)?.blend);
+        let b = of.find(|b| known.contains(b))?;
+        Some((b, d.blend_layers(b)))
     }
 
     /// The object that a blend is made of: the first layer of the selected
@@ -625,6 +626,34 @@ mod tests {
         }
     }
 
+    /// Two blends and a plain fill in one group: the window has the layers of
+    /// one blend, and another blend for it keeps the rest.
+    #[test]
+    fn a_group_with_two_blends_has_two_blends() {
+        let mut h = Harness::empty();
+        let (first, _) = a_fill(&mut h);
+        let copies = h.st.doc.edit("more", |d| {
+            [60.0, 120.0].map(|x| d.duplicate_objects(&[first], emb_geom::Point::new(x, 0.0))[0])
+        });
+        let all = emb_model::blend::blends();
+        let mut ids = vec![copies[1]];
+        for id in [first, copies[0]] {
+            h.st.selection.set(id);
+            assert!(h.st.use_blend(&all[0], emb_model::BlendThreads::OfTheBlend));
+            ids.extend(h.st.selection.ids().to_vec());
+        }
+        h.st.selection.set_all(ids.clone());
+        h.st.group_selection();
+        let (_, layers) = h.st.selected_blend().unwrap();
+        assert_eq!(layers.len(), 2);
+        let kept: Vec<_> = ids.iter().copied().filter(|i| !layers.contains(i)).collect();
+        assert_eq!(kept.len(), 3);
+        assert!(h.st.use_blend(&all[14], emb_model::BlendThreads::OfTheBlend));
+        let d = h.st.doc.design();
+        assert!(kept.iter().all(|i| d.object(*i).is_some()));
+        assert_eq!(d.objects().len(), 6);
+    }
+
     #[test]
     fn a_blend_inside_an_object_stays_there() {
         let mut h = Harness::empty();
@@ -659,7 +688,7 @@ mod tests {
         assert_eq!(densities(&h), TWO);
         let d = h.st.doc.design();
         assert_eq!(d.object(layers[1]).unwrap().thread, second);
-        assert_eq!(d.blends.len(), 1);
+        assert_eq!(d.blend_ids().len(), 1);
         h.st.add_blend_layer();
         let three = densities(&h);
         assert_eq!(three.len(), 3);

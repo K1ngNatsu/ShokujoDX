@@ -612,6 +612,15 @@ the roadmap.
   layers do not fit together any more (ADR 0327).
 - A blend of a contour fill comes together in points: the thread is thick
   there, as in a contour fill of one color (ADR 0327).
+- In a blend of guided, Florentine, column or flexi split fills, up to about
+  10 mm of travel can show in a shape with a hole or with points: a layer has
+  open rows, and no way under later rows is there (ADR 0329).
+- The rows of a motif fill are some millimeters apart, and their grid does not
+  turn with the shape. So a blend of motifs can move by one or two rows in a
+  turn (ADR 0329).
+- The guided fills without even density can have several layers of thread
+  between lines that come together or that are long arcs. They sew as before;
+  the even density is the way out (ADR 0324, ADR 0329).
 - A cord wider than about 8 mm with its zigzag is not possible: a stitch over
   it would be longer than the longest stitch of the machine. With a wide
   cord and a wide spacing of the zigzag, a stitch can be cut on the cord

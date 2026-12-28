@@ -52,6 +52,9 @@ const WARP_STEP_MM: f64 = 0.5;
 pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
     let spacing = p.spacing_mm.max(MIN_SPACING_MM);
     let len = p.stitch_length_mm.max(running::MIN_SETTING_MM);
+    if let Some(whole) = rows_of_whole(p) {
+        return sew_part(shape, &whole, p, entry, sewer);
+    }
     let layout = p.active_layout();
     match &p.pattern {
         FillPattern::Tatami => {}
@@ -113,6 +116,49 @@ pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
             crate::motifs::fill(shape, p, motif, more.second.as_ref(), more.whole, sewer);
         }
     }
+}
+
+/// The shape whose rows a part of a fill sews (`FillParams::whole`), if its
+/// density changes.
+fn rows_of_whole(p: &FillParams) -> Option<Shape> {
+    let (outer, holes) = p.whole.as_deref()?;
+    if !p.has_curve_profile() || matches!(Rows::of(p), Rows::All) {
+        return None;
+    }
+    let flat = |q: &Path| q.flatten(crate::object::FLATTEN_TOL_MM);
+    let holes: Vec<Polyline> = holes.iter().flat_map(flat).collect();
+    let whole = Shape::new(&flat(outer), &holes);
+    let cut = with_hole(&whole, p);
+    Some(cut.unwrap_or(whole)).filter(|s| !s.is_empty())
+}
+
+/// Sews the rows of the whole fill that are in its part `shape`.
+fn sew_part(shape: &Shape, whole: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
+    let travel = Travel::new(whole);
+    let mut all = Sewer::new(&travel, crate::object::TRAVEL_LEN_MM);
+    let own = FillParams {
+        whole: None,
+        ..p.clone()
+    };
+    // (Not from the entry of the part: all parts have the same rows.)
+    let first = whole.rings().flatten().next().copied().unwrap_or(entry);
+    sew(whole, &own, first, &mut all);
+    let mut parts = Vec::new();
+    for (run, travel) in all.finish_with_travel() {
+        let mut from = 0;
+        for r in travel {
+            if r.start > from {
+                parts.extend(clip(&run[from..=r.start], shape));
+            }
+            from = from.max(r.end);
+        }
+        if from + 1 < run.len() {
+            parts.extend(clip(&run[from..], shape));
+        }
+    }
+    let near = 2.0 * p.spacing_mm.max(MIN_SPACING_MM) + p.stitch_length_mm;
+    sewer.track_sewn();
+    crate::rings::sew_nearest(parts, entry, near, sewer);
 }
 
 /// Goes to the start of `line` the shortest way, then sews it.
@@ -682,6 +728,10 @@ fn florentine(shape: &Shape, p: &FillParams, guide: &[Point], entry: Point, sewe
     let travel = Travel::new(&flat);
     let mut flat_sewer = Sewer::new(&travel, crate::object::TRAVEL_LEN_MM);
     let angle = emb_geom::math::to_degrees(emb_geom::math::atan2(g.along.y, g.along.x));
+    if p.active_share().is_some() {
+        // The rows of a layer of a blend do not hide the travel below them.
+        flat_sewer.track_sewn();
+    }
     sew_tatami(&flat, &rows(angle), g.flat(entry), None, &mut flat_sewer);
     for (run, travel) in flat_sewer.finish_with_travel() {
         let pts: Vec<Point> = run.into_iter().map(|q| g.bent(q)).collect();

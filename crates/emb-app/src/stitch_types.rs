@@ -131,7 +131,8 @@ pub fn florentine_guide(st: &mut AppState) -> bool {
     let ids = st.selection.in_sew_order(st.doc.design());
     let fills = fills_of(st, &ids);
     let lines = line_points(st, &ids);
-    let (false, [(line, guide), ..]) = (fills.is_empty() || ids.len() != fills.len() + 1, lines.as_slice()) else {
+    // (A line of more than one part stays: only one part can be the guide.)
+    let (false, [(line, guide)]) = (fills.is_empty() || ids.len() != fills.len() + 1, lines.as_slice()) else {
         st.message = tr("Select one or more fills and one line: the line becomes the guide of the fill rows.").into();
         return false;
     };
@@ -158,7 +159,7 @@ pub fn florentine_guide(st: &mut AppState) -> bool {
 pub fn flow_fill(st: &mut AppState) -> bool {
     let d = st.doc.design();
     let ids = st.selection.in_sew_order(d);
-    let open = |id: &ObjectId| match d.object(*id).map(|o| &o.kind) {
+    let open = |id: &ObjectId| match d.object(*id).filter(|o| !o.locked).map(|o| &o.kind) {
         Some(ObjectKind::Running { path, .. }) => {
             let subs = path.subpaths();
             let ends = path.flatten(0.1);
@@ -193,7 +194,11 @@ pub fn flow_fill(st: &mut AppState) -> bool {
     };
     let id = st.doc.edit(tr("Fill Between Lines"), |d| {
         let t = crate::draw::thread_for_new(d, thread);
-        let id = d.add_object(
+        // At the place of the upper line: what lies on the lines lies on the
+        // fill.
+        let at = d.objects().iter().rposition(|o| ids.contains(&o.id));
+        let id = d.insert_object(
+            at.unwrap_or(usize::MAX),
             t,
             ObjectKind::Fill {
                 outer,
@@ -933,5 +938,23 @@ mod tests {
         }
         add(&mut h, vec![line(0.0, false)]);
         assert!(!flow_fill(&mut h.st));
+        // What lies on the lines stays on top of the fill.
+        let mut h = Harness::empty();
+        let ids = add(&mut h, vec![fill(0.0), line(0.0, false), line(25.0, false), fill(20.0)]);
+        h.st.selection.set_all(vec![ids[1], ids[2]]);
+        assert!(flow_fill(&mut h.st));
+        let order: Vec<ObjectId> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
+        assert_eq!(order, [ids[0], h.st.selection.single().unwrap(), ids[3]]);
+        // A line of two parts is no guide: the second part would be lost.
+        let mut two = line(5.0, false);
+        if let ObjectKind::Running { path, .. } = &mut two {
+            *path = path
+                .clone()
+                .move_to(Point::new(0.0, 9.0))
+                .line_to(Point::new(40.0, 9.0));
+        }
+        let ids = add(&mut h, vec![fill(0.0), two]);
+        assert!(!florentine_guide(&mut h.st));
+        assert!(ids.iter().all(|i| h.st.doc.design().object(*i).is_some()));
     }
 }

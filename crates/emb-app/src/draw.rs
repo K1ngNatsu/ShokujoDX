@@ -697,6 +697,8 @@ pub struct DrawState {
     pub sections: Vec<crate::sections::Section>,
     /// Pattern Layout: the part (a stamp, the pattern) that the user took last.
     pub layout: Option<emb_model::LayoutPart>,
+    /// Place Motif: where the drag started.
+    pub motif_from: Option<Point>,
 }
 
 /// The tangent of the curve point `p`, if the user dragged out its handle.
@@ -1327,6 +1329,7 @@ impl AppState {
                 let idle = self.draw.points.is_empty()
                     && self.draw.stages.is_empty()
                     && self.draw.box_start.is_none()
+                    && self.draw.motif_from.is_none()
                     && self.measure.is_none();
                 if idle {
                     self.set_tool(Tool::Select);

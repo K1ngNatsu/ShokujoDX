@@ -750,10 +750,13 @@ impl Design {
             }
             let refs: Vec<&ObjectKind> = kinds.iter().collect();
             let shares = crate::function::share_functions(&t.stitch_functions, t.thread, &refs);
-            for (kind, (thread, stitch_functions)) in kinds.into_iter().zip(shares) {
+            // (The originals that stay are the blend.)
+            let blends = crate::blend::blends_of_parts(t.blend.filter(|_| !keep), &refs);
+            for ((kind, (thread, stitch_functions)), blend) in kinds.into_iter().zip(shares).zip(blends) {
                 let id = self.insert_object(at, thread, kind);
                 if let Some(obj) = self.object_mut(id) {
                     obj.group = t.group;
+                    obj.blend = blend;
                     obj.functions = t.functions;
                     obj.stitch_functions = stitch_functions;
                     obj.name = t.name.clone();

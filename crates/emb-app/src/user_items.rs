@@ -115,7 +115,7 @@ impl UserItem for emb_model::Blend {
 pub type Items<T> = Vec<(T, PathBuf)>;
 
 /// A larger file is no item, bytes.
-const MAX_BYTES: u64 = 2_000_000;
+const MAX_BYTES: u64 = 8_000_000;
 /// The most files of a folder that show.
 const MAX_FILES: usize = 1000;
 /// The folder is read again after this time, in seconds.
@@ -144,8 +144,8 @@ pub fn parse<T: UserItem>(bytes: &[u8]) -> Option<T> {
     item.is_sound().then_some(item)
 }
 
-/// The items of the folder `dir`, by name.
-pub fn list_in<T: UserItem>(dir: &Path) -> Items<T> {
+/// The files of the items in the folder `dir`.
+fn files_in<T: UserItem>(dir: &Path) -> Vec<PathBuf> {
     let Ok(files) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -156,7 +156,23 @@ pub fn list_in<T: UserItem>(dir: &Path) -> Items<T> {
         .collect();
     paths.sort();
     paths.truncate(MAX_FILES);
-    let mut all: Items<T> = paths.into_iter().filter_map(|p| Some((read(&p)?, p))).collect();
+    paths
+}
+
+/// The names of the files in the folder `dir` that do not show: they are no
+/// item, or not in the limits.
+pub fn unread_in<T: UserItem>(dir: &Path) -> Vec<String> {
+    let bad = files_in::<T>(dir).into_iter().filter(|p| read::<T>(p).is_none());
+    bad.map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// The items of the folder `dir`, by name.
+pub fn list_in<T: UserItem>(dir: &Path) -> Items<T> {
+    let mut all: Items<T> = files_in::<T>(dir)
+        .into_iter()
+        .filter_map(|p| Some((read(&p)?, p)))
+        .collect();
     all.sort_by_key(|(i, _)| i.name().to_lowercase());
     all
 }
@@ -288,6 +304,26 @@ mod tests {
         write("large", &format!("{good}{}", " ".repeat(MAX_BYTES as usize)));
         std::fs::write(dir.join("other.txt"), &good).unwrap();
         assert_eq!(list_in::<SplitPattern>(&dir).len(), 1);
+        let names = unread_in::<SplitPattern>(&dir).join(" ");
+        assert_eq!(
+            names,
+            "cut.embpattern deep.embpattern empty.embpattern height.embpattern large.embpattern wide.embpattern"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A motif from a large selection (version 0.9.0 had no limit) shows.
+    #[test]
+    fn a_motif_with_many_points_shows() {
+        let dir = folder("many");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut m = emb_model::motif::builtin().remove(0);
+        m.name = "Large".into();
+        m.points = (0..20_000)
+            .map(|i| emb_geom::Point::new(f64::from(i) / 20_000.0, f64::from(i % 7) * 0.123_456_789))
+            .collect();
+        std::fs::write(dir.join("Large.embmotif"), serde_json::to_string_pretty(&m).unwrap()).unwrap();
+        assert_eq!(list_in::<emb_model::Motif>(&dir).len(), 1);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

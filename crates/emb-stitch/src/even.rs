@@ -15,14 +15,18 @@
 
 use emb_geom::math::{cos, sin};
 use emb_geom::path::simplify;
-use emb_geom::region::{Join, Region, offset, offset_lines};
+use emb_geom::region::{self, Join, Region, offset, offset_lines};
 use emb_geom::{Point, Polyline};
 
 use crate::curves::{clip, densify};
 use crate::object::FILL_STAGGERS;
-use crate::rings::{extended, phased, sampled, sew_nearest};
+use crate::rings::{extended, nearest_first, phased, sew_in_order};
 use crate::travel::{Sewer, Shape};
 
+/// A trim counts as this much travel, mm.
+const TRIM_MM: f64 = 10.0;
+/// The ways to sew a fill are compared for at most this many parts (the time).
+const MAX_COMPARED: usize = 1000;
 /// Most rows of a fill. With more, the spacing gets larger.
 const MAX_ROWS: usize = 4000;
 /// Guide lines are sampled this often, mm.
@@ -31,7 +35,7 @@ const STEP_MM: f64 = 0.5;
 const LINE_TOL_MM: f64 = 0.05;
 /// Each row is this near to its exact place against the row before, mm.
 const ROW_TOL_MM: f64 = 0.002;
-/// Most points of a sampled guide line.
+/// Most points of the way on past the end of a guide line.
 const MAX_POINTS: usize = 4000;
 
 /// The place of row `k` in the order middle, quarters, eighths …: 1/2, 1/4,
@@ -125,18 +129,80 @@ fn parallels(shape: &Shape, line: &[Point], first: f64, spacing: f64) -> Vec<Vec
 }
 
 /// Needle points along the parts, moved a quarter of a stitch from one part
-/// to the next, and sewn nearest first.
-fn sew_parts(parts: Vec<Vec<Point>>, spacing: f64, len: f64, entry: Point, sewer: &mut Sewer) {
+/// to the next. Each of `ways` has all parts, in the order of the rows. They
+/// sew in that order or nearest first, from the entry or from the first or
+/// the last row: the way with the least travel between the parts.
+fn sew_parts(ways: impl IntoIterator<Item = Vec<Vec<Point>>>, spacing: f64, len: f64, entry: Point, sewer: &mut Sewer) {
+    let near = 2.0 * spacing + len;
+    let from = sewer.needle().unwrap_or(entry);
+    let ends = |p: &Vec<Point>| (p[0], p[p.len() - 1]);
+    let mut best: Option<(f64, Sewer)> = None;
+    for parts in ways {
+        let parts = needle_points(parts, spacing, len);
+        let (Some(first), Some(last)) = (parts.first().map(ends), parts.last().map(ends)) else {
+            continue;
+        };
+        let starts = [from, first.0, first.1, last.0, last.1];
+        let mut orders: Vec<Vec<(usize, bool)>> = starts.iter().map(|at| nearest_first(&parts, *at)).collect();
+        let n = parts.len();
+        for back in [false, true] {
+            let mut at = from;
+            let row = |k: usize| {
+                let i = if back { n - 1 - k } else { k };
+                let (a, b) = ends(&parts[i]);
+                let rev = b.distance(at) < a.distance(at);
+                at = if rev { a } else { b };
+                (i, rev)
+            };
+            orders.push((0..n).map(row).collect());
+        }
+        // The travel longer than a step to the next row. (With no needle in
+        // the shape, the first part has none.)
+        let mut least = f64::INFINITY;
+        let mut found = None;
+        for order in orders {
+            let mut at = sewer.needle();
+            let mut all = 0.0;
+            for &(i, rev) in &order {
+                let (a, b) = ends(&parts[i]);
+                let (a, b) = if rev { (b, a) } else { (a, b) };
+                all += at.map_or(0.0, |at| at.distance(a)).max(near) - near;
+                at = Some(b);
+            }
+            if all < least {
+                least = all;
+                found = Some(order);
+            }
+        }
+        // The real travel goes round the sewn rows.
+        let Some(order) = found else { continue };
+        let mut sewn = sewer.clone();
+        sewn.track_sewn();
+        sew_in_order(parts, &order, near, 5.0 * spacing, &mut sewn);
+        let (long, runs) = sewn.path_mm();
+        let cost = long + runs as f64 * TRIM_MM;
+        if best.as_ref().is_none_or(|b| cost < b.0) {
+            best = Some((cost, sewn));
+        }
+        if n > MAX_COMPARED {
+            break;
+        }
+    }
+    if let Some((_, sewn)) = best {
+        *sewer = sewn;
+    }
+}
+
+fn needle_points(parts: Vec<Vec<Point>>, spacing: f64, len: f64) -> Vec<Vec<Point>> {
     let staggers = FILL_STAGGERS as usize;
-    let parts = parts
+    parts
         .into_iter()
         // A shorter part is only a dot.
         .filter(|p| p.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>() >= spacing.min(0.5))
         .enumerate()
         .map(|(k, p)| phased(&p, len, (k % staggers) as f64 / staggers as f64 * len))
-        .collect();
-    sewer.track_sewn();
-    sew_nearest(parts, entry, 2.0 * spacing + len, sewer);
+        .filter(|p| p.len() > 1)
+        .collect()
 }
 
 /// The rows of a fill along its middle line.
@@ -157,7 +223,7 @@ pub fn contour(shape: &Shape, middles: &[(Vec<Point>, f64)], spacing: f64, len: 
             spacing,
         ));
     }
-    sew_parts(parts, spacing, len, entry, sewer);
+    sew_parts([parts], spacing, len, entry, sewer);
 }
 
 /// Lines from the center to the edge, as many as there is room for at each
@@ -175,7 +241,7 @@ pub fn radial(shape: &Shape, c: Point, spacing: f64, len: f64, entry: Point, sew
         let u = Point::new(cos(a), sin(a));
         parts.extend(clip(&[c + u * inner, c + u * reach], shape));
     }
-    sew_parts(parts, spacing, len, entry, sewer);
+    sew_parts([parts], spacing, len, entry, sewer);
 }
 
 /// `true` if `p` is on the side of `line` that `side` points to.
@@ -190,8 +256,62 @@ fn on_side(p: Point, line: &[Point], side: Point) -> bool {
     })
 }
 
+/// A guide line with its straight ways on past both its ends, all with the
+/// same count of points: the ways on, the line, the ways on.
+struct Extended {
+    points: Vec<Point>,
+    /// The first and the last point of the line itself.
+    line: (usize, usize),
+}
+
+impl Extended {
+    fn new(line: &[Point], ext: f64) -> Extended {
+        let n = line.len();
+        let steps = ((ext / CAP_STEP_MM).ceil() as usize).clamp(1, MAX_POINTS);
+        let way = |from: Point, before: Point| {
+            let d = (from - before).normalized().unwrap_or(Point::ZERO) * (ext / steps as f64);
+            (1..=steps).map(move |i| from + d * i as f64)
+        };
+        let mut points: Vec<Point> = way(line[0], line[1]).collect();
+        points.reverse();
+        points.extend_from_slice(line);
+        points.extend(way(line[n - 1], line[n - 2]));
+        Extended {
+            points,
+            line: (steps, steps + n - 1),
+        }
+    }
+
+    /// The points of the way on at the start, of the line, and of the way on
+    /// at the end; the parts share their ends.
+    fn parts(&self) -> [std::ops::RangeInclusive<usize>; 3] {
+        let (a, b) = self.line;
+        [0..=a, a..=b, b..=self.points.len() - 1]
+    }
+}
+
+/// The way on past the end of a guide has a point this often, mm.
+const CAP_STEP_MM: f64 = 1.0;
+
+/// The area of the shape without `done`. (The edge of an area that is only
+/// nearly the edge of the shape leaves slivers: they are no area.)
+fn without(shape: &Shape, done: &[Region]) -> Shape {
+    if done.is_empty() {
+        return shape.clone();
+    }
+    let mut regions = region::difference(&shape.regions, done);
+    regions.retain(|r| !offset(std::slice::from_ref(r), -0.1, Join::Miter).is_empty());
+    Shape { regions }
+}
+
 /// Rows along the guide lines `lines` (in order across them, all in one
-/// direction; `side` points from the first to the last).
+/// direction and with the same count of points; `side` points from the first
+/// to the last).
+///
+/// Each place of the shape has the rows of one area only: between two guides,
+/// between the straight ways on past their ends, or outside of the first or
+/// the last guide. In the ring between two long arcs, the ways on go across
+/// the ring again (the review of P31: three layers there).
 pub fn guided(
     shape: &Shape,
     lines: &[Vec<Point>],
@@ -205,38 +325,114 @@ pub fn guided(
         return;
     };
     let ext = Point::new(b.width(), b.height()).length() + len;
-    let lines: Vec<Vec<Point>> = lines.iter().map(|l| extended(l, ext)).collect();
+    if lines.len() == 1 {
+        let parts = parallels(shape, &extended(&lines[0], ext), spacing / 2.0, spacing);
+        return sew_parts([parts], spacing, len, entry, sewer);
+    }
+    let lines: Vec<Extended> = lines.iter().map(|l| Extended::new(l, ext)).collect();
     let (Some(first), Some(last)) = (lines.first(), lines.last()) else {
         return;
     };
-    let mut parts = Vec::new();
-    if lines.len() == 1 {
-        parts = parallels(shape, first, spacing / 2.0, spacing);
-    } else {
-        // The guides are rows; past the first and the last one, the rows
-        // follow it at its outer side.
-        for l in &lines {
-            parts.extend(clip(l, shape));
-        }
-        for (line, side) in [(first, side * -1.0), (last, side)] {
-            parts.extend(
-                parallels(shape, line, spacing, spacing)
-                    .into_iter()
-                    .filter(|p| on_side(p[p.len() / 2], line, side)),
-            );
-        }
-        for w in lines.windows(2) {
-            between(shape, &w[0], &w[1], spacing, &mut parts);
+    // The areas, the lines themselves first.
+    let mut done: Vec<Region> = Vec::new();
+    let mut areas: Vec<[Shape; 3]> = vec![Default::default(); lines.len() - 1];
+    let mut ends: [Shape; 3] = Default::default();
+    for part in [1, 0, 2] {
+        // Of a guide itself.
+        ends[part] = if part == 1 {
+            shape.clone()
+        } else {
+            without(shape, &done)
+        };
+        for (area, w) in areas.iter_mut().zip(lines.windows(2)) {
+            area[part] = without(shape, &done);
+            let mut ring = w[0].points[w[0].parts()[part].clone()].to_vec();
+            ring.extend(w[1].points[w[1].parts()[part].clone()].iter().rev());
+            done = region::union(&done, &region::fill_nonzero(&[ring]));
         }
     }
-    sew_parts(parts, spacing, len, entry, sewer);
+    // The guides are rows; past the first and the last one, the rows follow
+    // it at its outer side.
+    let outside = without(shape, &done);
+    let outer = |line: &Extended, side: Point| {
+        if outside.is_empty() {
+            return Vec::new();
+        }
+        let mut rows = parallels(&outside, &line.points, spacing, spacing);
+        rows.retain(|p| on_side(p[p.len() / 2], &line.points, side));
+        rows
+    };
+    let mut before = outer(first, side * -1.0);
+    before.reverse();
+    let after = outer(last, side);
+    // Where the guides come together, rows end in the shape. Two rows cut in
+    // the middle go there and back at both ends with less travel.
+    let ways = [None, Some(len)].into_iter().map(|cut| {
+        let mut parts = before.clone();
+        for (i, l) in lines.iter().enumerate() {
+            parts.extend(clip_parts(&l.points, 0, l, &ends));
+            if let Some(next) = lines.get(i + 1) {
+                between(l, next, &areas[i], spacing, cut, &mut parts);
+            }
+        }
+        parts.extend(after.iter().cloned());
+        parts
+    });
+    sew_parts(ways, spacing, len, entry, sewer);
 }
 
-/// The rows between two guides.
-fn between(shape: &Shape, a: &[Point], b: &[Point], spacing: f64, parts: &mut Vec<Vec<Point>>) {
-    let long = |l: &[Point]| l.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
-    let n = ((long(a).max(long(b)) / STEP_MM).ceil() as usize).clamp(8, MAX_POINTS);
-    let (a, b) = (sampled(a, n), sampled(b, n));
+/// The parts of the row `row` (its first point is point `from` of the
+/// guides) in the areas of the three parts of the guides. A row that goes on
+/// from one area into the next is one part.
+fn clip_parts(row: &[Point], from: usize, of: &Extended, areas: &[Shape; 3]) -> Vec<Vec<Point>> {
+    let mut out: Vec<Vec<Point>> = Vec::new();
+    for (r, area) in of.parts().into_iter().zip(areas) {
+        let (a, b) = ((*r.start()).max(from), (*r.end()).min(from + row.len() - 1));
+        if a >= b || area.is_empty() {
+            continue;
+        }
+        let Some(line) = near_box(&row[a - from..=b - from], area) else {
+            continue;
+        };
+        let mut new = clip(line, area);
+        if let (Some(l), Some(f)) = (out.last_mut(), new.first())
+            && l[l.len() - 1].distance(f[0]) < 1e-6
+        {
+            l.extend(new.remove(0).into_iter().skip(1));
+        }
+        out.append(&mut new);
+    }
+    out
+}
+
+/// The line without its ends that are away from the box of the shape: the
+/// ways on past the guides are long. `None`: all of it is away.
+fn near_box<'a>(line: &'a [Point], shape: &Shape) -> Option<&'a [Point]> {
+    let b = emb_geom::BBox::from_points(shape.rings().flatten().copied())?.expand(1e-6);
+    let near = |w: &[Point]| {
+        w[0].x.min(w[1].x) <= b.max.x
+            && w[0].x.max(w[1].x) >= b.min.x
+            && w[0].y.min(w[1].y) <= b.max.y
+            && w[0].y.max(w[1].y) >= b.min.y
+    };
+    let first = line.windows(2).position(near)?;
+    let last = line.windows(2).rposition(near)?;
+    Some(&line[first..last + 2])
+}
+
+/// The rows between two guides. `cut`: each row is cut near the middle of the
+/// guides, a quarter of this length on from one row to the next, so the cuts
+/// make no line.
+fn between(
+    a: &Extended,
+    b: &Extended,
+    areas: &[Shape; 3],
+    spacing: f64,
+    cut: Option<f64>,
+    parts: &mut Vec<Vec<Point>>,
+) {
+    let (of, a, b) = (a, &a.points, &b.points);
+    let n = a.len();
     // How many rows have room at each place: the way between the guides,
     // square to the middle of them.
     let mid = |i: usize| a[i].midpoint(b[i]);
@@ -250,14 +446,24 @@ fn between(shape: &Shape, a: &[Point], b: &[Point], spacing: f64, parts: &mut Ve
     let most = (room.iter().copied().fold(0.0, f64::max).ceil() as usize).min(MAX_ROWS);
     let mut rows: Vec<(f64, usize)> = (1..most).map(|k| (place(k), k)).collect();
     rows.sort_by(|p, q| p.0.total_cmp(&q.0));
-    for (f, k) in rows {
+    let (first, last) = of.line;
+    let long: f64 = a[first..=last].windows(2).map(|w| w[0].distance(w[1])).sum();
+    let step = cut.map(|c| (c / 4.0 / (long / (last - first).max(1) as f64).max(1e-9)) as usize);
+    for (nth, (f, k)) in rows.into_iter().enumerate() {
+        let at = step.map(|s| ((first + last) / 2 + (nth % 4) * s).min(last));
         let mut row: Vec<Point> = Vec::new();
         for i in 0..=n {
+            if at == Some(i) && row.len() > 1 && i < n && room[i] > k as f64 {
+                row.push(a[i].lerp(b[i], f));
+                parts.extend(clip_parts(&row, i + 1 - row.len(), of, areas));
+                row.clear();
+            }
             if i < n && room[i] > k as f64 {
                 row.push(a[i].lerp(b[i], f));
-            } else if row.len() > 1 {
-                parts.extend(clip(&std::mem::take(&mut row), shape));
             } else {
+                if row.len() > 1 {
+                    parts.extend(clip_parts(&row, i - row.len(), of, areas));
+                }
                 row.clear();
             }
         }

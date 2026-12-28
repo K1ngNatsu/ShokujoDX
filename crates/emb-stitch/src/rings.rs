@@ -85,6 +85,42 @@ pub(crate) fn phased(line: &[Point], len: f64, phase: f64) -> Vec<Point> {
 /// straight (inside the shape); a longer one travels along the edge.
 pub(crate) fn sew_nearest(mut parts: Vec<Vec<Point>>, entry: Point, near: f64, sewer: &mut Sewer) {
     parts.retain(|p| p.len() >= 2);
+    let order = nearest_first(&parts, sewer.needle().unwrap_or(entry));
+    sew_in_order(parts, &order, near, 0.0, sewer);
+}
+
+/// Sews the parts in the order `order`: the index of each part, and `true`
+/// for a part that sews from its end. A step of at most `short` is a stitch:
+/// the way round the sewn rows can be very long for a small step along the
+/// edge.
+pub(crate) fn sew_in_order(
+    mut parts: Vec<Vec<Point>>,
+    order: &[(usize, bool)],
+    near: f64,
+    short: f64,
+    sewer: &mut Sewer,
+) {
+    for &(i, rev) in order {
+        let mut part = std::mem::take(&mut parts[i]);
+        if rev {
+            part.reverse();
+        }
+        let step = sewer.needle().map(|at| part[0].distance(at));
+        if step.is_some_and(|d| d <= short) {
+            sewer.stitch(part);
+            continue;
+        }
+        if step.is_some_and(|d| d > near) {
+            sewer.go_to(part[0]);
+        }
+        sew_line(sewer, &part);
+    }
+}
+
+/// The order of the parts (each of two points or more) from `at`, each time
+/// the part with an end nearest to the needle.
+pub(crate) fn nearest_first(parts: &[Vec<Point>], mut at: Point) -> Vec<(usize, bool)> {
+    let mut order = Vec::with_capacity(parts.len());
     let mut done = vec![false; parts.len()];
     let mut first_open = 0;
     let mut left = parts.len();
@@ -92,7 +128,6 @@ pub(crate) fn sew_nearest(mut parts: Vec<Vec<Point>>, entry: Point, near: f64, s
         while done[first_open] {
             first_open += 1;
         }
-        let at = sewer.needle().unwrap_or(entry);
         let mut best = (f64::INFINITY, first_open, false);
         let mut seen = 0;
         for i in first_open..parts.len() {
@@ -110,18 +145,13 @@ pub(crate) fn sew_nearest(mut parts: Vec<Vec<Point>>, entry: Point, near: f64, s
                 break;
             }
         }
-        let (d, i, rev) = best;
+        let (_, i, rev) = best;
         done[i] = true;
         left -= 1;
-        let mut part = std::mem::take(&mut parts[i]);
-        if rev {
-            part.reverse();
-        }
-        if d > near && sewer.needle().is_some() {
-            sewer.go_to(part[0]);
-        }
-        sew_line(sewer, &part);
+        at = if rev { parts[i][0] } else { parts[i][parts[i].len() - 1] };
+        order.push((i, rev));
     }
+    order
 }
 
 /// The box of the shape.

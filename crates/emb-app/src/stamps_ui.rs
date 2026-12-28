@@ -80,11 +80,27 @@ impl AppState {
     }
 
     /// Presses the other selected objects into the largest one, where they
-    /// are drawn. The objects of the drawing go away.
+    /// are drawn. The objects of the drawing go away; an object that has no
+    /// lines for the drawing stays, and the message names it.
     pub fn carve_selection(&mut self) -> Result<(), String> {
         let (target, rest) = self
             .carve_target()
             .ok_or(tr("Select a fill or a satin column, and the drawing on top of it."))?;
+        let d = self.doc.design();
+        let has_lines = |id: &ObjectId| {
+            d.object(*id).is_some_and(|o| !o.locked) && self.selected_lines(&[*id]).iter().any(|l| l.len() > 1)
+        };
+        let (rest, stay): (Vec<ObjectId>, Vec<ObjectId>) = rest.into_iter().partition(has_lines);
+        if rest.is_empty() {
+            return Err(
+                tr("The drawing on top has no lines: carve with lines, fills, columns or vector shapes.").into(),
+            );
+        }
+        let mut names: Vec<&str> = (stay.iter())
+            .filter_map(|id| d.object(*id).map(|o| tr(o.kind.type_name())))
+            .collect();
+        names.dedup();
+        let stay = names.join(", ");
         let mut place = Stamp::from_drawing("Drawing", &self.selected_lines(&rest)).ok_or_else(too_much)?;
         place.stamp.name = tr("Drawing").into();
         self.doc.edit(tr("Carve Drawing"), |d| {
@@ -97,6 +113,10 @@ impl AppState {
         });
         self.selection.set(target);
         self.message = tr("The drawing is a carving stamp now. Pattern Layout moves, sizes and turns it.").into();
+        if !stay.is_empty() {
+            self.message += " ";
+            self.message += &crate::i18n::fill("Not used, so still there: {}", &[&stay]);
+        }
         Ok(())
     }
 }
@@ -323,6 +343,44 @@ mod tests {
             let back = emb_model::project::from_str(&text).unwrap();
             assert_eq!(back.object(id).unwrap().kind, *k);
         }
+    }
+
+    /// An object with no lines for the drawing stays, and a drawing of only
+    /// such objects says why.
+    #[test]
+    fn carving_keeps_what_it_did_not_use() {
+        let mut h = Harness::empty();
+        let line = Path::new()
+            .move_to(Point::new(5.0, 5.0))
+            .line_to(Point::new(20.0, 20.0));
+        let [target, drawn, stitches] = h.st.doc.edit("Add", |d| {
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            [
+                ObjectKind::Fill {
+                    outer: Path::rect(BBox::new(Point::ZERO, Point::new(60.0, 60.0))),
+                    holes: Vec::new(),
+                    params: FillParams::default(),
+                },
+                ObjectKind::Running {
+                    path: line.clone(),
+                    params: RunningParams::default(),
+                },
+                ObjectKind::Stitches {
+                    path: line.clone(),
+                    trims: Vec::new(),
+                },
+            ]
+            .map(|k| d.add_object(t, k))
+        });
+        h.st.selection.set_all(vec![target, stitches]);
+        let err = h.st.carve_selection().unwrap_err();
+        assert!(err.contains("no lines"), "{err}");
+        h.st.selection.set_all(vec![target, drawn, stitches]);
+        h.st.carve_selection().unwrap();
+        let d = h.st.doc.design();
+        assert!(d.object(stitches).is_some() && d.object(drawn).is_none());
+        let name = d.object(stitches).unwrap().kind.type_name();
+        assert!(h.st.message.contains(name), "{}", h.st.message);
     }
 
     /// The drawing presses in where it is, and one undo brings all back.

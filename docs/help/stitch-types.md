@@ -360,6 +360,8 @@ each row has one color and the blend is not thicker than one color.
 - For a blend that is made, each layer has its color and its **Density** at
   five places, from the start to the end. **Make 100 %** changes the
   densities so that no row stays open and no row has two colors.
+- The layers stay one blend in a group with other objects, in a copy, and
+  when one cut divides all of them.
 - **Save as My Blend** keeps the blend for other designs. **File > My
   Assets** exports your blends, to share them.
 

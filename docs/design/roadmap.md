@@ -215,6 +215,24 @@ each type with each new setting.
 
 **Not checked.** No sew-outs. See `open-work.md`, section 5.
 
+**The independent review** (ADR 0329) found more, all fixed:
+
+- Another blend, or **Make 100 %**, changed or deleted other objects of the
+  group of a blend. The layers have an identity of their own now.
+- A turn or a mirror put the density of guided and Florentine fills on the
+  wrong side.
+- **Carve Drawing** deleted objects that gave no lines. They stay, and the
+  message names them. **Bend Rows** took one part of a line with several
+  parts and deleted the rest; it asks for a line of one part now.
+- **Place Motif** kept the start of a drag after a pinch, Escape or another
+  design, and took cording and repeats from the current line.
+- The blend of a column fill started again in each section, and that of a
+  curved fill in each hooping.
+- **Fill Between Lines** had up to three layers in long arcs and where lines
+  cross, and it went on top of what was on the lines.
+- A tatami fill with a density profile got file version 2 with no need.
+- A motif of the user with more than 4,000 points did not show.
+
 ## Audit of P30 (2026-12-27)
 
 After Milestones 1 to 5 of P30 (ADR 0310 to 0317): a read of the change of

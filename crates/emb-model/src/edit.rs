@@ -111,15 +111,26 @@ fn transform_rows(p: &mut FillParams, t: &Transform) {
         t.apply_vector(Point::new(1.0, 0.0)),
         t.apply_vector(Point::new(0.0, 1.0)),
     );
-    let across = along != (x.cross(y) < 0.0);
+    let mirrored = x.cross(y) < 0.0;
+    let across = along != mirrored;
     // Rings go from the edge to the middle, or back: no side is the first.
     let rings = matches!(
         p.pattern,
         FillPattern::Offset | FillPattern::Spiral | FillPattern::Circular { .. }
     );
-    if across && !rings {
+    // Rows that follow a line of the user turn with that line, so only a
+    // mirror changes their order. The parts of a fill of columns go along
+    // its direction line, which has a start of its own.
+    let is_line = |g: &[Point]| g.len() >= 2 && g[0].distance(g[g.len() - 1]) > 1e-6;
+    let reversed = match &p.pattern {
+        FillPattern::Guided { guides } if guides.iter().any(|g| is_line(g)) => mirrored,
+        FillPattern::Florentine { guide } if is_line(guide) => mirrored,
+        _ if p.direction.as_ref().is_some_and(|d| d.points.len() >= 2) => false,
+        _ => across,
+    };
+    if reversed && !rings {
         if let Some(s) = &mut p.share {
-            **s = s.reversed();
+            **s = s.from_the_end();
         }
         if let Some(a) = &mut p.accordion {
             // The shading goes with the shape.
@@ -196,6 +207,13 @@ impl ObjectKind {
                         }
                     }
                     _ => {}
+                }
+                if let Some(whole) = &mut params.whole {
+                    let (outer, holes) = std::sync::Arc::make_mut(whole);
+                    *outer = outer.transformed(t);
+                    for h in holes {
+                        *h = h.transformed(t);
+                    }
                 }
                 if let Some(dir) = &mut params.direction {
                     for p in dir.points.iter_mut() {
@@ -461,11 +479,13 @@ impl Design {
         objects.chain(records).max().map_or(1, |g| g + 1)
     }
 
-    /// Gives the copies `ids` new group numbers, so they do not join the groups of the originals.
+    /// Gives the copies `ids` new group numbers, so they do not join the
+    /// groups of the originals, and new numbers of their blends.
     fn regroup(&mut self, ids: &[ObjectId]) {
         let mut map = std::collections::BTreeMap::new();
         let mut next = self.new_group_id();
         let ids: HashSet<ObjectId> = ids.iter().copied().collect();
+        self.renumber_blends(&ids);
         for arc in self.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
             if let Some(g) = arc.group {
                 let new = *map.entry(g).or_insert_with(|| {

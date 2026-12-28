@@ -1706,7 +1706,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                 FillSetting {
                     label: tr("Row offset"),
                     range: 0.0..=1.0,
-                    suffix: " of a motif",
+                    suffix: tr(" of a motif"),
                 },
                 *stagger,
                 |p, v| {
@@ -1722,7 +1722,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                 FillSetting {
                     label: tr("Gradient"),
                     range: 0.25..=4.0,
-                    suffix: " × size",
+                    suffix: tr(" × size"),
                 },
                 *gradient,
                 |p, v| {
@@ -2063,7 +2063,7 @@ fn fill_free_slider(
         let resp = ui.add(
             crate::workspace::slider(&mut v, range)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(" × width")
+                .suffix(tr(" × width"))
                 .fixed_decimals(1),
         );
         if resp.changed() {

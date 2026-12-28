@@ -43,7 +43,8 @@ layers, the mean is 0.98 to 1.1, and no cell has more than 2.2.
 
 - The rows of an even contour fill do not all follow the edge of the shape.
 - Rows that end in the shape make more turns. A fill 340 mm wide with one of
-  these types takes at most 1.3 s on the computer of the developer.
+  these types takes at most 1.3 s on the computer of the developer (3 s
+  between two guide lines).
 - Ink/Stitch has parallels of a guide line (`guided_fill_strategy` 1): the
   writer and the reader use it. For the other types there is a warning.
 - File version 2 with the setting (ADR 0281).

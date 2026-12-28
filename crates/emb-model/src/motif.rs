@@ -64,8 +64,9 @@ impl Motif {
         })
     }
 
-    /// The most needle points of a motif in a file.
-    pub const MAX_POINTS: usize = 4000;
+    /// The most needle points of a motif in a file. (A motif from a
+    /// selection has all its stitches, so an own motif can be large.)
+    pub const MAX_POINTS: usize = 50_000;
 
     /// The numbers and the counts of the motif are in their limits. A motif
     /// of a file from another person must be.

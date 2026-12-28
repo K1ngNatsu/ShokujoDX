@@ -13,6 +13,7 @@ This file has the notes of one area of the project. The design, its object kinds
 
 - Border traces and linked shapes keep records that make their cuts again when objects move (ADR 0025, 0026): moves go through `Design::transform_objects` or call `Design::linked_objects_moved`.
 - After each edit, `Design::settle_links` (run by `Document`) makes a trace or a linked shape again when its key changed: the area of the objects that it reads (the traced objects, the objects that cut), the free objects under a trace and the sew order (`Design::trace_key`, `link_key`; a quick `watch` of ids and revisions first, ADR 0234 after the audit); a border trace can take objects of other links (made from a sketch, linked shapes), and an object is in one border trace at most (ADR 0234).
+- A layer of a blend has the number of its blend (`DesignObject::blend`, ADR 0329): find the layers with `Design::blend_layers`, never by the group. Code that copies objects into a design must give them new numbers (`regroup`, `copies_of` do), and code that puts several pieces in the place of an object asks `blend::blends_of_parts`.
 - `new_group_id` also looks at the records (monograms, blends, buttonholes): a record keeps its group number after its group is gone. The objects that a record keeps to put back (`trace::TraceCut::original`, `AppliqueOrigin::originals`) are shared (`Arc`): change them with `Arc::make_mut`.
 
 ## Functions at stitches

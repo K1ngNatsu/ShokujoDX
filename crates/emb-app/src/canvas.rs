@@ -240,6 +240,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                 // A drag of one finger before the second one was the start
                 // of the pinch: take it back.
                 manipulate::cancel_drag(st);
+                st.draw.motif_from = None;
             }
             st.view.pan_by(t.translation_delta);
             if t.zoom_delta != 1.0 {

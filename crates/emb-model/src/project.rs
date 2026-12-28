@@ -98,7 +98,7 @@ pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> 
 }
 
 /// The objects that the records of the design keep to put back.
-fn kept_originals(d: &Design) -> impl Iterator<Item = &crate::DesignObject> {
+pub(crate) fn kept_originals(d: &Design) -> impl Iterator<Item = &crate::DesignObject> {
     let origins = d.applique_origins.iter();
     let cuts = (d.border_traces.iter())
         .chain(origins.clone().flat_map(|o| o.traces.iter()))
@@ -378,6 +378,7 @@ pub fn from_str(s: &str) -> Result<Design, ModelError> {
     let mut design: Design = serde_json::from_value(design_value)?;
     validate(&design)?;
     design.settle_inserted();
+    design.settle_blends();
     Ok(design)
 }
 

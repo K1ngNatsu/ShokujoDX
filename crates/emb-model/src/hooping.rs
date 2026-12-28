@@ -891,6 +891,7 @@ impl Design {
                                 start: None,
                                 end: None,
                                 group: None,
+                                blend: None,
                                 locked: false,
                                 functions: Default::default(),
                                 stitch_functions: Vec::new(),

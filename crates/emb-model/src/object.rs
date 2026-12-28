@@ -50,6 +50,10 @@ pub struct DesignObject {
     /// Objects with the same group number are selected and moved together.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<u32>,
+    /// The layers of one color blend have the same number, and no other
+    /// object has it (`Design::blend_layers`, ADR 0329).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blend: Option<u32>,
     /// A locked object cannot be selected on the canvas.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
@@ -180,6 +184,7 @@ impl DesignObject {
             && self.start == o.start
             && self.end == o.end
             && self.group == o.group
+            && self.blend == o.blend
             && self.locked == o.locked
             && self.functions == o.functions
             && self.stitch_functions == o.stitch_functions
@@ -2200,6 +2205,23 @@ impl Accordion {
         };
         f.max(1.0)
     }
+
+    /// The part of the profile from `from` to `to` (0 to 1; the other way
+    /// round if `to` is the smaller one).
+    pub fn part(&self, from: f64, to: f64) -> Accordion {
+        let (lo, hi) = (from.min(to), from.max(to));
+        let mut points = vec![(0.0, self.factor(from))];
+        let mut inner: Vec<(f64, f64)> = (self.points.iter())
+            .filter(|q| q.0 > lo && q.0 < hi)
+            .map(|q| ((q.0 - from) / (to - from), q.1))
+            .collect();
+        if to < from {
+            inner.reverse();
+        }
+        points.extend(inner);
+        points.push((1.0, self.factor(to)));
+        Accordion { points }
+    }
 }
 
 /// The stitch type of a column (a satin column, or a line with a border).
@@ -2548,8 +2570,17 @@ pub struct FillParams {
     /// The accordion spacing also sews on the curved types and on motif
     /// fills (P31, ADR 0327). A file of before can have a profile there that
     /// did nothing.
+    ///
+    /// In a fill of columns, the profile goes one time over the whole shape,
+    /// not over each part that sews by itself (ADR 0329).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub curve_profile: bool,
+    /// For a part of a fill (cut for a hooping): the outline of the whole
+    /// fill. The rows of a curved fill whose density changes are the rows of
+    /// the whole, so the density goes on over the cut (ADR 0329). It is not
+    /// in the file: the parts are made for each output.
+    #[serde(skip)]
+    pub whole: Option<std::sync::Arc<(Path, Vec<Path>)>>,
 }
 
 /// The offset of the needle points of each row of a fill, in percent of the
@@ -2677,6 +2708,36 @@ pub struct DirectionLine {
     pub rest_angle_deg: Option<f64>,
 }
 
+impl DirectionLine {
+    /// The place of `p` along the line (the point of the line nearest to
+    /// it), in mm from the start. The line goes straight on at its ends.
+    pub fn place(&self, p: Point) -> f64 {
+        let last = self.points.len().saturating_sub(2);
+        let mut best = (f64::INFINITY, 0.0);
+        let mut done = 0.0;
+        for (i, w) in self.points.windows(2).enumerate() {
+            let d = w[1] - w[0];
+            let len = d.length();
+            if len < 1e-9 {
+                continue;
+            }
+            let mut u = (p - w[0]).dot(d) / len;
+            if i > 0 {
+                u = u.max(0.0);
+            }
+            if i < last {
+                u = u.min(len);
+            }
+            let away = p.distance(w[0] + d * (u / len));
+            if away < best.0 - 1e-9 {
+                best = (away, done + u);
+            }
+            done += len;
+        }
+        best.1
+    }
+}
+
 impl Default for FillParams {
     fn default() -> Self {
         Self {
@@ -2707,6 +2768,7 @@ impl Default for FillParams {
             stamps_on_satin: false,
             even_density: false,
             curve_profile: false,
+            whole: None,
         }
     }
 }
@@ -2862,7 +2924,9 @@ impl FillParams {
                 | FillPattern::Gradient { .. }
         ) || matches!(&pattern, FillPattern::Columns { column } if !column.is_open());
         let stamps_on_satin = pattern.is_satin_for_stamps() && !self.stamps.is_empty();
-        Self {
+        // A profile that sews goes on with the new type.
+        let profile = self.curve_profile || self.active_accordion().is_some();
+        let new = Self {
             spacing_mm,
             stitch_length_mm,
             angle_deg: self.angle_deg,
@@ -2889,7 +2953,8 @@ impl FillParams {
             trapunto: self.trapunto,
             accordion: self.accordion.clone(),
             share: self.share.clone(),
-            curve_profile: self.curve_profile,
+            curve_profile: false,
+            whole: self.whole.clone(),
             jagged_mm: self.jagged_mm,
             jagged_b_mm: self.jagged_b_mm,
             hand_mm: self.hand_mm,
@@ -2905,7 +2970,9 @@ impl FillParams {
             layout: self.layout,
             stamps_on_satin,
             even_density: self.even_density,
-        }
+        };
+        let curve_profile = profile && new.accordion.is_some() && new.needs_curve_profile();
+        Self { curve_profile, ..new }
     }
 }
 

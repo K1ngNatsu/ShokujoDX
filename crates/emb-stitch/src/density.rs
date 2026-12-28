@@ -28,19 +28,28 @@ impl<'a> Rows<'a> {
     /// For each of `n` rows one spacing apart: does it sew?
     pub fn kept(&self, n: usize) -> Vec<bool> {
         let t = |k: usize| k as f64 / n.saturating_sub(1).max(1) as f64;
+        if n == 0 {
+            return Vec::new();
+        }
         match self {
             Rows::All => vec![true; n],
             Rows::Profile(a) => {
-                let mut last = f64::NEG_INFINITY;
-                (0..n)
-                    .map(|k| {
-                        let keep = k as f64 - last >= a.factor(t(k)) - 1e-9;
-                        if keep {
-                            last = k as f64;
-                        }
-                        keep
-                    })
-                    .collect()
+                // Each row is worth `1 / factor` of a row. The rows that sew
+                // are in the middles of equal parts of the sum, so a shape
+                // that is turned round has the same rows.
+                let worth: Vec<f64> = (0..n).map(|k| 1.0 / a.factor(t(k))).collect();
+                let sum: f64 = worth.iter().sum();
+                let count = sum.round().max(1.0);
+                let mut kept = vec![false; n];
+                let (mut done, mut next) = (0.0, 0.5);
+                for (k, w) in worth.iter().enumerate() {
+                    done += w * count / sum;
+                    while next < count && done >= next - 1e-9 {
+                        kept[k] = true;
+                        next += 1.0;
+                    }
+                }
+                kept
             }
             Rows::Share(s) => (0..n).map(|k| s.sews(k as i64, n as i64 - 1, t(k))).collect(),
         }

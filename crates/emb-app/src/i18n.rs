@@ -508,6 +508,11 @@ pub(crate) mod tests {
         out.extend(emb_model::split::split_patterns().into_iter().map(|p| p.name));
         out.extend(emb_model::split::stamps().into_iter().map(|s| s.name));
         out.extend(emb_model::blend::blends().into_iter().map(|b| b.name));
+        out.extend(
+            emb_model::object::Accordion::presets()
+                .into_iter()
+                .map(|(n, _)| n.to_string()),
+        );
         out.extend(emb_model::decor::frames().into_iter().map(|f| f.name));
         out.extend(
             crate::clipart::builtins()

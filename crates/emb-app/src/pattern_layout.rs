@@ -324,7 +324,7 @@ fn put(st: &mut AppState, id: ObjectId, key: &str, f: Fields, new: FillParams) {
 
 /// The button that starts the tool, and the one that puts the pattern back.
 fn buttons(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, can_reset: bool) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let on = st.tool == crate::draw::Tool::PatternLayout;
         if ui
             .selectable_label(on, tr("Drag on Canvas"))

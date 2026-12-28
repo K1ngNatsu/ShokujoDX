@@ -282,6 +282,7 @@ impl Design {
         let mut new = Vec::new();
         let refs: Vec<&ObjectKind> = kinds.iter().collect();
         let shares = crate::function::share_functions(&functions, original.thread, &refs);
+        let blends = crate::blend::blends_of_parts(original.blend, &refs);
         for (k, (kind, (thread, stitch_functions))) in kinds.into_iter().zip(shares).enumerate() {
             let id = free.next().unwrap_or_else(|| self.next_object_id().max(floor));
             let obj = DesignObject {
@@ -290,6 +291,7 @@ impl Design {
                 kind,
                 thread,
                 stitch_functions,
+                blend: blends[k],
                 ..original.clone()
             };
             self.objects.insert((at + k).min(self.objects.len()), Arc::new(obj));

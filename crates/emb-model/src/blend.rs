@@ -11,7 +11,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::object::{Accordion, ColumnPattern, FillParams, FillPattern, ObjectKind};
-use crate::{BlendRecord, Design, ObjectId, Rgb, ThreadId, Underlay};
+use crate::{Design, ObjectId, Rgb, ThreadId, Underlay};
 
 /// The densities of a layer at the start, at a quarter, in the middle, at
 /// three quarters and at the end, in percent.
@@ -43,9 +43,9 @@ pub fn mean(d: &Densities) -> f64 {
 pub struct RowShare {
     pub from: Densities,
     pub to: Densities,
-    /// The rows are counted from the other end (a column that sews from its
-    /// end). Not in a file.
-    #[serde(skip)]
+    /// The rows and the densities are counted from the other end (a shape
+    /// that is mirrored, a column that sews from its end).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     flip: bool,
 }
 
@@ -73,6 +73,7 @@ impl RowShare {
     /// The densities of the layer.
     pub fn densities(&self) -> Densities {
         std::array::from_fn(|i| {
+            let i = if self.flip { 4 - i } else { i };
             let d = self.to[i] - self.from[i];
             if d.is_finite() { d.clamp(0.0, MAX_DENSITY) } else { 0.0 }
         })
@@ -91,17 +92,8 @@ impl RowShare {
         part >= 1.0 - 1e-9 || (x - from).rem_euclid(1.0) < part
     }
 
-    /// The share of the object with its start at its end.
-    pub fn reversed(&self) -> RowShare {
-        let turn = |v: &Densities| std::array::from_fn(|i| v[4 - i]);
-        RowShare {
-            from: turn(&self.from),
-            to: turn(&self.to),
-            flip: self.flip,
-        }
-    }
-
-    /// The same rows, counted from the other end.
+    /// The same rows, counted from the other end: the share of an object
+    /// that is turned round.
     pub fn from_the_end(&self) -> RowShare {
         RowShare {
             flip: !self.flip,
@@ -111,7 +103,9 @@ impl RowShare {
 
     /// The share of the part `span` (0 to 1) of the object.
     pub fn part(&self, span: (f64, f64)) -> RowShare {
-        let cut = |v: &Densities| std::array::from_fn(|i| at(v, span.0 + (span.1 - span.0) * i as f64 / 4.0));
+        // (The densities of a share that is turned round are from its end.)
+        let (a, b) = if self.flip { (1.0 - span.1, 1.0 - span.0) } else { span };
+        let cut = |v: &Densities| std::array::from_fn(|i| at(v, a + (b - a) * i as f64 / 4.0));
         RowShare {
             from: cut(&self.from),
             to: cut(&self.to),
@@ -126,21 +120,58 @@ pub fn densities_of(a: Option<&Accordion>) -> Densities {
     std::array::from_fn(|i| a.map_or(100.0, |a| 100.0 / a.factor(i as f64 / 4.0)))
 }
 
+/// The numbers of the blends of pieces start here ([`blends_of_parts`]).
+const OF_PIECES: u32 = 1 << 31;
+
+/// The numbers of the blends of the parts `kinds` that take the place of a
+/// layer of the blend `blend`. One part is the same layer. The pieces of a
+/// layer that is cut have numbers from the number and from their shape: the
+/// layers of a blend have one shape, so where all are cut in the same way,
+/// the pieces of each place are a blend again. A piece of a layer that is cut
+/// alone is a layer of no blend.
+pub(crate) fn blends_of_parts(blend: Option<u32>, kinds: &[&ObjectKind]) -> Vec<Option<u32>> {
+    let Some(blend) = blend.filter(|_| kinds.len() > 1) else {
+        return vec![blend; kinds.len()];
+    };
+    let of = |k: &&ObjectKind| {
+        let paths: Vec<&emb_geom::Path> = match k {
+            ObjectKind::Fill { outer, holes, .. } => std::iter::once(outer).chain(holes).collect(),
+            ObjectKind::Satin { geometry, .. } => vec![&geometry.rail_a, &geometry.rail_b],
+            _ => return None,
+        };
+        let mut hash = 0xcbf2_9ce4_8422_2325_u64 ^ u64::from(blend);
+        for p in paths.into_iter().flat_map(|p| p.points()) {
+            for v in [p.x, p.y] {
+                hash = (hash ^ ((v * 100.0).round() as i64 as u64)).wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        }
+        Some((hash ^ (hash >> 32)) as u32 | OF_PIECES)
+    };
+    kinds.iter().map(of).collect()
+}
+
 /// Gives the part `part` of the fill `whole` (cut for a hooping) its part of
 /// the densities, so a blend goes on over the cut.
 pub(crate) fn share_of_part(whole: &ObjectKind, part: &mut ObjectKind) {
+    // The rows of the curved types have no straight way across: their part
+    // sews the rows of the whole.
+    if let (ObjectKind::Fill { outer, holes, params }, ObjectKind::Fill { params: own, .. }) = (whole, &mut *part)
+        && params.has_curve_profile()
+        && (params.active_share().is_some() || params.active_accordion().is_some())
+    {
+        let all = || std::sync::Arc::new((outer.clone(), holes.clone()));
+        own.whole = Some(params.whole.clone().unwrap_or_else(all));
+        return;
+    }
     let across = |k: &ObjectKind| {
         let ObjectKind::Fill { outer, params, .. } = k else {
             return None;
         };
-        // The rows of the other types have no straight way across.
         params.share.as_ref().filter(|_| params.is_row_type())?;
         let (s, c) = emb_geom::math::sin_cos_deg(params.angle_deg);
-        let v = outer
-            .flatten(0.05)
-            .into_iter()
-            .flat_map(|l| l.points)
-            .map(|p| p.y * c - p.x * s);
+        let line = params.direction.as_ref().filter(|d| d.points.len() >= 2);
+        let place = |p: emb_geom::Point| line.map_or(p.y * c - p.x * s, |d| d.place(p));
+        let v = outer.flatten(0.05).into_iter().flat_map(|l| l.points).map(place);
         let (lo, hi) = v.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)));
         (hi > lo).then_some((lo, hi))
     };
@@ -410,6 +441,23 @@ impl FillParams {
             .filter(|_| !self.has_curve_profile() || self.curve_profile)
     }
 
+    /// A profile of this type sews only with `curve_profile`, or it sews in
+    /// another way with it.
+    pub fn needs_curve_profile(&self) -> bool {
+        let columns = match &self.pattern {
+            FillPattern::Columns { column } => column.has_shared_rows(),
+            FillPattern::FlexiSplit { .. } => true,
+            _ => false,
+        };
+        columns || self.has_curve_profile()
+    }
+
+    /// Gives the fill the density profile `a` (`None`: no profile).
+    pub fn set_accordion(&mut self, a: Option<Accordion>) {
+        self.accordion = a;
+        self.curve_profile = self.accordion.is_some() && self.needs_curve_profile();
+    }
+
     /// The share of the rows that sews on a curved type.
     pub fn active_share(&self) -> Option<&RowShare> {
         self.share.as_deref().filter(|_| self.has_density_profile())
@@ -417,36 +465,112 @@ impl FillParams {
 }
 
 impl Design {
-    /// The layers of the blend with the group `group`, in sew order.
-    pub fn blend_layers(&self, group: u32) -> Vec<ObjectId> {
-        let layers = self.objects().iter().filter(|o| o.group == Some(group));
+    /// The layers of the blend `blend`, in sew order.
+    pub fn blend_layers(&self, blend: u32) -> Vec<ObjectId> {
+        let layers = self.objects().iter().filter(|o| o.blend == Some(blend));
         layers.filter(|o| o.kind.takes_blend()).map(|o| o.id).collect()
     }
 
-    /// The groups that are blends: they have a record, or their objects share
-    /// their rows (a copy of a blend).
-    pub fn blend_groups(&self) -> std::collections::HashSet<u32> {
+    /// The blends of the design: the numbers that two or more layers have.
+    pub fn blend_ids(&self) -> std::collections::BTreeSet<u32> {
+        let mut one = std::collections::BTreeSet::new();
+        (self.objects().iter())
+            .filter(|o| o.kind.takes_blend())
+            .filter_map(|o| o.blend)
+            .filter(|b| !one.insert(*b))
+            .collect()
+    }
+
+    /// The object `id` is a layer of this blend.
+    pub fn blend_of_object(&self, id: ObjectId) -> Option<u32> {
+        let blend = self.object(id).filter(|o| o.kind.takes_blend())?.blend?;
+        (self.blend_layers(blend).len() > 1).then_some(blend)
+    }
+
+    /// A number that no blend has, also no blend of an object that a link
+    /// keeps.
+    pub fn new_blend_id(&self) -> u32 {
+        let kept = crate::project::kept_originals(self).filter_map(|o| o.blend);
+        let all = self.objects().iter().filter_map(|o| o.blend).chain(kept);
+        all.filter(|b| *b < OF_PIECES).max().map_or(1, |b| b + 1)
+    }
+
+    /// Gives the blends of the objects `ids` (copies) new numbers.
+    pub(crate) fn renumber_blends(&mut self, ids: &std::collections::HashSet<ObjectId>) {
+        let mut next = self.new_blend_id();
+        let mut new = std::collections::BTreeMap::new();
+        let layers: Vec<(ObjectId, u32)> = (self.objects().iter())
+            .filter(|o| ids.contains(&o.id))
+            .filter_map(|o| Some((o.id, o.blend?)))
+            .collect();
+        for (id, old) in layers {
+            let blend = *new.entry(old).or_insert_with(|| {
+                next += 1;
+                next - 1
+            });
+            if let Some(o) = self.object_mut(id) {
+                o.blend = Some(blend);
+            }
+        }
+    }
+
+    /// Gives the layers of the blends of a file of before ADR 0329 their
+    /// number. Such a blend has only a group (with a record in version 0.9.0),
+    /// and other objects can be in it too. So the layers are the objects of
+    /// the group with a density profile or a share, all of one shape, or the
+    /// two that are alone in the group.
+    pub(crate) fn settle_blends(&mut self) {
+        let profile = |k: &ObjectKind| match k {
+            ObjectKind::Satin { params, .. } => params.share.is_some() || params.accordion.is_some(),
+            ObjectKind::Fill { params, .. } => params.share.is_some() || params.accordion.is_some(),
+            _ => false,
+        };
         let shared = |k: &ObjectKind| match k {
             ObjectKind::Satin { params, .. } => params.share.is_some(),
             ObjectKind::Fill { params, .. } => params.share.is_some(),
             _ => false,
         };
-        let mut out: std::collections::HashSet<u32> = self.blends.iter().map(|b| b.group).collect();
-        let mut one = std::collections::HashSet::new();
-        for g in (self.objects().iter())
-            .filter(|o| shared(&o.kind))
-            .filter_map(|o| o.group)
-        {
-            if !one.insert(g) {
-                out.insert(g);
+        let shape = |k: &ObjectKind| match k {
+            ObjectKind::Satin { geometry, .. } => ObjectKind::Satin {
+                geometry: geometry.clone(),
+                params: Default::default(),
+            },
+            ObjectKind::Fill { outer, holes, .. } => ObjectKind::Fill {
+                outer: outer.clone(),
+                holes: holes.clone(),
+                params: Default::default(),
+            },
+            k => k.clone(),
+        };
+        let mut groups: std::collections::BTreeSet<u32> = self.blends.iter().map(|b| b.group).collect();
+        groups.extend(
+            (self.objects().iter())
+                .filter(|o| shared(&o.kind))
+                .filter_map(|o| o.group),
+        );
+        for g in groups {
+            let all: Vec<_> = self.objects().iter().filter(|o| o.group == Some(g)).collect();
+            let layers: Vec<_> = (all.iter())
+                .filter(|o| o.blend.is_none() && o.kind.takes_blend() && profile(&o.kind))
+                .collect();
+            let Some(first) = layers.first().map(|o| shape(&o.kind)) else {
+                continue;
+            };
+            let two = all.len() == 2;
+            let ids: Vec<ObjectId> = (layers.iter())
+                .filter(|o| two || shape(&o.kind) == first)
+                .map(|o| o.id)
+                .collect();
+            if ids.len() < 2 {
+                continue;
+            }
+            let blend = self.new_blend_id();
+            for id in ids {
+                if let Some(o) = self.object_mut(id) {
+                    o.blend = Some(blend);
+                }
             }
         }
-        out
-    }
-
-    /// The group is a blend ([`Design::blend_groups`]).
-    pub fn is_blend(&self, group: u32) -> bool {
-        self.blend_groups().contains(&group)
     }
 
     /// Gives the layers `ids` (in sew order) their densities.
@@ -498,14 +622,13 @@ impl Design {
         }
         let base = o.kind.clone();
         let old = o.group;
-        let others = self.other_layers(id).ok()?;
-        if !others.is_empty() {
-            for other in others {
-                self.remove_object(other);
-            }
-            self.blends.retain(|b| Some(b.group) != old);
+        for other in self.other_layers(id).ok()? {
+            self.remove_object(other);
         }
-        let group = self.new_group_id();
+        // The shape stays in its group: the other objects of it are no
+        // layers.
+        let group = old.unwrap_or_else(|| self.new_group_id());
+        let blend = self.new_blend_id();
         let at = self.index_of(id)?;
         let mut ids = vec![id];
         for (k, thread) in colors.iter().enumerate().skip(1) {
@@ -519,6 +642,7 @@ impl Design {
         for x in &ids {
             if let Some(o) = self.object_mut(*x) {
                 o.group = Some(group);
+                o.blend = Some(blend);
             }
         }
         if let Some(o) = self.object_mut(id) {
@@ -526,15 +650,13 @@ impl Design {
         }
         self.set_blend(&ids, densities);
         self.replace_inserted(&[id], &ids);
-        self.blends.push(BlendRecord { group });
         Some(ids)
     }
 
     /// The other layers of the blend that `id` is in (they go when a new
     /// blend is made of it). An error: one of them is locked.
     fn other_layers(&self, id: ObjectId) -> Result<Vec<ObjectId>, ()> {
-        let group = self.object(id).and_then(|o| o.group).filter(|g| self.is_blend(*g));
-        let mut all = group.map_or_else(Vec::new, |g| self.blend_layers(g));
+        let mut all = self.blend_of_object(id).map_or_else(Vec::new, |b| self.blend_layers(b));
         all.retain(|x| *x != id);
         let locked = |x: &ObjectId| self.object(*x).is_none_or(|o| o.locked);
         if all.iter().any(locked) { Err(()) } else { Ok(all) }
@@ -545,11 +667,11 @@ impl Design {
         layers.iter().map(of).collect()
     }
 
-    /// Adds a layer on top of the blend `group`, in the color of the last
+    /// Adds a layer on top of the blend `blend`, in the color of the last
     /// layer: it takes a part of the rows of that layer, more and more to
     /// the end.
-    pub fn add_blend_layer(&mut self, group: u32) -> Option<ObjectId> {
-        let mut layers = self.blend_layers(group);
+    pub fn add_blend_layer(&mut self, blend: u32) -> Option<ObjectId> {
+        let mut layers = self.blend_layers(blend);
         if layers.len() >= MAX_LAYERS {
             return None;
         }
@@ -559,12 +681,13 @@ impl Design {
         let new: Densities = std::array::from_fn(|i| last[i] * i as f64 / 4.0);
         *last = std::array::from_fn(|i| last[i] - new[i]);
         densities.push(new);
-        let (thread, mut kind) = self.object(top).map(|o| (o.thread, o.kind.clone()))?;
+        let (thread, group, mut kind) = self.object(top).map(|o| (o.thread, o.group, o.kind.clone()))?;
         if let Some(u) = kind.fill_underlay() {
             *u = Underlay::None;
         }
         let id = self.insert_object(self.index_of(top)? + 1, thread, kind);
-        self.object_mut(id)?.group = Some(group);
+        let o = self.object_mut(id)?;
+        (o.group, o.blend) = (group, Some(blend));
         layers.push(id);
         self.set_blend(&layers, &densities);
         self.replace_inserted(&[top], &[top, id]);
@@ -731,7 +854,7 @@ mod tests {
         // Another blend goes in the place of the first one.
         let ids = d.apply_blend(ids[0], find("Dawn"), BlendThreads::OfTheDesign).unwrap();
         assert_eq!((ids.len(), d.objects().len(), d.threads.len()), (2, 2, 5));
-        assert_eq!(d.blends.len(), 1);
+        assert_eq!(d.blend_ids().len(), 1);
         // A mirror turns the blend with the shape.
         let before = d.object(ids[0]).unwrap().kind.blend_densities();
         d.transform_objects(&ids, &Transform::scale(1.0, -1.0));
@@ -748,6 +871,147 @@ mod tests {
             params.pattern = FillPattern::Maze;
         }
         assert_eq!(d.apply_blend(ids[0], find("Dawn"), BlendThreads::OfTheBlend), None);
+    }
+
+    /// A design with a blend and with a plain fill 50 mm away.
+    fn with_a_neighbor() -> (Design, Vec<ObjectId>, ObjectId) {
+        let (mut d, id) = design();
+        let t = d.threads[0].id;
+        let mut other = d.object(id).unwrap().kind.clone();
+        other.transform(&Transform::translate(50.0, 0.0));
+        let other = d.add_object(t, other);
+        let ids = d.apply_blend(id, &blends()[0], BlendThreads::OfTheBlend).unwrap();
+        (d, ids, other)
+    }
+
+    fn group(d: &mut Design, ids: &[ObjectId]) {
+        let g = d.new_group_id();
+        for id in ids {
+            d.object_mut(*id).unwrap().group = Some(g);
+        }
+    }
+
+    /// The review of P31: any object of a group with a blend was a layer, and
+    /// another blend deleted it.
+    #[test]
+    fn a_blend_in_a_group_has_only_its_own_layers() {
+        let (mut d, ids, other) = with_a_neighbor();
+        let plain = d.object(other).unwrap().kind.clone();
+        let second = d.apply_blend(other, &blends()[14], BlendThreads::OfTheBlend).unwrap();
+        group(&mut d, &[ids.clone(), second.clone()].concat());
+        let blend = d.blend_of_object(ids[1]).unwrap();
+        assert_eq!(d.blend_layers(blend), ids);
+        let g = d.object(other).unwrap().group;
+        let new = d.apply_blend(ids[0], &blends()[14], BlendThreads::OfTheBlend).unwrap();
+        assert_eq!((new.len(), d.objects().len()), (3, 6), "the other blend stays");
+        assert!(d.objects().iter().all(|o| o.group == g), "the group stays");
+        assert_eq!(d.blend_layers(d.blend_of_object(other).unwrap()), second);
+        // A plain fill in the group is no layer.
+        let (mut d, ids, other) = with_a_neighbor();
+        group(&mut d, &[ids.clone(), vec![other]].concat());
+        assert_eq!(d.blend_of_object(other), None);
+        let layers = d.blend_layers(d.blend_of_object(ids[0]).unwrap());
+        d.set_blend(&layers, &share_out(&[[50.0; 5], [90.0; 5]]));
+        d.apply_blend(ids[0], &blends()[1], BlendThreads::OfTheBlend).unwrap();
+        assert_eq!(d.object(other).unwrap().kind, plain);
+        // Ungrouped, it is a blend still.
+        for o in d.objects().iter().map(|o| o.id).collect::<Vec<_>>() {
+            d.object_mut(o).unwrap().group = None;
+        }
+        assert_eq!(d.blend_layers(d.blend_of_object(ids[0]).unwrap()).len(), 2);
+    }
+
+    /// A copy, a pasted copy and a file have blends of their own.
+    #[test]
+    fn a_copy_of_a_blend_is_a_blend_of_its_own() {
+        let (mut d, ids, _) = with_a_neighbor();
+        let copy = d.duplicate_objects(&ids, Point::new(0.0, 60.0));
+        assert_eq!(d.blend_layers(d.blend_of_object(copy[0]).unwrap()), copy);
+        assert_eq!(d.blend_layers(d.blend_of_object(ids[0]).unwrap()), ids);
+        // In another design, which has a blend with the same number.
+        let objects: Vec<_> = (ids.iter()).map(|id| d.object(*id).unwrap().clone()).collect();
+        let (mut to, own, _) = with_a_neighbor();
+        let pasted = to.paste_objects(&objects, &d.threads);
+        assert_eq!(to.blend_layers(to.blend_of_object(pasted[1]).unwrap()), pasted);
+        assert_eq!(to.blend_layers(to.blend_of_object(own[0]).unwrap()), own);
+        // One layer alone is no blend, and it does not join one.
+        let one = to.paste_objects(&objects[..1], &d.threads);
+        assert_eq!(to.blend_of_object(one[0]), None);
+        assert_eq!(to.blend_ids().len(), 2);
+        let back = crate::project::from_str(&crate::project::to_string(&to)).unwrap();
+        assert!(back.same_content(&to));
+        // A mirror copy.
+        let turned = d.copies_of(&ids, &[Transform::scale(-1.0, 1.0)]).remove(0);
+        assert_eq!(d.blend_layers(d.blend_of_object(turned[0]).unwrap()), turned);
+    }
+
+    /// All layers cut by one line are a blend on each side; a layer that is
+    /// cut alone is no layer any more.
+    #[test]
+    fn the_pieces_of_a_blend_are_blends() {
+        let halves = |k: &ObjectKind| -> Vec<ObjectKind> {
+            let ObjectKind::Fill { holes, params, .. } = k else {
+                panic!()
+            };
+            [(0.0, 15.0), (15.0, 40.0)]
+                .map(|(a, b)| ObjectKind::Fill {
+                    outer: Path::rect(BBox::new(Point::new(a, 0.0), Point::new(b, 30.0))),
+                    holes: holes.clone(),
+                    params: params.clone(),
+                })
+                .to_vec()
+        };
+        let (mut d, ids, _) = with_a_neighbor();
+        let mut cut = Vec::new();
+        for id in &ids {
+            let parts = halves(&d.object(*id).unwrap().kind);
+            cut.push(d.replace_with(*id, parts));
+        }
+        assert_eq!(d.blend_ids().len(), 2);
+        for (a, b) in cut[0].iter().zip(&cut[1]) {
+            let layers = [*a, *b];
+            assert_eq!(d.blend_layers(d.blend_of_object(layers[0]).unwrap()), layers);
+        }
+        let (mut d, ids, _) = with_a_neighbor();
+        let parts = halves(&d.object(ids[0]).unwrap().kind);
+        let cut = d.replace_with(ids[0], parts);
+        assert!(cut.iter().chain(&ids[1..]).all(|id| d.blend_of_object(*id).is_none()));
+    }
+
+    /// A blend of version 0.9.0: a group with a record, and profiles. A plain
+    /// fill that the user put in its group is no layer.
+    #[test]
+    fn an_old_blend_is_found_when_the_file_opens() {
+        let (mut d, id) = design();
+        let kind = d.object(id).unwrap().kind.clone();
+        let t = d.threads[1].id;
+        let layer = |end: bool| {
+            let mut k = kind.clone();
+            if let ObjectKind::Fill { params, .. } = &mut k {
+                let (a, b) = if end { (10.0, 100.0) } else { (100.0, 10.0) };
+                params.accordion = Some(crate::decor::blend_profile(a, b));
+            }
+            k
+        };
+        d.object_mut(id).unwrap().kind = layer(false);
+        let top = d.add_object(t, layer(true));
+        let mut far = kind.clone();
+        far.transform(&Transform::translate(50.0, 0.0));
+        let far = d.add_object(t, far);
+        let mut shaded = layer(true);
+        shaded.transform(&Transform::translate(100.0, 0.0));
+        let shaded = d.add_object(t, shaded);
+        group(&mut d, &[id, top, far, shaded]);
+        let g = d.object(id).unwrap().group.unwrap();
+        d.blends.push(crate::BlendRecord { group: g });
+        let text = crate::project::to_string(&d);
+        assert!(text.contains("\"version\": 1"));
+        let mut d = crate::project::from_str(&text).unwrap();
+        assert_eq!(d.blend_layers(d.blend_of_object(top).unwrap()), [id, top]);
+        assert!(crate::project::to_string(&d).contains("\"version\": 1"));
+        let new = d.apply_blend(id, &blends()[0], BlendThreads::OfTheBlend).unwrap();
+        assert_eq!((new.len(), d.objects().len()), (2, 4));
+        assert!(d.object(far).is_some() && d.object(shaded).is_some());
     }
 
     #[test]

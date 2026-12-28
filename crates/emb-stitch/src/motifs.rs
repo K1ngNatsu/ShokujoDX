@@ -428,7 +428,8 @@ pub fn fill(shape: &Shape, p: &FillParams, motif: &Motif, second: Option<&Motif>
     let len = p.stitch_length_mm.max(running::MIN_SETTING_MM);
     let rows = crate::density::Rows::of(p);
     let all = matches!(rows, crate::density::Rows::All);
-    for (nth, row) in rows.pick(grid.rows.iter().collect()).into_iter().enumerate() {
+    let mut sewn: Vec<(bool, Vec<Vec<Point>>)> = Vec::with_capacity(grid.rows.len());
+    for row in &grid.rows {
         let m = if row.odd { second.unwrap_or(motif) } else { motif };
         let l = row.length;
         let mut pieces: Vec<Vec<Point>> = Vec::new();
@@ -449,8 +450,14 @@ pub fn fill(shape: &Shape, p: &FillParams, motif: &Motif, second: Option<&Motif>
             u += l;
             k += 1;
         }
+        // The density goes from the first to the last row in the shape.
+        if all || !pieces.is_empty() {
+            sewn.push((row.odd, pieces));
+        }
+    }
+    for (nth, (odd, mut pieces)) in rows.pick(sewn).into_iter().enumerate() {
         // With rows left out, the needle still goes there and back.
-        let back = if all { row.odd } else { nth % 2 == 1 };
+        let back = if all { odd } else { nth % 2 == 1 };
         if back {
             pieces.reverse();
             for piece in &mut pieces {

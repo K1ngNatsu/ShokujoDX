@@ -17,8 +17,6 @@ pub struct PlaceMotif {
     motif: Motif,
     length_mm: f64,
     turn_deg: f64,
-    /// The place where the drag started.
-    from: Option<Point>,
 }
 
 impl Default for PlaceMotif {
@@ -27,7 +25,6 @@ impl Default for PlaceMotif {
             motif: Motif::default(),
             length_mm: 10.0,
             turn_deg: 0.0,
-            from: None,
         }
     }
 }
@@ -49,10 +46,10 @@ impl PlaceMotif {
         (p - half, p + half)
     }
 
-    /// The ends for a pointer at `p`: a drag goes from the start of the
+    /// The ends for a pointer at `p`: a drag goes from the start `from` of the
     /// motif to its end.
-    fn ends(&self, p: Point) -> (Point, Point) {
-        match self.from {
+    fn ends(&self, from: Option<Point>, p: Point) -> (Point, Point) {
+        match from {
             Some(a) if a.distance(p) >= *LENGTHS.start() => (a, p),
             _ => self.ends_at(p),
         }
@@ -74,11 +71,15 @@ impl AppState {
             return;
         }
         let path = rest.iter().fold(Path::new().move_to(*first), |p, q| p.line_to(*q));
+        // The motif sews one time as it is drawn: from the settings of the
+        // lines it has only the stitches.
+        let now = self.doc.design().current.running.clone();
         let params = RunningParams {
-            motif: None,
-            ripple: None,
-            border: None,
-            ..self.doc.design().current.running.clone()
+            stitch_length_mm: now.stitch_length_mm,
+            curve_gap_mm: now.curve_gap_mm,
+            hand_mm: now.hand_mm,
+            hand_look: now.hand_look,
+            ..Default::default()
         };
         self.add_drawn(ObjectKind::Running { path, params });
     }
@@ -91,7 +92,7 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
     if response.drag_started_by(egui::PointerButton::Primary)
         && let Some(origin) = ui.input(|i| i.pointer.press_origin())
     {
-        st.motifs_window.place.from = Some(st.snap(map, map.to_design(origin)));
+        st.draw.motif_from = Some(st.snap(map, map.to_design(origin)));
     }
     let stopped = response.drag_stopped_by(egui::PointerButton::Primary);
     let pos = if stopped {
@@ -99,11 +100,13 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
     } else {
         response.interact_pointer_pos()
     };
-    if (stopped || response.clicked())
+    // A drag that Escape or a second finger ended places nothing.
+    let dragged = stopped && st.draw.motif_from.is_some();
+    if (dragged || response.clicked())
         && let Some(pos) = pos
     {
-        let (a, b) = st.motifs_window.place.ends(st.snap(map, map.to_design(pos)));
-        st.motifs_window.place.from = None;
+        let from = st.draw.motif_from.take();
+        let (a, b) = (st.motifs_window.place).ends(from, st.snap(map, map.to_design(pos)));
         st.add_motif(a, b);
     }
 }
@@ -114,7 +117,7 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
         return;
     };
     let place = &st.motifs_window.place;
-    let (a, b) = place.ends(st.snap(map, map.to_design(p)));
+    let (a, b) = place.ends(st.draw.motif_from, st.snap(map, map.to_design(p)));
     let line = place.points(a, b).into_iter().map(|q| map.to_screen(q)).collect();
     painter.add(egui::Shape::line(line, Stroke::new(1.5, color)));
 }
@@ -325,6 +328,65 @@ mod tests {
         assert!(params.motif.is_none());
         let pts = path.flatten(0.01).remove(0).points;
         (pts[0], pts[pts.len() - 1])
+    }
+
+    /// A pinch, Escape or another design ends the drag: the next click places
+    /// a motif of the size of the field. (Before, it went from the start of
+    /// the old drag to the click.)
+    #[test]
+    fn a_drag_that_ends_leaves_no_start() {
+        use egui::{Event, Pos2, TouchPhase};
+        let (a, b) = (Pos2::new(200.0, 200.0), Pos2::new(600.0, 500.0));
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        for way in ["pinch", "escape", "tab"] {
+            let mut h = Harness::empty();
+            h.st.settings.snap_grid = false;
+            h.st.doc.edit("cord", |d| {
+                d.current.running.cording = true;
+                d.current.running.repeats = 5;
+            });
+            h.st.place_motif(&Motif::builtin("Wave").unwrap());
+            h.frame(vec![]);
+            let touch = crate::test_util::touch;
+            h.frame(vec![
+                Event::PointerMoved(a),
+                button(a, true),
+                touch(0, TouchPhase::Start, a),
+            ]);
+            for i in 1..6 {
+                let p = a + Vec2::new(8.0 * i as f32, 0.0);
+                h.frame(vec![Event::PointerMoved(p), touch(0, TouchPhase::Move, p)]);
+            }
+            assert!(h.st.draw.motif_from.is_some(), "{way}");
+            match way {
+                "pinch" => {
+                    h.frame(vec![touch(1, TouchPhase::Start, b)]);
+                    h.frame(vec![touch(1, TouchPhase::Move, b + Vec2::new(9.0, 0.0))]);
+                    h.frame(vec![touch(1, TouchPhase::End, b)]);
+                }
+                "escape" => h.key(egui::Key::Escape),
+                _ => {
+                    h.st.open_tab();
+                    h.st.place_motif(&Motif::builtin("Wave").unwrap());
+                }
+            }
+            h.frame(vec![button(a, false), touch(0, TouchPhase::End, a), Event::PointerGone]);
+            h.frame(vec![]);
+            assert_eq!(h.st.doc.design().objects().len(), 0, "{way}");
+            assert_eq!(h.st.tool, Tool::PlaceMotif, "{way}");
+            h.click(PointerButton::Primary, Pos2::new(700.0, 300.0));
+            let (p, q) = line(&h);
+            assert!((p.distance(q) - 10.0).abs() < 1e-6, "{way}: {p:?} {q:?}");
+            let Some(ObjectKind::Running { params, .. }) = h.st.doc.design().objects().last().map(|o| &o.kind) else {
+                panic!()
+            };
+            assert!(!params.cording && params.repeats == 1 && !params.cut, "{way}");
+        }
     }
 
     /// A click places a motif round it, a drag from end to end; each is one

@@ -50,10 +50,12 @@ impl Design {
         }
         let first = self.next_object_id();
         let mut next_group = self.new_group_id();
+        let mut next_blend = self.new_blend_id();
         let mut out = Vec::with_capacity(transforms.len());
         for (k, t) in transforms.iter().enumerate() {
             let start = ObjectId(first.0 + (k * base.len()) as u64);
             let mut groups: BTreeMap<u32, u32> = BTreeMap::new();
+            let mut blends: BTreeMap<u32, u32> = BTreeMap::new();
             let copies = base.iter().map(|o| {
                 let mut c = o.transformed(t);
                 if let Some(g) = c.group {
@@ -62,6 +64,12 @@ impl Design {
                         next_group - 1
                     }));
                 }
+                c.blend = c.blend.map(|b| {
+                    *blends.entry(b).or_insert_with(|| {
+                        next_blend += 1;
+                        next_blend - 1
+                    })
+                });
                 c
             });
             let copies: Vec<DesignObject> = copies.collect();

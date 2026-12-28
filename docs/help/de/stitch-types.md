@@ -391,6 +391,8 @@ nicht dicker als eine Farbe.
   **Dichte** an fünf Stellen, vom Anfang bis zum Ende. **Auf 100 % bringen**
   ändert die Dichten so, dass keine Reihe offen bleibt und keine Reihe zwei
   Farben hat.
+- Die Lagen bleiben ein Farbverlauf: in einer Gruppe mit anderen Objekten,
+  in einer Kopie und wenn ein Schnitt sie alle teilt.
 - **Als eigenen Verlauf speichern** behält den Farbverlauf für andere
   Designs. **Datei > Meine Ressourcen** exportiert Ihre Farbverläufe zum Teilen.
 

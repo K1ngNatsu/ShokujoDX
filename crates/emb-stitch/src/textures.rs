@@ -479,17 +479,20 @@ fn columns(
         Some(dir) if dir.points.len() >= 2 => guided_sections(shape, dir, spacing, p.section_overlap_mm),
         _ => column_sections(shape, p.angle_deg, spacing, p.section_overlap_mm),
     };
+    let whole = p.share.is_some() || (p.curve_profile && p.accordion.is_some());
+    let over = whole.then(|| Over::new(p, &todo)).flatten();
+    let over = over.as_ref();
     // A fill with own settings of its parts is to look good: the travel to
     // the next part goes round the parts that are sewn (on top of their long
     // stitches it shows), and with no way round them its needle path starts
     // again, as in the other fills (ADR 0210, ADR 0261).
     let many = todo.len() > MAX_COMPARED;
-    if p.has_part_settings() {
+    if p.has_part_settings() || p.share.is_some() {
         let mut best: Option<(Sewer, f64)> = None;
         for ways in [Ways::Middle, Ways::Edge].into_iter().filter(|_| !many) {
             let mut round = sewer.clone();
             round.track_sewn();
-            if !sew_round(&todo, &params, entry, &mut round, ways) {
+            if !sew_round(&todo, &params, over, entry, &mut round, ways) {
                 break;
             }
             let shows = round.shown_mm(hand);
@@ -503,7 +506,7 @@ fn columns(
         match best {
             Some((round, _)) => *sewer = round,
             // Very many parts: the travel takes the short way.
-            None => sew_sections(&mut todo, &params, entry, sewer, Ways::Middle),
+            None => sew_sections(&mut todo, &params, over, entry, sewer, Ways::Middle),
         }
         return;
     }
@@ -512,7 +515,7 @@ fn columns(
     // sewn parts is made too (two ways), and the best one is used, but only
     // if it has no more trims and shows less.
     let start = (todo.len() > 1 && !many).then(|| (sewer.clone(), todo.clone()));
-    sew_sections(&mut todo, &params, entry, sewer, Ways::Middle);
+    sew_sections(&mut todo, &params, over, entry, sewer, Ways::Middle);
     let Some((start, todo)) = start else { return };
     let mut most = sewer.shown_mm(hand) - MIN_GAIN_MM;
     if most < 0.0 {
@@ -522,7 +525,7 @@ fn columns(
     for ways in [Ways::Middle, Ways::Edge] {
         let mut round = start.clone();
         round.track_sewn_joined();
-        if !sew_round(&todo, &params, entry, &mut round, ways) {
+        if !sew_round(&todo, &params, over, entry, &mut round, ways) {
             return;
         }
         if round.no_more_trims(&before) {
@@ -536,12 +539,67 @@ fn columns(
     }
 }
 
+/// The way of the density over a whole shape (ADR 0329): each section has its
+/// part of the profile or of the blend, so the density does not start again
+/// in each of them.
+struct Over {
+    /// The rows go across this angle (its sine and cosine), or along a line.
+    across: (f64, f64),
+    line: Option<DirectionLine>,
+    /// The first and the last place.
+    from: f64,
+    to: f64,
+}
+
+impl Over {
+    /// `None` for one section: the density goes over it.
+    fn new(p: &FillParams, sections: &[Section]) -> Option<Over> {
+        let mut over = Over {
+            across: emb_geom::math::sin_cos_deg(p.angle_deg),
+            line: p.direction.clone().filter(|d| d.points.len() >= 2),
+            from: f64::INFINITY,
+            to: f64::NEG_INFINITY,
+        };
+        for s in sections {
+            for end in [s.ends.0, s.ends.1] {
+                let v = over.place(end);
+                over.from = over.from.min(v);
+                over.to = over.to.max(v);
+            }
+        }
+        (sections.len() > 1 && over.to - over.from > 1e-6).then_some(over)
+    }
+
+    fn place(&self, p: Point) -> f64 {
+        let (s, c) = self.across;
+        self.line.as_ref().map_or(p.y * c - p.x * s, |l| l.place(p))
+    }
+
+    /// The settings of the section `s`.
+    fn params_of(&self, s: &Section, p: &SatinParams) -> SatinParams {
+        let at = |q: Point| ((self.place(q) - self.from) / (self.to - self.from)).clamp(0.0, 1.0);
+        let (a, b) = (at(s.ends.0), at(s.ends.1));
+        SatinParams {
+            share: p.share.as_ref().map(|s| Box::new(s.part((a, b)))),
+            accordion: p.accordion.as_ref().map(|f| f.part(a, b)),
+            ..p.clone()
+        }
+    }
+}
+
 /// [`sew_sections`] with a sewer that goes round the sewn parts. `false` if
 /// it stopped: more than [`MAX_WORK`].
-fn sew_round(todo: &[Section], params: &SatinParams, entry: Point, sewer: &mut Sewer, ways: Ways) -> bool {
+fn sew_round(
+    todo: &[Section],
+    params: &SatinParams,
+    over: Option<&Over>,
+    entry: Point,
+    sewer: &mut Sewer,
+    ways: Ways,
+) -> bool {
     let travel = sewer.travel();
     travel.limit_work(MAX_WORK);
-    sew_sections(&mut todo.to_vec(), params, entry, sewer, ways);
+    sew_sections(&mut todo.to_vec(), params, over, entry, sewer, ways);
     let done = !travel.out_of_work();
     travel.limit_work(u64::MAX);
     done
@@ -598,7 +656,14 @@ fn end_near(line: (Point, Point), p: Point) -> Point {
 
 /// Sews column sections, each time the one with an end nearest to the
 /// needle, with travel inside the shape to its start.
-pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry: Point, sewer: &mut Sewer, ways: Ways) {
+fn sew_sections(
+    todo: &mut Vec<Section>,
+    params: &SatinParams,
+    over: Option<&Over>,
+    entry: Point,
+    sewer: &mut Sewer,
+    ways: Ways,
+) {
     let overlaps = todo.iter().any(|s| s.on.iter().any(|l| !l.is_empty()));
     let mut done: Vec<Region> = Vec::new();
     while !todo.is_empty() {
@@ -636,6 +701,8 @@ pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry:
             sec = sec.overlapped(&done);
             done.push(outline);
         }
+        let own = over.map(|o| o.params_of(&sec, params));
+        let params = own.as_ref().unwrap_or(params);
         let Some((pts, _)) = crate::satin::satin_with(&sec.geometry, params, at, None, true, &[], &[]) else {
             continue;
         };
@@ -1519,7 +1586,7 @@ mod tests {
                 ..SatinParams::default()
             };
             let mut todo = column_sections(&shape, p.angle_deg, p.spacing_mm, 0.0);
-            sew_sections(&mut todo, &params, Point::ZERO, &mut before, Ways::Middle);
+            sew_sections(&mut todo, &params, None, Point::ZERO, &mut before, Ways::Middle);
             assert!(now.no_more_trims(&before), "{i}");
             let (a, b) = (now.shown_mm(Default::default()), before.shown_mm(Default::default()));
             if now.runs == before.runs {
@@ -1566,6 +1633,7 @@ mod tests {
         sew_sections(
             &mut todo,
             &SatinParams::default(),
+            None,
             Point::ZERO,
             &mut sewer,
             Ways::Middle,

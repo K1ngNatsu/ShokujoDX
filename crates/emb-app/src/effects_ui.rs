@@ -116,9 +116,7 @@ fn run_params(k: &mut ObjectKind) -> Option<&mut RunningParams> {
 /// Gives an object an accordion profile, in its column or fill settings.
 fn set_accordion(k: &mut ObjectKind, a: Option<Accordion>) {
     if let ObjectKind::Fill { params, .. } = k {
-        // The profile sews on the curved types and on motif fills too.
-        params.curve_profile = a.is_some();
-        params.accordion = a;
+        params.set_accordion(a);
     } else if let Some(c) = column_params(k) {
         c.accordion = a;
     }
@@ -130,7 +128,7 @@ fn spacing_profile(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, a: Option
         accordion_ui(ui, st, id, &a.cloned());
         return;
     }
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(tr("Layer of a blend"));
         if ui
             .small_button(tr("Blends…"))
@@ -159,12 +157,13 @@ fn spacing_profile(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, a: Option
 fn accordion_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Option<Accordion>) {
     let presets = Accordion::presets();
     let name = match current {
-        None => "Off".to_string(),
+        None => tr("Off").to_string(),
         Some(a) => presets
             .iter()
             .find(|(_, p)| p == a)
-            .map_or("Custom".to_string(), |(n, _)| n.to_string()),
+            .map_or(tr("Custom").to_string(), |(n, _)| tr(n).to_string()),
     };
+    let custom = (current.as_ref()).is_some_and(|a| presets.iter().all(|(_, p)| p != a));
     let mut pick: Option<Option<Accordion>> = None;
     ui.horizontal(|ui| {
         ui.label(tr("Accordion spacing"))
@@ -176,11 +175,11 @@ fn accordion_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Op
                     pick = Some(None);
                 }
                 for (n, p) in &presets {
-                    if ui.selectable_label(name == *n, *n).clicked() {
+                    if ui.selectable_label(current.as_ref() == Some(p), tr(n)).clicked() {
                         pick = Some(Some(p.clone()));
                     }
                 }
-                if ui.selectable_label(name == "Custom", tr("Custom")).clicked() && name != "Custom" {
+                if ui.selectable_label(custom, tr("Custom")).clicked() && !custom {
                     // Start from the current profile, or a plain one.
                     let start = current.clone().unwrap_or(Accordion {
                         points: vec![(0.0, 1.0), (1.0, 1.0)],
@@ -208,9 +207,7 @@ fn accordion_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Op
         });
     }
     // The points of a custom profile.
-    if name == "Custom"
-        && let Some(a) = current
-    {
+    if custom && let Some(a) = current {
         let mut points = a.points.clone();
         let mut changed = false;
         let mut stop = false;
@@ -223,7 +220,7 @@ fn accordion_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Op
                         .range(0.0..=1.0)
                         .clamp_existing_to_range(false)
                         .speed(0.01)
-                        .prefix("at "),
+                        .prefix(tr("at ")),
                 );
                 let r2 = ui.add(
                     crate::workspace::drag(f)
@@ -621,7 +618,7 @@ pub fn column_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &Sa
                 label: tr("Spacing measured at"),
                 help: tr(words::FRACTIONAL_HELP),
                 range: 0.0..=1.0,
-                suffix: " of the width",
+                suffix: tr(" of the width"),
             },
             p.spacing_at,
             set(|c, v| c.spacing_at = v),
@@ -652,7 +649,7 @@ pub fn column_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &Sa
                 label: tr("Pull compensation"),
                 help: tr(words::PULL_PERCENT_HELP),
                 range: 0.0..=30.0,
-                suffix: " % of the width",
+                suffix: tr(" % of the width"),
             },
             p.pull_percent,
             set(|c, v| c.pull_percent = v),

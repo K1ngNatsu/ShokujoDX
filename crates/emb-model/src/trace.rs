@@ -476,6 +476,7 @@ impl Design {
                     start: None,
                     end: None,
                     group: None,
+                    blend: None,
                     locked: kept.is_some_and(|o| o.locked),
                     functions: kept.map(|o| o.functions).unwrap_or_default(),
                     stitch_functions: kept.map(|o| o.stitch_functions.clone()).unwrap_or_default(),

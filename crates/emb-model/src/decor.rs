@@ -5,7 +5,8 @@
 //!   color. The density of each layer changes from one side to the other
 //!   (accordion spacing), so the colors mix. A two-color blend has one
 //!   layer from dense to open and one from open to dense. A multi blend
-//!   keeps its layers in one group; `BlendRecord` marks the group.
+//!   keeps its layers in one group, and each layer has the number of its
+//!   blend (`DesignObject::blend`).
 //! - Buttonholes are in [`crate::buttonhole`].
 //! - A frame is a decorative border round a box: a shape (rectangle,
 //!   rounded rectangle, oval, circle) and a stitch (satin, runs, a column
@@ -17,7 +18,8 @@ use serde::{Deserialize, Serialize};
 use crate::motif::{Motif, MotifRun};
 use crate::object::{Accordion, ColumnPattern, LineBorder, ObjectKind, RunningParams};
 
-/// A multi blend: the fill or satin objects of `group` are its layers.
+/// A blend of a file of version 0.9.0 and before: its layers are in `group`.
+/// (Now a layer has its blend: `DesignObject::blend`, ADR 0329.)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlendRecord {
     pub group: u32,

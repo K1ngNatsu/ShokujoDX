@@ -387,6 +387,8 @@ solo color.
   cinco lugares, del principio al final. **Ajustar al 100 %** cambia las
   densidades para que ninguna fila quede abierta y ninguna tenga dos
   colores.
+- Las capas siguen siendo una mezcla en un grupo con otros objetos, en una
+  copia y cuando un corte las divide a todas.
 - **Guardar como mezcla propia** guarda la mezcla para otros diseños.
   **Archivo > Mis recursos** exporta sus mezclas, para compartirlas.
 

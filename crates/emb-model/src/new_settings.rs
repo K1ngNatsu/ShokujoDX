@@ -116,7 +116,7 @@ fn in_fill(p: &FillParams) -> bool {
         || p.row_ends != RowEnds::Square
         || p.pull_b_mm.is_some()
         || p.active_share().is_some()
-        || (p.curve_profile && p.accordion.is_some() && p.has_density_profile())
+        || (p.curve_profile && p.accordion.is_some() && p.needs_curve_profile())
         || p.jagged_b_mm.is_some_and(|b| b != p.jagged_mm)
         || p.hand_look.is_active(p.hand_mm)
         || p.pull_percent != 0.0
