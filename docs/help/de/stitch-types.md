@@ -375,10 +375,24 @@ seine Stiche kleiner oder größer.
 ## Farbverläufe
 
 **Digitalisieren > Farbverläufe** mischt zwei oder mehr Farben in einer
-Füllung oder Satinsäule: Lagen, deren Dichte sich von einer Seite zur
-anderen ändert. Legen Sie die **Zweite Farbe** fest, dann klicken Sie auf
-**Farbverlauf erstellen**. Fügen Sie weitere Lagen hinzu, und legen Sie
-die Dichte jeder Lage vom Anfang bis zum Ende fest.
+Satinsäule oder in einer Füllung, deren Stiche Reihen oder Ringe sind. Die
+Lagen teilen sich die Reihen: Jede Reihe hat eine Farbe, und der Verlauf ist
+nicht dicker als eine Farbe.
+
+- Wählen Sie das Objekt, klicken Sie auf einen der fertigen Farbverläufe,
+  dann auf **Farbverlauf erstellen**. **Nächstliegende Garne des Designs**
+  nimmt die Garne, die Sie haben; sonst sind die Farben des Verlaufs neue
+  Garne.
+- **Zwei Farben mischen** geht von der Farbe des Objekts zu
+  **Zweite Farbe**.
+- Das Fenster zeigt die Stiche und die Schnitte in einer Farbe und als
+  Farbverlauf, bevor Sie ihn erstellen.
+- Bei einem fertigen Farbverlauf hat jede Lage ihre Farbe und ihre
+  **Dichte** an fünf Stellen, vom Anfang bis zum Ende. **Auf 100 % bringen**
+  ändert die Dichten so, dass keine Reihe offen bleibt und keine Reihe zwei
+  Farben hat.
+- **Als eigenen Verlauf speichern** behält den Farbverlauf für andere
+  Designs. **Datei > Meine Ressourcen** exportiert Ihre Farbverläufe zum Teilen.
 
 ## Ränder
 

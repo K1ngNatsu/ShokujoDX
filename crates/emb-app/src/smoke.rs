@@ -92,7 +92,7 @@ fn open_windows(st: &mut AppState) {
     st.families_window.open = true;
     st.team_window.open = true;
     st.keyboard_window.open = true;
-    st.decor.blends = true;
+    st.blends.open = true;
     st.decor.buttonholes = true;
     st.decor.borders = true;
     st.artwork.offsets = true;

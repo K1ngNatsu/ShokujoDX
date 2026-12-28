@@ -371,11 +371,24 @@ puntadas más pequeñas o más grandes.
 
 ## Mezclas
 
-**Digitalizar > Mezclas** mezcla dos o más colores en un relleno o una
-columna de satén: capas cuya densidad cambia de un lado al otro. Defina
-el **Segundo color**, y después haga clic en **Crear una mezcla de
-colores**. Añada más capas, y defina la densidad de cada capa del inicio
-al final.
+**Digitalizar > Mezclas** mezcla dos o más colores en una columna de satén,
+o en un relleno cuyas puntadas son filas o anillos. Las capas se reparten
+las filas: cada fila tiene un color, y la mezcla no es más gruesa que un
+solo color.
+
+- Seleccione el objeto, haga clic en una de las mezclas preparadas y después
+  en **Crear una mezcla de colores**. **Hilos más parecidos del diseño** usa
+  los hilos que usted tiene; sin esa opción, los colores de la mezcla son
+  hilos nuevos.
+- **Mezclar dos colores** va del color del objeto al **Segundo color**.
+- La ventana muestra las puntadas y los cortes en un color y como mezcla,
+  antes de crearla.
+- En una mezcla ya creada, cada capa tiene su color y su **Densidad** en
+  cinco lugares, del principio al final. **Ajustar al 100 %** cambia las
+  densidades para que ninguna fila quede abierta y ninguna tenga dos
+  colores.
+- **Guardar como mezcla propia** guarda la mezcla para otros diseños.
+  **Archivo > Mis recursos** exporta sus mezclas, para compartirlas.
 
 ## Bordes
 

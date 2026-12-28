@@ -516,6 +516,9 @@ pub struct AppState {
     pub keyboard_window: crate::keyboard::KeyboardWindow,
     pub motifs_window: crate::motifs::MotifsWindow,
     pub my_patterns: crate::my_patterns::MyPatternsWindow,
+    /// The Blends window.
+    pub blends: crate::blends_ui::BlendsWindow,
+    pub blend_numbers: crate::blends_ui::Numbers,
     /// The Families window (P17 Milestone 8, ADR 0118).
     pub families_window: crate::families::FamiliesWindow,
     pub decor: crate::decor::DecorWindows,
@@ -1271,6 +1274,8 @@ impl AppState {
             keyboard_window: Default::default(),
             motifs_window: Default::default(),
             my_patterns: Default::default(),
+            blends: Default::default(),
+            blend_numbers: Default::default(),
             families_window: Default::default(),
             decor: Default::default(),
             color_fills: Default::default(),

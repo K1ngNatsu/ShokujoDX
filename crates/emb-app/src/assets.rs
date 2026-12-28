@@ -10,13 +10,14 @@
 //! - A package is one zip file with a folder for each kind and
 //!   `favorites.json` (the favorite styles and my stones), to move all the
 //!   assets to another computer or to another user. Import a package puts
-//!   each file into its folder (a file with the same name is replaced) and
-//!   adds the favorites and the stones that are not there yet.
+//!   each file into its folder (a file with the same name is replaced, but
+//!   a motif, a pattern, a stamp or a blend of the user stays, and the new
+//!   one gets a number in its file name) and adds the favorites and the stones that are not there yet.
 
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
-use emb_model::{SplitPattern, Stamp};
+use emb_model::{Blend, SplitPattern, Stamp};
 use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
@@ -36,15 +37,27 @@ pub enum AssetKind {
     Hoops,
     Patterns,
     Stamps,
+    Blends,
+}
+
+/// `path`, or with a number after the name if there is such a file.
+fn free_name(path: &Path) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let ext = path.extension().unwrap_or_default().to_string_lossy().into_owned();
+    (2..)
+        .map(|k| path.with_file_name(format!("{stem}-{k}.{ext}")))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| path.to_path_buf())
 }
 
 impl AssetKind {
-    pub const ALL: [AssetKind; 8] = [
+    pub const ALL: [AssetKind; 9] = [
         AssetKind::Templates,
         AssetKind::Fonts,
         AssetKind::Motifs,
         AssetKind::Patterns,
         AssetKind::Stamps,
+        AssetKind::Blends,
         AssetKind::Charts,
         AssetKind::Clipart,
         AssetKind::Hoops,
@@ -57,6 +70,7 @@ impl AssetKind {
             AssetKind::Motifs => tr("Motifs"),
             AssetKind::Patterns => tr("Split patterns"),
             AssetKind::Stamps => tr("Carving stamps"),
+            AssetKind::Blends => tr("Color blends"),
             AssetKind::Charts => tr("Thread charts"),
             AssetKind::Clipart => tr("Clipart"),
             AssetKind::Hoops => tr("My Hoops"),
@@ -71,6 +85,7 @@ impl AssetKind {
             AssetKind::Motifs => "motifs",
             AssetKind::Patterns => SplitPattern::FOLDER,
             AssetKind::Stamps => Stamp::FOLDER,
+            AssetKind::Blends => Blend::FOLDER,
             AssetKind::Charts => "threads",
             AssetKind::Clipart => "clipart",
             AssetKind::Hoops => "hoops",
@@ -85,6 +100,7 @@ impl AssetKind {
             AssetKind::Motifs => &[emb_model::motif::FILE_EXTENSION],
             AssetKind::Patterns => &[SplitPattern::EXTENSION],
             AssetKind::Stamps => &[Stamp::EXTENSION],
+            AssetKind::Blends => &[Blend::EXTENSION],
             AssetKind::Charts => &["gpl", "csv"],
             AssetKind::Clipart => &[emb_model::project::FILE_EXTENSION],
             AssetKind::Hoops => &["toml"],
@@ -99,6 +115,7 @@ impl AssetKind {
             AssetKind::Motifs => crate::motifs::motifs_dir(),
             AssetKind::Patterns => crate::user_items::dir::<SplitPattern>(),
             AssetKind::Stamps => crate::user_items::dir::<Stamp>(),
+            AssetKind::Blends => crate::user_items::dir::<Blend>(),
             AssetKind::Charts => crate::threads::user_chart_dir(),
             AssetKind::Clipart => crate::clipart::clipart_dir(),
             AssetKind::Hoops => crate::hoops::user_hoops_path().and_then(|p| p.parent().map(Path::to_path_buf)),
@@ -192,7 +209,12 @@ impl AppState {
             AssetKind::Clipart => self.scan_clipart(),
             // These are read when their windows show; hoops go in when they
             // are imported.
-            AssetKind::Templates | AssetKind::Motifs | AssetKind::Patterns | AssetKind::Stamps | AssetKind::Hoops => {}
+            AssetKind::Templates
+            | AssetKind::Motifs
+            | AssetKind::Patterns
+            | AssetKind::Stamps
+            | AssetKind::Blends
+            | AssetKind::Hoops => {}
         }
     }
 
@@ -236,7 +258,20 @@ impl AppState {
                 continue;
             };
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let to = dir.join(file);
+            let mut to = dir.join(file);
+            let own = matches!(
+                kind,
+                AssetKind::Motifs | AssetKind::Patterns | AssetKind::Stamps | AssetKind::Blends
+            );
+            if own && to.exists() {
+                // An item of another person can have the name of an item of
+                // the user: that one stays.
+                if std::fs::read(&to).is_ok_and(|old| old == *bytes) {
+                    n += 1;
+                    continue;
+                }
+                to = free_name(&to);
+            }
             emb_geom::file::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
             n += 1;
         }

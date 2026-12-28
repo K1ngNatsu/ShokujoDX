@@ -123,7 +123,8 @@ The **Effects** part of Object Properties changes how a satin column
 sews:
 
 - **Accordion spacing**: the spacing changes from start to end, for
-  shading. **Custom**: set the spacing at points along the object.
+  shading. **Custom**: set the spacing at points along the object. Fills of
+  rows, rings and motifs have it too.
 - **Hand stitch**: needle points move a little at random, so the
   stitches look sewn by hand. **Hand look** has a value for each kind of
   movement: along the stitches (long and short stitches), across the

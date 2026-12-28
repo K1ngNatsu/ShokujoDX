@@ -84,6 +84,9 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 - Puff (ADR 0050) is `SatinParams::puff` (`emb_stitch::is_puff`); the plan puts the foam stop before the first puff object in a row; cap order is `emb_stitch::order::cap_order`, and cap frames have `HoopPreset::cap`.
 - Cutwork (ADR 0051) is `emb_model::cutwork` (`RunningParams::cut`: no locks, a trim between parts; one object and color for each needle).
 
+- The layers of a blend share the rows (P31, ADR 0327): `emb_model::blend::RowShare` says which rows a layer sews, by the number of the row (counted from the first row of the shape) and its place from 0 to 1. The tatami rows ask it in `fill.rs`; the curved types and the motif rows go through `emb_stitch::density::Rows` (which also has the accordion profile of these types); the pairs of a column in `effects::spaced_pairs`. A new type with rows needs its place in `FillParams::has_density_profile` and one of these calls. Rows must have the same numbers in each layer: do not choose them by the needle position. A column that sews from its end counts from the other end (`from_the_end`).
+- With rows left out, a fill that goes there and back must turn by the rows that it sews, not by the number of the row (the motif rows went back through the shape).
+
 ## Sew order and colors
 
 - Quicker to Sew (Milestone 2, ADR 0169): `Design::trim_gap_mm` is the trim distance of a design (`build_plan_until` uses it in place of `PlanOptions::trim_mm`; checked in `project::out_of_range`); `emb_model::quicker::apply` (merge similar threads, remove small objects not in groups or records, `optimize_color_changes`, the trim distance) is the engine of the window `quicker.rs` (Arrange > Sew Order), which works as Clean Up (one merged edit from the design at the open; OK, Cancel).

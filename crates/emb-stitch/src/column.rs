@@ -94,7 +94,11 @@ pub fn top(col: &Column, p: &SatinParams) -> Vec<Point> {
         ColumnPattern::ProgramSplit { scale } => {
             let default = emb_model::SplitPattern::default();
             let pat = p.split_pattern.as_ref().unwrap_or(&default);
-            split_column(&widen(&half(p), p), pat, scale)
+            let pairs = widen(&half(p), p);
+            if pairs.is_empty() {
+                return Vec::new();
+            }
+            split_column(&pairs, pat, scale)
         }
         ColumnPattern::Contour { stitch_mm } => contour(&widen(&col.pairs(FINE_STEP_MM), p), spacing, stitch_mm),
     }
@@ -141,6 +145,9 @@ fn raised(col: &Column, p: &SatinParams, layers: u32) -> Vec<Point> {
     let spacing = thread_spacing(p);
     let lower = layers.clamp(1, MAX_RAISED_LAYERS) - 1;
     let pairs = crate::effects::spaced_pairs(col, p, spacing / 2.0);
+    if pairs.is_empty() {
+        return Vec::new();
+    }
     let under = SatinParams {
         short_stitches: false,
         ..p.clone()

@@ -130,7 +130,7 @@ columna de satén:
 
 - **Espaciado de acordeón**: el espaciado cambia del inicio al final, para
   sombrear. **Personalizado**: defina el espaciado en puntos a lo largo
-  del objeto.
+  del objeto. Los rellenos de filas, anillos y motivos también lo tienen.
 - **Puntada a mano**: los puntos de aguja se mueven un poco al azar, así
   las puntadas parecen cosidas a mano. **Aspecto a mano** tiene un valor para
   cada tipo de movimiento: a lo largo de las puntadas (largas y cortas), a

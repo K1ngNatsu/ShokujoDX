@@ -112,6 +112,9 @@ fn transform_rows(p: &mut FillParams, t: &Transform) {
         t.apply_vector(Point::new(0.0, 1.0)),
     );
     let across = along != (x.cross(y) < 0.0);
+    if across && let Some(s) = &mut p.share {
+        **s = s.reversed();
+    }
     if let Some(o) = &mut p.row_offsets {
         o.mirror(across, along);
     }

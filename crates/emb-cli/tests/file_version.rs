@@ -430,6 +430,22 @@ fn cases() -> Vec<Case> {
         3.0);
     case!("the same jagged edge", 1, |d| fill(d, FILL).jagged_b_mm = Some(0.0));
     case!("another jagged edge", 2, |d| fill(d, FILL).jagged_b_mm = Some(1.0));
+    fn half() -> Option<Box<emb_model::RowShare>> {
+        Some(Box::new(emb_model::RowShare::of_layers(&[[50.0; 5]])[0]))
+    }
+    case!("a layer of a blend", 2, |d| fill(d, FILL).share = half());
+    case!("a layer of a blend of a column", 2, |d| satin(d).share = half());
+    case!("a layer of a type with no rows", 1, |d| {
+        set(d, emb_model::FillPattern::Maze).share = half();
+    });
+    case!("a density profile of a type that had none", 2, |d| {
+        let p = set(d, emb_model::FillPattern::Offset);
+        p.accordion = Some(emb_model::Accordion::presets()[0].1.clone());
+        p.curve_profile = true;
+    });
+    case!("an old profile that does nothing", 1, |d| {
+        set(d, emb_model::FillPattern::Offset).accordion = Some(emb_model::Accordion::presets()[0].1.clone());
+    });
     case!("another jagged edge of a column", 2, |d| satin(d).jagged_b_mm =
         Some(1.0));
     case!("hand look", 2, |d| run(d, RUN).hand_look.along_mm = 0.8);

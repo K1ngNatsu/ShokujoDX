@@ -1021,6 +1021,22 @@ fn scenes() -> Vec<Scene> {
         st.select_all();
         st.my_patterns.open = true;
     }));
+    for (name, made) in [("blends", false), ("blend layers", true)] {
+        v.push(Scene::new(
+            format!("deco window {name}"),
+            View::Screen,
+            move |st, ctx| {
+                st.stitch_tiles.sync = true;
+                let (_, kind) = deco_objects().swap_remove(0);
+                deco_scene(st, ctx, kind);
+                let peacock = emb_model::blend::blends().into_iter().find(|b| b.name == "Peacock");
+                if made && let Some(b) = peacock {
+                    st.use_blend(&b, emb_model::BlendThreads::OfTheBlend);
+                }
+                st.blends.open = true;
+            },
+        ));
+    }
     v.push(Scene::new("deco window stamps", View::Screen, |st, _| {
         st.select_all();
         st.my_patterns.show_stamps();

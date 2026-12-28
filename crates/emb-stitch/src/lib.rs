@@ -14,6 +14,7 @@ pub mod applique;
 pub mod column;
 pub mod cross;
 pub mod curves;
+mod density;
 pub mod edge_stitch;
 pub mod effects;
 mod even;

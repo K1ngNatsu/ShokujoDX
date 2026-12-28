@@ -85,6 +85,7 @@ fn in_satin(p: &SatinParams) -> bool {
                 .is_some_and(crate::SplitPattern::has_plain_fill))
         || p.thread_percent != 100.0
         || p.repeats != 1
+        || (p.share.is_some() && p.pattern.has_shared_rows())
         || p.jagged_b_mm.is_some_and(|b| b != p.jagged_mm)
         || p.hand_look.is_active(p.hand_mm)
         || p.short_distance_mm != 0.0
@@ -114,6 +115,8 @@ fn in_fill(p: &FillParams) -> bool {
         || p.row_random_percent != 0.0
         || p.row_ends != RowEnds::Square
         || p.pull_b_mm.is_some()
+        || p.active_share().is_some()
+        || (p.curve_profile && p.accordion.is_some() && p.has_density_profile())
         || p.jagged_b_mm.is_some_and(|b| b != p.jagged_mm)
         || p.hand_look.is_active(p.hand_mm)
         || p.pull_percent != 0.0

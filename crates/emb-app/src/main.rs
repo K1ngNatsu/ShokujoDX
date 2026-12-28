@@ -16,6 +16,7 @@ mod artwork;
 mod assets;
 mod backdrop;
 mod backup;
+mod blends_ui;
 mod bling;
 mod branching;
 mod buttonholes;

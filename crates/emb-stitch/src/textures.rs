@@ -467,6 +467,7 @@ fn columns(
         motif: None,
         split_pattern,
         accordion: p.accordion.clone(),
+        share: p.share.clone(),
         jagged_mm: p.jagged_mm,
         jagged_b_mm: p.jagged_b_mm,
         stamps: p.sewn_stamps().to_vec(),
@@ -653,6 +654,20 @@ pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry:
         } else {
             (rungs.last(), rungs.first())
         };
+        if params.share.is_some() {
+            // A layer of a blend can start and end away from the ends of the
+            // part: the travel goes to its first stitch.
+            let (Some(a), Some(b)) = (pts.first(), pts.get(1)) else {
+                continue;
+            };
+            sewer.go_to(a.midpoint(*b));
+            let end = pts[pts.len() - 2].midpoint(pts[pts.len() - 1]);
+            sewer.stitch(pts);
+            if !todo.is_empty() {
+                sewer.stitch([end]);
+            }
+            continue;
+        }
         match (ways, first, pts.first()) {
             (Ways::Edge, Some(&line), Some(&p)) => sewer.go_to_row(p, end_near(line, p)),
             _ => sewer.go_to(near),

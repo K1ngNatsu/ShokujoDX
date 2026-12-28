@@ -643,6 +643,7 @@ fn flips_freely(k: &ObjectKind) -> bool {
                 && p.lean_deg == 0.0
                 && p.band.is_none()
                 && p.accordion.is_none()
+                && p.share.is_none()
                 && !p.puff
                 && !p.omit_last
                 && p.motif.is_none()
@@ -1802,6 +1803,7 @@ fn row_split(shape: &Shape, p: &FillParams) -> Option<crate::fill::RowSplit> {
     split.pull_percent = p.pull_percent;
     split.jagged_mm = p.jagged_sides();
     split.accordion = p.accordion.clone();
+    split.share = p.active_share().copied();
     Some(split)
 }
 

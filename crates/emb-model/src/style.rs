@@ -34,6 +34,7 @@ impl CurrentProperties {
                 self.running = params.clone();
                 if let Some(b) = &mut self.running.border {
                     b.column.stamps.clear();
+                    b.column.share = None;
                 }
             }
             // The stamps, the centers and the direction lines are places in

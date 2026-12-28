@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ThreadId;
 use crate::applique::{AppliqueParams, AppliquePiece};
+use crate::blend::RowShare;
 use crate::cord::{Cord, HandLook};
 use crate::layout::PatternLayout;
 use crate::motif::{Motif, MotifRun};
@@ -1994,6 +1995,10 @@ pub struct SatinParams {
     /// Accordion spacing: the spacing changes along the column.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accordion: Option<Accordion>,
+    /// The rows of a layer of a blend (P31, ADR 0327), in place of the
+    /// accordion spacing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<Box<RowShare>>,
     /// Jagged edge: needle points on the rails move in at random by up to
     /// this much (fur, grass); 0: off.
     #[serde(skip_serializing_if = "is_zero")]
@@ -2065,11 +2070,13 @@ pub struct SatinParams {
 
 impl SatinParams {
     /// These settings for another column, whose settings are `own`: its
-    /// stamps are places in the design, so they stay.
+    /// stamps are places in the design, so they stay, and the rows of a
+    /// blend are of its layers.
     #[must_use]
     pub fn for_another(&self, own: &SatinParams) -> SatinParams {
         SatinParams {
             stamps: own.stamps.clone(),
+            share: own.share.clone(),
             ..self.clone()
         }
     }
@@ -2342,6 +2349,7 @@ impl Default for SatinParams {
             spacing_at: 0.5,
             auto_spacing: false,
             accordion: None,
+            share: None,
             jagged_mm: 0.0,
             jagged_b_mm: None,
             hand_mm: 0.0,
@@ -2468,6 +2476,10 @@ pub struct FillParams {
     /// rows).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accordion: Option<Accordion>,
+    /// The rows of a layer of a blend (P31, ADR 0327), in place of the
+    /// accordion spacing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<Box<RowShare>>,
     /// Jagged edge: row ends move in at random by up to this much; 0: off.
     #[serde(skip_serializing_if = "is_zero")]
     pub jagged_mm: f64,
@@ -2533,6 +2545,11 @@ pub struct FillParams {
     /// (P31 Milestone 5, ADR 0324). For [`FillPattern::has_even_density`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub even_density: bool,
+    /// The accordion spacing also sews on the curved types and on motif
+    /// fills (P31, ADR 0327). A file of before can have a profile there that
+    /// did nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub curve_profile: bool,
 }
 
 /// The offset of the needle points of each row of a fill, in percent of the
@@ -2672,6 +2689,7 @@ impl Default for FillParams {
             stamps: Vec::new(),
             trapunto: false,
             accordion: None,
+            share: None,
             jagged_mm: 0.0,
             jagged_b_mm: None,
             hand_mm: 0.0,
@@ -2688,6 +2706,7 @@ impl Default for FillParams {
             layout: PatternLayout::default(),
             stamps_on_satin: false,
             even_density: false,
+            curve_profile: false,
         }
     }
 }
@@ -2817,6 +2836,7 @@ impl FillParams {
         let mut p = FillParams {
             stamps: own.stamps.clone(),
             direction: own.direction.clone(),
+            share: own.share.clone(),
             ..self.clone()
         };
         p.layout.center = None;
@@ -2868,6 +2888,8 @@ impl FillParams {
             pattern,
             trapunto: self.trapunto,
             accordion: self.accordion.clone(),
+            share: self.share.clone(),
+            curve_profile: self.curve_profile,
             jagged_mm: self.jagged_mm,
             jagged_b_mm: self.jagged_b_mm,
             hand_mm: self.hand_mm,

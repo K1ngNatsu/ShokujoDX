@@ -65,6 +65,8 @@ pub struct RowSplit {
     /// Accordion spacing: rows are left out so the spacing grows to this
     /// factor across the rows.
     pub accordion: Option<emb_model::Accordion>,
+    /// Only the rows of one layer of a blend (P31, ADR 0327).
+    pub share: Option<emb_model::RowShare>,
     /// Only some rows are sewn (a tartan stripe or a gradient color).
     pub keep: Option<RowKeep>,
     /// Each row goes there and back on the same needle points (a lace
@@ -482,6 +484,23 @@ pub fn sew_tatami_with<'a>(
                 last = v;
             }
             keep
+        });
+    }
+    if let Some(share) = &t.split.share {
+        // The rows have the same numbers in each layer.
+        let ends = rows.iter().flatten().map(|s| (s.k, s.v));
+        let (first, last) = ends.fold(((i64::MAX, 0.0), (i64::MIN, 0.0)), |(a, b), s| {
+            (if s.0 < a.0 { s } else { a }, if s.0 > b.0 { s } else { b })
+        });
+        rows.retain(|row| {
+            row.first().is_some_and(|s| {
+                let tt = if last.1 != first.1 {
+                    (s.v - first.1) / (last.1 - first.1)
+                } else {
+                    0.0
+                };
+                share.sews(s.k - first.0, last.0 - first.0, tt)
+            })
         });
     }
     let mut todo = sections(rows);

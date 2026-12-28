@@ -45,14 +45,6 @@ pub fn blend_profile(start: f64, end: f64) -> Accordion {
     }
 }
 
-/// The start and end density of a blend layer, in percent (100 with no profile).
-pub fn blend_densities(a: Option<&Accordion>) -> (f64, f64) {
-    match a {
-        Some(a) => (100.0 / a.factor(0.0), 100.0 / a.factor(1.0)),
-        None => (100.0, 100.0),
-    }
-}
-
 /// The shape of a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -364,11 +356,8 @@ mod tests {
         let a = blend_profile(100.0, 20.0);
         assert_eq!(a.factor(0.0), 1.0);
         assert_eq!(a.factor(1.0), 5.0);
-        let (s, e) = blend_densities(Some(&a));
-        assert!((s - 100.0).abs() < 1e-9 && (e - 20.0).abs() < 1e-9);
         // Halfway, the density is halfway: 60 %.
         assert!((100.0 / a.factor(0.5) - 60.0).abs() < 1e-9);
-        assert_eq!(blend_densities(None), (100.0, 100.0));
         assert_eq!(blend_profile(100.0, 0.0).factor(1.0), 100.0 / MIN_DENSITY_PCT);
     }
 

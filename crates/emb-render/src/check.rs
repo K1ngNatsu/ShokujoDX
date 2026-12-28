@@ -93,7 +93,10 @@ pub fn areas(design: &Design) -> Vec<Vec<Vec<Point>>> {
                 out.push(r);
             }
             ObjectKind::Satin { geometry, params }
-                if params.pattern.is_satin() && params.accordion.is_none() && params.spacing_mm < OPEN_SPACING_MM =>
+                if params.pattern.is_satin()
+                    && params.accordion.is_none()
+                    && params.share.is_none()
+                    && params.spacing_mm < OPEN_SPACING_MM =>
             {
                 let side = |p: &emb_geom::Path| -> Vec<Point> { rings(p).into_iter().flatten().collect() };
                 let mut ring = side(&geometry.rail_a);
@@ -125,7 +128,8 @@ fn covers(p: &FillParams) -> bool {
     let whole = p.active_layout().hole_mm == 0.0;
     (rows || satin)
         && whole
-        && p.accordion.is_none()
+        && p.active_accordion().is_none()
+        && p.active_share().is_none()
         && p.jagged_sides().0.max(p.jagged_sides().1) <= 0.0
         && p.hand_mm <= 0.0
         && !p.hand_look.is_active(p.hand_mm)

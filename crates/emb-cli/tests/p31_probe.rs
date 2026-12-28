@@ -256,3 +256,239 @@ fn old_designs() {
         std::fs::write(dir.join(format!("old-{k:03}.embproj")), project::to_string(&d)).unwrap();
     }
 }
+
+/// The new settings of the phase on a kind with old settings.
+fn new_settings(r: &mut Random, kind: &mut ObjectKind) {
+    let share = |r: &mut Random| {
+        let d = |r: &mut Random| std::array::from_fn(|_| r.between(0.0, 100.0));
+        let layers: Vec<[f64; 5]> = (0..2 + r.below(3)).map(|_| d(r)).collect();
+        let all = emb_model::RowShare::of_layers(&layers);
+        Some(Box::new(all[r.below(all.len())]))
+    };
+    let look = |r: &mut Random| emb_model::HandLook {
+        along_mm: r.between(0.0, 2.0),
+        across_mm: r.between(0.0, 1.0),
+        thick_percent: r.between(0.0, 100.0),
+        look: r.below(9) as u32,
+    };
+    match kind {
+        ObjectKind::Fill { params: p, .. } => {
+            if r.yes() {
+                p.layout = emb_model::PatternLayout {
+                    center: r.yes().then(|| r.point(30.0)),
+                    size_percent: r.between(20.0, 400.0),
+                    turn_deg: r.between(-180.0, 180.0),
+                    hole_mm: if r.yes() { r.between(0.0, 20.0) } else { 0.0 },
+                };
+            }
+            p.even_density = r.yes();
+            p.curve_profile = r.yes();
+            p.share = if r.below(3) == 0 { share(r) } else { None };
+            p.jagged_b_mm = r.yes().then(|| r.between(0.0, 3.0));
+            if r.below(3) == 0 {
+                *p.hand_look = look(r);
+            }
+        }
+        ObjectKind::Satin { params: p, .. } => {
+            p.share = if r.yes() { share(r) } else { None };
+            p.jagged_b_mm = r.yes().then(|| r.between(0.0, 3.0));
+            if r.below(3) == 0 {
+                *p.hand_look = look(r);
+            }
+        }
+        ObjectKind::Running { params: p, .. } => {
+            p.cord.width_mm = r.between(0.4, 8.0);
+            p.cord.hold_spacing_mm = r.between(0.8, 10.0);
+            if r.below(3) == 0 {
+                *p.hand_look = look(r);
+            }
+            if let Some(m) = &mut p.motif {
+                m.fit_curves = r.yes();
+                m.end_percent = r.between(10.0, 500.0);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn plan(d: &Design) -> (emb_model::StitchDesign, std::time::Duration) {
+    let start = std::time::Instant::now();
+    let s = emb_stitch::build_plan(d, &Default::default(), &mut Default::default()).stitches;
+    (s, start.elapsed())
+}
+
+fn sound(d: &Design, name: &str) -> usize {
+    let (s, time) = plan(d);
+    assert!(time.as_secs() < 20, "{name}: {time:?}");
+    assert!(
+        (s.records.iter()).all(|r| r.pos.x.abs() < 1e4 && r.pos.y.abs() < 1e4),
+        "{name}: a stitch far away"
+    );
+    s.records.len()
+}
+
+/// Random designs with the new settings: they sew, the file gives them back,
+/// the same design sews the same, and it sews mirrored and in hoopings.
+#[test]
+fn new_designs() {
+    let n: usize = std::env::var("P31_RUNS")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(60);
+    let mut r = Random(3131);
+    for k in 0..n {
+        let mut d = Design::new("new");
+        let t = d.add_thread("a", Rgb(200, 0, 0));
+        let mut kind = old_kind(&mut r);
+        new_settings(&mut r, &mut kind);
+        let id = d.add_object(t, kind);
+        let name = format!("design {k}");
+        sound(&d, &name);
+        let text = project::to_string(&d);
+        let back = project::from_str(&text).unwrap();
+        assert!(back.same_content(&d), "{name}: the file");
+        assert_eq!(plan(&back).0.records, plan(&d).0.records, "{name}");
+        d.transform_objects(&[id], &emb_geom::Transform::scale(-1.0, 1.0));
+        sound(&d, &format!("{name}, mirrored"));
+        let hoop = emb_model::HoopCatalog::builtin().get("topaz20_crown").unwrap().clone();
+        for o in d.hoopings(&hoop) {
+            sound(&o.design, &format!("{name}, a hooping"));
+        }
+    }
+}
+
+/// Files with wrong numbers in the new settings: the file is not read, or
+/// the design sews in a short time.
+#[test]
+fn wrong_numbers_in_the_new_settings() {
+    const KEYS: [&str; 24] = [
+        "center",
+        "size_percent",
+        "turn_deg",
+        "hole_mm",
+        "from",
+        "to",
+        "along_mm",
+        "across_mm",
+        "thick_percent",
+        "look",
+        "width_mm",
+        "hold_spacing_mm",
+        "end_percent",
+        "jagged_b_mm",
+        "hand_mm",
+        "length_mm",
+        "height_mm",
+        "percent",
+        "size_mm",
+        "angle_deg",
+        "gap_x_mm",
+        "gap_y_mm",
+        "points",
+        "stagger",
+    ];
+    fn spoil(v: &mut serde_json::Value, r: &mut Random, inside: bool) {
+        match v {
+            serde_json::Value::Object(m) => {
+                for (k, v) in m.iter_mut() {
+                    spoil(v, r, inside || KEYS.contains(&k.as_str()));
+                }
+            }
+            serde_json::Value::Array(a) => a.iter_mut().for_each(|v| spoil(v, r, inside)),
+            serde_json::Value::Number(_) if inside && r.below(4) == 0 => {
+                let bad = [0.0, -1.0, 1e-9, 1e9, -1e9, 1e300, 1e6, 0.01];
+                *v = serde_json::json!(bad[r.below(bad.len())]);
+            }
+            _ => {}
+        }
+    }
+    let n: usize = std::env::var("P31_RUNS")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(120);
+    let mut r = Random(77);
+    let mut read = 0;
+    for k in 0..n {
+        let mut d = Design::new("bad");
+        let t = d.add_thread("a", Rgb(200, 0, 0));
+        let mut kind = old_kind(&mut r);
+        new_settings(&mut r, &mut kind);
+        d.add_object(t, kind);
+        let mut v: serde_json::Value = serde_json::from_str(&project::to_string(&d)).unwrap();
+        spoil(&mut v["design"]["objects"], &mut r, false);
+        let Ok(d) = project::from_str(&v.to_string()) else {
+            continue;
+        };
+        read += 1;
+        let start = std::time::Instant::now();
+        let (s, _) = plan(&d);
+        let time = start.elapsed();
+        assert!(time.as_secs() < 10, "design {k}: {time:?}\n{v}");
+        assert!(
+            s.records.iter().all(|r| r.pos.x.is_finite() && r.pos.y.is_finite()),
+            "design {k}\n{v}"
+        );
+    }
+    assert!(read > 0);
+}
+
+/// A large fill (400 mm) of each new type: the time of its plan.
+#[test]
+#[ignore = "prints times"]
+fn large_fills() {
+    let round = Path::ellipse(Point::ZERO, 200.0, 150.0);
+    for pattern in FillPattern::all() {
+        for (name, change) in [
+            ("plain", 0),
+            ("layout", 1),
+            ("even", 2),
+            ("profile", 3),
+            ("blend", 4),
+            ("hand and stamps", 5),
+        ] {
+            let mut p = FillParams::default().with_pattern(pattern.clone());
+            match change {
+                1 => {
+                    p.layout = emb_model::PatternLayout {
+                        center: Some(Point::new(30.0, 20.0)),
+                        size_percent: 60.0,
+                        turn_deg: 20.0,
+                        hole_mm: 10.0,
+                    }
+                }
+                2 => p.even_density = true,
+                3 => {
+                    p.accordion = Some(Accordion::presets()[0].1.clone());
+                    p.curve_profile = true;
+                }
+                4 => p.share = Some(Box::new(emb_model::RowShare::of_layers(&[[50.0; 5]])[0])),
+                5 => {
+                    p.hand_look.along_mm = 0.5;
+                    p.hand_look.thick_percent = 20.0;
+                    p.stamps = vec![StampPlacement {
+                        stamp: emb_model::split::stamps()[0].clone(),
+                        center: Point::ZERO,
+                        size_mm: 100.0,
+                        angle_deg: 0.0,
+                    }];
+                }
+                _ => {}
+            }
+            let mut d = Design::new("large");
+            let t = d.add_thread("a", Rgb(200, 0, 0));
+            d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer: round.clone(),
+                    holes: Vec::new(),
+                    params: p,
+                },
+            );
+            let (s, time) = plan(&d);
+            if time.as_millis() > 700 {
+                let kind: String = format!("{pattern:?}").chars().take(40).collect();
+                println!("{:6} ms {:7} {name} {kind}", time.as_millis(), s.records.len());
+            }
+        }
+    }
+}

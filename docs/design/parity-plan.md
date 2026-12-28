@@ -525,7 +525,7 @@ milestone, but CSD files.
 | Decorative stitching | Curved fills (Florentine and liquid) | Done (2026-12-27) | P31 M5 |
 | Decorative stitching | Hand-stitch effect | Done (2026-12-27) | P31 M6 |
 | Decorative stitching | Jagged edges | Done (2026-12-27) | P31 M6 |
-| Decorative stitching | Multi-color blends | Partly | P31 M7 |
+| Decorative stitching | Multi-color blends | Done (2026-12-27) | P31 M7 |
 | Decorative stitching | Cording | Done (2026-12-27) | P31 M6 |
 | Connectors and stitch editing | Tie-ins and tie-offs | Done (2026-12-26) | P25 M6 |
 | Connectors and stitch editing | How objects connect | Done (2026-12-26) | P25 M6 |

@@ -22,12 +22,19 @@ use emb_geom::{BBox, Point};
 use emb_model::FillParams;
 
 use crate::curves::{clip, sew_line};
+use crate::density::Rows;
 use crate::fill::{RowSplit, Tatami, sew_tatami};
 use crate::object::FILL_STAGGERS;
 use crate::travel::{Sewer, Shape};
 
 /// Smallest spacing that the generator accepts, in mm.
 const MIN_SPACING_MM: f64 = 0.2;
+/// The center of a circular fill is at most this far from the shape, mm.
+const MAX_AWAY_MM: f64 = 3000.0;
+/// From a center this far outside, the spiral starts near the shape, mm.
+const FAR_MM: f64 = 1000.0;
+/// The turns of a circular fill are at most this many spacings apart.
+const MAX_OPEN: f64 = 40.0;
 /// Most turns of a spiral and most rows of a guided fill. With more, the
 /// spacing gets larger.
 const MAX_ROWS: f64 = 4000.0;
@@ -122,10 +129,30 @@ fn bbox(shape: &Shape) -> Option<BBox> {
     BBox::from_points(shape.rings().flatten().copied())
 }
 
+/// The center `c` of a pattern, not very far from the middle `m` of the
+/// shape: from a center very far away (a damaged file) the rows are straight.
+pub(crate) fn not_too_far(c: Point, m: Point) -> Point {
+    let away = c - m;
+    match away.normalized() {
+        Some(u) if away.length() > MAX_AWAY_MM => m + u * MAX_AWAY_MM,
+        _ => c,
+    }
+}
+
 /// Sews a circular fill.
-pub fn circular(shape: &Shape, center: Option<Point>, spacing: f64, len: f64, entry: Point, sewer: &mut Sewer) {
+pub fn circular(
+    shape: &Shape,
+    center: Option<Point>,
+    p: &FillParams,
+    spacing: f64,
+    len: f64,
+    entry: Point,
+    sewer: &mut Sewer,
+) {
     let Some(b) = bbox(shape) else { return };
-    let c = center.unwrap_or(b.center());
+    let c = not_too_far(center.unwrap_or(b.center()), b.center());
+    // No turn that is nearer to the center meets the shape.
+    let near = c.distance(Point::new(c.x.clamp(b.min.x, b.max.x), c.y.clamp(b.min.y, b.max.y)));
     let reach = shape.rings().flatten().map(|p| p.distance(c)).fold(0.0, f64::max);
     if reach <= 0.0 {
         return;
@@ -133,8 +160,42 @@ pub fn circular(shape: &Shape, center: Option<Point>, spacing: f64, len: f64, en
     let spacing = spacing.max(MIN_SPACING_MM).max(reach / MAX_ROWS);
     // r = spacing · (θ / 2π + 0.5): the first turn starts half a spacing out.
     let k = spacing / std::f64::consts::TAU;
+    let rows = Rows::of(p);
+    if let Rows::Share(_) = rows {
+        // The turns of the spiral, each apart: a layer has some of them.
+        let turn = |i: usize| -> Vec<Point> {
+            let points = 72_u32.max((std::f64::consts::TAU * (i + 1) as f64 * spacing / len).ceil() as u32);
+            (0..=points)
+                .map(|q| {
+                    let th = std::f64::consts::TAU * (i as f64 + f64::from(q) / f64::from(points));
+                    c + Point::new(cos(th), sin(th)) * (k * th + spacing / 2.0)
+                })
+                .collect()
+        };
+        let turns = (reach / spacing).ceil() as usize + 1;
+        let parts = rows
+            .pick((((near / spacing) as usize).saturating_sub(1)..turns).collect())
+            .into_iter()
+            .flat_map(|i| clip(&turn(i), shape));
+        return sew_nearest(parts.collect(), entry, 2.0 * spacing + len, sewer);
+    }
     let mut spiral = Vec::new();
     let mut th = 0.0;
+    if let Rows::Profile(a) = rows {
+        // The way from one turn to the next changes from the center out.
+        let first = (near - spacing).max(0.0);
+        let mut r = first + spacing / 2.0;
+        while r <= reach + spacing {
+            spiral.push(c + Point::new(cos(th), sin(th)) * r);
+            let step = (len / r).min(MAX_TURN_RAD);
+            th += step;
+            r += k * step * a.factor((r - first) / (reach - first).max(1e-9)).min(MAX_OPEN);
+        }
+        return sew_nearest(clip(&spiral, shape), entry, 2.0 * spacing + len, sewer);
+    }
+    if near > FAR_MM {
+        th = (near - spacing) / k;
+    }
     loop {
         let r = k * th + spacing / 2.0;
         spiral.push(c + Point::new(cos(th), sin(th)) * r);
@@ -200,7 +261,11 @@ pub fn guided(
             stitch_len_mm: len,
             pull_comp_mm: 0.0,
             staggers: FILL_STAGGERS,
-            split: RowSplit::default(),
+            split: RowSplit {
+                accordion: p.active_accordion().cloned(),
+                share: p.active_share().copied(),
+                ..RowSplit::default()
+            },
         };
         sew_tatami(shape, &t, entry, None, sewer);
         return;
@@ -269,12 +334,16 @@ pub fn guided(
         rows.push(shift(last, i as f64 * spacing));
     }
     let ext = Point::new(b.width(), b.height()).length() + len;
-    let mut parts = Vec::new();
+    let mut in_shape: Vec<Vec<Vec<Point>>> = Vec::with_capacity(rows.len());
     for (k, row) in rows.iter().enumerate() {
         let phase = (k % FILL_STAGGERS as usize) as f64 / f64::from(FILL_STAGGERS) * len;
         let line = phased(&extended(row, ext), len, phase);
-        parts.extend(clip(&line, shape));
+        in_shape.push(clip(&line, shape));
     }
+    // The density goes from the first to the last row in the shape.
+    let first = in_shape.iter().position(|r| !r.is_empty()).unwrap_or(0);
+    let last = in_shape.iter().rposition(|r| !r.is_empty()).map_or(first, |i| i + 1);
+    let parts = Rows::of(p).pick(in_shape.drain(first..last).collect()).concat();
     sew_nearest(parts, entry, 2.0 * spacing + len, sewer);
 }
 
@@ -334,7 +403,9 @@ mod tests {
     fn a_circular_fill_is_rings_round_the_center() {
         let shape = square(20.0);
         let c = Point::new(10.0, 10.0);
-        let runs = sew(&shape, |s| circular(&shape, Some(c), 0.5, 2.5, Point::ZERO, s));
+        let runs = sew(&shape, |s| {
+            circular(&shape, Some(c), &FillParams::default(), 0.5, 2.5, Point::ZERO, s)
+        });
         assert!(inside(&shape, &runs));
         let pts: Vec<Point> = runs.iter().flatten().copied().collect();
         // About 400 mm² / 0.5 mm of line at 2.5 mm a stitch.

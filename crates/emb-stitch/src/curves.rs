@@ -31,6 +31,7 @@ use emb_geom::region::Region;
 use emb_geom::{Path, Point, Polyline, Transform};
 use emb_model::{ColumnPattern, FillParams, FillPattern, PatternLayout, SatinGeometry, SatinParams, Underlay};
 
+use crate::density::Rows;
 use crate::fill::{Tatami, sew_tatami};
 use crate::object::FILL_STAGGERS;
 use crate::running;
@@ -58,13 +59,13 @@ pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
             own_rings(shape, p, &layout, spacing, len, entry, sewer);
         }
         FillPattern::Offset => {
-            let levels = levels(shape, spacing, 0.5, 1.0);
+            let levels = Rows::of(p).pick(levels(shape, spacing, 0.5, 1.0));
             for l in loops_of(&levels, entry, len) {
                 sew_line(sewer, &l);
             }
         }
         FillPattern::Spiral => {
-            for l in spiral(&levels(shape, spacing, 0.5, 1.0), entry, len) {
+            for l in spiral(&Rows::of(p).pick(levels(shape, spacing, 0.5, 1.0)), entry, len) {
                 sew_line(sewer, &l);
             }
         }
@@ -81,7 +82,7 @@ pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
         FillPattern::Contour if p.even_density => {
             crate::even::contour(shape, &middles(shape, p.angle_deg), spacing, len, entry, sewer);
         }
-        FillPattern::Contour => contour(shape, p.angle_deg, spacing, len, sewer),
+        FillPattern::Contour => contour(shape, p, spacing, len, sewer),
         FillPattern::Radial { center } if p.even_density => {
             let pts = shape.rings().flatten().copied();
             if let Some(c) = center.or(emb_geom::BBox::from_points(pts).map(|b| b.center())) {
@@ -95,7 +96,7 @@ pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
         FillPattern::Florentine { guide } => florentine(shape, p, guide, entry, sewer),
         FillPattern::Tartan { sett, color } => crate::tartan::tartan(shape, p, sett, *color, entry, sewer),
         FillPattern::Meander { tile } => crate::meander::meander(shape, *tile, p.angle_deg, spacing, len, entry, sewer),
-        FillPattern::Circular { center } => crate::rings::circular(shape, *center, spacing, len, entry, sewer),
+        FillPattern::Circular { center } => crate::rings::circular(shape, *center, p, spacing, len, entry, sewer),
         FillPattern::Guided { guides } => crate::rings::guided(shape, guides, p, spacing, len, entry, sewer),
         FillPattern::Columns { .. }
         | FillPattern::Square
@@ -168,7 +169,7 @@ fn own_rings(
     let Some(middle) = emb_model::layout::middle_of(&outers) else {
         return;
     };
-    let center = l.center.unwrap_or(middle);
+    let center = crate::rings::not_too_far(l.center.unwrap_or(middle), middle);
     let k = l.size_percent / 100.0;
     let t = Transform::translate(-middle.x, -middle.y)
         .then(Transform::rotate_deg(l.turn_deg))
@@ -193,13 +194,26 @@ fn own_rings(
     if !reach.is_finite() {
         return;
     }
+    // Pattern and shape do not meet: only the rings that come to the shape.
+    let clear = if emb_geom::region::intersection(&shape.regions, &core.regions).is_empty() {
+        let edge = |r: &[Point], q: Point| {
+            (0..r.len())
+                .map(|i| q.distance_to_segment(r[i], r[(i + 1) % r.len()]))
+                .fold(f64::INFINITY, f64::min)
+        };
+        let to_core = outers.iter().flatten().map(|q| near(*q)).fold(f64::INFINITY, f64::min);
+        let from_core = core.rings().flatten().flat_map(|q| outers.iter().map(|r| edge(r, *q)));
+        from_core.fold(to_core, f64::min)
+    } else {
+        0.0
+    };
     let rings = |first: f64, every: f64| {
-        let spacing = spacing.max(reach / (MAX_LEVELS as f64 / 2.0));
+        let spacing = spacing.max((reach - clear) / (MAX_LEVELS as f64 / 2.0));
         let outside = (reach / (spacing * every)).ceil() as i64;
         let mut out: Vec<Level> = Vec::new();
         for i in (-outside..).take(MAX_LEVELS) {
             let inset = core.inset(spacing * (first + every * i as f64));
-            if inset.is_empty() {
+            if inset.is_empty() || (clear > 0.0 && spacing * (first + every * (i - 2) as f64) > -clear) {
                 break;
             }
             out.push(inset.regions.into_iter().map(|r| (r.outer, r.holes)).collect());
@@ -207,8 +221,8 @@ fn own_rings(
         out
     };
     let lines = match p.pattern {
-        FillPattern::Offset => loops_of(&rings(0.5, 1.0), entry, len),
-        FillPattern::Spiral => spiral(&rings(0.5, 1.0), entry, len),
+        FillPattern::Offset => loops_of(&Rows::of(p).pick(rings(0.5, 1.0)), entry, len),
+        FillPattern::Spiral => spiral(&Rows::of(p).pick(rings(0.5, 1.0)), entry, len),
         _ => {
             let inward = spiral(&rings(0.5, 2.0), entry, len);
             let at = inward.last().and_then(|l| l.last().copied()).unwrap_or(entry);
@@ -502,12 +516,13 @@ fn middles(shape: &Shape, angle_deg: f64) -> Vec<(Vec<Point>, f64)> {
         .collect()
 }
 
-fn contour(shape: &Shape, angle_deg: f64, spacing: f64, len: f64, sewer: &mut Sewer) {
+fn contour(shape: &Shape, p: &FillParams, spacing: f64, len: f64, sewer: &mut Sewer) {
     for region in &shape.regions {
-        let Some(pairs) = across(region, angle_deg) else {
+        let Some(pairs) = across(region, p.angle_deg) else {
             continue;
         };
-        for (i, mut line) in crate::column::contour_lines(&pairs, spacing, len)
+        for (i, mut line) in Rows::of(p)
+            .pick(crate::column::contour_lines(&pairs, spacing, len))
             .into_iter()
             .enumerate()
         {
@@ -640,7 +655,11 @@ fn florentine(shape: &Shape, p: &FillParams, guide: &[Point], entry: Point, sewe
         stitch_len_mm: p.stitch_length_mm,
         pull_comp_mm: p.pull_compensation_mm,
         staggers: FILL_STAGGERS,
-        split: crate::fill::RowSplit::default(),
+        split: crate::fill::RowSplit {
+            accordion: p.active_accordion().cloned(),
+            share: p.active_share().copied(),
+            ..crate::fill::RowSplit::default()
+        },
     };
     let Some(g) = Guide::new(guide) else {
         // No guide: straight rows at the fill angle.

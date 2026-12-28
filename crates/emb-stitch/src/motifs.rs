@@ -69,7 +69,8 @@ fn place_at(m: &Motif, a: Point, b: Point, h: f64, len: f64, centered: bool) -> 
     let pts: Vec<Point> = m
         .points
         .iter()
-        .map(|p| a + u * (p.x * l) + n * ((p.y + shift) * scale))
+        // (No motif goes farther: `Motif::is_sound`; a damaged file can.)
+        .map(|p| a + u * (p.x.clamp(-100.0, 100.0) * l) + n * ((p.y + shift) * scale))
         .collect();
     running::running_points(
         &Polyline {
@@ -425,7 +426,9 @@ pub fn fill(shape: &Shape, p: &FillParams, motif: &Motif, second: Option<&Motif>
         return;
     };
     let len = p.stitch_length_mm.max(running::MIN_SETTING_MM);
-    for row in &grid.rows {
+    let rows = crate::density::Rows::of(p);
+    let all = matches!(rows, crate::density::Rows::All);
+    for (nth, row) in rows.pick(grid.rows.iter().collect()).into_iter().enumerate() {
         let m = if row.odd { second.unwrap_or(motif) } else { motif };
         let l = row.length;
         let mut pieces: Vec<Vec<Point>> = Vec::new();
@@ -446,7 +449,9 @@ pub fn fill(shape: &Shape, p: &FillParams, motif: &Motif, second: Option<&Motif>
             u += l;
             k += 1;
         }
-        if row.odd {
+        // With rows left out, the needle still goes there and back.
+        let back = if all { row.odd } else { nth % 2 == 1 };
+        if back {
             pieces.reverse();
             for piece in &mut pieces {
                 piece.reverse();

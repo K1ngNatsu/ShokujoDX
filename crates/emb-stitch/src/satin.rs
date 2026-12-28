@@ -1134,6 +1134,17 @@ pub(crate) fn satin_with(
     }
     // The accordion profile goes from the start of the column as drawn, also
     // when the column is sewn from its end.
+    let shared;
+    let p = match (&p.share, reverse) {
+        (Some(s), true) => {
+            shared = SatinParams {
+                share: Some(Box::new(s.from_the_end())),
+                ..p.clone()
+            };
+            &shared
+        }
+        _ => p,
+    };
     let mirrored;
     let p = match (&p.accordion, reverse) {
         (Some(a), true) => {

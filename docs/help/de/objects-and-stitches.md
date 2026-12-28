@@ -132,7 +132,8 @@ gestickt wird:
 
 - **Akkordeon-Abstand**: Der Abstand ändert sich vom Anfang zum Ende, für
   Schattierungen. **Benutzerdefiniert**: Legen Sie den Abstand an Punkten
-  entlang des Objekts fest.
+  entlang des Objekts fest. Füllungen aus Reihen, Ringen und Motiven haben
+  ihn auch.
 - **Handstich**: Die Einstichpunkte verschieben sich zufällig ein wenig,
   darum sehen die Stiche wie von Hand gestickt aus. **Handstich-Look** hat
   einen Wert für jede Art der Bewegung: entlang der Stiche (lange und kurze

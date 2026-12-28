@@ -622,7 +622,7 @@ impl AppState {
             Cmd::Families => self.families_window.open = true,
             Cmd::Borders => self.open_borders(),
             Cmd::Buttonholes => self.open_buttonholes(),
-            Cmd::Blends => self.decor.blends = true,
+            Cmd::Blends => self.blends.open = true,
             Cmd::SplitLines => {
                 crate::stitch_types::split_lines(self);
             }

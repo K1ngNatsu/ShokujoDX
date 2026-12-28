@@ -683,7 +683,9 @@ impl Design {
             (0..n)
                 .filter_map(|k| {
                     let part = clean(region::intersection(a, &grown_d[k]));
-                    let kind = rebuild(kind, &part, &self.current.fill).into_iter().next()?;
+                    let mut new = rebuild(kind, &part, &self.current.fill).into_iter().next()?;
+                    crate::blend::share_of_part(kind, &mut new);
+                    let kind = new;
                     Some(Piece::new(k, kind))
                 })
                 .collect()

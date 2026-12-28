@@ -322,6 +322,7 @@ impl Fields<'_> {
                 };
                 let mut params = params.clone();
                 params.accordion = params.accordion.as_ref().map(|a| slice(a, span));
+                params.share = params.share.as_ref().map(|s| Box::new(s.part(span)));
                 let kind = |geometry| ObjectKind::Satin {
                     geometry,
                     params: params.clone(),

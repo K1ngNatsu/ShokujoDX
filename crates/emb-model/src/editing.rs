@@ -41,6 +41,9 @@ pub fn reverse_kind(kind: &mut ObjectKind) -> bool {
             if let Some(a) = &mut params.accordion {
                 a.points = a.points.iter().rev().map(|&(t, f)| (1.0 - t, f)).collect();
             }
+            if let Some(s) = &mut params.share {
+                **s = s.reversed();
+            }
             // The stitches lean the same way on the fabric.
             params.lean_deg = -params.lean_deg;
             true

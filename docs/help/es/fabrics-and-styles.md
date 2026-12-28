@@ -109,12 +109,13 @@ propiedades actuales, los estilos, los hilos y las notas.
 ## Mis recursos
 
 **Archivo > Mis recursos** muestra sus propias plantillas, fuentes de
-bordado y alfabetos, motivos, patrones de división, sellos, cartas de hilos, cliparts y bastidores, para
-todos los diseños.
+bordado y alfabetos, motivos, patrones de división, sellos, mezclas de colores,
+cartas de hilos, cliparts y bastidores, para todos los diseños.
 
 - **Importar** y **Exportar** cada tipo, o **Abrir carpeta**.
 - **Exportar todo como paquete…** escribe un archivo zip con todos sus
   recursos, sus estilos favoritos y sus piedras, para otro ordenador u otro
   usuario.
 - **Importar un paquete…** pone los recursos de un paquete en sus
-  carpetas.
+  carpetas. Sus propios motivos, patrones, sellos y mezclas se quedan: uno
+  nuevo con el mismo nombre de archivo recibe un número.

@@ -90,6 +90,27 @@ impl UserItem for emb_model::Motif {
     }
 }
 
+impl UserItem for emb_model::Blend {
+    const FOLDER: &'static str = "blends";
+    const EXTENSION: &'static str = "embblend";
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn set_name(&mut self, name: &str) {
+        self.name = name.into();
+    }
+
+    fn is_sound(&self) -> bool {
+        emb_model::Blend::is_sound(self)
+    }
+
+    fn builtin_names() -> Vec<String> {
+        emb_model::blend::blends().into_iter().map(|b| b.name).collect()
+    }
+}
+
 /// The items of the user, each with its file.
 pub type Items<T> = Vec<(T, PathBuf)>;
 

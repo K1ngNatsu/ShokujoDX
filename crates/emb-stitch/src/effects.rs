@@ -195,7 +195,13 @@ pub fn percent_factor(percent: f64) -> f64 {
 /// that come too close across the stitches are left out
 /// ([`crate::satin::thin_across`]).
 pub fn spaced_pairs(col: &Column, p: &SatinParams, step: f64) -> Vec<(Point, Point)> {
-    crate::satin::thin_across(spaced(col, p, step), step)
+    let all = crate::satin::thin_across(spaced(col, p, step), step);
+    let Some(share) = p.share.as_deref() else {
+        return all;
+    };
+    let own = crate::density::Rows::Share(share).pick(all);
+    // One stitch is no column.
+    if own.len() < 2 { Vec::new() } else { own }
 }
 
 /// [`spaced_pairs`] before the pairs that are too close go.

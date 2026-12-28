@@ -346,10 +346,22 @@ stitches smaller or larger.
 
 ## Blends
 
-**Digitize > Blends** blends two or more colors in one fill or satin
-column: layers whose density changes from one side to the other. Set the
-**Second color**, then click **Make Color Blend**. Add more layers, and
-set the density of each layer from start to end.
+**Digitize > Blends** blends two or more colors in one satin column, or in
+one fill whose stitches are rows or rings. The layers share the rows, so
+each row has one color and the blend is not thicker than one color.
+
+- Select the object, click one of the ready-made blends, then click **Make
+  Color Blend**. **Nearest threads of the design** uses the threads that
+  you have; without it, the colors of the blend are new threads.
+- **Blend Two Colors** goes from the color of the object to the **Second
+  color**.
+- The window shows the stitches and the trims in one color and as a blend,
+  before you make it.
+- For a blend that is made, each layer has its color and its **Density** at
+  five places, from the start to the end. **Make 100 %** changes the
+  densities so that no row stays open and no row has two colors.
+- **Save as My Blend** keeps the blend for other designs. **File > My
+  Assets** exports your blends, to share them.
 
 ## Borders
 

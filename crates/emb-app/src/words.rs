@@ -232,6 +232,10 @@ pub const PULL_SIDES_HELP: &str = "Rail B gets its own pull compensation (the se
 pub const TRAPUNTO_HELP: &str = "Travel goes along the edge, not across the inside, so the inside can be padded.";
 pub const BLEND_HELP: &str =
     "A blend sews the shape in two or more colors. Each layer goes from dense to open (or back), so the colors mix.";
+pub const BLEND_COUNTS_HELP: &str = "The counts of this shape only. A blend has one color change more for each layer, and more trims where the rows of a layer are far from each other. With densities of 100 % together it has about the stitches of one color.";
+pub const BLEND_DENSITY_HELP: &str = "The part of the rows that this layer sews, at the start, at a quarter, in the middle, at three quarters and at the end. A row that no layer sews stays open; more than 100 % together gives rows with two colors.";
+pub const BLEND_SUM_HELP: &str =
+    "The densities of all layers together, from the start to the end. 100 %: each row has one color.";
 pub const FILL_HELP: &str = "How the stitches fill the shape.";
 pub const GUIDE_HELP: &str =
     "The rows bend like the guide line. To set it, select the fill and a line, then Stitches > Direction > Bend Rows.";

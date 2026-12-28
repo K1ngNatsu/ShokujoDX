@@ -105,12 +105,46 @@ fn run_params(k: &mut ObjectKind) -> Option<&mut RunningParams> {
     }
 }
 
-/// The accordion profile of an object, from its column or fill settings.
-fn accordion_of(k: &mut ObjectKind) -> Option<&mut Option<Accordion>> {
+/// Gives an object an accordion profile, in its column or fill settings.
+fn set_accordion(k: &mut ObjectKind, a: Option<Accordion>) {
     if let ObjectKind::Fill { params, .. } = k {
-        return Some(&mut params.accordion);
+        // The profile sews on the curved types and on motif fills too.
+        params.curve_profile = a.is_some();
+        params.accordion = a;
+    } else if let Some(c) = column_params(k) {
+        c.accordion = a;
     }
-    column_params(k).map(|c| &mut c.accordion)
+}
+
+/// The accordion spacing, or for a layer of a blend where its density is.
+fn spacing_profile(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, a: Option<&Accordion>, share: bool) {
+    if !share {
+        accordion_ui(ui, st, id, &a.cloned());
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.label(tr("Layer of a blend"));
+        if ui
+            .small_button(tr("Blends…"))
+            .on_hover_text(tr("The Blends window has the density of this layer."))
+            .clicked()
+        {
+            st.blends.open = true;
+        }
+        if ui
+            .small_button(tr("All Rows"))
+            .on_hover_text(tr(
+                "The object sews all its rows again, not only the rows of its layer.",
+            ))
+            .clicked()
+        {
+            st.doc.edit(tr("Sew all rows"), |d| {
+                if let Some(o) = d.object_mut(id) {
+                    o.kind.set_share(None);
+                }
+            });
+        }
+    });
 }
 
 /// The accordion spacing: off, a preset, or a custom profile with points.
@@ -160,8 +194,8 @@ fn accordion_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Op
     });
     if let Some(a) = pick {
         st.doc.edit(tr("Change accordion spacing"), |d| {
-            if let Some(slot) = d.object_mut(id).and_then(|o| accordion_of(&mut o.kind)) {
-                *slot = a;
+            if let Some(o) = d.object_mut(id) {
+                set_accordion(&mut o.kind, a);
             }
         });
     }
@@ -221,8 +255,8 @@ fn accordion_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Op
                 tr("Change accordion profile"),
                 MergeKey::new(format!("{}:fx:acc", id.0)),
                 |d| {
-                    if let Some(slot) = d.object_mut(id).and_then(|o| accordion_of(&mut o.kind)) {
-                        *slot = Some(Accordion { points });
+                    if let Some(o) = d.object_mut(id) {
+                        set_accordion(&mut o.kind, Some(Accordion { points }));
                     }
                 },
             );
@@ -597,7 +631,8 @@ pub fn column_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &Sa
                 }
             },
         );
-        accordion_ui(ui, st, id, &p.accordion);
+        let share = p.share.is_some() && p.pattern.has_shared_rows();
+        spacing_profile(ui, st, id, p.accordion.as_ref(), share);
         jagged_ui(ui, st, id, p.jagged_mm, p.jagged_b_mm);
         hand_ui(ui, st, id, p.hand_mm, &p.hand_look);
         slider(
@@ -662,7 +697,9 @@ pub fn fill_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &Fill
                 }
             },
         );
-        accordion_ui(ui, st, id, &p.accordion);
+        if p.has_density_profile() {
+            spacing_profile(ui, st, id, p.active_accordion(), p.active_share().is_some());
+        }
         jagged_ui(ui, st, id, p.jagged_mm, p.jagged_b_mm);
         hand_ui(ui, st, id, p.hand_mm, &p.hand_look);
     });
