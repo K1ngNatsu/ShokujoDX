@@ -71,7 +71,8 @@ struct Device {
     faults: AtomicU32,
     /// The surfaces one after the other that were too slow.
     slow: AtomicU32,
-    /// The time that each picture takes, ms, for a test (0: the real one).
+    /// The time that each picture takes, ms, for a test (0: the real one, the
+    /// largest number: longer than `draw::LONGEST`).
     #[cfg(test)]
     test_ms: AtomicU32,
 }
@@ -351,6 +352,10 @@ impl Mover {
         #[cfg(test)]
         let cost = match device.test_ms.load(Ordering::Relaxed) {
             0 => cost,
+            u32::MAX => draw::Cost {
+                ms: Some(f64::INFINITY),
+                ..cost
+            },
             ms => draw::Cost {
                 ms: Some(f64::from(ms)),
                 ..cost

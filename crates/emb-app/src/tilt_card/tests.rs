@@ -1050,7 +1050,24 @@ fn a_busy_computer_does_not_turn_the_card_off_for_ever() {
         }
         assert!(moves(&mut h), "round {round}: the card is good again");
     }
+    // One picture that is much too late: the card draws less, and more again when
+    // it has time. It is no error of the card.
+    time(u32::MAX);
+    assert!(moves(&mut h));
+    assert_eq!(h.st.tilt.mover.less, 1);
+    time(1);
+    for _ in 0..GOOD * MEASURE_EACH {
+        assert!(moves(&mut h));
+    }
+    assert_eq!(h.st.tilt.mover.less, 0);
+    let device = card.0.as_ref().expect("a card");
+    assert_eq!(device.faults.load(Ordering::Relaxed), 0);
+    // Three of them: the processor draws, with no more waits.
+    time(u32::MAX);
+    assert!((0..=LEAST).map(|_| moves(&mut h)).eq([true, true, false]));
     // A card that is always slow gets few tries.
+    device.slow.store(0, Ordering::Relaxed);
+    h.st.tilt.mover.refused_long_ago();
     time(1_000_000);
     let mut drawn = 0;
     for _ in 0..200 {
