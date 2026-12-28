@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use eframe::egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 use emb_geom::{Point, Transform};
 use emb_model::family::{self, Family, Item, Kind};
-use emb_model::{ColumnPattern, DesignObject, FillPattern, ObjectKind, project};
+use emb_model::{ColumnPattern, DesignObject, FillPattern, ObjectKind, SplitPattern, project};
 
 use crate::app::AppState;
 use crate::i18n::tr;
@@ -118,14 +118,14 @@ impl AppState {
                         for id in ids {
                             match d.object_mut(id).map(|o| &mut o.kind) {
                                 Some(ObjectKind::Fill { params, .. }) => match &mut params.pattern {
-                                    FillPattern::ProgramSplit { pattern, .. }
-                                    | FillPattern::FlexiSplit { pattern, .. } => *pattern = p.clone(),
-                                    other => {
+                                    // The other settings of a tatami stay.
+                                    other @ FillPattern::Tatami => {
                                         *other = FillPattern::ProgramSplit {
                                             pattern: p.clone(),
                                             scale: 1.0,
                                         }
                                     }
+                                    _ => params.set_split_pattern(&p),
                                 },
                                 Some(ObjectKind::Satin { params, .. }) => params.split_pattern = Some(p.clone()),
                                 _ => {}
@@ -227,7 +227,12 @@ impl AppState {
                 self.scan_clipart();
                 Ok(path)
             }
-            Item::Split(_) | Item::Stamp(_) => Err(tr("The object that uses a pattern or a stamp keeps it.").into()),
+            Item::Split(p) => {
+                let dir = crate::user_items::dir::<SplitPattern>().ok_or(tr("There is no folder for your files."))?;
+                let name = p.name.clone();
+                crate::user_items::save_in(&dir, p, &name)
+            }
+            Item::Stamp(_) => Err(tr("The object that uses a pattern or a stamp keeps it.").into()),
         }
     }
 }

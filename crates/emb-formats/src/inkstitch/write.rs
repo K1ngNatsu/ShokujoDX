@@ -686,6 +686,14 @@ impl Writer<'_> {
                 _ => self.warn(Warning::Setting(text::tr("Accordion spacing"))),
             }
         }
+        let layout = emb_model::PatternLayout {
+            center: None,
+            ..p.active_layout()
+        };
+        let circular = matches!(p.pattern, FillPattern::Circular { .. });
+        if !layout.is_standard() || (p.center().is_some() && !circular) {
+            self.warn(Warning::Setting(text::tr("Pattern Layout")));
+        }
         if !p.stamps.is_empty() {
             self.warn(Warning::Setting(text::tr("Carving stamps")));
         }

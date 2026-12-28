@@ -69,7 +69,12 @@ fn in_border(b: &LineBorder) -> bool {
 
 /// The density, the repeats and the short stitches (P25, ADR 0260).
 fn in_satin(p: &SatinParams) -> bool {
+    let split = matches!(p.pattern, crate::ColumnPattern::ProgramSplit { .. });
     !p.spacing_table.is_empty()
+        || (split
+            && p.split_pattern
+                .as_ref()
+                .is_some_and(crate::SplitPattern::has_plain_fill))
         || p.thread_percent != 100.0
         || p.repeats != 1
         || p.short_distance_mm != 0.0
@@ -103,6 +108,8 @@ fn in_fill(p: &FillParams) -> bool {
         || p.has_part_settings()
         || in_underlay(&p.underlay)
         || in_layout(p)
+        || matches!(&p.pattern, crate::FillPattern::ProgramSplit { pattern, .. } | crate::FillPattern::FlexiSplit { pattern, .. }
+            if pattern.has_plain_fill())
 }
 
 /// The layout of the pattern (P31, ADR 0320). The center of a radial and of

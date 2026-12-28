@@ -109,7 +109,7 @@ Stoff, die aktuellen Eigenschaften, die Stile, die Garne und die Notizen.
 ## Meine Ressourcen
 
 **Datei > Meine Ressourcen** zeigt Ihre eigenen Vorlagen, Stickschriften
-und Alphabete, Motive, Garnkarten, Clipart und Rahmen, für alle Designs.
+und Alphabete, Motive, Splitmuster, Garnkarten, Clipart und Rahmen, für alle Designs.
 
 - **Importieren** und **Exportieren** jeder Art, oder **Ordner öffnen**.
 - **Alles als Paket exportieren…** schreibt eine Zip-Datei mit allen Ihren

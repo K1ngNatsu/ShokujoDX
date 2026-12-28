@@ -163,6 +163,35 @@ eigene Teilung):
   jedem Ende). **Anderer Zug am fernen Ende** gibt dem Ende, zu dem der
   Winkel zeigt, einen eigenen Zugausgleich.
 
+## Eigene Splitmuster
+
+Ein **Programmsplit** hat seine Einstichpunkte in einem Muster aus Kacheln.
+In den Mustern, deren Namen mit **Satin** beginnen, sticken Teile der Kachel
+als Satin mit einer einfachen Füllung darum.
+
+- **Abstand der Kacheln** in den Objekteigenschaften legt Platz zwischen die
+  Kacheln, entlang der Reihen und quer dazu. Im Platz stickt eine einfache
+  Füllung. **Versatz jeder Kachelreihe** verschiebt jede Reihe von Kacheln
+  gegen die Reihe davor (50 %: wie Ziegel).
+- **Stiche > Muster und Farben > Meine Muster** (oder **Eigene…** neben der
+  Liste der Muster) macht ein Muster aus Vorlagen. Zeichnen Sie eine Kachel
+  mit Linien, Füllungen oder Vektorformen, oder importieren Sie sie. Wählen
+  Sie sie aus, geben Sie einen Namen ein und verwenden Sie **Aus Auswahl
+  erstellen**. Linien werden zu Linien aus Einstichpunkten. Mit **Flächen**
+  auf **Satin** sticken die Flächen als Satin; mit **Umriss** bekommen die
+  Reihen Einstichpunkte auf ihren Umrissen.
+- **Für die Auswahl verwenden** gibt das Muster an Füllungen und
+  Satinsäulen.
+- Ihre Muster sind Dateien. **Datei > Meine Ressourcen** exportiert und
+  importiert sie, um sie zu teilen. Ein Design behält eine Kopie jedes
+  Musters, das es verwendet, und stickt daher auf einem anderen Computer
+  gleich.
+- **Musteranordnung** verschiebt, vergrößert und dreht die Kacheln eines
+  Programmsplits (nicht die eines Flexi-Splits, der sich mit der Form biegt).
+
+Ein Stich über Satin ist höchstens 7 mm lang: Breiterer Satin bekommt
+Einstichpunkte.
+
 ## Die Teile einer Satinfüllung
 
 Eine Satinfüllung einer Form mit einem Loch oder einer Bucht wird in Teilen

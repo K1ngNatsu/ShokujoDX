@@ -4,6 +4,7 @@
 # language. Use lower case.
 
 [en]
+"MyPatterns" = "own custom program split tile satin artwork make share"
 "Tool(LibraryShape)" = "heart arrow badge symbol cloud leaf moon crown gear basic shapes"
 "Tool(PatternLayout)" = "center middle spiral radial hole move turn size pattern handles stamp"
 "Tool(Sections)" = "mixed stitch types run satin one line change type"
@@ -164,6 +165,7 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"MyPatterns" = "eigene splitmuster kachel satin vorlage teilen"
 "Tool(PatternLayout)" = "mitte loch drehen verschieben muster griffe strahlen spirale"
 "Tool(LibraryShape)" = "herz pfeil abzeichen symbol wolke blatt mond krone zahnrad grundformen"
 "Tool(Sections)" = "gemischt sticharten steppstich satin eine linie wechseln"
@@ -229,6 +231,7 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"MyPatterns" = "propio división mosaico satén dibujo compartir"
 "Tool(PatternLayout)" = "centro agujero girar mover patrón tiradores rayos espiral"
 "Tool(LibraryShape)" = "corazón flecha insignia símbolo nube hoja luna corona engranaje"
 "Tool(Sections)" = "mixta tipos de puntada recta satén una línea cambiar"
@@ -294,6 +297,7 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"MyPatterns" = "自分 分割 タイル サテン 絵 共有"
 "Tool(PatternLayout)" = "中心 穴 回転 移動 模様 ハンドル スパイラル"
 "Tool(LibraryShape)" = "ハート 矢印 バッジ 雲 葉 月 王冠 歯車 図形"
 "Tool(Sections)" = "混合 ステッチの種類 ラン サテン 切り替え"

@@ -248,6 +248,7 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("Save as Clipart", "library"),
     ("Motifs", "stitch-types"),
     ("Families", "stitch-types"),
+    ("MyPatterns", "stitch-types"),
     ("Borders", "stitch-types"),
     ("Buttonholes", "buttonholes"),
     ("Blends", "stitch-types"),
@@ -1848,7 +1849,12 @@ mod tests {
         let tuned = emb_letter::bundled::TUNED.len();
         let items = [
             emb_model::motif::builtin().len(),
-            emb_model::split::split_patterns().len(),
+            // (What's New tells of an old release: without the patterns with
+            // satin of P31.)
+            emb_model::split::split_patterns()
+                .iter()
+                .filter(|p| p.art.is_none())
+                .count(),
             emb_model::split::stamps().len(),
             emb_model::decor::frames().len(),
             crate::clipart::builtins().len(),

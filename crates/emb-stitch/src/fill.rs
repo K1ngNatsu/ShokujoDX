@@ -51,6 +51,10 @@ pub struct RowSplit {
     /// A program-split pattern: the rows of the tile (fractions of its
     /// width), and the tile width in mm.
     pub pattern: Option<(Vec<Vec<f64>>, f64)>,
+    /// A pattern with artwork, distances or a place of its own, in place of
+    /// `pattern` (P31, ADR 0321), and the place of its first tile (design
+    /// coordinates).
+    pub tiles: Option<(emb_model::split::Tiles, Point)>,
     /// Lines (design coordinates) where the rows get needle points.
     pub lines: Vec<Vec<Point>>,
     /// Needle points only at the lines (user split).
@@ -236,6 +240,14 @@ fn row_points(seg: &Seg, ua: f64, ub: f64, t: &Tatami, lines: &[Vec<Point>], out
     let mut us: Vec<f64> = Vec::new();
     if lo < hi && !t.split.only_lines {
         match &t.split.pattern {
+            _ if t.split.tiles.is_some() => {
+                if let Some((tiles, at)) = &t.split.tiles {
+                    let k = seg.k - (at.y / t.spacing_mm).round() as i64;
+                    let ends = (lo - at.x, hi - at.x);
+                    tiles.points(k, seg.v - at.y, t.spacing_mm, len, ends, &mut us);
+                    us.iter_mut().for_each(|u| *u += at.x);
+                }
+            }
             Some((rows, w)) if !rows.is_empty() && *w > 0.0 => {
                 let row = &rows[seg.k.rem_euclid(rows.len() as i64) as usize];
                 let (n0, n1) = ((lo / w).floor() as i64 - 1, (hi / w).ceil() as i64);
@@ -408,12 +420,15 @@ pub fn sew_tatami_with<'a>(
     sewer: &mut Sewer<'a>,
     before: Option<&dyn BeforeSection<'a>>,
 ) {
-    let t = Tatami {
+    let mut t = Tatami {
         spacing_mm: t.spacing_mm.max(MIN_SPACING_MM),
         stitch_len_mm: t.stitch_len_mm.max(crate::running::MIN_SETTING_MM),
         ..t.clone()
     };
     let to_rows = Transform::rotate_deg(-t.angle_deg);
+    if let Some((_, at)) = &mut t.split.tiles {
+        *at = to_rows.apply(*at);
+    }
     let from_rows = Transform::rotate_deg(t.angle_deg);
     let rings: Vec<Vec<Point>> = shape
         .rings()

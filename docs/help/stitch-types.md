@@ -154,6 +154,31 @@ straight rows (tatami, gradient, program split and user split):
   at each end). **Other pull at the far end** gives the end that the angle
   points to a pull compensation of its own.
 
+## Split patterns of your own
+
+A **program split** has its needle points in a pattern of tiles. In the
+patterns whose names start with **Satin**, parts of the tile sew as satin
+with a plain fill round them.
+
+- **Distance of the tiles** in Object Properties puts space between the
+  tiles, along the rows and across them. A plain fill sews in the space.
+  **Shift of each row of tiles** moves each row of tiles against the row
+  before (50 %: like bricks).
+- **Stitches > Patterns and Colors > My Patterns** (or **Mine…** next to the
+  list of the patterns) makes a pattern from artwork. Draw one tile with
+  lines, fills or vector shapes, or import it. Select it, type a name and
+  use **Make from Selection**. Lines become lines of needle points. With
+  **Areas** at **Satin**, the areas sew as satin; with **Outline**, the rows
+  get needle points on their outlines.
+- **Use for the Selection** gives the pattern to fills and satin columns.
+- Your patterns are files. **File > My Assets** exports and imports them, to
+  share them. A design keeps a copy of each pattern that it uses, so it
+  sews the same on another computer.
+- **Pattern Layout** moves, sizes and turns the tiles of a program split
+  (not of a flexi split, which bends with the shape).
+
+A stitch over satin is at most 7 mm long: wider satin gets needle points.
+
 ## The parts of a satin fill
 
 A satin fill of a shape with a hole or a bay sews in parts. The part

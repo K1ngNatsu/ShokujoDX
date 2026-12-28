@@ -374,7 +374,7 @@ impl Tool {
             ),
             Tool::PatternLayout => tr(
                 "Handles for the pattern of the selected object: drag its center, its size (or its hole) and its \
-                 angle. For offset, spiral, maze, radial and circular fills, carving stamps and ripples.",
+                 angle. For offset, spiral, maze, radial and circular fills, the tiles of a split pattern, carving stamps and ripples.",
             ),
         }
     }

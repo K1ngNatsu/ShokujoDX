@@ -291,6 +291,48 @@ fn cases() -> Vec<Case> {
         (p.placement, p.tack_down, p.cover) = (false, emb_model::applique::TackDown::None, false);
         p.frame_out = true;
     });
+    // P31.
+    fn set(d: &mut Design, p: emb_model::FillPattern) -> &mut emb_model::FillParams {
+        let f = fill(d, FILL);
+        *f = f.with_pattern(p);
+        f
+    }
+    fn split(d: &mut Design) -> &mut emb_model::SplitPattern {
+        set(
+            d,
+            emb_model::FillPattern::ProgramSplit {
+                pattern: Default::default(),
+                scale: 1.0,
+            },
+        );
+        match &mut fill(d, FILL).pattern {
+            emb_model::FillPattern::ProgramSplit { pattern, .. } => pattern,
+            _ => panic!(),
+        }
+    }
+    let here = Some(Point::new(-14.0, 1.0));
+    case!("center of a spiral", 2, move |d| set(d, emb_model::FillPattern::Spiral)
+        .set_center(here));
+    case!("center of a radial fill", 1, move |d| set(
+        d,
+        emb_model::FillPattern::Radial { center: None }
+    )
+    .set_center(here));
+    case!("hole of a radial fill", 2, |d| set(
+        d,
+        emb_model::FillPattern::Radial { center: None }
+    )
+    .layout
+    .hole_mm = 3.0);
+    case!("size of the rings", 2, |d| set(d, emb_model::FillPattern::Offset)
+        .layout
+        .size_percent = 50.0);
+    case!("a layout that a tatami does not use", 1, |d| fill(d, FILL)
+        .layout
+        .size_percent = 50.0);
+    case!("distance of the tiles", 2, |d| split(d).tiling.gap_x_mm = 3.0);
+    case!("a pattern with satin", 2, |d| *split(d) =
+        emb_model::SplitPattern::builtin("Satin Dots").unwrap());
     // P28 and P33: nothing that changes the stitches.
     case!("status and words", 1, |d| {
         d.status = Some(emb_model::order::DesignStatus::Approved);

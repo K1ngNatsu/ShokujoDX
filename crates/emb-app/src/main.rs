@@ -84,6 +84,7 @@ mod monogram;
 mod motifs;
 mod multi_props;
 mod my_machines;
+mod my_patterns;
 mod needles;
 mod number_field;
 mod one_program;
@@ -170,6 +171,7 @@ mod turntable;
 #[cfg(test)]
 mod tutorial_steps;
 mod update;
+mod user_items;
 mod vectors;
 mod view_bench;
 mod viewer;

@@ -67,3 +67,4 @@ Then the audit of the phase.
 The phase started on 2026-12-27.
 
 - **Milestone 1 is done** (ADR 0320).
+- **Milestone 2 is done** (ADR 0321).

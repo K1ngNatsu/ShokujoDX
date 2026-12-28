@@ -1376,6 +1376,10 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         );
     }
     let length: Option<(&str, Word, RangeInclusive<f64>)> = match pattern {
+        // The plain fill round the artwork and between the tiles.
+        FillPattern::ProgramSplit { pattern, .. } if pattern.has_plain_fill() => {
+            Some((tr("Stitch length"), words::length, 1.0..=7.0))
+        }
         FillPattern::CrossStitch { .. } | FillPattern::ProgramSplit { .. } | FillPattern::FlexiSplit { .. } => None,
         FillPattern::UserSplit { .. } => Some((tr("Longest stitch"), words::length, 1.0..=12.0)),
         FillPattern::Columns { .. } if satin_like => Some((tr("Split stitches over"), words::split, 1.0..=12.0)),
@@ -1885,24 +1889,7 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
             .selected_text(tr(current))
             .height(360.0)
             .show_ui(ui, |ui| {
-                // A picture of each pattern: its needle points.
-                egui::Grid::new("split_pattern_grid")
-                    .spacing([6.0, 6.0])
-                    .show(ui, |ui| {
-                        for (i, p) in emb_model::split::split_patterns().into_iter().enumerate() {
-                            let on = p.name == current;
-                            let clicked = crate::item_pictures::cell(ui, on, &p.name, |painter, rect, ink| {
-                                crate::item_pictures::pattern(painter, rect, &p, 4.0, ink)
-                            })
-                            .clicked();
-                            if clicked && !on {
-                                pick = Some(p);
-                            }
-                            if i % crate::item_pictures::COLUMNS == crate::item_pictures::COLUMNS - 1 {
-                                ui.end_row();
-                            }
-                        }
-                    });
+                pick = crate::my_patterns::grid(ui, "split_pattern_grid", current);
             });
         if ui
             .small_button(tr("Families…"))
@@ -1913,23 +1900,19 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
         {
             st.families_window.show(emb_model::family::Kind::Split);
         }
+        if ui
+            .small_button(tr("Mine…"))
+            .on_hover_text(tr("My Patterns: make a pattern from artwork."))
+            .clicked()
+        {
+            st.my_patterns.open = true;
+        }
     });
     if let Some(p) = pick {
         st.doc
             .edit(crate::i18n::fill("Pattern {}", &[&crate::i18n::tr(&p.name)]), |d| {
-                let Some(o) = d.object_mut(id) else { return };
-                match &mut o.kind {
-                    ObjectKind::Fill { params, .. } => match &mut params.pattern {
-                        FillPattern::ProgramSplit { pattern, .. } | FillPattern::FlexiSplit { pattern, .. } => {
-                            *pattern = p
-                        }
-                        _ => {}
-                    },
-                    k => {
-                        if let Some(c) = column_params(k) {
-                            c.split_pattern = Some(p);
-                        }
-                    }
+                if let Some(o) = d.object_mut(id) {
+                    crate::my_patterns::set_pattern(&mut o.kind, &p);
                 }
             });
     }
@@ -1974,6 +1957,7 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
             st.doc.end_merge();
         }
     });
+    crate::my_patterns::tiles_ui(ui, st, id);
 }
 
 /// The carving stamps of a fill: add, size, turn, move and remove.

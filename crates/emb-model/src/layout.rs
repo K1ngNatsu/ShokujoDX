@@ -74,6 +74,9 @@ pub struct LayoutKind {
     /// The rings have a form: a size and a turn of their own.
     pub rings: bool,
     pub hole: bool,
+    /// The size and the angle of the pattern are settings of the fill (the
+    /// scale of a tile, the angle of the rows).
+    pub tile: bool,
 }
 
 impl FillPattern {
@@ -83,10 +86,16 @@ impl FillPattern {
             center,
             rings,
             hole,
+            tile: false,
         };
         match self {
             FillPattern::Offset | FillPattern::Spiral | FillPattern::Maze => all(true, true, true),
             FillPattern::Radial { .. } | FillPattern::Circular { .. } => all(true, false, true),
+            FillPattern::ProgramSplit { .. } => LayoutKind {
+                center: true,
+                tile: true,
+                ..LayoutKind::default()
+            },
             _ => LayoutKind::default(),
         }
     }
@@ -237,6 +246,29 @@ impl ObjectKind {
                     }
                     (None, _) => middle_of(&rings)?,
                 };
+                if kind.tile {
+                    let (tile_mm, step) = tile_of(params)?;
+                    // With no place of its own, the grid of tiles starts at
+                    // the origin of the design: the tile nearest to the
+                    // middle has the handles.
+                    let center = l.center.unwrap_or_else(|| {
+                        let (to, from) = (
+                            Transform::rotate_deg(-params.angle_deg),
+                            Transform::rotate_deg(params.angle_deg),
+                        );
+                        let m = to.apply(center);
+                        from.apply(Point::new(
+                            (m.x / step.0).round() * step.0,
+                            (m.y / step.1).round() * step.1,
+                        ))
+                    });
+                    return Some(Handles {
+                        size_mm: Some(tile_mm),
+                        angle_deg: Some(params.angle_deg),
+                        half_turn: true,
+                        ..only_center(center)
+                    });
+                }
                 Some(if kind.rings {
                     Handles {
                         size_mm: Some(ring_radius(&rings) * l.size_percent / 100.0),
@@ -291,6 +323,8 @@ impl ObjectKind {
                     SetHandle::Size(r) if kind.hole => {
                         params.layout.hole_mm = (2.0 * r).clamp(0.0, PatternLayout::MAX_HOLE_MM);
                     }
+                    SetHandle::Size(r) if kind.tile => set_tile(params, r),
+                    SetHandle::Angle(a) if kind.tile => params.angle_deg = half_circle(a),
                     SetHandle::Angle(a) if kind.rings => params.layout.turn_deg = half_circle(a),
                     _ => return false,
                 }
@@ -327,6 +361,27 @@ impl ObjectKind {
             ObjectKind::Running { params, .. } => params.ripple.as_mut().is_some_and(|r| r.target.take().is_some()),
             _ => false,
         }
+    }
+}
+
+/// The width of a tile of the pattern, and the way from one tile to the next
+/// along and across the rows, mm.
+fn tile_of(p: &FillParams) -> Option<(f64, (f64, f64))> {
+    match &p.pattern {
+        FillPattern::ProgramSplit { pattern, scale } => {
+            let step = crate::split::Tiles::new(pattern, *scale).pitch(p.spacing_mm.max(0.1));
+            Some((pattern.width_mm * scale, (step.0, 2.0 * step.1)))
+        }
+        _ => None,
+    }
+}
+
+/// Gives the tiles the width `mm`.
+fn set_tile(p: &mut FillParams, mm: f64) {
+    if let FillPattern::ProgramSplit { pattern, scale } = &mut p.pattern
+        && pattern.width_mm > 0.0
+    {
+        *scale = (mm / pattern.width_mm).clamp(0.1, 20.0);
     }
 }
 
@@ -460,7 +515,9 @@ mod tests {
                     let (a, b) = (k.handles(part).unwrap(), moved.handles(part).unwrap());
                     assert!(b.center.distance(t.apply(a.center)) < 1e-9);
                     let scale = t.apply_vector(Point::new(1.0, 0.0)).length();
-                    if let (Some(x), Some(y)) = (a.size_mm, b.size_mm) {
+                    // The tiles of a pattern keep their size, as the rows.
+                    let tile = matches!(&k, ObjectKind::Fill { params, .. } if params.pattern.layout_kind().tile);
+                    if !tile && let (Some(x), Some(y)) = (a.size_mm, b.size_mm) {
                         assert!((x * scale - y).abs() < 1e-6, "{x} {y}");
                     }
                 }

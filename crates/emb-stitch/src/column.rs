@@ -189,10 +189,20 @@ fn square(pairs: &[(Point, Point)], split_mm: f64) -> Vec<Point> {
     out
 }
 
+/// The needle points of a pattern with artwork are this far from the rails.
+const COLUMN_END_MM: f64 = 0.4;
+/// The stitch length of the plain fill round the artwork, in a column.
+const COLUMN_STITCH_MM: f64 = 3.0;
+
 /// A program split across the column (flexi split): satin rows from rail
 /// to rail; stitch `j` gets needle points where row `j` of the pattern tile
 /// says, measured from rail A, so the pattern bends with the column.
 fn split_column(pairs: &[(Point, Point)], pat: &emb_model::SplitPattern, scale: f64) -> Vec<Point> {
+    // Artwork and distances (P31): the rows are where the pairs are along
+    // the column.
+    let tiles = pat
+        .has_plain_fill()
+        .then(|| (emb_model::split::Tiles::new(pat, scale), middle_lengths(pairs)));
     let w = (pat.width_mm * scale).max(0.5);
     let mut out = vec![pairs[0].0];
     for (j, &(a, b)) in pairs.iter().enumerate().skip(1) {
@@ -201,11 +211,22 @@ fn split_column(pairs: &[(Point, Point)], pat: &emb_model::SplitPattern, scale: 
         // The ends of this stitch on rail A and on rail B.
         let (ea, eb) = if j % 2 == 1 { (from, to) } else { (to, from) };
         let len = ea.distance(eb);
-        let row = &pat.rows[j % pat.rows.len().max(1)];
-        let mut ds: Vec<f64> = (0..=(len / w).ceil() as i64)
-            .flat_map(|n| row.iter().map(move |f| (n as f64 + f) * w))
-            .filter(|d| *d > 0.3 && *d < len - 0.3)
-            .collect();
+        let mut ds: Vec<f64> = match &tiles {
+            Some((tiles, at)) => {
+                let mut ds = Vec::new();
+                let step = at[at.len() - 1] / (at.len() - 1) as f64;
+                let ends = (COLUMN_END_MM, len - COLUMN_END_MM);
+                tiles.points(j as i64, at[j], step, COLUMN_STITCH_MM, ends, &mut ds);
+                ds
+            }
+            None => {
+                let row = &pat.rows[j % pat.rows.len().max(1)];
+                (0..=(len / w).ceil() as i64)
+                    .flat_map(|n| row.iter().map(move |f| (n as f64 + f) * w))
+                    .filter(|d| *d > 0.3 && *d < len - 0.3)
+                    .collect()
+            }
+        };
         if j % 2 == 0 {
             ds.reverse();
         }

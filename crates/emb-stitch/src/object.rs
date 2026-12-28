@@ -1770,6 +1770,10 @@ fn row_split(shape: &Shape, p: &FillParams) -> Option<crate::fill::RowSplit> {
         FillPattern::Gradient { line, stops, color } => {
             split.keep = Some(crate::tartan::gradient_keep(shape, p.angle_deg, *line, stops, *color));
         }
+        FillPattern::ProgramSplit { pattern, scale } if pattern.has_plain_fill() || p.center().is_some() => {
+            let tiles = emb_model::split::Tiles::new(pattern, *scale);
+            split.tiles = Some((tiles, p.center().unwrap_or(Point::ZERO)));
+        }
         FillPattern::ProgramSplit { pattern, scale } => {
             // A tile less than 0.5 mm wide (a wrong value) would give no end of needle points.
             split.pattern = Some((pattern.rows.clone(), (pattern.width_mm * scale.max(0.1)).max(0.5)));

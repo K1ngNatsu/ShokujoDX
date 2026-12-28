@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Color32, Rect, Sense, Stroke, Vec2};
 use emb_geom::{BBox, Point};
 use emb_model::{Design, Frame, Rgb, SplitPattern, Stamp, StitchKind};
 
@@ -21,23 +21,54 @@ pub fn pattern(painter: &egui::Painter, rect: Rect, p: &SplitPattern, px_per_mm:
     if p.rows.is_empty() || p.width_mm <= 0.0 {
         return;
     }
-    let (tile, step) = (p.width_mm as f32 * px_per_mm, 0.4 * px_per_mm);
-    let radius = (0.16 * px_per_mm).clamp(0.7, 1.4);
-    let mut row = 0;
-    while (row as f32) * step < rect.height() {
-        let y = rect.top() + row as f32 * step;
-        let points = &p.rows[row % p.rows.len()];
-        let mut k = 0.0_f32;
-        while k * tile < rect.width() {
-            for f in points {
-                let x = rect.left() + (k + *f as f32) * tile;
-                if x <= rect.right() {
-                    painter.circle_filled(Pos2::new(x, y), radius, ink);
+    const ROW_MM: f64 = 0.4;
+    let (width, height) = (
+        f64::from(rect.width() / px_per_mm),
+        f64::from(rect.height() / px_per_mm),
+    );
+    // A large tile shows smaller, so the picture has at least one of it.
+    let zoom = (width / (p.width_mm + p.tiling.gap_x_mm)).min(1.0);
+    let zoom = p
+        .art
+        .as_ref()
+        .map_or(zoom, |a| zoom.min(height / (a.height_mm + p.tiling.gap_y_mm)))
+        .max(0.02);
+    let px = f64::from(px_per_mm) * zoom;
+    let tiles = emb_model::split::Tiles::new(p, 1.0);
+    let radius = (0.16 * px as f32).clamp(0.6, 1.4);
+    let row_px = (ROW_MM * px).max(1.0);
+    let at = |u: f64, y: f64| rect.min + Vec2::new((u * px) as f32, y as f32);
+    // The satin as areas, so that satin and fill are easy to tell apart.
+    if let Some(a) = &p.art
+        && !a.satin.is_empty()
+    {
+        let weak = ink.gamma_multiply(0.35);
+        let pitch = tiles.pitch(ROW_MM);
+        for n in 0..(height / zoom / pitch.1).ceil() as i64 {
+            let shift = (n as f64 * p.tiling.offset_percent / 100.0).rem_euclid(1.0) * pitch.0;
+            for m in -1..(width / zoom / pitch.0).ceil() as i64 {
+                for ring in &a.satin {
+                    let to = |q: &Point| {
+                        let (x, y) = (m as f64 * pitch.0 + shift, n as f64 * pitch.1);
+                        at(x + q.x * p.width_mm, (y + q.y * a.height_mm) * px)
+                    };
+                    painter.add(egui::Shape::closed_line(
+                        ring.iter().map(to).collect(),
+                        Stroke::new(1.0, weak),
+                    ));
                 }
             }
-            k += 1.0;
         }
-        row += 1;
+    }
+    let mut us = Vec::new();
+    for row in 0..(f64::from(rect.height()) / row_px) as i64 {
+        let v = (row as f64 + 0.5) * row_px / px;
+        us.clear();
+        // A pattern of rows: each row of the tile; artwork: where it is.
+        tiles.points(row, v, ROW_MM, 3.0, (0.0, width / zoom), &mut us);
+        for u in &us {
+            painter.circle_filled(at(*u, row as f64 * row_px), radius, ink);
+        }
     }
 }
 

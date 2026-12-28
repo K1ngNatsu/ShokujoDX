@@ -153,6 +153,7 @@ Monogram
 Motifs
 MyHoops
 MyMachines
+MyPatterns
 Needles
 New
 NewColorway

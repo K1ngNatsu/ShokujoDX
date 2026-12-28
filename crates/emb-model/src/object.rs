@@ -2664,6 +2664,27 @@ impl FillParams {
     /// long row does not pull more than this.
     pub const MAX_PERCENT_PULL_MM: f64 = 2.0;
 
+    /// Gives the fill the split pattern `p`: in place of the one that it
+    /// has, or as a program split. The stitch length changes with it only if
+    /// it is the standard one.
+    pub fn set_split_pattern(&mut self, p: &SplitPattern) {
+        let before = self.pattern.defaults().1;
+        match &mut self.pattern {
+            FillPattern::ProgramSplit { pattern, .. } | FillPattern::FlexiSplit { pattern, .. } => {
+                *pattern = p.clone();
+                if self.stitch_length_mm == before {
+                    self.stitch_length_mm = self.pattern.defaults().1;
+                }
+            }
+            _ => {
+                *self = self.with_pattern(FillPattern::ProgramSplit {
+                    pattern: p.clone(),
+                    scale: 1.0,
+                });
+            }
+        }
+    }
+
     /// These settings for another fill, whose settings are `own`: its stamps,
     /// its direction line and the center of its pattern are places in the
     /// design, so they stay.
@@ -3136,6 +3157,12 @@ impl FillPattern {
             FillPattern::CrossStitch { .. } => (2.5, 3.0),
             FillPattern::Stipple { .. } => (1.5, 1.5),
             FillPattern::Motif { .. } => (6.0, 2.0),
+            // The plain fill round the artwork and between the tiles.
+            FillPattern::ProgramSplit { pattern, .. } | FillPattern::FlexiSplit { pattern, .. }
+                if pattern.has_plain_fill() =>
+            {
+                (0.4, 3.0)
+            }
             FillPattern::ProgramSplit { .. } | FillPattern::FlexiSplit { .. } => (0.4, 7.0),
             FillPattern::UserSplit { .. } => (0.4, 5.0),
             FillPattern::Laydown { .. } => (2.0, 4.0),

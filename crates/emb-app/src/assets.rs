@@ -16,12 +16,14 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
+use emb_model::SplitPattern;
 use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::dock::FitScreen;
 use crate::file::Notice;
 use crate::i18n::tr;
+use crate::user_items::UserItem;
 
 /// A kind of asset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,13 +34,15 @@ pub enum AssetKind {
     Charts,
     Clipart,
     Hoops,
+    Patterns,
 }
 
 impl AssetKind {
-    pub const ALL: [AssetKind; 6] = [
+    pub const ALL: [AssetKind; 7] = [
         AssetKind::Templates,
         AssetKind::Fonts,
         AssetKind::Motifs,
+        AssetKind::Patterns,
         AssetKind::Charts,
         AssetKind::Clipart,
         AssetKind::Hoops,
@@ -49,6 +53,7 @@ impl AssetKind {
             AssetKind::Templates => tr("Templates"),
             AssetKind::Fonts => tr("Embroidery fonts and alphabets"),
             AssetKind::Motifs => tr("Motifs"),
+            AssetKind::Patterns => tr("Split patterns"),
             AssetKind::Charts => tr("Thread charts"),
             AssetKind::Clipart => tr("Clipart"),
             AssetKind::Hoops => tr("My Hoops"),
@@ -61,6 +66,7 @@ impl AssetKind {
             AssetKind::Templates => "templates",
             AssetKind::Fonts => "fonts",
             AssetKind::Motifs => "motifs",
+            AssetKind::Patterns => SplitPattern::FOLDER,
             AssetKind::Charts => "threads",
             AssetKind::Clipart => "clipart",
             AssetKind::Hoops => "hoops",
@@ -73,6 +79,7 @@ impl AssetKind {
             AssetKind::Templates => &[emb_model::template::FILE_EXTENSION],
             AssetKind::Fonts => &[emb_letter::embfont::FILE_EXTENSION],
             AssetKind::Motifs => &[emb_model::motif::FILE_EXTENSION],
+            AssetKind::Patterns => &[SplitPattern::EXTENSION],
             AssetKind::Charts => &["gpl", "csv"],
             AssetKind::Clipart => &[emb_model::project::FILE_EXTENSION],
             AssetKind::Hoops => &["toml"],
@@ -85,6 +92,7 @@ impl AssetKind {
             AssetKind::Templates => crate::styles::templates_dir(),
             AssetKind::Fonts => crate::lettering::user_fonts_dir(),
             AssetKind::Motifs => crate::motifs::motifs_dir(),
+            AssetKind::Patterns => crate::user_items::dir::<SplitPattern>(),
             AssetKind::Charts => crate::threads::user_chart_dir(),
             AssetKind::Clipart => crate::clipart::clipart_dir(),
             AssetKind::Hoops => crate::hoops::user_hoops_path().and_then(|p| p.parent().map(Path::to_path_buf)),
@@ -176,9 +184,9 @@ impl AppState {
                     .unwrap_or(0);
             }
             AssetKind::Clipart => self.scan_clipart(),
-            // Templates and motifs are read when their windows show; hoops
-            // go in when they are imported.
-            AssetKind::Templates | AssetKind::Motifs | AssetKind::Hoops => {}
+            // These are read when their windows show; hoops go in when they
+            // are imported.
+            AssetKind::Templates | AssetKind::Motifs | AssetKind::Patterns | AssetKind::Hoops => {}
         }
     }
 
@@ -396,7 +404,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .fit_screen(ctx)
         .show(ctx, |ui| {
             ui.label(tr(
-                "Your own templates, fonts, motifs, thread charts, clipart and hoops, for all designs.",
+                "Your own templates, fonts, motifs, split patterns, thread charts, clipart and hoops, for all designs.",
             ));
             egui::Grid::new("assets")
                 .num_columns(5)

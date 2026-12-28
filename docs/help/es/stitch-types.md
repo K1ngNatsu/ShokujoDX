@@ -164,6 +164,34 @@ división del usuario):
   en cada extremo). **Otro tiro en el extremo final** da una compensación
   propia al extremo hacia el que apunta el ángulo.
 
+## Patrones de división propios
+
+Una **división de programa** tiene sus puntos de aguja en un patrón de
+mosaicos. En los patrones cuyos nombres empiezan por **Satén**, partes del
+mosaico se bordan como satén con un relleno simple alrededor.
+
+- **Distancia de los mosaicos** en Propiedades del objeto deja espacio entre
+  los mosaicos, a lo largo de las filas y a través de ellas. En el espacio se
+  borda un relleno simple. **Desplazamiento de cada fila de mosaicos** mueve
+  cada fila de mosaicos respecto a la anterior (50 %: como ladrillos).
+- **Puntadas > Patrones y colores > Mis patrones** (o **Propios…** junto a la
+  lista de patrones) crea un patrón a partir de un dibujo. Dibuje un mosaico
+  con líneas, rellenos o formas vectoriales, o impórtelo. Selecciónelo,
+  escriba un nombre y use **Crear de la selección**. Las líneas se convierten
+  en líneas de puntos de aguja. Con **Áreas** en **Satén**, las áreas se
+  bordan como satén; con **Contorno**, las filas reciben puntos de aguja en
+  sus contornos.
+- **Usar para la selección** da el patrón a rellenos y columnas de satén.
+- Sus patrones son archivos. **Archivo > Mis recursos** los exporta e
+  importa, para compartirlos. Un diseño guarda una copia de cada patrón que
+  usa, así que se borda igual en otro ordenador.
+- **Disposición del patrón** mueve, escala y gira los mosaicos de una
+  división de programa (no los de una división flexible, que se dobla con la
+  forma).
+
+Una puntada sobre satén mide como máximo 7 mm: un satén más ancho recibe
+puntos de aguja.
+
 ## Las partes de un relleno de satén
 
 Un relleno de satén de una forma con un agujero o una entrada se borda por

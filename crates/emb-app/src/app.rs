@@ -515,6 +515,7 @@ pub struct AppState {
     pub team_window: crate::teamnames::TeamNamesWindow,
     pub keyboard_window: crate::keyboard::KeyboardWindow,
     pub motifs_window: crate::motifs::MotifsWindow,
+    pub my_patterns: crate::my_patterns::MyPatternsWindow,
     /// The Families window (P17 Milestone 8, ADR 0118).
     pub families_window: crate::families::FamiliesWindow,
     pub decor: crate::decor::DecorWindows,
@@ -1269,6 +1270,7 @@ impl AppState {
             team_window: Default::default(),
             keyboard_window: Default::default(),
             motifs_window: Default::default(),
+            my_patterns: Default::default(),
             families_window: Default::default(),
             decor: Default::default(),
             color_fills: Default::default(),
@@ -2440,6 +2442,7 @@ impl EmbApp {
         crate::fonts::window(&ctx, st);
         crate::monogram::window(&ctx, st);
         crate::motifs::window(&ctx, st);
+        crate::my_patterns::window(&ctx, st);
         crate::families::window(&ctx, st);
         crate::decor::windows(&ctx, st);
         crate::color_fills::window(&ctx, st);

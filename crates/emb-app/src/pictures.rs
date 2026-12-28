@@ -564,6 +564,69 @@ fn run_command(st: &mut AppState, ctx: &egui::Context, cmd: Cmd) {
     }
 }
 
+/// Objects with the settings of P31.
+fn deco_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
+    use emb_model::{FillParams, FillPattern, ObjectKind, PatternLayout};
+    let p = emb_geom::Point::new;
+    let fill = |params: FillParams| ObjectKind::Fill {
+        outer: emb_geom::Path::ellipse(p(0.0, 60.0), 30.0, 22.0),
+        holes: Vec::new(),
+        params,
+    };
+    let with = |pattern: FillPattern| FillParams::default().with_pattern(pattern);
+    let layout = PatternLayout {
+        center: Some(p(-8.0, 56.0)),
+        size_percent: 45.0,
+        turn_deg: 20.0,
+        hole_mm: 6.0,
+    };
+    let split = |name: &str| FillPattern::ProgramSplit {
+        pattern: emb_model::SplitPattern::builtin(name).expect("built-in"),
+        scale: 1.0,
+    };
+    vec![
+        (
+            "spiral layout",
+            fill(FillParams {
+                layout,
+                spacing_mm: 1.0,
+                ..with(FillPattern::Spiral)
+            }),
+        ),
+        (
+            "radial layout",
+            fill(FillParams {
+                layout,
+                spacing_mm: 1.0,
+                ..with(FillPattern::Radial {
+                    center: Some(p(-8.0, 56.0)),
+                })
+            }),
+        ),
+        ("pattern satin", fill(with(split("Satin Flowers")))),
+    ]
+}
+
+/// The object `kind` alone in the design, selected, with the tool of its
+/// layout.
+fn deco_scene(st: &mut AppState, ctx: &egui::Context, kind: emb_model::ObjectKind) {
+    crate::stitch_control::open_folded(ctx);
+    st.select_all();
+    let old = st.selection.ids().to_vec();
+    let id = st.doc.edit("Add", |d| {
+        for id in old {
+            d.remove_object(id);
+        }
+        let t = d.threads[0].id;
+        d.add_object(t, kind)
+    });
+    st.selection.set(id);
+    st.focus_tab = Some(Tab::Properties);
+    if st.layout_object().is_some() {
+        st.set_tool(crate::draw::Tool::PatternLayout);
+    }
+}
+
 /// Objects with the settings of P25, for the pictures of their panels.
 fn stitch_control_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
     use emb_model::{ObjectKind, RunStyle, RunningParams, Sculpt};
@@ -859,6 +922,16 @@ fn scenes() -> Vec<Scene> {
             },
         ));
     }
+    // P31: decorative stitching (each scene has "deco" in its name).
+    for (name, kind) in deco_objects() {
+        v.push(Scene::new(format!("deco {name}"), View::Screen, move |st, ctx| {
+            deco_scene(st, ctx, kind.clone());
+        }));
+    }
+    v.push(Scene::new("deco window patterns", View::Screen, |st, _| {
+        st.select_all();
+        st.my_patterns.open = true;
+    }));
     // The tools and windows of P30 Milestone 5.
     v.push(Scene::new("shape library", View::Screen, |st, _| {
         st.set_tool(crate::draw::Tool::LibraryShape);

@@ -151,6 +151,16 @@ pub fn place_is_right(p: &crate::StitchPlace) -> bool {
     in_range(p.at) && p.along.is_finite() && p.along.abs() <= MAX_COORD_MM
 }
 
+/// The tile of a pattern from artwork has numbers in their limits.
+fn split_is_right(p: &crate::FillPattern) -> bool {
+    match p {
+        crate::FillPattern::ProgramSplit { pattern, .. } | crate::FillPattern::FlexiSplit { pattern, .. } => {
+            !pattern.has_plain_fill() || pattern.is_sound()
+        }
+        _ => true,
+    }
+}
+
 /// `true` if each point of the object is in range: its paths, its start and
 /// end, and the points of its settings (rungs, the lines of a pattern, the
 /// changes of a letter).
@@ -164,7 +174,10 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
         return false;
     }
     match &o.kind {
-        ObjectKind::Satin { geometry, .. } => geometry.rungs.iter().all(|r| in_range(r.0) && in_range(r.1)),
+        ObjectKind::Satin { geometry, params } => {
+            geometry.rungs.iter().all(|r| in_range(r.0) && in_range(r.1))
+                && (params.split_pattern.as_ref()).is_none_or(|p| !p.has_plain_fill() || p.is_sound())
+        }
         ObjectKind::Fill { params, .. } => {
             let pattern = match &params.pattern {
                 crate::FillPattern::Radial { center } | crate::FillPattern::Circular { center } => {
@@ -177,6 +190,7 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                 _ => true,
             };
             pattern
+                && split_is_right(&params.pattern)
                 && params.layout.center.is_none_or(in_range)
                 && size(params.layout.hole_mm)
                 && size(params.layout.size_percent)

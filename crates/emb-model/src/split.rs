@@ -11,6 +11,10 @@
 //!
 //! The built-in patterns and stamps are our own designs.
 
+mod tiles;
+
+pub use tiles::{MAX_LINES, MAX_POINTS, SplitArt, TILE_MM, Tiles, Tiling, outlines_of};
+
 use emb_geom::Point;
 use emb_geom::math::{cos, sin};
 use serde::{Deserialize, Serialize};
@@ -24,7 +28,17 @@ pub struct SplitPattern {
     /// For each row of the tile, the needle points as fractions (0 to 1) of
     /// the tile width.
     pub rows: Vec<Vec<f64>>,
+    /// The artwork of the tile (P31, ADR 0321): the rows then have their
+    /// needle points from it, and `rows` is a sample.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<SplitArt>,
+    /// Distances between the tiles.
+    #[serde(default, skip_serializing_if = "Tiling::is_standard")]
+    pub tiling: Tiling,
 }
+
+/// The longest name of a pattern, a stamp or a motif of the user.
+pub const MAX_NAME: usize = 120;
 
 impl Default for SplitPattern {
     /// The first built-in pattern. It does not make the patterns of the
@@ -44,10 +58,10 @@ impl SplitPattern {
 const TAU: f64 = std::f64::consts::TAU;
 
 fn pattern(name: &str, width_mm: f64, rows: usize, f: impl Fn(usize, f64) -> Vec<f64>) -> SplitPattern {
-    SplitPattern {
-        name: name.to_string(),
+    SplitPattern::from_rows(
+        name,
         width_mm,
-        rows: (0..rows)
+        (0..rows)
             .map(|r| {
                 let mut v: Vec<f64> = f(r, r as f64 / rows as f64)
                     .into_iter()
@@ -58,7 +72,7 @@ fn pattern(name: &str, width_mm: f64, rows: usize, f: impl Fn(usize, f64) -> Vec
                 v
             })
             .collect(),
-    }
+    )
 }
 
 /// Points every `1 / n` of the tile (a row of short stitches: a line).
@@ -72,7 +86,144 @@ fn dense(n: usize) -> Vec<f64> {
 pub fn split_patterns() -> Vec<SplitPattern> {
     let mut all = handmade_patterns();
     all.extend(crate::family::preset_splits());
+    all.extend(satin_patterns());
     all
+}
+
+/// The built-in patterns with satin and fill in one tile (P31 Milestone 2).
+/// Our own drawings.
+fn satin_patterns() -> Vec<SplitPattern> {
+    let make = |name: &str,
+                width_mm: f64,
+                height_mm: f64,
+                lines: Vec<Vec<Point>>,
+                satin: Vec<Vec<Point>>,
+                gap: f64,
+                offset: f64| {
+        let mut p = SplitPattern::from_art(
+            name,
+            width_mm,
+            SplitArt {
+                height_mm,
+                lines,
+                satin,
+            },
+        );
+        p.tiling = Tiling {
+            gap_x_mm: gap,
+            gap_y_mm: gap,
+            offset_percent: offset,
+        };
+        p
+    };
+    let pts = |v: &[(f64, f64)]| -> Vec<Point> { v.iter().map(|(x, y)| Point::new(*x, *y)).collect() };
+    // A closed curve about the middle of the tile, `r(a)` from it.
+    let round = |r: &dyn Fn(f64) -> f64| -> Vec<Point> {
+        (0..60)
+            .map(|i| {
+                let a = TAU * f64::from(i) / 60.0;
+                Point::new(0.5 + r(a) * cos(a), 0.5 + r(a) * sin(a))
+            })
+            .collect()
+    };
+    let petal = |a: f64| -> Vec<Point> {
+        // A leaf from near the middle outward, in the direction `a`.
+        (0..24)
+            .map(|i| {
+                let t = TAU * f64::from(i) / 24.0;
+                let (x, y) = (0.29 - 0.19 * cos(t), 0.1 * sin(t));
+                Point::new(0.5 + x * cos(a) - y * sin(a), 0.5 + x * sin(a) + y * cos(a))
+            })
+            .collect()
+    };
+    let diamond = |cx: f64, cy: f64, w: f64, h: f64| pts(&[(cx, cy - h), (cx + w, cy), (cx, cy + h), (cx - w, cy)]);
+    let shield = pts(&[
+        (0.0, 0.0),
+        (0.5, 0.35),
+        (1.0, 0.0),
+        (1.0, 0.45),
+        (0.5, 0.8),
+        (0.0, 0.45),
+    ]);
+    vec![
+        make("Satin Dots", 5.0, 5.0, vec![], vec![round(&|_| 0.42)], 2.0, 50.0),
+        make(
+            "Satin Diamonds",
+            5.0,
+            7.0,
+            vec![],
+            vec![diamond(0.5, 0.5, 0.46, 0.48)],
+            1.2,
+            50.0,
+        ),
+        make(
+            "Satin Flowers",
+            9.0,
+            9.0,
+            vec![],
+            (0..5).map(|k| petal(TAU * f64::from(k) / 5.0 - TAU / 4.0)).collect(),
+            2.0,
+            50.0,
+        ),
+        make("Satin Chevrons", 7.0, 7.0, vec![], vec![shield], 0.0, 0.0),
+        make(
+            "Satin Weave",
+            8.0,
+            8.0,
+            vec![],
+            vec![
+                pts(&[(0.04, 0.04), (0.46, 0.04), (0.46, 0.46), (0.04, 0.46)]),
+                pts(&[(0.54, 0.54), (0.96, 0.54), (0.96, 0.96), (0.54, 0.96)]),
+            ],
+            0.0,
+            0.0,
+        ),
+        make(
+            "Satin Waves",
+            10.0,
+            6.0,
+            vec![],
+            vec![{
+                let up = (0..=30).map(|i| f64::from(i) / 30.0);
+                let edge = |t: f64, y: f64| Point::new(0.22 + y + 0.18 * sin(TAU * t), t);
+                up.clone()
+                    .map(|t| edge(t, 0.0))
+                    .chain(up.rev().map(|t| edge(t, 0.45)))
+                    .collect()
+            }],
+            0.0,
+            0.0,
+        ),
+        make(
+            "Satin Stars",
+            8.0,
+            8.0,
+            vec![],
+            vec![
+                (0..10)
+                    .map(|k| {
+                        let a = TAU * f64::from(k) / 10.0 - TAU / 4.0;
+                        let r = if k % 2 == 0 { 0.5 } else { 0.21 };
+                        Point::new(0.5 + r * cos(a), 0.5 + r * sin(a))
+                    })
+                    .collect(),
+            ],
+            2.0,
+            50.0,
+        ),
+        make(
+            "Satin Leaves",
+            7.0,
+            9.0,
+            vec![pts(&[(0.5, 0.0), (0.5, 1.0)])],
+            vec![
+                pts(&[(0.44, 0.62), (0.2, 0.5), (0.04, 0.18), (0.3, 0.24), (0.44, 0.44)]),
+                pts(&[(0.56, 0.92), (0.8, 0.8), (0.96, 0.48), (0.7, 0.54), (0.56, 0.74)]),
+            ],
+            1.0,
+            0.0,
+        ),
+    ]
 }
 
 /// The built-in patterns that are written by hand (P5 Milestone 5).

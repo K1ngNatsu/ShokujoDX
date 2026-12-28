@@ -497,6 +497,8 @@ pub enum Cmd {
     Motifs,
     /// The Families window: an item from a family of shapes and its numbers.
     Families,
+    /// My Patterns: split patterns of the user (P31, ADR 0321).
+    MyPatterns,
     Laydown,
     ClosestJoin,
     RemoveHoles,
@@ -1379,6 +1381,14 @@ impl Cmd {
                 tr(
                     "The motif library: use a motif for the selected lines, columns or fills, or make a motif \
                  from the selected objects.",
+                ),
+            ),
+            Cmd::MyPatterns => (
+                g(ph::GRID_NINE),
+                tr("My Patterns"),
+                tr(
+                    "Split patterns of your own for fills and columns: make one from artwork (lines, and areas that sew \
+                 as satin), use it, share it.",
                 ),
             ),
             Cmd::Families => (
@@ -2662,6 +2672,7 @@ impl Cmd {
                 | Cmd::Buttonholes
                 | Cmd::Blends
                 | Cmd::Motifs
+                | Cmd::MyPatterns
                 | Cmd::Families
                 | Cmd::Tartan
                 | Cmd::Gradient

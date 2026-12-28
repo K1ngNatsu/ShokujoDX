@@ -63,6 +63,7 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | A borer (`Thread::borer`, P33, ADR 0334) | sews the cut lines with a needle and a thread | 2 |
 | A position of a hoop with a half turn, the limits of the recognition, the cut between hoopings, the settings of the machine files (P33) | nothing of them is in the file of a design | 1 |
 | The layout of a pattern: own center, size, turn and hole (`FillParams::layout`, P31, ADR 0320) | sews the pattern in the middle, with no hole | 2, not a setting that the fill type does not use |
+| A split pattern with artwork or distances of the tiles (`SplitPattern`, P31, ADR 0321) | sews the sample rows, with no distances | 2 |
 
 - A new setting in **Current Properties** or in a style does not give version
   2: no object sews with it yet. Each of them can be read by 0.9.0.

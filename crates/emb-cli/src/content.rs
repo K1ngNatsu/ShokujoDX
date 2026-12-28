@@ -68,7 +68,7 @@ pub fn items() -> Value {
         .collect();
     let splits: Vec<Value> = emb_model::split::split_patterns()
         .iter()
-        .map(|p| json!({"name": p.name, "width": p.width_mm, "rows": p.rows}))
+        .map(|p| json!({"name": p.name, "width": p.width_mm, "rows": p.rows, "art": p.art, "tiling": p.tiling}))
         .collect();
     let stamps: Vec<Value> = emb_model::split::stamps()
         .iter()

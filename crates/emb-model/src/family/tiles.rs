@@ -29,10 +29,10 @@ fn rows_of(width_mm: f64) -> usize {
 /// row with no point gets one point, at a place that is different in each
 /// row, so the rows with no picture make no line.
 fn tile(width_mm: f64, rows: usize, f: impl Fn(usize, f64) -> Vec<f64>) -> SplitPattern {
-    SplitPattern {
-        name: String::new(),
+    SplitPattern::from_rows(
+        String::new(),
         width_mm,
-        rows: (0..rows)
+        (0..rows)
             .map(|r| {
                 let mut v: Vec<f64> = f(r, r as f64 / rows as f64)
                     .into_iter()
@@ -69,7 +69,7 @@ fn tile(width_mm: f64, rows: usize, f: impl Fn(usize, f64) -> Vec<f64>) -> Split
                 v
             })
             .collect(),
-    }
+    )
 }
 
 /// Points every `1 / n` of the tile: a row of short stitches, a line.
