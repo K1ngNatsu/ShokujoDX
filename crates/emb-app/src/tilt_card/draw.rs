@@ -34,7 +34,7 @@ const FIRST_LOOKS: f64 = 6.0e8;
 /// speed of the card.
 const ONE_RAY_MS: f64 = 100.0;
 const FOUR_RAYS_MS: f64 = 25.0;
-/// The longest wait for a picture. A card that needs longer is not used.
+/// The longest wait for a picture.
 /// (Tests run many at a time, and also with the software adapter.)
 pub const LONGEST: Duration = Duration::from_millis(if cfg!(test) { 60_000 } else { 250 });
 
@@ -103,7 +103,8 @@ pub struct Shot {
 /// What a picture cost.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cost {
-    /// The time until the card was ready, ms (`None`: not measured).
+    /// The time until the card was ready, ms (`None`: not measured; infinity:
+    /// longer than [`LONGEST`]).
     pub ms: Option<f64>,
     /// The light was made again.
     pub lit: bool,
@@ -503,10 +504,16 @@ impl Card {
                 submission_index: None,
                 timeout: Some(LONGEST),
             };
-            self.device.poll(wait).map_err(|e| e.to_string())?;
-            let time = t.elapsed().as_secs_f64() * 1000.0;
-            self.speed.fetch_max((looks / time.max(1e-3)) as u64, Ordering::Relaxed);
-            ms = Some(time);
+            match self.device.poll(wait) {
+                Ok(_) => {
+                    let time = t.elapsed().as_secs_f64() * 1000.0;
+                    self.speed.fetch_max((looks / time.max(1e-3)) as u64, Ordering::Relaxed);
+                    ms = Some(time);
+                }
+                // The card or the computer is busy: a slow picture, no error.
+                Err(wgpu::PollError::Timeout) => ms = Some(f64::INFINITY),
+                Err(e) => return Err(e.to_string()),
+            }
         }
         Ok(Cost { ms, lit })
     }

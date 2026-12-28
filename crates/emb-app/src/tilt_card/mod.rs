@@ -27,7 +27,7 @@ use emb_render::thread3d::Lighting;
 use emb_render::tilt::Camera;
 
 pub use draw::Under;
-use draw::{Card, Cost, FabricLight, Loaded, Shot, any_direction};
+use draw::{Card, FabricLight, Loaded, Shot, any_direction};
 
 /// The memory of the card is free this long after the last move.
 const KEEP: Duration = Duration::from_secs(20);
@@ -45,9 +45,18 @@ const SLOW: u32 = 3;
 /// After the first pictures, the time of one picture in this many is
 /// measured (a measure waits for the card).
 const MEASURE_EACH: u32 = 16;
-/// After so many surfaces with an error or too slow for it, the card is not used
-/// again (until the setting goes on again).
+/// After so many surfaces with an error, or so many one after the other that
+/// were too slow, the card is not used again (until the setting goes on again).
 const FAULTS: u32 = 3;
+/// A surface that was too slow, or had an error, gets a new try after this time:
+/// a computer can be busy for a moment.
+const AGAIN: Duration = Duration::from_secs(20);
+/// So many measured pictures with time to spare one after the other: the card
+/// draws more again, and its slow surfaces of before do not count.
+const GOOD: u32 = 3;
+/// One step of [`Mover::less`] is four times the work. The card must have more
+/// time than this many times that of the picture, so it does not go to and fro.
+const SPARE: f64 = 6.0;
 
 /// The graphics card of the program for the tilt view.
 #[derive(Clone, Default)]
@@ -58,7 +67,10 @@ struct Device {
     /// Made at the first use.
     card: OnceLock<Result<Card, String>>,
     lost: Arc<AtomicBool>,
+    /// The surfaces with an error.
     faults: AtomicU32,
+    /// The surfaces one after the other that were too slow.
+    slow: AtomicU32,
     /// The time that each picture takes, ms, for a test (0: the real one).
     #[cfg(test)]
     test_ms: AtomicU32,
@@ -90,6 +102,7 @@ impl Shared {
     pub fn try_again(&self) {
         if let Some(d) = &self.0 {
             d.faults.store(0, Ordering::Relaxed);
+            d.slow.store(0, Ordering::Relaxed);
         }
     }
 }
@@ -101,6 +114,7 @@ impl Device {
             card: OnceLock::new(),
             lost: Arc::default(),
             faults: AtomicU32::new(0),
+            slow: AtomicU32::new(0),
             #[cfg(test)]
             test_ms: AtomicU32::new(0),
         }
@@ -109,6 +123,7 @@ impl Device {
     fn usable(&self) -> bool {
         !self.lost.load(Ordering::Relaxed)
             && self.faults.load(Ordering::Relaxed) < FAULTS
+            && self.slow.load(Ordering::Relaxed) < FAULTS
             && !matches!(self.card.get(), Some(Err(_)))
     }
 
@@ -177,8 +192,9 @@ impl Shown {
 pub struct Mover {
     loaded: Option<Loaded>,
     job: Option<mpsc::Receiver<Result<Loaded, String>>>,
-    /// The surface that the card did not take, or was too slow for.
+    /// The surface that the card did not take, or was too slow for, and when.
     refused: Weak<Surface>,
+    refused_at: Option<Instant>,
     /// The surface of the job.
     loading: Weak<Surface>,
     used: Option<Instant>,
@@ -191,6 +207,8 @@ pub struct Mover {
     /// The pictures of this surface, and the slow ones among the last ones.
     pictures: u32,
     slow: u32,
+    /// The measured pictures with time to spare one after the other.
+    good: u32,
 }
 
 impl Mover {
@@ -220,7 +238,6 @@ impl Mover {
         if !device.takes(surface) {
             // This design is too large: no fault of the card.
             self.loaded = None;
-            self.refused = Arc::downgrade(surface);
             return;
         }
         let (tx, rx) = mpsc::channel();
@@ -250,7 +267,13 @@ impl Mover {
     }
 
     fn is_refused(&self, surface: &Arc<Surface>) -> bool {
-        self.refused.upgrade().is_some_and(|r| Arc::ptr_eq(&r, surface))
+        self.refused_at.is_some_and(|t| t.elapsed() < AGAIN)
+            && self.refused.upgrade().is_some_and(|r| Arc::ptr_eq(&r, surface))
+    }
+
+    #[cfg(test)]
+    fn refused_long_ago(&mut self) {
+        self.refused_at = None;
     }
 
     fn poll(&mut self, device: &Device) {
@@ -259,13 +282,14 @@ impl Mover {
             Ok(Ok(_)) if !device.usable() => self.loaded = None,
             Ok(Ok(l)) => {
                 self.loaded = Some(l);
-                (self.pictures, self.slow, self.less) = (0, 0, 0);
+                (self.pictures, self.slow, self.less, self.good) = (0, 0, 0, 0);
             }
             // An error of the card, or the thread stopped.
             Ok(Err(_)) | Err(mpsc::TryRecvError::Disconnected) => {
                 device.fault();
                 self.loaded = None;
                 self.refused = self.loading.clone();
+                self.refused_at = Some(Instant::now());
             }
             Err(mpsc::TryRecvError::Empty) => return,
         }
@@ -320,29 +344,40 @@ impl Mover {
             card.picture(l, turned, &camera, back, plan.rays, &shown.shot, measure)
         });
         let Ok(cost) = made else {
-            self.refuse(device);
+            device.fault();
+            self.refuse();
             return false;
         };
         #[cfg(test)]
         let cost = match device.test_ms.load(Ordering::Relaxed) {
             0 => cost,
-            ms => Cost {
+            ms => draw::Cost {
                 ms: Some(f64::from(ms)),
                 ..cost
             },
         };
-        if is_slow(cost, today_ms) {
-            self.slow += 1;
+        let limit = limit_ms(cost.lit, today_ms);
+        if cost.ms.is_some_and(|ms| ms > limit) {
+            self.good = 0;
+            // (No picture may wait so long many times.)
+            self.slow += if cost.ms == Some(f64::INFINITY) { SLOW } else { 1 };
             if self.slow >= SLOW {
                 self.slow = 0;
                 if self.less == LEAST {
-                    self.refuse(device);
+                    device.slow.fetch_add(1, Ordering::Relaxed);
+                    self.refuse();
                     return false;
                 }
                 self.less += 1;
             }
-        } else if cost.ms.is_some() {
+        } else if let Some(ms) = cost.ms {
             self.slow = 0;
+            self.good = if ms * SPARE < limit { self.good + 1 } else { 0 };
+            if self.good >= GOOD {
+                self.good = 0;
+                self.less = self.less.saturating_sub(1);
+                device.slow.store(0, Ordering::Relaxed);
+            }
         }
         self.on_screen = true;
         if let Some(id) = self.on_screen() {
@@ -351,9 +386,9 @@ impl Mover {
         true
     }
 
-    /// This surface stays with the processor.
-    fn refuse(&mut self, device: &Device) {
-        device.fault();
+    /// This surface stays with the processor for a while.
+    fn refuse(&mut self) {
+        self.refused_at = Some(Instant::now());
         if let Some(l) = self.loaded.take() {
             self.refused = Arc::downgrade(&l.surface);
         }
@@ -408,14 +443,14 @@ fn fits(loaded: &Loaded, under: &Under, light: &Lighting) -> bool {
     loaded.under == *under && any_direction(&loaded.light) == any_direction(light)
 }
 
-/// The picture took longer than the processor (see [`PART`]).
-fn is_slow(cost: Cost, today_ms: f64) -> bool {
-    let limit = if cost.lit {
+/// The most time of a picture that is not slow, ms (see [`PART`]); `lit`: with
+/// a new light.
+fn limit_ms(lit: bool, today_ms: f64) -> f64 {
+    if lit {
         (today_ms * PART).max(FAST_MS)
     } else {
         SAME_LIGHT_MS
-    };
-    cost.ms.is_some_and(|ms| ms > limit)
+    }
 }
 
 /// All of a texture.
@@ -425,4 +460,4 @@ const FULL: Rect = Rect {
 };
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

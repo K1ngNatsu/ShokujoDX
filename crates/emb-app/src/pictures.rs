@@ -1908,6 +1908,13 @@ fn scenes() -> Vec<Scene> {
         st.stitch_tiles.sync = true;
         st.tilt.on_canvas = true;
     }));
+    // The Thread Look menu: with a graphics card it has a setting more
+    // (ADR 0371).
+    v.push(Scene::new("thread look menu", View::Screen, |st, ctx| {
+        st.tilt_card = crate::tilt_card::tests::card_for_pictures();
+        st.settings.ribbon_tab = RibbonTab::View;
+        egui::Popup::open_id(ctx, crate::ribbon::look_menu());
+    }));
     // The stitches by the kind of their part (ADR 0131).
     v.push(Scene::new("recognize objects", View::Windows, |st, _| {
         // The stitches of the sample design as a stitch object.

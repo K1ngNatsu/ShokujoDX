@@ -55,10 +55,23 @@ fn state() -> Option<RenderState> {
             Some(s)
         }
         Err(e) => {
-            println!("not tested: {e}");
+            // (Not `println`: the lines of a test that passes do not show.
+            // On the build computers it is a warning on the page of the run.)
+            use std::io::Write as _;
+            let ci = std::env::var_os("GITHUB_ACTIONS").is_some();
+            let _ = writeln!(
+                std::io::stderr(),
+                "\n{}the moving tilt view is NOT TESTED, no graphics adapter: {e}",
+                if ci { "::warning::" } else { "" }
+            );
             None
         }
     }
+}
+
+/// The card of the computer for the pictures of the windows.
+pub(crate) fn card_for_pictures() -> Shared {
+    Shared::of(state().as_ref())
 }
 
 /// The same, or `None` if it is a software adapter: the program does not use
@@ -99,6 +112,9 @@ struct Difference {
     areas: f64,
     /// The mean difference of the pixels, of 255.
     pixels: f64,
+    /// The same in the area of 16 pixels where it is largest: a part of the
+    /// light that is only on a few threads shows here.
+    worst: f64,
 }
 
 fn difference(a: &Picture, b: &Picture) -> Difference {
@@ -107,14 +123,19 @@ fn difference(a: &Picture, b: &Picture) -> Difference {
     let parts = compare(a, b, None, (a.width / 16).max(1), (a.height / 16).max(1));
     let n = f64::from(a.width * a.height);
     let mut sum = 0.0;
-    for (x, y) in a.rgba.as_chunks::<4>().0.iter().zip(b.rgba.as_chunks::<4>().0) {
+    let across = a.width.div_ceil(16);
+    let mut squares = vec![0.0; (across * a.height.div_ceil(16)) as usize];
+    for (i, (x, y)) in (0u32..).zip(a.rgba.as_chunks::<4>().0.iter().zip(b.rgba.as_chunks::<4>().0)) {
         let d = [0, 1, 2].map(|k| f64::from(x[k].abs_diff(y[k])));
-        sum += (d[0] + d[1] + d[2]) / 3.0;
+        let d = (d[0] + d[1] + d[2]) / 3.0;
+        sum += d;
+        squares[(i / a.width / 16 * across + i % a.width / 16) as usize] += d / 256.0;
     }
     Difference {
         light: all.areas.first().map_or(0.0, |x| x.relative()),
         areas: parts.mean_difference(),
         pixels: sum / n,
+        worst: squares.into_iter().fold(0.0, f64::max),
     }
 }
 
@@ -233,6 +254,23 @@ fn the_card_makes_the_picture_of_the_processor() {
     design.background_picture = Some(1);
     subjects.push(("a cloth", subject(&design)));
     assert!(subjects[8].1.under.as_ref().is_some_and(|(_, f)| f.cloth.is_some()));
+    // Fabrics with a second color, and thread that is light and has a color (the
+    // tone curve).
+    for id in ["denim", "knit"] {
+        let (_, color, mix, _) = emb_cli::view::FABRICS
+            .into_iter()
+            .find(|f| f.0 == id)
+            .expect("a fabric of the bench");
+        let mut design = emb_cli::corpus::build("view-towel").expect("a design of the corpus");
+        design.set_fabric(&emb_model::FabricCatalog::builtin(), Some(id), true);
+        design.background = Some(color);
+        design.fabric_mix = mix;
+        for t in &mut design.threads {
+            t.color = emb_model::Rgb(255, 235, 60);
+            t.kind = emb_model::ThreadKind::Rayon;
+        }
+        subjects.push((id, subject(&design)));
+    }
     subjects.push((
         "no color",
         Subject {
@@ -243,15 +281,26 @@ fn the_card_makes_the_picture_of_the_processor() {
     for (name, s) in &subjects {
         let b = s.laid.bounds();
         // Each kind of light for the threads and the stones.
-        let many = ["view-thread-kinds", "view-rhinestones"].contains(name);
-        for (kind, light) in lights().into_iter().take(if many { 9 } else { 2 }) {
+        let many = ["view-thread-kinds", "view-rhinestones", "denim"].contains(name);
+        let mut lights = lights();
+        if !many {
+            lights.truncate(2);
+        }
+        if *name == "view-puff" {
+            // The shadow of the second light.
+            let low = LightPreset::LowSide.apply(&Lighting::default());
+            lights.push(("two low", Lighting { two: true, ..low }));
+        }
+        for (kind, light) in lights {
             for (ppm, turn_deg, tilt_deg) in [(8.0, 0.0, 0.0), (4.0, 33.0, 50.0), (16.0, -100.0, 70.0)] {
                 let area = BBox::from_center_size(b.center(), b.width().min(30.0), b.height().min(30.0));
                 let surface = Arc::new(s.laid.surface_on(area, ppm, &light, Some(&s.ground)));
                 let mut loaded = card.load(&surface, &s.under, &light, None).expect("the surface");
                 let camera = Camera {
                     center: area.center(),
-                    px_per_mm: 7.0,
+                    // (Not 7: from straight above, each seventh row would be just
+                    // between two pixels of the surface.)
+                    px_per_mm: 7.03,
                     turn_deg,
                     tilt_deg,
                     lift: 3.0,
@@ -262,13 +311,15 @@ fn the_card_makes_the_picture_of_the_processor() {
                 if std::env::var("EMB_SAVE").is_ok() {
                     save(&format!("{name}-{kind}-{ppm}"), &[&old, &new]);
                 }
-                // From straight above, many places are just between two pixels
-                // of the surface: the card may take the one next to it.
-                let between = tilt_deg == 0.0;
-                let most = if between { 5.0 } else { 1.0 };
-                assert!(d.pixels < most, "{name} {kind} {ppm}: {d:?}");
+                // (The card has the light of a fabric as waves of the direction: a
+                // pile is the farthest from them.)
+                let most = match *name {
+                    "view-towel" => 2.3,
+                    "knit" | "denim" => 1.3,
+                    _ => 0.8,
+                };
                 assert!(
-                    d.light.abs() < 0.02 && d.areas < if between { 0.03 } else { 0.006 },
+                    d.light.abs() < 0.0045 && d.areas < 0.0035 && d.pixels < 1.1 && d.worst < most,
                     "{name} {kind} {ppm}: {d:?}"
                 );
             }
@@ -317,12 +368,27 @@ fn view(shared: &Shared) -> crate::test_util::Harness {
 }
 
 fn frame(h: &mut crate::test_util::Harness, events: Vec<egui::Event>) -> egui::FullOutput {
+    frame_in(h, events, egui::vec2(900.0, 700.0), 1.0)
+}
+
+/// A frame in a window of `size` points with `ppp` pixels for each point.
+fn frame_in(
+    h: &mut crate::test_util::Harness,
+    events: Vec<egui::Event>,
+    size: egui::Vec2,
+    ppp: f32,
+) -> egui::FullOutput {
     let st = &mut h.st;
-    let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 700.0))),
+    let mut input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
         events,
         ..Default::default()
     };
+    input
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .native_pixels_per_point = Some(ppp);
     h.ctx.run_ui(input, |ui| {
         egui::CentralPanel::no_frame().show(ui, |ui| crate::tilt::canvas(ui, st));
         crate::tilt::window(&ui.ctx().clone(), st);
@@ -365,10 +431,10 @@ impl Screen<'_> {
             }
         }
         let size = eframe::egui_wgpu::ScreenDescriptor {
-            size_in_pixels: [900, 700],
-            pixels_per_point: 1.0,
+            size_in_pixels: [self.shot.texture.width(), self.shot.texture.height()],
+            pixels_per_point: out.pixels_per_point,
         };
-        let jobs = self.pipeline_ready.tessellate(out.shapes, 1.0);
+        let jobs = self.pipeline_ready.tessellate(out.shapes, out.pixels_per_point);
         let mut encoder = s.device.create_command_encoder(&Default::default());
         let more = r.update_buffers(&s.device, &s.queue, &mut encoder, &jobs, &size);
         {
@@ -641,7 +707,7 @@ fn a_fault_of_the_card_leaves_the_view_to_the_processor() {
     let faults = |c: &Shared| c.0.as_ref().map_or(0, |d| d.faults.load(Ordering::Relaxed));
     let n = faults(&card);
     mover.load(&card, &ctx, &large, &None, &light, true);
-    assert!(mover.loaded.is_none() && mover.is_refused(&large));
+    assert!(mover.loaded.is_none() && mover.job.is_none());
     assert_eq!(faults(&card), n, "a large design is no fault of the card");
     // The next design is on the card again.
     let small = surface(64.0, 64.0, 4.0);
@@ -691,12 +757,9 @@ fn a_fault_of_the_card_leaves_the_view_to_the_processor() {
 
 #[test]
 fn a_picture_is_slow_when_the_processor_is_faster() {
-    let cost = |ms, lit| Cost { ms: Some(ms), lit };
-    assert!(!is_slow(cost(15.0, true), 1.0), "fast enough for each screen");
-    assert!(is_slow(cost(90.0, true), 100.0));
-    assert!(!is_slow(cost(70.0, true), 100.0));
-    assert!(is_slow(cost(40.0, false), 100.0));
-    assert!(!is_slow(Cost { ms: None, lit: true }, 0.0));
+    assert!(limit_ms(true, 1.0) > 15.0, "fast enough for each screen");
+    assert!(limit_ms(true, 100.0) < 90.0 && limit_ms(true, 100.0) > 70.0);
+    assert!(limit_ms(false, 100.0) < 40.0);
 }
 
 /// The times of the moving view, of the processor and of the card. Run with
@@ -851,4 +914,220 @@ fn the_setting_works_without_the_thread_look() {
     menu(&mut h, vec![button(at, true)]);
     menu(&mut h, vec![button(at, false)]);
     assert!(!h.st.settings.look.tilt_card, "the click turns it off");
+    // It stays after the next start; a file of before has it on.
+    let text = serde_json::to_string(&h.st.settings.look).expect("the settings");
+    let again: crate::viewtools::LookSettings = serde_json::from_str(&text).expect("the settings");
+    assert!(!again.tilt_card);
+    let old: crate::viewtools::LookSettings = serde_json::from_str("{}").expect("the settings");
+    assert!(old.tilt_card);
+}
+
+/// The program on the card, with its surface on the card and the jobs on
+/// their threads.
+fn running<'a>(state: &'a RenderState, h: &mut crate::test_util::Harness) -> Screen<'a> {
+    h.ctx = egui::Context::default();
+    let card = Card::new(&state.device, &state.queue).expect("the pipelines");
+    let mut screen = Screen {
+        shot: card.shot(900, 700).expect("a screen"),
+        card,
+        state,
+        pipeline_ready: h.ctx.clone(),
+    };
+    for _ in 0..3 {
+        let out = frame(h, vec![]);
+        screen.draw(out);
+    }
+    h.st.tilt.moved_now();
+    let out = frame(h, vec![]);
+    screen.draw(out);
+    assert!(h.st.tilt.mover.on_screen().is_some(), "the card draws");
+    h.st.stitch_tiles.sync = false;
+    screen
+}
+
+/// The light, the size of the window or the design changes in each frame just
+/// after the view stopped: the view follows, as with no card, and does not stay
+/// at the last picture of the card.
+#[test]
+fn a_change_at_the_stop_shows_at_once() {
+    let Some(state) = hardware() else { return };
+    let mut h = view(&shared(&state));
+    running(&state, &mut h);
+    h.st.tilt.at_rest();
+    let t = Instant::now();
+    let mut shown = Vec::new();
+    for k in 0..12 {
+        h.st.settings.look.light.azimuth_deg = 10.0 * f64::from(k);
+        frame(&mut h, vec![]).textures_delta.clear();
+        if h.st.tilt.mover.on_screen().is_none() {
+            shown.push(h.st.tilt.shown_picture.clone().expect("a picture").rgba);
+        }
+    }
+    println!("{} pictures in {:?}", shown.len(), t.elapsed());
+    shown.dedup();
+    assert!(shown.len() >= 11, "the view shows {} of 12 lights", shown.len());
+}
+
+/// Lace: where a thread covers a part of a pixel, the change to the picture at
+/// rest is as smooth as on fabric.
+#[test]
+fn lace_does_not_flash_when_the_view_stops() {
+    let Some(state) = hardware() else { return };
+    let mut h = view(&shared(&state));
+    let lace = emb_cli::corpus::build("view-lace").expect("a design of the corpus");
+    h.st.doc.edit("Lace", |d| *d = lace);
+    let mut screen = running(&state, &mut h);
+    let out = frame(&mut h, vec![]);
+    let mut frames = vec![screen.draw(out)];
+    h.st.tilt.at_rest();
+    let t = Instant::now();
+    while h.st.tilt.mover.on_screen().is_some() && t.elapsed() < Duration::from_secs(60) {
+        let out = frame(&mut h, vec![]);
+        frames.push(screen.draw(out));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let out = frame(&mut h, vec![]);
+    let rest = screen.draw(out);
+    let last = frames.last().expect("a frame");
+    if std::env::var("EMB_SAVE").is_ok() {
+        save("lace-stop", &[&frames[0], last, &rest]);
+    }
+    let d = difference(last, &rest);
+    println!(
+        "card to rest {:?}, the last frame to rest {d:?}",
+        difference(&frames[0], &rest)
+    );
+    assert!(d.pixels < 0.1 && d.light.abs() < 0.001, "a flash: {d:?}");
+}
+
+/// The tab changes to another design while the view turns: the card never shows
+/// the design of the tab before.
+#[test]
+fn the_card_does_not_show_the_design_of_another_tab() {
+    let Some(state) = hardware() else { return };
+    let mut h = view(&shared(&state));
+    running(&state, &mut h);
+    h.st.new_design();
+    h.st.add_sample_objects();
+    h.st.doc.edit("Less", |d| {
+        let ids: Vec<_> = d.objects().iter().skip(1).map(|o| o.id).collect();
+        for id in ids {
+            d.remove_object(id);
+        }
+    });
+    let old = h.st.tilt.mover.loaded.as_ref().map(|l| Arc::as_ptr(&l.surface));
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(60) {
+        if moves(&mut h) {
+            let now = h.st.tilt.mover.loaded.as_ref().map(|l| Arc::as_ptr(&l.surface));
+            assert_ne!(now, old, "the card shows the design of the other tab");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!("the card does not draw the new design");
+}
+
+/// A computer that is busy for a moment does not turn a good card off: a
+/// surface gets a new try after a while, and good pictures take the faults away.
+#[test]
+fn a_busy_computer_does_not_turn_the_card_off_for_ever() {
+    let Some(state) = hardware() else { return };
+    let card = shared(&state);
+    let time = |ms| card.0.as_ref().expect("a card").test_ms.store(ms, Ordering::Relaxed);
+    let mut h = view(&card);
+    frame(&mut h, vec![]).textures_delta.clear();
+    for round in 0..5 {
+        time(1_000_000);
+        for _ in 0..SLOW * (LEAST + 1) {
+            moves(&mut h);
+        }
+        assert!(!moves(&mut h), "too slow: the processor draws");
+        time(1);
+        h.st.tilt.mover.refused_long_ago();
+        for _ in 0..4 {
+            moves(&mut h);
+        }
+        assert!(moves(&mut h), "round {round}: the card is good again");
+    }
+    // A card that is always slow gets few tries.
+    time(1_000_000);
+    let mut drawn = 0;
+    for _ in 0..200 {
+        drawn += u32::from(moves(&mut h));
+        h.st.tilt.mover.refused_long_ago();
+    }
+    assert!(drawn <= FAULTS * SLOW * (LEAST + 1) && !card.usable(), "{drawn}");
+}
+
+/// Starts and stops, a zoom, a tilt, another size of the window and another zoom
+/// of the system, in any order: each frame on the screen is near the picture of
+/// the processor for the same moment.
+#[test]
+fn each_frame_is_near_the_picture_of_the_processor() {
+    let Some(state) = hardware() else { return };
+    let card = Card::new(&state.device, &state.queue).expect("the pipelines");
+    let new_screen = |h: &mut crate::test_util::Harness| {
+        h.ctx = egui::Context::default();
+        Screen {
+            shot: card.shot(4, 4).expect("a screen"),
+            card: Card::new(&state.device, &state.queue).expect("the pipelines"),
+            state: &state,
+            pipeline_ready: h.ctx.clone(),
+        }
+    };
+    let mut h = view(&shared(&state));
+    let mut screen = new_screen(&mut h);
+    // The same view with no card, always at rest.
+    let mut plain = view(&Shared::default());
+    let mut plain_screen = new_screen(&mut plain);
+    let (mut by_card, mut largest) = (0, 0.0f64);
+    let mut last = (egui::Vec2::ZERO, 0.0);
+    for k in 0..90u32 {
+        let ppp = [1.0, 1.25, 1.5, 2.0][(k / 23) as usize];
+        let size = egui::vec2(520.0 + 24.0 * (k % 23 / 6) as f32, 420.0 - 13.0 * (k % 23 / 9) as f32);
+        for s in [&mut screen, &mut plain_screen] {
+            let px = |v: f32| (v * ppp).round() as u32;
+            if last != (size, ppp) {
+                s.shot = card.shot(px(size.x), px(size.y)).expect("a screen");
+            }
+        }
+        last = (size, ppp);
+        // Two frames move, then two are at rest, with other steps between.
+        let moves = k % 5 < 2 || k % 7 == 0;
+        for x in [&mut h, &mut plain] {
+            let cam = &mut x.st.tilt.camera;
+            if moves && k > 3 {
+                cam.turn_deg += 4.0;
+                cam.tilt_deg = f64::from(k % 13) * 5.0;
+                cam.px_per_mm *= if k % 20 < 10 { 1.02 } else { 0.98 };
+            }
+        }
+        if moves && k > 3 {
+            h.st.tilt.moved_now();
+        } else {
+            h.st.tilt.at_rest();
+        }
+        h.st.stitch_tiles.sync = k % 23 < 6;
+        let out = frame_in(&mut h, vec![], size, ppp);
+        let now = screen.draw(out);
+        by_card += u32::from(h.st.tilt.mover.on_screen().is_some());
+        let out = frame_in(&mut plain, vec![], size, ppp);
+        let right = plain_screen.draw(out);
+        let d = difference(&right, &now);
+        if std::env::var("EMB_SAVE").is_ok() {
+            println!(
+                "{k} {ppp} {size:?} moves {moves} card {}: {d:.4?}",
+                h.st.tilt.mover.on_screen().is_some()
+            );
+            save(&format!("near-{k:02}"), &[&right, &now]);
+        }
+        // (A surface for another detail comes a while after the zoom.)
+        if k > 6 {
+            assert!(d.light.abs() < 0.03 && d.areas < 0.06, "{k}: {d:?}");
+        }
+        largest = largest.max(d.areas);
+    }
+    println!("{by_card} of 90 frames by the card, the largest difference {largest:.4}");
+    assert!(by_card > 40, "{by_card}");
 }

@@ -273,6 +273,11 @@ pub(super) fn workspace_more(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) 
     panels_menu(ui, st, s);
 }
 
+/// The id of the Thread Look menu (the pictures of the windows open it).
+pub(crate) fn look_menu() -> egui::Id {
+    egui::Id::new("thread-look-menu")
+}
+
 /// Artwork, Stitches and the Thread look menu (flat or 3D, the light, the
 /// fabric texture), in one column.
 pub(super) fn look_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
@@ -280,7 +285,9 @@ pub(super) fn look_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
     cmd_button(ui, st, s, Cmd::Toggle(Flag::Stitches), false);
     let (icon, label, tip) = Cmd::Toggle(Flag::ThreadLook).meta();
     let resp = small(ui, icon, label, st.show_thread_look, true, true).on_hover_text(tip);
-    egui::Popup::menu(&resp).show(|ui| crate::viewtools::look_ui(ui, st));
+    egui::Popup::menu(&resp)
+        .id(look_menu())
+        .show(|ui| crate::viewtools::look_ui(ui, st));
 }
 
 /// The Light menu: the light presets and the light (ADR 0129).

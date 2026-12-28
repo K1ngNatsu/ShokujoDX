@@ -2,7 +2,7 @@
 id: 3d-view
 title: La vista 3D
 group: production
-keywords: 3d, vista 3d, aspecto de hilo, superficie, brillo, sombra, altura, luz, luces predefinidas, dos luces, luz baja, luces apagadas, fosforescente, metálico, rayón, poliéster, algodón, lana, tipo de hilo, grosor del hilo, inclinar, girar, lupa, comparar, antes y después, se ve la tela, huecos, hilo alto, calidad, rápida, buena, mejor, equipo lento, renderizador por software, imagen, png, ppp, tienda web, transparente, animación del bordado, gif
+keywords: 3d, vista 3d, aspecto de hilo, superficie, brillo, sombra, altura, luz, luces predefinidas, dos luces, luz baja, luces apagadas, fosforescente, metálico, rayón, poliéster, algodón, lana, tipo de hilo, grosor del hilo, inclinar, girar, lupa, comparar, antes y después, se ve la tela, huecos, hilo alto, girar solo, plato giratorio, tarjeta gráfica, calidad, rápida, buena, mejor, equipo lento, renderizador por software, imagen, png, ppp, tienda web, transparente, animación del bordado, gif
 ---
 # La vista 3D
 
@@ -83,6 +83,10 @@ gráfica, así que se mueve con fluidez. En reposo, el programa hace de nuevo
 la imagen exacta. **Girar solo** gira el diseño despacio, como en un plato
 giratorio. Un equipo sin tarjeta gráfica, o con una lenta, muestra una
 imagen más sencilla mientras la vista se mueve.
+
+El **Plato giratorio** de un producto es otra ventana
+([Comprobar un diseño](checking)): muestra imágenes ya hechas, paso a paso, y
+no necesita la tarjeta gráfica.
 
 Si la vista en movimiento se ve mal, desactive **Tarjeta gráfica para la
 vista inclinada en movimiento** en el menú del aspecto de hilo.

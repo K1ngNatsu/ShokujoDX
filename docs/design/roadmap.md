@@ -222,6 +222,49 @@ seconds after the stop, and nothing on the card after Close.
 where rows of stitches lie nearer than about 0.1 mm to each other (more than four
 times the usual density) over a large area. `open-work.md` (section 5) has it.
 
+### The independent review (2026-12-28)
+
+A second reviewer looked for faults with frames drawn as the program draws them
+(starts and stops, another size of the window, the zooms 1, 1.25, 1.5 and 2 of the
+system, lace, another tab), with forced slow pictures, and with 53 changes of the
+program of the card, one at a time, to see if the tests fail.
+
+**Fixed.**
+
+- **The view stopped at the last picture of the card** when the light, the design
+  or the size of the window changed in each frame just after a move (a drag of the
+  light, for example). Each frame also started a thread for a picture that no frame
+  showed. The processor draws now at once.
+- **A good card went off for ever.** One picture of more than 250 ms was an error
+  of the card, and three of them (or three busy moments in a day) put the card off
+  until the next start. Such a picture is a slow one now, a surface gets a new try
+  after 20 seconds, good pictures take the slow ones away, and the card draws all
+  rays again when it has time.
+- **Another tab.** After a change of the tab in a turn, the card drew the design of
+  the tab before for a moment, and its memory stayed.
+- **Lace** was brighter at its edges in the last frame of the change to the picture
+  at rest: the clear pixels showed the last picture of the card.
+- **The test that ties the two programs** did not fail for 17 of the 53 changes (the
+  highlight and the shadow of the second light, the glints, the second color of a
+  fabric and others): the limits were means over the whole picture. It has the worst
+  area, narrow limits, and fabrics with a second color now, and fails for 14 of
+  those 17. The three others change nothing that shows: the start of the tone curve
+  (its knee is at 1), and two small parts of the light where threads cross.
+- **No adapter in the CI** was not visible. The tests write "NOT TESTED" now, as a
+  warning on the page of the run.
+- **The heights of a very dense design** had no limit (7e20 mm at 70,000 stitches of
+  the synthetic design, infinity at 100,000). The cause: the lift of
+  `surface::bend` can be higher than the highest point under the stitch, and each row
+  got it again. A stitch over 8 mm does not get it now. All snapshots are the same.
+- **Texts.** The help says what the Turntable of a product is, its topic is found with
+  the new words in all languages, and ADR 0371 does not name the view filter and the
+  player (the tilt view has never used them).
+
+**Right.** The place, the size and the light at each moment, no work at the start and
+at rest, errors in their scopes, the loss of the device, the setting with the
+Thread Look menu in four languages, no code of the trial. On the small AMD adapter the
+longest picture was 130 ms (high foam, heights ×10, 75°, 2560 x 1400 pixels).
+
 ## Audit of P35, Milestone 1 (2026-12-28)
 
 The trial of the 3D view on the graphics card (ADR 0370,

@@ -42,6 +42,8 @@ const TURN_SPEED: f64 = 20.0;
 /// A surface of the tilt view: the area, its detail and the lay and fabric
 /// that it is made from.
 struct Made {
+    /// The design (`AppState::doc_id`).
+    doc: u64,
     key: u64,
     area: BBox,
     ppm: f64,
@@ -73,6 +75,12 @@ pub struct TiltView {
     /// The picture at rest that a thread makes, and when it came.
     rest: Option<Rest>,
     fade: Option<Instant>,
+    /// What the last picture of the card shows: the design, the light, the
+    /// camera and the size (not the detail of the surface).
+    card_shows: Option<u64>,
+    /// The picture at rest with its clear pixels (lace), while the texture has
+    /// it on the background for the change.
+    clear_rest: Option<Picture>,
     /// The last picture of the processor.
     #[cfg(test)]
     pub shown_picture: Option<Picture>,
@@ -109,6 +117,8 @@ impl Default for TiltView {
             mover: Default::default(),
             rest: None,
             fade: None,
+            card_shows: None,
+            clear_rest: None,
             #[cfg(test)]
             shown_picture: None,
         }
@@ -187,11 +197,13 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
     ui.painter().rect_filled(rect, 0.0, back);
     let Some((lay, laid)) = crate::stitch_tiles::laid_of(&ctx, st) else {
         message(ui, rect, tr("Laying the stitches…"));
+        st.tilt.mover.leave_screen();
         ctx.request_repaint_after(Duration::from_millis(50));
         return;
     };
     if laid.is_empty() {
         message(ui, rect, tr("The design has no stitches."));
+        st.tilt.mover.leave_screen();
         return;
     }
     let bounds = laid.bounds();
@@ -221,7 +233,7 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
         .filter(|_| !st.fabrics.of(d).is_lace())
         .map(|bg| (bg, st.fabric_look(d)));
     let light = st.settings.look.light;
-    let key = hash_of((lay, ground.as_ref().map(emb_render::fabric::Ground::key)));
+    let key = hash_of((st.doc_id, lay, ground.as_ref().map(emb_render::fabric::Ground::key)));
     request_surface(st, &ctx, &laid, key, &cam_px, w, h, ground, light);
     // The surface before shows until the new one is there.
     let Some(made) = st.tilt.made.as_ref() else {
@@ -265,7 +277,17 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
             back,
         ))
     };
-    let on_card = st.settings.look.tilt_card && st.tilt_card.usable();
+    // (After a change of the tab, the surface can be that of the design before.)
+    let on_card = st.settings.look.tilt_card && st.tilt_card.usable() && made.doc == st.doc_id;
+    let shows = hash_of((
+        key,
+        crate::stitch_tiles::light_key(&turned),
+        format!("{fabric:?}"),
+        [cam_px.center.x, cam_px.center.y, cam_px.px_per_mm].map(f64::to_bits),
+        [cam_px.turn_deg, cam_px.tilt_deg, cam_px.lift].map(f64::to_bits),
+        size(1.0),
+        back,
+    ));
     if on_card {
         // The surface goes to the card when the pointer moves over the view,
         // so it is there when the view moves.
@@ -290,6 +312,7 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
                 st.tilt.full_ms,
             );
             if drawn {
+                st.tilt.card_shows = Some(shows);
                 crate::viewer::draw_light(ui.painter(), &ctx, rect, st, resp.hovered());
                 return;
             }
@@ -297,10 +320,16 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
     } else {
         st.tilt.mover.clear();
     }
+    if st.tilt.card_shows != Some(shows) {
+        // The light, the design or the window changed after the stop: the
+        // processor draws at once. Else the last picture of the card stayed
+        // for as long as the changes go on.
+        st.tilt.mover.leave_screen();
+        st.tilt.fade = None;
+    }
     if let Some(last) = st.tilt.mover.on_screen() {
         // At rest after the card: its last picture stays until the picture of
         // the processor is there, then that one comes over it.
-        ui.painter().image(last, rect, FULL, Color32::WHITE);
         let there = st.tilt.job.is_none()
             && rest_picture(
                 st,
@@ -324,6 +353,11 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
         } else {
             0.0
         };
+        if part < 1.0 {
+            ui.painter().image(last, rect, FULL, Color32::WHITE);
+        } else if let Some(clear) = st.tilt.clear_rest.take() {
+            st.tilt.show(&ctx, key_of(1.0), &clear);
+        }
         if let Some((_, t)) = st.tilt.texture.as_ref().filter(|_| part > 0.0) {
             let tint = Color32::from_white_alpha((part * 255.0).round() as u8);
             ui.painter().image(t.id(), rect, FULL, tint);
@@ -338,6 +372,10 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
         return;
     }
     st.tilt.rest = None;
+    if st.tilt.clear_rest.take().is_some() {
+        // (The texture has the picture of the change: make it again.)
+        st.tilt.forget_picture();
+    }
     let t0 = Instant::now();
     let new_light = st.tilt.relief.as_ref().is_none_or(|(k, _)| *k != rkey);
     if new_light {
@@ -373,7 +411,27 @@ const FULL: Rect = Rect {
     max: Pos2 { x: 1.0, y: 1.0 },
 };
 
+/// `pic` on the color `back`: no pixel is clear.
+fn on_color(pic: &Picture, back: Color32) -> Picture {
+    let mut out = pic.clone();
+    for p in out.rgba.as_chunks_mut::<4>().0 {
+        let a = u32::from(p[3]);
+        for (c, b) in p.iter_mut().zip([back.r(), back.g(), back.b()]) {
+            *c = ((u32::from(*c) * a + u32::from(b) * (255 - a) + 127) / 255) as u8;
+        }
+        p[3] = 255;
+    }
+    out
+}
+
 impl TiltView {
+    /// The texture of the view has no picture that can show again.
+    fn forget_picture(&mut self) {
+        if let Some((k, _)) = self.texture.as_mut() {
+            *k = 0;
+        }
+    }
+
     /// Puts the picture `pic` of the key `key` in the texture of the view.
     fn show(&mut self, ctx: &egui::Context, key: u64, pic: &Picture) {
         #[cfg(test)]
@@ -453,7 +511,16 @@ fn rest_picture(
         Some(Ok(p)) => {
             t.relief = Some((rkey, p.relief));
             t.full_ms = p.full_ms.unwrap_or(t.full_ms);
-            t.show(ctx, pkey, &p.picture);
+            // Clear pixels show what is behind them: over the last picture of
+            // the card, a thread of lace would show two times.
+            let clear = p.picture.rgba.as_chunks::<4>().0.iter().any(|c| c[3] < 255);
+            if clear {
+                t.show(ctx, pkey, &on_color(&p.picture, back));
+                t.clear_rest = Some(p.picture);
+            } else {
+                t.show(ctx, pkey, &p.picture);
+                t.clear_rest = None;
+            }
             t.rest = None;
             true
         }
@@ -523,12 +590,13 @@ fn request_surface(
             (area.max.y + grow).min(bounds.max.y),
         ),
     );
-    let laid = laid.clone();
+    let (laid, doc) = (laid.clone(), st.doc_id);
     let (tx, rx) = mpsc::channel();
     let repaint = ctx.clone();
     let work = move || {
         let s = laid.surface_on(area, ppm, &light, ground.as_ref());
         let _ = tx.send(Some(Made {
+            doc,
             key,
             area,
             ppm,

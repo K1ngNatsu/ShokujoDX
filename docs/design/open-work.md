@@ -272,11 +272,18 @@ the roadmap.
 - For the first part of a second of a first move, the card is not ready: the
   view has half of the pixels, as before. The same after a large zoom.
 - The web version has the picture of the processor. ADR 0371 says what it needs.
+- On a small graphics card, a high design from near with large heights has a
+  quarter of the pixels on each side while it moves.
+- The Turntable of the product view is not a part of P35: it shows 24 ready
+  pictures in steps of 15°.
 - **The heights of a very dense design** (not from P35): with rows nearer than
-  about 0.1 mm over a large area (`emb_render::stress::make(70_000)`) the heights
-  of the lay grow with each layer, up to infinity. The 3D look and the tilt view
-  are wrong there, and the graphics card does not draw such a design. The lay
-  (`emb_render::surface::lay`) needs a limit.
+  about 0.12 mm over a large area (`emb_render::stress::make(60_000)`) the heights
+  grow with each row up to a limit of about 8 mm (`surface::PILE_MM`), but the
+  real thread is about 1 to 5 mm high there. The cause is the lift of
+  `surface::bend`: it can be higher than the highest point under the stitch, and
+  the next row gets it too. A better lift changes the pictures of usual designs
+  (up to a third of the height at a crossing), so it needs new snapshots and a
+  look at them.
 
 ### Hoopings (P33, first part)
 

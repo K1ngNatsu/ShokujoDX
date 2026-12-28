@@ -81,6 +81,10 @@ it moves smoothly. At rest, the program makes the exact picture again.
 with no graphics card, or with a slow one, shows a simpler picture while the
 view moves.
 
+The **Turntable** of a product is another window ([Checking a design](checking)):
+it shows pictures that are ready, in steps, and does not need the graphics
+card.
+
 If the moving view looks wrong, turn off **Graphics card for the moving
 tilt view** in the Thread Look menu.
 
