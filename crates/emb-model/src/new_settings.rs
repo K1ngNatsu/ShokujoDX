@@ -102,6 +102,18 @@ fn in_fill(p: &FillParams) -> bool {
         || p.pull_percent != 0.0
         || p.has_part_settings()
         || in_underlay(&p.underlay)
+        || in_layout(p)
+}
+
+/// The layout of the pattern (P31, ADR 0320). The center of a radial and of
+/// a circular fill is not new.
+fn in_layout(p: &FillParams) -> bool {
+    use crate::FillPattern::{Circular, Radial};
+    let mut active = p.active_layout();
+    if matches!(p.pattern, Radial { .. } | Circular { .. }) {
+        active.center = None;
+    }
+    !active.is_standard()
 }
 
 /// The length of the stitches of a layer (P25, ADR 0258).

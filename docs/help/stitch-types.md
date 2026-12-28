@@ -109,10 +109,30 @@ no needle point goes out of the column.
 | Lace mesh | The net of free-standing lace: open rows in two directions, each sewn there and back. |
 
 Some fill types have more settings in Object Properties: the **Pattern**
-and **Pattern size** of the split types, the **Center** of radial and
-circular fills, the **Tiles** of a meander, **3D warp (ball)** of a motif
+and **Pattern size** of the split types, the **Tiles** of a meander, **3D warp (ball)** of a motif
 fill, and **Carving stamps** (shapes pressed into a tatami: the rows get
 needle points along their lines).
+
+## The layout of a pattern
+
+Offset, spiral, maze, radial and circular fills have a layout: where the
+center of the pattern is, and more. Select the fill and use **Stitches >
+Direction > Pattern Layout** (or **Drag on Canvas** in Object Properties):
+
+- The **cross** is the center. Drag it to where the lines meet.
+- The **square** is the size. Offset, spiral and maze: the size of the ring
+  that has the form of the shape. Radial and circular: the hole in the
+  middle.
+- The **round handle** turns the ring (Shift: steps of 15°).
+
+The stitches change while you drag, and a drag is one undo step. The same
+handles move, size and turn carving stamps, and the center of a ripple. Esc
+goes back to Select.
+
+In Object Properties, **Center**, **Ring size**, **Turn** and **Center
+hole** are the same values as numbers. A hole keeps the needle away from the
+point where many lines meet. **Reset Layout** puts the pattern back in the
+middle.
 
 ## The rows of a fill
 

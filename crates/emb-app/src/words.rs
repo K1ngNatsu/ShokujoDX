@@ -234,7 +234,11 @@ pub const BLEND_HELP: &str =
 pub const FILL_HELP: &str = "How the stitches fill the shape.";
 pub const GUIDE_HELP: &str =
     "The rows bend like the guide line. To set it, select the fill and a line, then Stitches > Direction > Bend Rows.";
-pub const CENTER_HELP: &str = "Where the lines meet, measured from the middle of the shape (right, down).";
+pub const CENTER_HELP: &str =
+    "The center of the pattern, measured from the middle of the shape (right, down). Pattern Layout drags it.";
+pub const RING_SIZE_HELP: &str = "The size of the ring that has the form of the shape. The rings inside and outside of it keep the same distance, so the density stays the same.";
+pub const HOLE_HELP: &str =
+    "The width of a round hole in the middle of the pattern: no stitches meet there. 0: no hole.";
 pub const LIQUID_HELP: &str =
     "The stitch angle changes evenly along the column, also where the stitch angle lines turn it sharply.";
 pub const WIDTH_HELP: &str = "The width of the column that the line sews as. The line is its middle.";

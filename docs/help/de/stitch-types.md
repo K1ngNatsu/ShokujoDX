@@ -113,11 +113,33 @@ außerhalb der Säule liegt.
 | Spitzennetz | Das Netz freistehender Spitze: offene Reihen in zwei Richtungen, jede hin und zurück gestickt. |
 
 Manche Füllarten haben weitere Einstellungen in den Objekteigenschaften:
-das **Muster** und die **Mustergröße** der Split-Arten, die **Mitte**
-radialer und kreisförmiger Füllungen, die **Kacheln** eines Mäanders, die
+das **Muster** und die **Mustergröße** der Split-Arten, die **Kacheln** eines Mäanders, die
 **3D-Verzerrung (Kugel)** einer Motivfüllung und die **Prägestempel**
 (Formen, die in ein Tatami gedrückt werden: Die Reihen bekommen
 Einstichpunkte entlang ihrer Linien).
+
+## Die Anordnung eines Musters
+
+Versatz-, Spiral-, Labyrinth-, Radial- und Kreisfüllungen haben eine
+Anordnung: wo die Mitte des Musters liegt und mehr. Wählen Sie die Füllung
+aus und verwenden Sie **Stiche > Richtung > Musteranordnung** (oder **Auf der
+Arbeitsfläche ziehen** in den Objekteigenschaften):
+
+- Das **Kreuz** ist die Mitte. Ziehen Sie es dorthin, wo sich die Linien
+  treffen.
+- Das **Quadrat** ist die Größe. Versatz, Spirale und Labyrinth: die Größe
+  des Rings, der die Form des Objekts hat. Radial und kreisförmig: das Loch
+  in der Mitte.
+- Der **runde Griff** dreht den Ring (Umschalt: Schritte von 15°).
+
+Die Stiche ändern sich beim Ziehen, und ein Zug ist ein Schritt zum
+Rückgängigmachen. Dieselben Griffe verschieben, vergrößern und drehen
+Prägestempel und die Mitte einer Wellenfüllung. Esc geht zurück zu Auswählen.
+
+In den Objekteigenschaften sind **Mitte**, **Ringgröße**, **Drehen** und
+**Loch in der Mitte** dieselben Werte als Zahlen. Ein Loch hält die Nadel
+von dem Punkt fern, an dem sich viele Linien treffen. 
+**Anordnung zurücksetzen** legt das Muster wieder in die Mitte.
 
 ## Die Reihen einer Füllung
 

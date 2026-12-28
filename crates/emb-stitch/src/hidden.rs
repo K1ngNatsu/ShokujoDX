@@ -76,6 +76,7 @@ fn cover_rings(kind: &ObjectKind, to_out: &Transform) -> Vec<Vec<Point>> {
 /// A fill whose rows cover all of its shape.
 fn dense_fill(p: &FillParams) -> bool {
     p.spacing_mm <= COVER_SPACING_MM
+        && p.active_layout().hole_mm == 0.0
         && matches!(
             p.pattern,
             FillPattern::Tatami

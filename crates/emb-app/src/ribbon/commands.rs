@@ -755,6 +755,7 @@ pub fn tool_icon(t: Tool) -> Icon {
         Tool::AddHole => d(Drawing::AddHole),
         Tool::StitchAngle => g(ph::ANGLE),
         Tool::DirectionLine => g(ph::FLOW_ARROW),
+        Tool::PatternLayout => g(ph::ARROWS_OUT_CARDINAL),
         Tool::MirrorLine => g(ph::SQUARE_HALF),
         Tool::CropRect => g(ph::CROP),
         Tool::CropEllipse => g(ph::CIRCLE_DASHED),

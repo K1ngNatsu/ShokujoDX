@@ -133,12 +133,14 @@ pub enum Tool {
     Sections,
     /// The chosen shape of the shape library (ADR 0316).
     LibraryShape,
+    /// The handles of the pattern of the selected object (P31, ADR 0320).
+    PatternLayout,
 }
 
 impl Tool {
     /// All tools. The ribbon test checks that each one has a button.
     #[cfg(test)]
-    pub const ALL: [Tool; 49] = [
+    pub const ALL: [Tool; 50] = [
         Tool::Select,
         Tool::Reshape,
         Tool::Lasso,
@@ -188,6 +190,7 @@ impl Tool {
         Tool::SmartDraw,
         Tool::Sections,
         Tool::LibraryShape,
+        Tool::PatternLayout,
     ];
 
     pub fn label(self) -> &'static str {
@@ -241,6 +244,7 @@ impl Tool {
             Tool::Stone => tr("Stone"),
             Tool::StoneRun => tr("Stone Run"),
             Tool::StoneFill => tr("Stone Fill"),
+            Tool::PatternLayout => tr("Pattern Layout"),
         }
     }
 
@@ -368,6 +372,10 @@ impl Tool {
                 "A shape filled with rhinestones. Left click: corner. Right click: curve point. \
                  Enter or click the first point: finish.",
             ),
+            Tool::PatternLayout => tr(
+                "Handles for the pattern of the selected object: drag its center, its size (or its hole) and its \
+                 angle. For offset, spiral, maze, radial and circular fills, carving stamps and ripples.",
+            ),
         }
     }
 
@@ -431,6 +439,9 @@ impl Tool {
             (Tool::TrimSegment, ..) => tr("Click the part of a line that must go."),
             (Tool::Measure, ..) => tr("Drag to measure."),
             (Tool::Lettering, ..) => tr("Type the text. Click: move it there. Drag a box: letters as high as the box."),
+            (Tool::PatternLayout, ..) => {
+                tr("Drag the center, the square (size) or the round handle (angle, Shift: steps of 15°). Esc: done.")
+            }
             (Tool::Zoom, ..) => tr("Drag a box, or click to zoom in (Shift: out)."),
             (_, 0, _) => tr("Click the first point (left: corner, right: curve)."),
             (Tool::Shape | Tool::AddHole | Tool::PolySelect, 1 | 2, _) | (_, 1, _) => tr("Click the next point."),
@@ -671,6 +682,8 @@ pub struct DrawState {
     pub target: Option<Point>,
     /// The sections of the line that ended (Section Line).
     pub sections: Vec<crate::sections::Section>,
+    /// Pattern Layout: the part (a stamp, the pattern) that the user took last.
+    pub layout: Option<emb_model::LayoutPart>,
 }
 
 /// The tangent of the curve point `p`, if the user dragged out its handle.
@@ -994,6 +1007,7 @@ impl AppState {
                 | Tool::AddHole
                 | Tool::StitchAngle
                 | Tool::DirectionLine
+                | Tool::PatternLayout
                 | Tool::MirrorLine
                 | Tool::RefPoints
                 | Tool::RefLine

@@ -177,6 +177,10 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                 _ => true,
             };
             pattern
+                && params.layout.center.is_none_or(in_range)
+                && size(params.layout.hole_mm)
+                && size(params.layout.size_percent)
+                && size(params.layout.turn_deg)
                 && params.stamps.iter().all(|s| in_range(s.center) && size(s.size_mm))
                 && params
                     .direction

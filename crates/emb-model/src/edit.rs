@@ -108,6 +108,7 @@ impl ObjectKind {
                     *h = h.transformed(t);
                 }
                 transform_rows(params, t);
+                crate::layout::transform(&mut params.layout, t);
                 match &mut params.pattern {
                     FillPattern::Radial { center: Some(c) } | FillPattern::Circular { center: Some(c) } => {
                         *c = t.apply(*c)

@@ -108,6 +108,7 @@ mod palette;
 mod panels;
 mod parts;
 mod parts_view;
+mod pattern_layout;
 mod picture;
 #[cfg(test)]
 mod pictures;

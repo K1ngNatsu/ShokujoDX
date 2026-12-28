@@ -1785,8 +1785,6 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                 }
             });
         }
-        FillPattern::Radial { center } => radial_center_ui(ui, st, id, *center, false),
-        FillPattern::Circular { center } => radial_center_ui(ui, st, id, *center, true),
         FillPattern::Meander { tile } => {
             let mut new_tile = *tile;
             let mut changed = false;
@@ -1867,6 +1865,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         }
         _ => {}
     }
+    crate::pattern_layout::fields(ui, st, id, params);
     if pattern.takes_stamps() {
         stamps_ui(ui, st, id, params);
     }
@@ -2097,64 +2096,6 @@ fn stamps_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillPa
                     });
                 }
             });
-    }
-}
-
-/// The center of a radial or a circular fill, as an offset from the middle
-/// of the shape.
-fn radial_center_ui(
-    ui: &mut egui::Ui,
-    st: &mut AppState,
-    id: ObjectId,
-    center: Option<emb_geom::Point>,
-    circular: bool,
-) {
-    let pattern = move |center| {
-        if circular {
-            FillPattern::Circular { center }
-        } else {
-            FillPattern::Radial { center }
-        }
-    };
-    let Some(middle) = st
-        .doc
-        .design()
-        .object(id)
-        .and_then(|o| o.control_bbox())
-        .map(|b| b.center())
-    else {
-        return;
-    };
-    let off = center.map_or(emb_geom::Point::ZERO, |c| c - middle);
-    let (mut x, mut y) = (off.x, off.y);
-    let mut changed = false;
-    let mut stop = false;
-    ui.horizontal(|ui| {
-        crate::kit::field(ui, tr("Center")).on_hover_text(tr(words::CENTER_HELP));
-        for v in [&mut x, &mut y] {
-            let r = ui.add(crate::workspace::drag(v).speed(0.2).length().fixed_decimals(1));
-            changed |= r.changed();
-            stop |= r.drag_stopped() || r.lost_focus();
-        }
-        if center.is_some() && ui.small_button(tr("Middle")).clicked() {
-            st.doc.edit(tr("Fill center"), |d| {
-                if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
-                    params.pattern = pattern(None);
-                }
-            });
-        }
-    });
-    if changed {
-        let c = middle + emb_geom::Point::new(x, y);
-        st.doc
-            .edit_merged(tr("Fill center"), MergeKey::new(format!("{}:radial", id.0)), |d| {
-                if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
-                    params.pattern = pattern(Some(c));
-                }
-            });
-    }
-    if stop {
-        st.doc.end_merge();
     }
 }
 

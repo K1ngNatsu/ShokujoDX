@@ -1886,6 +1886,8 @@ impl<'a> BeforeSection<'a> for FillUnderlay<'a> {
 /// Needle paths of a fill: underlay, then the top rows. Underlay tatami
 /// angles are relative to the fill angle.
 fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -> Vec<Run> {
+    let hole = crate::curves::with_hole(shape, p);
+    let shape = hole.as_ref().unwrap_or(shape);
     if shape.is_empty() {
         return Vec::new();
     }

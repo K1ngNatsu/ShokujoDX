@@ -112,11 +112,33 @@ así ningún punto de aguja queda fuera de la columna.
 | Malla de encaje | La red del encaje independiente: filas abiertas en dos direcciones, cada una bordada de ida y vuelta. |
 
 Algunos tipos de relleno tienen más ajustes en Propiedades del objeto: el
-**Patrón** y el **Tamaño del patrón** de los tipos de división, el
-**Centro** de los rellenos radiales y circulares, los **Mosaicos** de un
+**Patrón** y el **Tamaño del patrón** de los tipos de división, los
+**Mosaicos** de un
 meandro, la **Deformación 3D (esfera)** de un relleno de motivos, y los
 **Sellos de tallado** (formas grabadas en un tatami: las filas reciben
 puntos de aguja a lo largo de sus líneas).
+
+## La disposición de un patrón
+
+Los rellenos de desplazamiento, espiral, laberinto, radial y circular tienen
+una disposición: dónde está el centro del patrón y más. Seleccione el relleno
+y use **Puntadas > Dirección > Disposición del patrón** (o 
+**Arrastrar en el lienzo** en Propiedades del objeto):
+
+- La **cruz** es el centro. Arrástrela a donde se juntan las líneas.
+- El **cuadrado** es el tamaño. Desplazamiento, espiral y laberinto: el
+  tamaño del anillo que tiene la forma del objeto. Radial y circular: el
+  agujero del centro.
+- El **tirador redondo** gira el anillo (Mayús: pasos de 15°).
+
+Las puntadas cambian mientras arrastra, y un arrastre es un paso de deshacer.
+Los mismos tiradores mueven, escalan y giran los sellos de tallado y el
+centro de una onda. Esc vuelve a Seleccionar.
+
+En Propiedades del objeto, **Centro**, **Tamaño del anillo**, **Girar** y
+**Agujero central** son los mismos valores en números. Un agujero aleja la
+aguja del punto donde se juntan muchas líneas. **Restablecer disposición**
+devuelve el patrón al centro.
 
 ## Las filas de un relleno
 

@@ -521,7 +521,7 @@ milestone, but CSD files.
 | Decorative stitching | Place a single motif with a click | Missing | P31 M4 |
 | Decorative stitching | 3D warp | Partly | P31 M4 |
 | Decorative stitching | Contour fills | Partly | P31 M5 |
-| Decorative stitching | Offset, spiral, radial and maze fills | Partly | P31 M1 |
+| Decorative stitching | Offset, spiral, radial and maze fills | Done (2026-12-27) | P31 M1 |
 | Decorative stitching | Curved fills (Florentine and liquid) | Partly | P31 M5 |
 | Decorative stitching | Hand-stitch effect | Partly | P31 M6 |
 | Decorative stitching | Jagged edges | Partly | P31 M6 |

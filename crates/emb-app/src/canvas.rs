@@ -346,6 +346,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     } else if by_guides {
     } else if st.tool == Tool::Reshape {
         crate::reshape::handle_input(ui, &response, st, &map);
+    } else if st.tool == Tool::PatternLayout {
+        crate::pattern_layout::tool_input(ui, &response, st, &map);
     } else if drawing {
         draw::handle_input(ui, &response, st, &map);
     } else {
@@ -586,6 +588,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         crate::workspace::draw_measure(&painter, &map, st, accent, text_bg);
     } else if st.tool == Tool::Zoom {
         manipulate::draw_overlay(&painter, &map, st, accent, text_bg);
+    } else if st.tool == Tool::PatternLayout {
+        crate::pattern_layout::draw_overlay(&painter, &map, st, accent, text_bg);
     } else if drawing {
         draw::draw_preview(&painter, ui, st, &map, accent);
     } else {

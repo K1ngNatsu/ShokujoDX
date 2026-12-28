@@ -69,6 +69,7 @@ impl AppState {
             }
             Cmd::Tool(Tool::AddHole) => s.n == 1 && s.fills == 1,
             Cmd::Tool(Tool::StitchAngle | Tool::DirectionLine) => s.single_shape,
+            Cmd::Tool(Tool::PatternLayout) => self.layout_object().is_some(),
             Cmd::StartSketch => self.sketch.is_none(),
             Cmd::Sketch(_) => self.sketch.is_some(),
             Cmd::Undo => self.doc.can_undo(),
@@ -265,6 +266,9 @@ impl AppState {
             | Cmd::ClickAs(_) => tr("Import a picture first."),
             Cmd::Tool(Tool::AddHole) => tr("Select one fill first."),
             Cmd::Tool(Tool::StitchAngle | Tool::DirectionLine) => tr("Select one fill or satin first."),
+            Cmd::Tool(Tool::PatternLayout) => {
+                tr("Select one object whose pattern has a center: for example a spiral, radial or offset fill.")
+            }
             Cmd::StartSketch => tr("Finish the open sketch first."),
             Cmd::Sketch(_) => tr("Start or open a sketch first."),
             Cmd::CloseShape(_) => tr("Select an open line first."),

@@ -122,7 +122,13 @@ fn covers(p: &FillParams) -> bool {
             | FillPattern::UserSplit { .. }
     );
     let satin = matches!(p.pattern, FillPattern::Columns { column } if column.is_satin());
-    (rows || satin) && p.accordion.is_none() && p.jagged_mm <= 0.0 && p.hand_mm <= 0.0 && p.spacing_mm < OPEN_SPACING_MM
+    let whole = p.active_layout().hole_mm == 0.0;
+    (rows || satin)
+        && whole
+        && p.accordion.is_none()
+        && p.jagged_mm <= 0.0
+        && p.hand_mm <= 0.0
+        && p.spacing_mm < OPEN_SPACING_MM
 }
 
 impl CheckMap {

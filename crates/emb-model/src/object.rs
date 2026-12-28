@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ThreadId;
 use crate::applique::{AppliqueParams, AppliquePiece};
+use crate::layout::PatternLayout;
 use crate::motif::{Motif, MotifRun};
 use crate::split::{SplitPattern, StampPlacement};
 
@@ -2448,6 +2449,11 @@ pub struct FillParams {
     /// (0.3 mm).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub travel_margin_mm: f64,
+    /// The center, the size, the turn and the hole of the pattern, for the
+    /// types that have them ([`FillPattern::layout_kind`]; P31 Milestone 1,
+    /// ADR 0320).
+    #[serde(default, skip_serializing_if = "PatternLayout::is_standard")]
+    pub layout: PatternLayout,
 }
 
 /// The offset of the needle points of each row of a fill, in percent of the
@@ -2598,6 +2604,7 @@ impl Default for FillParams {
             pull_percent: 0.0,
             section_overlap_mm: 0.0,
             travel_margin_mm: 0.0,
+            layout: PatternLayout::default(),
         }
     }
 }
@@ -2657,15 +2664,19 @@ impl FillParams {
     /// long row does not pull more than this.
     pub const MAX_PERCENT_PULL_MM: f64 = 2.0;
 
-    /// These settings for another fill, whose settings are `own`: its stamps
-    /// and its direction line are places in the design, so they stay.
+    /// These settings for another fill, whose settings are `own`: its stamps,
+    /// its direction line and the center of its pattern are places in the
+    /// design, so they stay.
     #[must_use]
     pub fn for_another(&self, own: &FillParams) -> FillParams {
-        FillParams {
+        let mut p = FillParams {
             stamps: own.stamps.clone(),
             direction: own.direction.clone(),
             ..self.clone()
-        }
+        };
+        p.layout.center = None;
+        p.set_center(own.center());
+        p
     }
 
     /// Default settings for the fill type `pattern`, with the angle and the
@@ -2721,6 +2732,7 @@ impl FillParams {
             pull_percent: if keeps_pull { self.pull_percent } else { 0.0 },
             section_overlap_mm: self.section_overlap_mm,
             travel_margin_mm: self.travel_margin_mm,
+            layout: self.layout,
         }
     }
 }
