@@ -228,7 +228,8 @@ CI job of the website, which did not run yet.
   got advice that it cannot follow (its fabric, Fix Stitches with no stitches
   to fix); a correction changed values that were right; puff got the advice to
   split its stitches, which cuts the foam wrong; the list of corrections kept
-  one that Undo took back.
+  one that Undo took back; the page of threads between the parts did not know
+  the trim gap of the design, and it showed its advice with no such gap.
 - **The badge tutorial** did not go on when the user typed a text of their own.
   It also asked for letters of 6 mm in a font for 8 mm and more, so its result
   had a warning. The monogram and the correction of a letter had the first
