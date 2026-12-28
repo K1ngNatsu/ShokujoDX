@@ -157,6 +157,11 @@ fn same(a: &Path, b: &Path) -> bool {
 /// The temporary file for `path`, in the same folder.
 fn temporary(path: &Path) -> Option<PathBuf> {
     path.file_name()?;
+    // A browser has no files, and no process number (`id` stops the program
+    // there): the write gives an error (the browser trial of P15).
+    if cfg!(target_arch = "wasm32") {
+        return None;
+    }
     let n = COUNT.fetch_add(1, Ordering::Relaxed);
     // Not with the name of the file: a long name has no space for more.
     Some(path.with_file_name(format!(".shokujodx-{}-{n}.tmp", std::process::id())))

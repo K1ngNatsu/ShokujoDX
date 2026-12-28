@@ -257,6 +257,16 @@ impl AppState {
     /// Writes the backdrop picture to a file and opens it in the program of
     /// the system. When the file changes, the backdrop changes.
     pub fn edit_backdrop_outside(&mut self) {
+        // No other program can take a file from the page of a browser, and
+        // there is no folder for it (`temp_dir` stops the program there).
+        #[cfg(target_arch = "wasm32")]
+        crate::web::not_in_the_browser();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.open_backdrop_outside();
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn open_backdrop_outside(&mut self) {
         let Some(b) = self.doc.design().backdrop.clone() else {
             self.message = tr("Load a backdrop picture first.").into();
             return;
@@ -453,19 +463,26 @@ impl AppState {
             .0
             .rsplit_once('.')
             .map_or(files[files.len() - 1].0.clone(), |(s, _)| s.to_string());
-        let dir = self
-            .file_path
-            .as_deref()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf)
-            .or_else(|| {
-                std::env::var_os("USERPROFILE")
-                    .or_else(|| std::env::var_os("HOME"))
-                    .map(PathBuf::from)
-            })
-            .unwrap_or_else(std::env::temp_dir);
+        let folder = || {
+            self.file_path
+                .as_deref()
+                .and_then(Path::parent)
+                .map(Path::to_path_buf)
+                .or_else(|| {
+                    std::env::var_os("USERPROFILE")
+                        .or_else(|| std::env::var_os("HOME"))
+                        .map(PathBuf::from)
+                })
+                .unwrap_or_else(std::env::temp_dir)
+        };
+        // In a browser the zip file is a download: it has no folder.
+        let dir = if cfg!(target_arch = "wasm32") {
+            PathBuf::new()
+        } else {
+            folder()
+        };
         let path = dir.join(format!("{stem} (email).zip"));
-        if let Err(e) = emb_geom::file::write(&path, zip(&files)) {
+        if let Err(e) = crate::dialog::write(&path, zip(&files)) {
             self.notice = Some(Notice {
                 title: "Cannot write the zip file".into(),
                 lines: vec![path.display().to_string(), e.to_string()],

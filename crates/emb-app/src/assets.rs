@@ -329,7 +329,7 @@ impl AppState {
         else {
             return;
         };
-        match emb_geom::file::write(&p, crate::share::zip(&files)) {
+        match crate::dialog::write(&p, crate::share::zip(&files)) {
             Ok(()) => self.message = crate::i18n::fill("Wrote {} ({} files)", &[&(p.display()), &(files.len())]),
             Err(e) => {
                 self.notice = Some(Notice {
