@@ -646,6 +646,8 @@ pub struct OutputOptions {
     /// clearance of its holes in mm.
     pub stone_template: bool,
     pub stone_clearance_mm: f64,
+    /// One template file, or a file for each color or kind of stone.
+    pub stone_files: emb_model::bling::TemplateFiles,
     /// For a design with appliqué: the pattern sheet (PDF), and its numbers
     /// on the worksheet (ADR 0306).
     pub pattern: bool,
@@ -903,8 +905,13 @@ pub fn output(
     if o.stone_template && design.stone_template(o.stone_clearance_mm).is_some() {
         for ext in ["svg", "pdf"] {
             let p = dir.join(format!("{name} template.{ext}"));
-            write_stone_template(&design, &p, o.stone_clearance_mm, o.paper)?;
-            files.push(p);
+            // The template on paper is one file with all stones.
+            let how = if ext == "pdf" {
+                Default::default()
+            } else {
+                o.stone_files
+            };
+            files.extend(write_stone_templates(&design, &p, o.stone_clearance_mm, how, o.paper)?.0);
         }
     }
     if o.pattern {
@@ -1024,16 +1031,43 @@ pub fn write_stone_template(
     clearance_mm: f64,
     paper: emb_render::page::Paper,
 ) -> Result<usize, String> {
+    write_stone_templates(design, path, clearance_mm, Default::default(), paper).map(|(_, n)| n)
+}
+
+/// As [`write_stone_template`], in one file or in a file for each color or
+/// kind of stone (ADR 0364). Returns the files and the number of all holes.
+pub fn write_stone_templates(
+    design: &emb_model::Design,
+    path: &Path,
+    clearance_mm: f64,
+    how: emb_model::bling::TemplateFiles,
+    paper: emb_render::page::Paper,
+) -> Result<(Vec<std::path::PathBuf>, usize), String> {
     let t = design
         .stone_template(clearance_mm)
         .ok_or("the design has no rhinestones")?;
+    let mut files = Vec::new();
+    for (p, part) in emb_formats::stones::files(&t, how, path) {
+        write_one_template(design, &part, &p, clearance_mm, paper)?;
+        files.push(p);
+    }
+    Ok((files, t.holes.len()))
+}
+
+fn write_one_template(
+    design: &emb_model::Design,
+    t: &emb_model::bling::StoneTemplate,
+    path: &Path,
+    clearance_mm: f64,
+    paper: emb_render::page::Paper,
+) -> Result<(), String> {
     let ext = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
     let bytes = match ext.as_str() {
-        "svg" => emb_formats::stones::svg(&t).into_bytes(),
-        "dxf" => emb_formats::stones::dxf(&t).into_bytes(),
+        "svg" => emb_formats::stones::svg(t).into_bytes(),
+        "dxf" => emb_formats::stones::dxf(t).into_bytes(),
         "pdf" => {
             let name = if design.name.is_empty() { "Design" } else { &design.name };
             let spec = emb_render::stone_sheet::StoneSheetSpec {
@@ -1041,10 +1075,9 @@ pub fn write_stone_template(
                 paper,
                 clearance_mm,
             };
-            emb_render::pdf::write(&emb_render::stone_sheet::pages(&t, &spec), name)
+            emb_render::pdf::write(&emb_render::stone_sheet::pages(t, &spec), name)
         }
         _ => return Err(format!("{}: use .svg, .dxf or .pdf", path.display())),
     };
-    emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(t.holes.len())
+    emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
 }

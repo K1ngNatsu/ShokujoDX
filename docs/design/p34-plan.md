@@ -55,3 +55,8 @@ The phase started on 2026-12-28.
 size was checked in AutoCAD (DXF) and in the PDF reader of Windows and
 LibreOffice (PDF). Open: the size of a DXF file and the look of an EPS file in a
 second program, and PLT and CGM files of other programs.
+
+**Milestone 2: complete in software on 2026-12-28** (ADR 0362, 0363, 0364).
+`crates/emb-cli/tests/stone_files.rs` measures each hole in the SVG and DXF
+files, for each round size and each shape in three sizes. Open: a cut on a real
+cutter with real stones.

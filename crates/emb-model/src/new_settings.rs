@@ -49,10 +49,10 @@ fn in_kind(k: &ObjectKind) -> bool {
                     .filter_map(|e| e.shape.as_ref())
                     .any(|s| s.parts.iter().any(in_kind))
         }
+        ObjectKind::Bling(b) => b.needs_version_2(),
         ObjectKind::Stitches { .. }
         | ObjectKind::Vector { .. }
         | ObjectKind::CrossStitch(_)
-        | ObjectKind::Bling(_)
         | ObjectKind::Sketch(_) => false,
     }
 }

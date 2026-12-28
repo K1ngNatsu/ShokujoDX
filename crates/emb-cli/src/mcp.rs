@@ -1986,6 +1986,7 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
         barcode: emb_render::barcode::BarcodeKind::None,
         stone_template: false,
         stone_clearance_mm: 0.3,
+        stone_files: Default::default(),
         pattern: a.flag("pattern")?.unwrap_or(false),
         flat_picture: false,
         picture_dpi: crate::DEFAULT_DPI,

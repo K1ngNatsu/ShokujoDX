@@ -672,6 +672,7 @@ pub fn write_sew_files(dir: &Path) -> Result<(), String> {
         barcode: emb_render::barcode::BarcodeKind::None,
         stone_template: false,
         stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        stone_files: Default::default(),
         pattern: false,
         flat_picture: false,
         picture_dpi: crate::DEFAULT_DPI,

@@ -167,6 +167,8 @@ mod stitch_functions;
 mod stitch_tiles;
 mod stitch_types;
 mod stock;
+mod stone_edit;
+mod stone_template;
 mod styles;
 mod tabs;
 mod teamnames;

@@ -370,10 +370,12 @@ impl SheetData {
             .iter()
             .filter(|s| s.kind == crate::SegmentKind::Stitch)
             .flat_map(|s| [s.a, s.b]);
-        let stones = self
-            .stones
-            .iter()
-            .flat_map(|(c, r, _)| [Point::new(c.x - r, c.y - r), Point::new(c.x + r, c.y + r)]);
+        let stones = self.stones.iter().flat_map(|s| {
+            [
+                s.center - Point::new(s.radius, s.radius),
+                s.center + Point::new(s.radius, s.radius),
+            ]
+        });
         let Some(b) = BBox::from_points(stitches.chain(stones)).map(|b| b.expand(1.0)) else {
             return;
         };
@@ -503,8 +505,40 @@ impl SheetData {
     }
 }
 
-/// Stones on a sheet: the center, radius and color of each stone.
-pub type SheetStones = Vec<(Point, f64, Rgb)>;
+/// A stone on a sheet or in a picture, in output coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SheetStone {
+    pub center: Point,
+    /// The radius of the circle that covers it.
+    pub radius: f64,
+    pub color: Rgb,
+    /// The outline of a stone that is not round.
+    pub outline: Option<Vec<Point>>,
+    /// The most distance from a place in such a stone to its outline.
+    pub half: Option<f64>,
+}
+
+impl SheetStone {
+    /// Its outline; a round stone has `n` points.
+    pub fn ring(&self, n: u32) -> Vec<Point> {
+        match &self.outline {
+            Some(o) => o.clone(),
+            None => disk(self.center, self.radius, n),
+        }
+    }
+}
+
+fn disk(c: Point, r: f64, n: u32) -> Vec<Point> {
+    (0..n)
+        .map(|i| {
+            let a = emb_geom::math::to_radians(360.0 / f64::from(n) * f64::from(i));
+            Point::new(c.x + r * emb_geom::math::cos(a), c.y + r * emb_geom::math::sin(a))
+        })
+        .collect()
+}
+
+/// The stones on a sheet.
+pub type SheetStones = Vec<SheetStone>;
 /// The number of each kind of stone: its name and color.
 pub type StoneCounts = Vec<(String, Rgb, usize)>;
 
@@ -552,16 +586,33 @@ pub fn process_steps(design: &emb_model::Design, name: &str) -> Vec<String> {
 pub fn stones_of(design: &emb_model::Design) -> (SheetStones, StoneCounts) {
     let to_out = design.output_transform();
     let stones = design.stones();
-    let placed = stones.iter().map(|s| (to_out.apply(s.at), s.radius, s.color)).collect();
+    // The distance from the middle to the outline is the same for all stones
+    // of a kind.
+    let half = |o: &[Point], c: Point| {
+        (0..o.len())
+            .map(|i| c.distance_to_segment(o[i], o[(i + 1) % o.len()]))
+            .fold(f64::MAX, f64::min)
+    };
+    let placed = (stones.iter())
+        .map(|s| {
+            let center = to_out.apply(s.at);
+            let outline = (!s.stone.shape.is_round())
+                .then(|| s.outline().into_iter().map(|p| to_out.apply(p)).collect::<Vec<_>>());
+            SheetStone {
+                center,
+                radius: s.radius,
+                color: s.color,
+                half: outline.as_deref().map(|o| half(o, center)),
+                outline,
+            }
+        })
+        .collect();
     let mut counts: StoneCounts = Vec::new();
     for s in &stones {
-        let Some(emb_model::ObjectKind::Bling(b)) = design.object(s.object).map(|o| &o.kind) else {
-            continue;
-        };
-        let label = b.stone.label();
-        match counts.iter_mut().find(|(l, c, _)| *l == label && *c == b.stone.color) {
+        let label = s.stone.label();
+        match counts.iter_mut().find(|(l, c, _)| *l == label && *c == s.color) {
             Some((_, _, n)) => *n += 1,
-            None => counts.push((label, b.stone.color, 1)),
+            None => counts.push((label, s.color, 1)),
         }
     }
     (placed, counts)
@@ -633,14 +684,8 @@ pub fn picture_areas(design: &emb_model::Design) -> Vec<(Vec<Vec<Point>>, Rgb)> 
 /// between the stitches (`strand::segments_with_cords`).
 pub fn areas_under_stitches(design: &emb_model::Design) -> Vec<(Vec<Vec<Point>>, Rgb)> {
     let mut out = fabric_areas(design);
-    for (c, r, color) in stones_of(design).0 {
-        let disk = (0..16)
-            .map(|i| {
-                let a = emb_geom::math::to_radians(22.5 * f64::from(i));
-                Point::new(c.x + r * emb_geom::math::cos(a), c.y + r * emb_geom::math::sin(a))
-            })
-            .collect();
-        out.push((vec![disk], color));
+    for s in stones_of(design).0 {
+        out.push((vec![s.ring(16)], s.color));
     }
     out
 }
@@ -747,7 +792,7 @@ fn picture(p: &mut Page, d: &SheetData, area: BBox, look: bool) -> f64 {
     if let Some(stones) = d
         .stones
         .iter()
-        .map(|(c, r, _)| BBox::from_center_size(*c, 2.0 * r, 2.0 * r))
+        .map(|s| BBox::from_center_size(s.center, 2.0 * s.radius, 2.0 * s.radius))
         .reduce(BBox::union)
     {
         let all = d
@@ -786,23 +831,23 @@ fn picture(p: &mut Page, d: &SheetData, area: BBox, look: bool) -> f64 {
     }
     // Each stone: a gray disk a little larger, so light stones show on a
     // light background, and the stone in its color on it.
-    for (c, r, color) in &d.stones {
-        let (c, r) = (fit.apply(*c), r * scale);
-        let disk = |r: f64| -> Vec<Point> {
-            (0..16)
-                .map(|i| {
-                    let a = emb_geom::math::to_radians(22.5 * f64::from(i));
-                    Point::new(c.x + r * emb_geom::math::cos(a), c.y + r * emb_geom::math::sin(a))
-                })
-                .collect()
+    for s in &d.stones {
+        let (c, r) = (fit.apply(s.center), s.radius * scale);
+        let (large, stone) = match &s.outline {
+            None => (disk(c, r + 0.15, 16), disk(c, r, 16)),
+            Some(o) => {
+                let o: Vec<Point> = o.iter().map(|q| fit.apply(*q)).collect();
+                let k = (r + 0.15) / r;
+                (o.iter().map(|q| c + (*q - c) * k).collect(), o)
+            }
         };
         p.ops.push(Op::Area {
-            rings: vec![disk(r + 0.15)],
+            rings: vec![large],
             fill: Rgb(110, 110, 110),
         });
         p.ops.push(Op::Area {
-            rings: vec![disk(r)],
-            fill: *color,
+            rings: vec![stone],
+            fill: s.color,
         });
     }
     if !look {
@@ -2263,10 +2308,15 @@ mod tests {
     #[test]
     fn the_worksheet_lists_and_shows_the_rhinestones() {
         let d = SheetData {
-            stones: vec![
-                (Point::new(0.0, 0.0), 1.4, Rgb(200, 0, 0)),
-                (Point::new(30.0, 0.0), 1.4, Rgb(200, 0, 0)),
-            ],
+            stones: [0.0, 30.0]
+                .map(|x| SheetStone {
+                    center: Point::new(x, 0.0),
+                    radius: 1.4,
+                    color: Rgb(200, 0, 0),
+                    outline: None,
+                    half: None,
+                })
+                .to_vec(),
             stone_counts: vec![("SS10 Red".into(), Rgb(200, 0, 0), 2)],
             ..data(2)
         };

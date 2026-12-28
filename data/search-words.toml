@@ -4,6 +4,7 @@
 # language. Use lower case.
 
 [en]
+"Tool(EditStones)" = "move delete recolor one single rhinestone select gem"
 "MyPatterns" = "own custom program split tile satin artwork make share"
 "OtherDesign" = "two designs both side by side compare drag copy between second"
 "Tool(LibraryShape)" = "heart arrow badge symbol cloud leaf moon crown gear basic shapes"
@@ -168,6 +169,7 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"Tool(EditStones)" = "einzelner stein verschieben löschen umfärben strass"
 "MyPatterns" = "eigene splitmuster kachel satin vorlage teilen"
 "Tool(PatternLayout)" = "mitte loch drehen verschieben muster griffe strahlen spirale"
 "Tool(PlaceMotif)" = "einzelnes ein klick einfügen schmuck"
@@ -237,6 +239,7 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"Tool(EditStones)" = "piedra suelta mover quitar cambiar color strass"
 "MyPatterns" = "propio división mosaico satén dibujo compartir"
 "Tool(PatternLayout)" = "centro agujero girar mover patrón tiradores rayos espiral"
 "Tool(PlaceMotif)" = "uno solo clic insertar adorno"
@@ -306,6 +309,7 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"Tool(EditStones)" = "1個 ラインストーン 移動 削除 色変更"
 "MyPatterns" = "自分 分割 タイル サテン 絵 共有"
 "Tool(PatternLayout)" = "中心 穴 回転 移動 模様 ハンドル スパイラル"
 "Tool(PlaceMotif)" = "一つ クリック 配置 飾り"

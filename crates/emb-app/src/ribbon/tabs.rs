@@ -144,7 +144,7 @@ pub(super) const SPECIALTY: &[Panel] = &[
         main: false,
         items: &[
             Large(t(Tool::StoneRun)),
-            Small(&[t(Tool::Stone), t(Tool::StoneFill)]),
+            Small(&[t(Tool::Stone), t(Tool::StoneFill), t(Tool::EditStones)]),
             Small(&[Cmd::ToStonesRun, Cmd::ToStonesCenter, Cmd::ToStonesFill]),
             Small(&[Cmd::ToSingleStones, f(Flag::Stones)]),
             Large(Cmd::StoneTemplate),

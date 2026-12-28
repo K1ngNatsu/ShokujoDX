@@ -1197,6 +1197,7 @@ pub(crate) mod tests {
             density_cache: _,
             check_cache: _,
             stone_cache: _,
+            stone_ui: _,
             fabric_tex: _,
             product_tex: _,
             product_bad: _,

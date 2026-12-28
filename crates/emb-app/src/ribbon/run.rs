@@ -867,7 +867,7 @@ impl AppState {
             Cmd::CrossChart => self.cross_chart_dialog(),
             Cmd::ToStonesRun => self.convert_to_stones(crate::bling::ToStones::Outline),
             Cmd::ToStonesCenter => self.convert_to_stones(crate::bling::ToStones::CenterLine),
-            Cmd::StoneTemplate => self.stone_template_dialog(),
+            Cmd::StoneTemplate => self.stone_ui.template.open = !self.stone_ui.template.open,
             Cmd::TemplateMarks => self.add_template_marks(),
             Cmd::ToStonesFill => self.convert_to_stones(crate::bling::ToStones::Fill),
             Cmd::PictureToCross => {

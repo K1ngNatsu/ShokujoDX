@@ -8,7 +8,7 @@ use std::sync::Arc;
 use eframe::egui::{self, Color32, Rect, Stroke};
 use emb_geom::Point;
 use emb_model::bling::{BlingFill, BlingLayout, PlacedStone, STONE_COLORS, STONE_SIZES, Stone};
-use emb_model::{Bling, ObjectId, ObjectKind, Rgb};
+use emb_model::{Bling, ObjectId, ObjectKind, Rgb, StoneShape};
 
 use crate::a11y::Named;
 use crate::app::AppState;
@@ -210,27 +210,39 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &AppState) {
         if !rect.expand(r).contains(c) {
             continue;
         }
-        let fill = color32(s.color);
-        // A dark stone gets a light edge, so it shows on a dark fabric.
-        let light = u32::from(s.color.0) + u32::from(s.color.1) + u32::from(s.color.2) > 240;
-        let edge = if light {
-            fill.gamma_multiply(0.55)
-        } else {
-            Color32::from_gray(150)
+        let width = (r * 0.08).clamp(0.5, 1.5);
+        let shaped = !s.stone.shape.is_round();
+        // The outline on the screen, `more` points larger.
+        let ring = |more: f32| -> Vec<egui::Pos2> {
+            let k = 1.0 + more / r.max(0.1);
+            (s.outline().into_iter())
+                .map(|p| c + (st.view.to_screen(rect, t.apply(p)) - c) * k)
+                .collect()
         };
-        painter.circle(c, r, fill, Stroke::new((r * 0.08).clamp(0.5, 1.5), edge));
-        if r > 3.0 {
+        if shaped {
+            paint_stone(painter, &ring(0.0), s.color, rect, width);
+        } else {
+            painter.circle(c, r, color32(s.color), Stroke::new(width, edge_of(s.color)));
+        }
+        if r > 3.0 && !shaped {
             painter.circle_filled(
                 c + egui::vec2(-r * 0.3, -r * 0.3),
                 r * 0.25,
                 Color32::from_white_alpha(150),
             );
         }
+        let mark = |more: f32, stroke: Stroke| {
+            if shaped {
+                painter.add(egui::Shape::closed_line(ring(more), stroke));
+            } else {
+                painter.circle_stroke(c, r + more, stroke);
+            }
+        };
         if s.overlaps {
-            painter.circle_stroke(c, r + 1.5, Stroke::new(2.0, Color32::from_rgb(230, 40, 40)));
+            mark(1.5, Stroke::new(2.0, Color32::from_rgb(230, 40, 40)));
         }
         if st.selection.contains(s.object) {
-            painter.circle_stroke(c, r + 1.0, Stroke::new(1.5, accent));
+            mark(1.0, Stroke::new(1.5, accent));
         }
     }
 }
@@ -243,25 +255,29 @@ pub const MAX_MY_STONES: usize = 24;
 /// stones (`mine`, P10 Milestone 6: keep the stone, pick one, remove one).
 pub fn stone_ui(ui: &mut egui::Ui, salt: &str, stone: &mut Stone, mine: &mut Vec<Stone>) -> bool {
     let mut changed = false;
-    egui::ComboBox::from_id_salt((salt, "size"))
-        .selected_text(format!(
-            "SS{} ({})",
-            stone.ss,
-            crate::workspace::units().fmt_dec(stone.diameter_mm(), 1)
-        ))
-        .show_ui(ui, |ui| {
-            for (ss, mm) in STONE_SIZES {
-                changed |= ui
-                    .selectable_value(
-                        &mut stone.ss,
-                        ss,
-                        format!("SS{ss} ({})", crate::workspace::units().fmt_dec(mm, 1)),
-                    )
-                    .changed();
-            }
-        })
-        .response
-        .on_hover_text(tr("The stone size: SS (stone size) number and diameter"));
+    if !stone.shape.is_round() {
+        changed |= shape_size_ui(ui, stone);
+    } else {
+        egui::ComboBox::from_id_salt((salt, "size"))
+            .selected_text(format!(
+                "SS{} ({})",
+                stone.ss,
+                crate::workspace::units().fmt_dec(stone.diameter_mm(), 1)
+            ))
+            .show_ui(ui, |ui| {
+                for (ss, mm) in STONE_SIZES {
+                    changed |= ui
+                        .selectable_value(
+                            &mut stone.ss,
+                            ss,
+                            format!("SS{ss} ({})", crate::workspace::units().fmt_dec(mm, 1)),
+                        )
+                        .changed();
+                }
+            })
+            .response
+            .on_hover_text(tr("The stone size: SS (stone size) number and diameter"));
+    }
     egui::ComboBox::from_id_salt((salt, "color"))
         .selected_text(stone.name.clone())
         .show_ui(ui, |ui| {
@@ -288,6 +304,23 @@ pub fn stone_ui(ui: &mut egui::Ui, salt: &str, stone: &mut Stone, mine: &mut Vec
         }
         changed = true;
     }
+    egui::ComboBox::from_id_salt((salt, "shape"))
+        .selected_text(stone.shape.name())
+        .show_ui(ui, |ui| {
+            for shape in StoneShape::ALL {
+                let on = stone.shape == shape;
+                let resp = ui.horizontal(|ui| {
+                    stone_icon(ui, &stone.with_shape(shape), 14.0);
+                    ui.selectable_label(on, shape.name())
+                });
+                if resp.inner.clicked() && !on {
+                    *stone = stone.with_shape(shape);
+                    changed = true;
+                }
+            }
+        })
+        .response
+        .on_hover_text(tr("The shape of the stone, seen from above"));
     let mut remove = None;
     egui::ComboBox::from_id_salt((salt, "mine"))
         .selected_text(tr("My stones"))
@@ -297,8 +330,7 @@ pub fn stone_ui(ui: &mut egui::Ui, salt: &str, stone: &mut Stone, mine: &mut Vec
             }
             for (i, s) in mine.iter().enumerate() {
                 ui.horizontal(|ui| {
-                    let (r, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
-                    ui.painter().circle_filled(r.center(), 6.0, color32(s.color));
+                    stone_icon(ui, s, 12.0);
                     if ui.selectable_label(s == stone, s.label()).clicked() {
                         *stone = s.clone();
                         changed = true;
@@ -330,6 +362,88 @@ pub fn stone_ui(ui: &mut egui::Ui, salt: &str, stone: &mut Stone, mine: &mut Vec
         .on_hover_text(tr("Your own stones: sizes and colors that you use often"));
     if let Some(i) = remove {
         mine.remove(i);
+    }
+    changed
+}
+
+/// The width and the length of a stone that is not round.
+fn shape_size_ui(ui: &mut egui::Ui, stone: &mut Stone) -> bool {
+    use emb_model::stone_shape::SHAPE_MM;
+    let one = stone.shape.has_one_size();
+    let mut changed = false;
+    let mut field = |ui: &mut egui::Ui, v: &mut f64, help: &str| {
+        let field = crate::workspace::drag(v)
+            .range(SHAPE_MM.0..=SHAPE_MM.1)
+            .speed(0.05)
+            .max_decimals(2)
+            .clamp_existing_to_range(false)
+            .length();
+        changed |= ui.add(field).on_hover_text(help).changed();
+    };
+    let help = if one {
+        tr("The size of the stone, from side to side")
+    } else {
+        tr("The width of the stone")
+    };
+    field(ui, &mut stone.width_mm, help);
+    if !one {
+        ui.label("×");
+        field(ui, &mut stone.length_mm, tr("The length of the stone, from its tip"));
+    }
+    changed
+}
+
+/// A small picture of a stone, `size` points high at most.
+pub fn stone_icon(ui: &mut egui::Ui, stone: &Stone, size: f32) {
+    let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(size), egui::Sense::hover());
+    let ring = stone.outline();
+    let most = ring.iter().map(|p| p.x.abs().max(p.y.abs())).fold(1e-6, f64::max);
+    let k = size / 2.0 / most as f32;
+    let ring: Vec<egui::Pos2> = (ring.iter())
+        .map(|p| r.center() + egui::vec2(p.x as f32, p.y as f32) * k)
+        .collect();
+    paint_stone(ui.painter(), &ring, stone.color, r, 0.8);
+}
+
+/// Paints the outline `ring` of a stone (points of the screen).
+fn paint_stone(painter: &egui::Painter, ring: &[egui::Pos2], color: Rgb, clip: Rect, width: f32) {
+    let mesh = crate::applique::scanline_mesh(&[ring.to_vec()], color32(color), clip);
+    painter.add(egui::Shape::mesh(mesh));
+    painter.add(egui::Shape::closed_line(
+        ring.to_vec(),
+        Stroke::new(width, edge_of(color)),
+    ));
+}
+
+/// The color of the edge of a stone: a dark stone gets a light edge, so it
+/// shows on a dark fabric.
+fn edge_of(c: Rgb) -> Color32 {
+    let light = u32::from(c.0) + u32::from(c.1) + u32::from(c.2) > 240;
+    if light {
+        color32(c).gamma_multiply(0.55)
+    } else {
+        Color32::from_gray(150)
+    }
+}
+
+/// The turn of the stones of an object, for a shape with a direction.
+fn turn_ui(ui: &mut egui::Ui, b: &mut Bling) -> bool {
+    let help = match b.layout {
+        BlingLayout::Run { .. }
+        | BlingLayout::Fill {
+            fill: BlingFill::Rings, ..
+        } => tr("The turn of the stones on their line. At 0° their tips point along the line."),
+        _ => tr("The turn of the stones. At 0° their tips point up, across the rows."),
+    };
+    let mut deg = b.turn_deg;
+    let field = crate::workspace::drag(&mut deg)
+        .range(-180.0..=180.0)
+        .clamp_existing_to_range(false)
+        .max_decimals(1)
+        .suffix("°");
+    let changed = ui.add(field).on_hover_text(help).changed();
+    if changed {
+        b.turn_deg = deg;
     }
     changed
 }
@@ -412,46 +526,6 @@ impl AppState {
         .into();
     }
 
-    /// Asks for a file name and writes the rhinestone template: SVG or DXF
-    /// for a cutter, or PDF (the key and the template at full size).
-    pub fn stone_template_dialog(&mut self) {
-        let clearance = self.settings.output.stone_clearance_mm;
-        let Some(t) = self.doc.design().stone_template(clearance) else {
-            self.message = tr("The design has no rhinestones.").into();
-            return;
-        };
-        let name = format!("{} template.svg", self.doc.design().name);
-        let Some(p) = rfd::FileDialog::new()
-            .set_title(tr("Rhinestone template"))
-            .add_filter(tr("SVG (cutting machines)"), &["svg"])
-            .add_filter(tr("DXF (cutter and laser programs)"), &["dxf"])
-            .add_filter(tr("PDF (on paper, at full size)"), &["pdf"])
-            .set_directory(self.dialog_dir())
-            .set_file_name(name)
-            .save_file()
-        else {
-            return;
-        };
-        match self.write_stone_template(&t, &p) {
-            Ok(()) => {
-                self.message = crate::i18n::fill(
-                    "Wrote the template ({} holes, {} larger than the stones) to {}",
-                    &[
-                        &(t.holes.len()),
-                        &crate::workspace::units().fmt_dec(clearance, 2),
-                        &(p.display()),
-                    ],
-                )
-            }
-            Err(e) => {
-                self.notice = Some(crate::file::Notice {
-                    title: "Template not written".into(),
-                    lines: vec![e],
-                })
-            }
-        }
-    }
-
     /// Writes the template `t` to `p` (SVG, DXF or PDF by the extension).
     pub fn write_stone_template(&self, t: &emb_model::bling::StoneTemplate, p: &std::path::Path) -> Result<(), String> {
         let ext = p
@@ -497,7 +571,7 @@ pub fn bar(
 
 /// Object Properties of a rhinestone object.
 pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling) {
-    let all = b.centers().len();
+    let all = b.laid().len();
     let placed = st.placed_stones();
     let here: Vec<&PlacedStone> = placed.iter().filter(|s| s.object == id).collect();
     let overlaps = here.iter().filter(|s| s.overlaps).count();
@@ -532,6 +606,12 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
         s.my_stones = mine;
         st.set_settings(s);
     }
+    if !n.stone.shape.is_round() {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, tr("Turn"));
+            changed |= turn_ui(ui, &mut n);
+        });
+    }
     if !matches!(n.layout, BlingLayout::Stones { .. }) {
         ui.horizontal(|ui| changed |= gap_ui(ui, &mut n.gap_mm));
     }
@@ -561,12 +641,34 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
             st.doc.end_merge();
         }
     }
+    if !b.edits.is_empty() {
+        ui.horizontal(|ui| {
+            ui.label(crate::i18n::fill("{} stones changed by hand", &[&b.edits.len()]));
+            if ui
+                .button(tr("Put All Back"))
+                .on_hover_text(tr("All stones are again as the run or the fill puts them."))
+                .clicked()
+            {
+                st.doc.edit(tr("Put stones back"), |d| {
+                    if let Some(ObjectKind::Bling(b)) = d.object_mut(id).map(|o| &mut o.kind) {
+                        b.edits.clear();
+                    }
+                });
+            }
+        });
+    }
+    if ui
+        .button(tr("Edit Stones"))
+        .on_hover_text(Tool::EditStones.tooltip())
+        .clicked()
+    {
+        st.set_tool(Tool::EditStones);
+    }
     ui.separator();
-    let single = matches!(b.layout, BlingLayout::Stones { .. });
-    ui.weak(if single {
-        "Rhinestones sew nothing. Reshape moves each stone; Delete in Reshape removes one."
+    ui.weak(if matches!(b.layout, BlingLayout::Stones { .. }) {
+        tr("Rhinestones sew nothing. Edit Stones moves, turns and removes single stones.")
     } else {
-        "Rhinestones sew nothing. Reshape changes the line or the shape; the stones follow. To single stones (Specialty tab) lets you move each stone."
+        tr("Rhinestones sew nothing. Reshape changes the line or the shape; the stones follow. Edit Stones changes single stones.")
     });
 }
 
@@ -667,7 +769,7 @@ mod tests {
             h.st.placed_stones()
                 .iter()
                 .filter(|s| s.object == bar)
-                .copied()
+                .cloned()
                 .collect();
         assert!(s.len() >= 10, "{}", s.len());
         assert!(s.iter().all(|s| (s.at.y - 41.5).abs() < 0.3), "{s:?}");

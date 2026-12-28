@@ -237,9 +237,9 @@ impl AppState {
             let Some(o) = d.object_mut(id) else { return };
             for (k, path) in paths {
                 if let ObjectKind::Bling(b) = &mut o.kind
-                    && let emb_model::BlingLayout::Stones { points } = &mut b.layout
+                    && matches!(b.layout, emb_model::BlingLayout::Stones { .. })
                 {
-                    *points = path.points().collect();
+                    b.set_points(path.points().collect());
                 } else if let Some(p) = o.kind.paths_mut().into_iter().nth(k) {
                     *p = path;
                     // A letter keeps its changed shape in a new layout.
@@ -529,10 +529,8 @@ impl AppState {
             np.subs.remove(n.sub);
             let path = np.to_path();
             self.doc.edit(tr("Delete stone"), |d| {
-                if let Some(ObjectKind::Bling(b)) = d.object_mut(id).map(|o| &mut o.kind)
-                    && let emb_model::BlingLayout::Stones { points } = &mut b.layout
-                {
-                    *points = path.points().collect();
+                if let Some(ObjectKind::Bling(b)) = d.object_mut(id).map(|o| &mut o.kind) {
+                    b.set_points(path.points().collect());
                 }
             });
             self.select_nodes(HashSet::new());

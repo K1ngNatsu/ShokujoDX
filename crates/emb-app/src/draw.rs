@@ -112,6 +112,8 @@ pub enum Tool {
     CrossStitch,
     CrossErase,
     Backstitch,
+    /// Select, move and change single stones (P34 Milestone 2, ADR 0363).
+    EditStones,
     /// Rhinestones: single stones, a run along a line, a fill (P9 Milestone 3).
     Stone,
     StoneRun,
@@ -142,7 +144,7 @@ pub enum Tool {
 impl Tool {
     /// All tools. The ribbon test checks that each one has a button.
     #[cfg(test)]
-    pub const ALL: [Tool; 51] = [
+    pub const ALL: [Tool; 52] = [
         Tool::Select,
         Tool::Reshape,
         Tool::Lasso,
@@ -181,6 +183,7 @@ impl Tool {
         Tool::CrossStitch,
         Tool::CrossErase,
         Tool::Backstitch,
+        Tool::EditStones,
         Tool::Stone,
         Tool::StoneRun,
         Tool::StoneFill,
@@ -244,6 +247,7 @@ impl Tool {
             Tool::CrossStitch => tr("Cross Stitch"),
             Tool::CrossErase => tr("Erase Cells"),
             Tool::Backstitch => tr("Backstitch"),
+            Tool::EditStones => tr("Edit Stones"),
             Tool::Stone => tr("Stone"),
             Tool::StoneRun => tr("Stone Run"),
             Tool::StoneFill => tr("Stone Fill"),
@@ -357,6 +361,10 @@ impl Tool {
                 "Backstitch lines on the cross-stitch grid: click cell corners or cell centers. \
                  Right click or Esc: end the line.",
             ),
+            Tool::EditStones => tr(
+                "Change single rhinestones, also of a run or a fill. Click a stone, or drag a box round stones \
+                 (Shift: more stones). Drag: move them. Arrow keys: small steps. Delete: remove them.",
+            ),
             Tool::Stone => {
                 tr("Rhinestones one at a time: each click puts a stone. Choose the stone in the property bar.")
             }
@@ -421,6 +429,9 @@ impl Tool {
             (Tool::ClickStitch, ..) => tr("Click a color area of the backdrop picture."),
             (Tool::CrossStitch, ..) => tr("Drag over cells to put crosses in them. Shift+drag: erase."),
             (Tool::CrossErase, ..) => tr("Drag over cells and lines to remove them."),
+            (Tool::EditStones, ..) => {
+                tr("Click a stone, or drag a box round stones. Drag a stone to move it. Esc: done.")
+            }
             (Tool::Stone, ..) => tr("Click where a stone goes."),
             (Tool::Backstitch, 0, _) => tr("Click a cell corner or a cell center where the line starts."),
             (Tool::Backstitch, ..) => tr("Click the next point. Right click or Esc: end the line."),
@@ -1037,6 +1048,7 @@ impl AppState {
                 | Tool::CrossStitch
                 | Tool::CrossErase
                 | Tool::Backstitch
+                | Tool::EditStones
                 | Tool::Stone
         );
         if !keeps {
@@ -1272,6 +1284,9 @@ impl AppState {
         if self.tool == Tool::Select {
             return false;
         }
+        if self.tool == Tool::EditStones {
+            return self.stone_key(key);
+        }
         if self.tool == Tool::Reshape {
             return match key {
                 egui::Key::Delete | egui::Key::Backspace => self.delete_node(),
@@ -1456,6 +1471,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch => {
             return crate::cross::tool_input(ui, response, st, map);
         }
+        Tool::EditStones => return crate::stone_edit::tool_input(ui, response, st, map),
         Tool::Stone => return crate::bling::tool_input(response, st, map),
         Tool::PlaceMotif => return crate::motif_ui::tool_input(ui, response, st, map),
         _ => {}

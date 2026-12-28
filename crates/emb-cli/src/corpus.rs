@@ -528,6 +528,7 @@ fn view_rhinestones() -> Design {
         ss,
         color: STONE_COLORS[color].1,
         name: STONE_COLORS[color].0.into(),
+        ..Stone::default()
     };
     let row = |y: f64, step: f64, n: i32| -> Vec<Point> {
         (0..n)
@@ -3174,6 +3175,7 @@ fn rhinestones() -> Design {
         ss,
         color: STONE_COLORS[color].1,
         name: STONE_COLORS[color].0.into(),
+        ..Stone::default()
     };
     let mut add = |stone: Stone, layout: BlingLayout| {
         d.add_object(navy, ObjectKind::Bling(Box::new(Bling::new(stone, layout))));

@@ -781,6 +781,7 @@ pub fn tool_icon(t: Tool) -> Icon {
         Tool::CrossStitch => g(ph::X_SQUARE),
         Tool::CrossErase => g(ph::ERASER),
         Tool::Backstitch => g(ph::LINE_SEGMENTS),
+        Tool::EditStones => g(ph::SELECTION),
         Tool::Stone => g(ph::DIAMOND),
         Tool::StoneRun => g(ph::DOTS_THREE_OUTLINE),
         Tool::StoneFill => g(ph::DOTS_NINE),
@@ -2310,7 +2311,8 @@ impl Cmd {
                 tr("Template"),
                 tr(
                     "The rhinestone template: a hole for each stone, a little larger than the stone, and \
-                 registration marks, at real size. SVG or DXF for a cutter, or PDF on paper.",
+                 registration marks, at real size. One file or a file for each color, SVG or DXF for a \
+                 cutter, or PDF on paper.",
                 ),
             ),
             Cmd::ToStonesCenter => (
@@ -2761,7 +2763,6 @@ impl Cmd {
                 | Cmd::CutterFile
                 | Cmd::PatternSheet
                 | Cmd::CrossChart
-                | Cmd::StoneTemplate
                 | Cmd::PictureToCross
                 | Cmd::LoadPicture
                 | Cmd::PastePicture

@@ -2384,6 +2384,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
         let p = &mut cur;
         match st.tool {
             Tool::Select | Tool::Reshape => selection_fields(ui, st),
+            Tool::EditStones => crate::stone_edit::bar(ui, st),
             t @ (Tool::Stone | Tool::StoneRun | Tool::StoneFill) => {
                 crate::bling::bar(
                     ui,

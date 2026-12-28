@@ -5,7 +5,10 @@ use emb_geom::region::{self, Join, Region};
 use emb_geom::{BBox, Path, Point, Transform, math};
 use serde::{Deserialize, Serialize};
 
+use crate::stone_shape::{self, StoneShape};
 use crate::{Design, ObjectId, ObjectKind, Rgb};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 /// The stone sizes: the SS number and the diameter in mm.
 pub const STONE_SIZES: [(u32, f64); 8] = [
@@ -42,13 +45,26 @@ pub const MIN_CLEAR_MM: f64 = 0.2;
 /// Flattening tolerance of the paths, mm.
 const FLAT_MM: f64 = 0.05;
 
-/// One kind of stone: a size and a color.
+/// One kind of stone: a shape, a size and a color.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Stone {
-    /// The SS number of the size.
+    /// The SS number of the size of a round stone.
     pub ss: u32,
     pub color: Rgb,
     pub name: String,
+    /// The shape (ADR 0362).
+    #[serde(default, skip_serializing_if = "StoneShape::is_round")]
+    pub shape: StoneShape,
+    /// The width of a stone that is not round, mm.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub width_mm: f64,
+    /// Its length, mm; a shape with one size does not use it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub length_mm: f64,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 impl Default for Stone {
@@ -57,6 +73,9 @@ impl Default for Stone {
             ss: 10,
             color: STONE_COLORS[0].1,
             name: STONE_COLORS[0].0.into(),
+            shape: StoneShape::Round,
+            width_mm: 0.0,
+            length_mm: 0.0,
         }
     }
 }
@@ -71,10 +90,180 @@ impl Stone {
             .map_or(1.0 + 0.19 * f64::from(self.ss), |s| s.1)
     }
 
-    /// "SS10 Crystal".
+    /// "SS10 Crystal", "Navette 3 × 6 mm Crystal".
     pub fn label(&self) -> String {
-        format!("SS{} {}", self.ss, self.name)
+        self.label_with(self.shape.name(), "×")
     }
+
+    /// The label in English and plain letters, for the layers and the groups
+    /// of a cutter file.
+    pub fn file_label(&self) -> String {
+        self.label_with(self.shape.id(), "x")
+    }
+
+    fn label_with(&self, shape: &str, times: &str) -> String {
+        if self.shape.is_round() {
+            return format!("SS{} {}", self.ss, self.name);
+        }
+        format!("{shape} {} {}", self.size_text(times), self.name)
+    }
+
+    fn size_text(&self, times: &str) -> String {
+        let (w, l) = self.size_mm();
+        let num = |v: f64| {
+            let t = format!("{v:.2}");
+            t.trim_end_matches('0').trim_end_matches('.').to_string()
+        };
+        if self.shape.has_one_size() {
+            format!("{} mm", num(w))
+        } else {
+            format!("{} {times} {} mm", num(w), num(l))
+        }
+    }
+
+    /// The width and the length, mm.
+    pub fn size_mm(&self) -> (f64, f64) {
+        if self.shape.is_round() {
+            let d = self.diameter_mm();
+            return (d, d);
+        }
+        let o = self.shape.outline(self.width_mm, self.length_mm, 64);
+        BBox::from_points(o).map_or((0.0, 0.0), |b| (b.width(), b.height()))
+    }
+
+    /// The same stone in another shape. A shape with no size gets its usual
+    /// one.
+    pub fn with_shape(&self, shape: StoneShape) -> Stone {
+        let mut s = self.clone();
+        s.shape = shape;
+        if !shape.is_round() && (s.width_mm <= 0.0 || s.length_mm <= 0.0 || self.shape != shape) {
+            (s.width_mm, s.length_mm) = shape.usual_size();
+        }
+        s
+    }
+
+    /// The outline of the stone, upright round (0, 0).
+    pub fn outline(&self) -> Vec<Point> {
+        self.outline_of(64)
+    }
+
+    fn outline_of(&self, n: usize) -> Vec<Point> {
+        if self.shape.is_round() {
+            let r = self.diameter_mm() / 2.0;
+            return (0..n)
+                .map(|i| {
+                    let (s, c) = math::sin_cos_deg(360.0 * i as f64 / n as f64);
+                    Point::new(r * s, -r * c)
+                })
+                .collect();
+        }
+        self.shape.outline(self.width_mm, self.length_mm, n)
+    }
+
+    /// The radius of the circle round its middle that covers the stone.
+    pub fn reach_mm(&self) -> f64 {
+        if self.shape.is_round() {
+            return self.diameter_mm() / 2.0;
+        }
+        self.outline_of(32).iter().map(|p| p.length()).fold(0.0, f64::max)
+    }
+
+    /// The sides of the stone turned by `deg`, along X and along Y.
+    fn extents(&self, deg: f64) -> (f64, f64) {
+        if self.shape.is_round() {
+            let d = self.diameter_mm();
+            return (d, d);
+        }
+        BBox::from_points(turned(&self.outline_of(64), Point::ZERO, deg))
+            .map_or((0.0, 0.0), |b| (b.width(), b.height()))
+    }
+}
+
+/// The same angle from −180 to 180, with no noise of the calculation.
+fn near_zero(deg: f64) -> f64 {
+    let d = ((deg + 180.0).rem_euclid(360.0) - 180.0) * 1e6;
+    d.round() / 1e6 + 0.0
+}
+
+/// `ring` turned by `deg` and moved to `at`.
+fn turned(ring: &[Point], at: Point, deg: f64) -> Vec<Point> {
+    let (s, c) = math::sin_cos_deg(deg);
+    (ring.iter())
+        .map(|p| Point::new(at.x + p.x * c - p.y * s, at.y + p.x * s + p.y * c))
+        .collect()
+}
+
+/// A change of one stone of an object (ADR 0363). The stone is the one that
+/// the layout puts nearest to `at`, so the change stays with its stone when the
+/// layout changes a little.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StoneEdit {
+    /// Where the layout puts the stone.
+    pub at: Point,
+    /// The stone is this far from there.
+    #[serde(default, skip_serializing_if = "at_zero")]
+    pub by: Point,
+    /// Another kind of stone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stone: Option<Stone>,
+    /// Turned by this many degrees more than the others.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub turn_deg: f64,
+    /// There is no stone.
+    #[serde(default, skip_serializing_if = "is_no")]
+    pub removed: bool,
+}
+
+fn at_zero(p: &Point) -> bool {
+    *p == Point::ZERO
+}
+
+fn is_no(v: &bool) -> bool {
+    !*v
+}
+
+impl StoneEdit {
+    fn new(at: Point) -> StoneEdit {
+        StoneEdit {
+            at,
+            by: Point::ZERO,
+            stone: None,
+            turn_deg: 0.0,
+            removed: false,
+        }
+    }
+
+    /// `true` if it changes nothing.
+    fn is_none(&self) -> bool {
+        self.by == Point::ZERO && self.stone.is_none() && self.turn_deg == 0.0 && !self.removed
+    }
+}
+
+/// What [`Bling::edit_stones`] does with stones.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StoneChange {
+    Move(Point),
+    /// Another stone.
+    Stone(Stone),
+    /// Turn by this many degrees.
+    Turn(f64),
+    Remove,
+    /// The stones are again as the layout puts them.
+    Reset,
+}
+
+/// A stone where the layout and the changes put it, before the overlap
+/// removal.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LaidStone {
+    /// Where the layout puts it.
+    pub laid: Point,
+    pub at: Point,
+    /// The angle of the stone, degrees clockwise from upright.
+    pub angle_deg: f64,
+    pub stone: Arc<Stone>,
+    /// Its change in [`Bling::edits`].
+    pub edit: Option<usize>,
 }
 
 /// How a fill puts its stones.
@@ -124,6 +313,14 @@ pub struct Bling {
     /// Leave out the stones that overlap stones placed before them.
     #[serde(default = "yes")]
     pub remove_overlaps: bool,
+    /// The turn of the stones, degrees (ADR 0362). At 0 a stone of a run or a
+    /// ring points along the line, and a stone of a row stands across the
+    /// row. A round stone does not use it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub turn_deg: f64,
+    /// The changes of single stones (ADR 0363).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edits: Vec<StoneEdit>,
 }
 
 fn default_gap() -> f64 {
@@ -134,22 +331,31 @@ fn yes() -> bool {
     true
 }
 
-/// The point at length `s` along the polyline `pts`.
-fn at_length(pts: &[Point], s: f64) -> Point {
+/// The point at length `s` along the polyline `pts`, and the direction of
+/// the line there (degrees).
+fn at_length(pts: &[Point], s: f64) -> (Point, f64) {
+    let dir = |a: Point, b: Point| {
+        let d = b - a;
+        math::to_degrees(math::atan2(d.y, d.x))
+    };
     let mut left = s.max(0.0);
+    let mut last = 0.0;
     for w in pts.windows(2) {
         let d = w[0].distance(w[1]);
+        if d > 0.0 {
+            last = dir(w[0], w[1]);
+        }
         if left <= d {
-            return w[0].lerp(w[1], if d > 0.0 { left / d } else { 0.0 });
+            return (w[0].lerp(w[1], if d > 0.0 { left / d } else { 0.0 }), last);
         }
         left -= d;
     }
-    pts[pts.len() - 1]
+    (pts[pts.len() - 1], last)
 }
 
 /// Stones `step` apart along a polyline: from end to end, or evenly round
 /// a closed one.
-fn along(points: &[Point], closed: bool, step: f64, out: &mut Vec<Point>) {
+fn along(points: &[Point], closed: bool, step: f64, out: &mut Vec<(Point, f64)>) {
     let mut pts = points.to_vec();
     if closed && pts.len() > 1 && pts.first() != pts.last() {
         pts.push(pts[0]);
@@ -167,7 +373,7 @@ fn along(points: &[Point], closed: bool, step: f64, out: &mut Vec<Point>) {
     } else {
         let n = (len / step).floor() as usize + 1;
         if n == 1 {
-            out.push(pts[0]);
+            out.push((pts[0], at_length(&pts, 0.0).1));
             return;
         }
         out.extend((0..n).map(|k| at_length(&pts, len * k as f64 / (n - 1) as f64)));
@@ -195,25 +401,50 @@ impl Bling {
             layout,
             gap_mm: DEFAULT_GAP_MM,
             remove_overlaps: true,
+            turn_deg: 0.0,
+            edits: Vec::new(),
         }
     }
 
+    /// The radius of the circle that covers a stone of the object.
     pub fn radius(&self) -> f64 {
-        self.stone.diameter_mm() / 2.0
+        self.stone.reach_mm()
     }
 
-    /// The distance between the centers of two stones next to each other.
+    /// The turn of the stones to the line of a run or a ring, or to a row.
+    fn turn_to_line(&self) -> f64 {
+        match &self.layout {
+            BlingLayout::Run { .. }
+            | BlingLayout::Fill {
+                fill: BlingFill::Rings, ..
+            } => 90.0 + self.turn_deg,
+            _ => self.turn_deg,
+        }
+    }
+
+    /// The distance between the centers of two stones next to each other on
+    /// a line.
     pub fn step(&self) -> f64 {
-        self.stone.diameter_mm() + self.gap_mm.max(0.0)
+        self.stone.extents(self.turn_to_line()).0 + self.gap_mm.max(0.0)
     }
 
-    /// The centers of the stones of the object, before the overlap removal
-    /// of [`Design::stones`].
+    /// The centers of the stones of the object as the layout puts them, with
+    /// no changes of single stones.
     pub fn centers(&self) -> Vec<Point> {
+        self.lay().into_iter().map(|s| s.0).collect()
+    }
+
+    /// The place of each stone of the layout, and the direction of its line
+    /// there (degrees).
+    fn lay(&self) -> Vec<(Point, f64)> {
         let step = self.step();
+        let round = self.stone.shape.is_round();
+        // The room of a stone across the line, and the least distance from
+        // its middle to its edge.
+        let across = self.stone.extents(self.turn_to_line()).1;
         let mut out = Vec::new();
         match &self.layout {
-            BlingLayout::Stones { points } => out.extend(points.iter().copied()),
+            BlingLayout::Stones { points } => out.extend(points.iter().map(|p| (*p, 0.0))),
             BlingLayout::Run { path } => {
                 for pl in path.flatten(FLAT_MM) {
                     along(&pl.points, pl.closed, step, &mut out);
@@ -221,14 +452,33 @@ impl Bling {
             }
             BlingLayout::Fill { outer, holes, fill } => {
                 let area = fill_regions(outer, holes);
-                // The centers stay a radius inside the edge.
-                let inside = region::offset(&area, -self.radius(), Join::Round);
+                // The centers stay a radius inside the edge (a stone that is
+                // not round: nearer, and each stone has a check).
+                let rings = matches!(fill, BlingFill::Rings);
+                let near = if round {
+                    self.radius()
+                } else if rings {
+                    across / 2.0
+                } else {
+                    let o = self.stone.outline_of(32);
+                    (0..o.len())
+                        .map(|i| Point::ZERO.distance_to_segment(o[i], o[(i + 1) % o.len()]))
+                        .fold(f64::INFINITY, f64::min)
+                };
+                let inside = region::offset(&area, -near, Join::Round);
                 let size: f64 = inside.iter().map(Region::area).sum();
-                if size / (step * step).max(1e-9) > MAX_STONES {
+                if size / (step * step.min(across)).max(1e-9) > MAX_STONES {
                     return out;
                 }
                 match *fill {
-                    BlingFill::Rows { angle_deg } => rows(&inside, angle_deg, step, &mut out),
+                    BlingFill::Rows { angle_deg } => {
+                        let h = if round {
+                            step * 3f64.sqrt() / 2.0
+                        } else {
+                            across + self.gap_mm.max(0.0)
+                        };
+                        rows(&inside, angle_deg, step, h, &mut out);
+                    }
                     BlingFill::Rings => {
                         // Rings a step apart, so the stones of two rings do
                         // not touch; a small middle part gets one stone.
@@ -242,20 +492,230 @@ impl Bling {
                                     && let Some(c) = BBox::from_points(r.outer.iter().copied()).map(|b| b.center())
                                     && r.contains(c)
                                 {
-                                    out.push(c);
+                                    out.push((c, 0.0));
                                 }
                                 for h in &r.holes {
                                     along(h, true, step, &mut out);
                                 }
                             }
-                            ring = region::offset(&ring, -step, Join::Round);
+                            let apart = if round { step } else { across + self.gap_mm.max(0.0) };
+                            ring = region::offset(&ring, -apart, Join::Round);
                             k += 1;
                         }
                     }
                 }
+                if !round {
+                    self.keep_inside(&area, &mut out);
+                }
             }
         }
         out
+    }
+
+    /// Takes out the stones that go over an edge of `area`.
+    fn keep_inside(&self, area: &[Region], stones: &mut Vec<(Point, f64)>) {
+        let sure = region::offset(area, -self.radius(), Join::Round);
+        let outline = self.stone.outline_of(32);
+        // The corners of the area, to find one that is in a stone.
+        let corners: Vec<Point> = (area.iter())
+            .flat_map(|r| std::iter::once(&r.outer).chain(&r.holes))
+            .flatten()
+            .copied()
+            .collect();
+        let reach = self.radius();
+        stones.retain(|(at, line)| {
+            if sure.iter().any(|r| r.contains(*at)) {
+                return true;
+            }
+            let ring = turned(&outline, *at, line + self.turn_to_line());
+            let holds = |p: Point| area.iter().any(|r| r.contains(p));
+            // A little smaller, for a stone that touches the edge.
+            ring.iter().all(|p| holds(at.lerp(*p, 0.99)))
+                && ring
+                    .iter()
+                    .zip(ring.iter().cycle().skip(1))
+                    .all(|(a, b)| holds(at.lerp(a.midpoint(*b), 0.99)))
+                && !(corners.iter()).any(|c| c.distance(*at) < reach && stone_shape::contains(&ring, at.lerp(*c, 1.02)))
+        });
+    }
+
+    /// The stones of the object with the changes of single stones, before the
+    /// overlap removal of [`Design::stones`].
+    pub fn laid(&self) -> Vec<LaidStone> {
+        let stone = Arc::new(self.stone.clone());
+        let base = self.turn_to_line();
+        let mut out: Vec<LaidStone> = (self.lay().into_iter())
+            .map(|(at, line)| LaidStone {
+                laid: at,
+                at,
+                angle_deg: line + base,
+                stone: stone.clone(),
+                edit: None,
+            })
+            .collect();
+        if self.edits.is_empty() {
+            return out;
+        }
+        // The nearest stone with no change yet, in half a step.
+        let tol = match self.layout {
+            BlingLayout::Stones { .. } => 0.01,
+            _ => (self.step() / 2.0).max(0.01),
+        };
+        let key = |p: Point| ((p.x / tol).floor() as i64, (p.y / tol).floor() as i64);
+        let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+        for (i, s) in out.iter().enumerate() {
+            cells.entry(key(s.laid)).or_default().push(i);
+        }
+        for (e, edit) in self.edits.iter().enumerate() {
+            let (x, y) = key(edit.at);
+            let near = (-1..=1)
+                .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
+                .filter_map(|(dx, dy)| cells.get(&(x.saturating_add(dx), y.saturating_add(dy))))
+                .flatten()
+                .copied()
+                .filter(|i| out[*i].edit.is_none())
+                .map(|i| (out[i].laid.distance(edit.at), i))
+                .filter(|(d, _)| *d <= tol)
+                .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let Some((_, i)) = near else { continue };
+            let s = &mut out[i];
+            s.edit = Some(e);
+            s.at = s.laid + edit.by;
+            s.angle_deg += edit.turn_deg;
+            if let Some(other) = &edit.stone {
+                s.stone = Arc::new(other.clone());
+            }
+        }
+        out.retain(|s| s.edit.is_none_or(|e| !self.edits[e].removed));
+        out
+    }
+
+    /// Changes the stones that the layout puts at `places` (the `laid` of
+    /// [`PlacedStone`]). Returns the number of stones that it found.
+    pub fn edit_stones(&mut self, places: &[Point], change: &StoneChange) -> usize {
+        let laid = self.laid();
+        let mut n = 0;
+        let mut gone: Vec<Point> = Vec::new();
+        for place in places {
+            let Some(s) = (laid.iter()).find(|s| s.laid.distance(*place) < 1e-6) else {
+                continue;
+            };
+            n += 1;
+            // Single stones have their places in the layout.
+            if let BlingLayout::Stones { points } = &mut self.layout {
+                match change {
+                    StoneChange::Move(by) => {
+                        if let Some(p) = points.iter_mut().find(|p| **p == s.laid) {
+                            *p += *by;
+                        }
+                        if let Some(e) = s.edit {
+                            self.edits[e].at += *by;
+                        }
+                        continue;
+                    }
+                    StoneChange::Remove => {
+                        gone.push(s.laid);
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+            let e = match s.edit {
+                Some(e) => e,
+                None => {
+                    self.edits.push(StoneEdit::new(s.laid));
+                    self.edits.len() - 1
+                }
+            };
+            let edit = &mut self.edits[e];
+            match change {
+                StoneChange::Move(by) => edit.by += *by,
+                StoneChange::Stone(stone) => edit.stone = (*stone != self.stone).then(|| stone.clone()),
+                StoneChange::Turn(deg) => {
+                    let t = (edit.turn_deg + deg).rem_euclid(360.0);
+                    edit.turn_deg = if t > 180.0 { t - 360.0 } else { t };
+                }
+                StoneChange::Remove => edit.removed = true,
+                StoneChange::Reset => *edit = StoneEdit::new(edit.at),
+            }
+        }
+        if let BlingLayout::Stones { points } = &mut self.layout {
+            points.retain(|p| !gone.contains(p));
+            self.edits.retain(|e| !gone.iter().any(|g| g.distance(e.at) < 0.01));
+        }
+        self.edits.retain(|e| !e.is_none());
+        n
+    }
+
+    /// The object as single stones at the places of `stones`. A stone that
+    /// is another one, or that stands at another angle, keeps that.
+    pub fn set_single_stones(&mut self, stones: &[&PlacedStone]) {
+        let shaped = stones.iter().any(|s| !s.stone.shape.is_round());
+        self.turn_deg = match stones.first() {
+            Some(s) if shaped => near_zero(s.angle_deg),
+            _ => 0.0,
+        };
+        self.edits = (stones.iter())
+            .map(|s| StoneEdit {
+                stone: (*s.stone != self.stone).then(|| (*s.stone).clone()),
+                turn_deg: if s.stone.shape.is_round() {
+                    0.0
+                } else {
+                    near_zero(s.angle_deg - self.turn_deg)
+                },
+                ..StoneEdit::new(s.at)
+            })
+            .filter(|e| !e.is_none())
+            .collect();
+        self.layout = BlingLayout::Stones {
+            points: stones.iter().map(|s| s.at).collect(),
+        };
+    }
+
+    /// Gives single stones new places. The changes of the stones go with them
+    /// if the number of the stones is the same.
+    pub fn set_points(&mut self, new: Vec<Point>) {
+        let BlingLayout::Stones { points } = &mut self.layout else {
+            return;
+        };
+        let old = std::mem::replace(points, new);
+        if old.len() == points.len() {
+            for e in &mut self.edits {
+                let i = (0..old.len()).min_by(|a, b| old[*a].distance(e.at).total_cmp(&old[*b].distance(e.at)));
+                if let Some(i) = i {
+                    e.at = points[i];
+                }
+            }
+        } else {
+            self.edits.retain(|e| points.iter().any(|p| p.distance(e.at) < 0.01));
+        }
+    }
+
+    /// Takes out the changes that no stone has (after a part of the layout
+    /// went to another object).
+    pub fn drop_unused_edits(&mut self) {
+        let mut used = vec![false; self.edits.len()];
+        // A removed stone is not in `laid`: count it as it was.
+        let mut all = self.clone();
+        for e in &mut all.edits {
+            e.removed = false;
+        }
+        for s in all.laid() {
+            if let Some(e) = s.edit {
+                used[e] = true;
+            }
+        }
+        let mut k = 0;
+        self.edits.retain(|_| {
+            k += 1;
+            used[k - 1]
+        });
+    }
+
+    /// `true` if version 0.9.0 shows other stones or cannot read the object
+    /// (ADR 0281).
+    pub(crate) fn needs_version_2(&self) -> bool {
+        !self.stone.shape.is_round() || !self.edits.is_empty()
     }
 
     /// The paths of the layout (none for single stones).
@@ -277,6 +737,37 @@ impl Bling {
 
     /// Applies the transform to the layout. The stones keep their size.
     pub fn transform(&mut self, t: &Transform) {
+        let flips = t.a * t.d - t.b * t.c < 0.0;
+        for e in &mut self.edits {
+            e.at = t.apply(e.at);
+            e.by = t.apply_vector(e.by);
+            if flips {
+                e.turn_deg = -e.turn_deg;
+            }
+        }
+        // The turn is relative to the line of a run or a ring, and for rows
+        // and single stones to the upright of the design: their tips turn.
+        let lines = matches!(
+            self.layout,
+            BlingLayout::Run { .. }
+                | BlingLayout::Fill {
+                    fill: BlingFill::Rings,
+                    ..
+                }
+        );
+        let row = match &self.layout {
+            BlingLayout::Fill {
+                fill: BlingFill::Rows { angle_deg },
+                ..
+            } => *angle_deg,
+            _ => 0.0,
+        };
+        let shaped = !self.stone.shape.is_round()
+            || (self.edits.iter()).any(|e| e.stone.as_ref().is_some_and(|s| !s.shape.is_round()));
+        let old_turn = self.turn_deg;
+        if lines && flips && self.turn_deg != 0.0 {
+            self.turn_deg = -self.turn_deg;
+        }
         match &mut self.layout {
             BlingLayout::Stones { points } => {
                 for p in points {
@@ -294,6 +785,22 @@ impl Bling {
                 }
             }
         }
+        if !lines && shaped {
+            let (s, c) = math::sin_cos_deg(old_turn + row);
+            let tip = t.apply_vector(Point::new(s, -c));
+            if tip.length_sq() > 0.0 {
+                let now = match &self.layout {
+                    BlingLayout::Fill {
+                        fill: BlingFill::Rows { angle_deg },
+                        ..
+                    } => *angle_deg,
+                    _ => 0.0,
+                };
+                let deg = math::to_degrees(math::atan2(tip.x, -tip.y)) - now;
+                let deg = (deg * 1e9).round() / 1e9;
+                self.turn_deg = if deg <= -180.0 { deg + 360.0 } else { deg };
+            }
+        }
     }
 
     /// The box of the stones and the paths.
@@ -302,9 +809,25 @@ impl Bling {
         // The stones of a fill are inside its outline: its box needs no
         // stones (a fill of 100 m has a thousand million of them).
         if let BlingLayout::Fill { outer, .. } = &self.layout {
-            return outer.control_bbox();
+            // Only a stone that the user moved can be out of it.
+            let moved = (self.edits.iter())
+                .filter(|e| e.by != Point::ZERO || e.stone.is_some())
+                .map(|e| {
+                    let r = e.stone.as_ref().map_or(r, Stone::reach_mm);
+                    BBox::from_center_size(e.at + e.by, 2.0 * r, 2.0 * r)
+                });
+            return moved.chain(outer.control_bbox()).reduce(BBox::union);
         }
-        let stones = BBox::from_points(self.centers()).map(|b| b.expand(r));
+        let stones = if self.edits.is_empty() {
+            BBox::from_points(self.centers()).map(|b| b.expand(r))
+        } else {
+            (self.laid().iter())
+                .map(|s| {
+                    let r = s.stone.reach_mm();
+                    BBox::from_center_size(s.at, 2.0 * r, 2.0 * r)
+                })
+                .reduce(BBox::union)
+        };
         let paths = self
             .paths()
             .into_iter()
@@ -325,10 +848,15 @@ impl Bling {
                 let n = ring.len();
                 (0..n).any(|i| p.distance_to_segment(ring[i], ring[(i + 1) % n]) <= tol)
             };
-            return (fill_regions(outer, holes).iter())
-                .any(|r| r.contains(p) || near(&r.outer) || r.holes.iter().any(|h| near(h)));
+            if (fill_regions(outer, holes).iter())
+                .any(|r| r.contains(p) || near(&r.outer) || r.holes.iter().any(|h| near(h)))
+            {
+                return true;
+            }
+            return (self.edits.iter())
+                .any(|e| !e.removed && e.by != Point::ZERO && (e.at + e.by).distance(p) <= r + tol);
         }
-        if self.centers().iter().any(|c| c.distance(p) <= r + tol) {
+        if self.laid().iter().any(|s| s.at.distance(p) <= s.stone.reach_mm() + tol) {
             return true;
         }
         match &self.layout {
@@ -347,8 +875,9 @@ impl Bling {
 const MAX_STONES: f64 = 1e6;
 
 /// Rows of points `step` apart at `angle_deg` inside the regions; each
-/// other row moves half a step, and the rows are `step`·√3/2 apart.
-fn rows(area: &[Region], angle_deg: f64, step: f64, out: &mut Vec<Point>) {
+/// other row moves half a step, and the rows are `h` apart (for round stones
+/// `step`·√3/2, a honeycomb).
+fn rows(area: &[Region], angle_deg: f64, step: f64, h: f64, out: &mut Vec<(Point, f64)>) {
     let (s, c) = math::sin_cos_deg(angle_deg);
     let (u, v) = (Point::new(c, s), Point::new(-s, c));
     let Some(b) = BBox::from_points(
@@ -357,7 +886,6 @@ fn rows(area: &[Region], angle_deg: f64, step: f64, out: &mut Vec<Point>) {
     ) else {
         return;
     };
-    let h = step * 3f64.sqrt() / 2.0;
     let (j0, j1) = ((b.min.y / h).floor() as i64, (b.max.y / h).ceil() as i64);
     for j in j0..=j1 {
         let shift = if j.rem_euclid(2) == 1 { step / 2.0 } else { 0.0 };
@@ -369,21 +897,53 @@ fn rows(area: &[Region], angle_deg: f64, step: f64, out: &mut Vec<Point>) {
             let (x, y) = (i as f64 * step + shift, j as f64 * h);
             let p = u * x + v * y;
             if area.iter().any(|r| r.contains(p)) {
-                out.push(p);
+                out.push((p, angle_deg));
             }
         }
     }
 }
 
 /// One stone in the design.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PlacedStone {
     pub at: Point,
+    /// The radius of the circle that covers it.
     pub radius: f64,
     pub object: ObjectId,
     pub color: Rgb,
-    /// It overlaps another stone (its object keeps overlaps).
+    /// It overlaps another stone (its object keeps overlaps, or the user put
+    /// it there).
     pub overlaps: bool,
+    pub stone: Arc<Stone>,
+    /// Degrees clockwise from upright.
+    pub angle_deg: f64,
+    /// Where the layout of its object puts it: the name of the stone for
+    /// [`Bling::edit_stones`].
+    pub laid: Point,
+    /// The user changed this stone.
+    pub edited: bool,
+}
+
+impl PlacedStone {
+    /// The outline of the stone in the design.
+    pub fn outline(&self) -> Vec<Point> {
+        turned(&self.stone.outline(), self.at, self.angle_deg)
+    }
+
+    /// `true` if the space between the stones is less than
+    /// [`MIN_CLEAR_MM`]. `a` and `b` are their outlines with 32 points.
+    fn too_near(&self, a: &[Point], o: &PlacedStone, b: &[Point]) -> bool {
+        let d = self.at.distance(o.at);
+        let near = d < o.radius + self.radius + MIN_CLEAR_MM - 1e-9;
+        match (self.stone.shape.is_round(), o.stone.shape.is_round()) {
+            (true, true) => near,
+            _ if !near => false,
+            // A round stone is a circle here, not its outline.
+            (true, false) => stone_shape::distance_to(b, self.at) < self.radius + MIN_CLEAR_MM - 1e-9,
+            (false, true) => stone_shape::distance_to(a, o.at) < o.radius + MIN_CLEAR_MM - 1e-9,
+            (false, false) => stone_shape::distance(a, b) < MIN_CLEAR_MM - 1e-9,
+        }
+    }
 }
 
 /// A grid of buckets for the overlap search.
@@ -416,9 +976,11 @@ impl Design {
             .objects()
             .iter()
             .filter_map(|o| match &o.kind {
-                ObjectKind::Bling(b) => Some(b.stone.diameter_mm()),
+                ObjectKind::Bling(b) => Some(b),
                 _ => None,
             })
+            .flat_map(|b| std::iter::once(&b.stone).chain(b.edits.iter().filter_map(|e| e.stone.as_ref())))
+            .map(|s| 2.0 * s.reach_mm())
             .fold(0.0, f64::max);
         if max_d == 0.0 {
             return Vec::new();
@@ -428,29 +990,52 @@ impl Design {
             map: Default::default(),
         };
         let mut out: Vec<PlacedStone> = Vec::new();
+        // The outlines of the stones that are not round.
+        let mut rings: Vec<Vec<Point>> = Vec::new();
         for o in self.objects() {
             let ObjectKind::Bling(bl) = &o.kind else { continue };
-            let r = bl.radius();
-            for at in bl.centers() {
+            // The outline and the radius of the last kind of stone.
+            let mut kind: Option<(Arc<Stone>, Vec<Point>, f64)> = None;
+            for l in bl.laid() {
+                if !kind.as_ref().is_some_and(|k| Arc::ptr_eq(&k.0, &l.stone)) {
+                    let ring = if l.stone.shape.is_round() {
+                        Vec::new()
+                    } else {
+                        l.stone.outline_of(32)
+                    };
+                    kind = Some((l.stone.clone(), ring, l.stone.reach_mm()));
+                }
+                let Some((_, upright, radius)) = &kind else { continue };
+                let ring = turned(upright, l.at, l.angle_deg);
+                let mut s = PlacedStone {
+                    at: l.at,
+                    radius: *radius,
+                    object: o.id,
+                    color: l.stone.color,
+                    overlaps: false,
+                    stone: l.stone,
+                    angle_deg: l.angle_deg,
+                    laid: l.laid,
+                    edited: l.edit.is_some(),
+                };
                 let hits: Vec<usize> = b
-                    .near(at)
-                    .filter(|&i| out[i].at.distance(at) < out[i].radius + r + MIN_CLEAR_MM - 1e-9)
+                    .near(s.at)
+                    .filter(|&i| s.too_near(&ring, &out[i], &rings[i]))
                     .collect();
-                if !hits.is_empty() && bl.remove_overlaps {
+                // A stone that the user changed stays, and it does not take a
+                // stone of its object away: they get their marks.
+                let by_hand = |i: &usize| out[*i].edited && out[*i].object == o.id;
+                if bl.remove_overlaps && !s.edited && !hits.iter().all(by_hand) {
                     continue;
                 }
                 for &i in &hits {
                     out[i].overlaps = true;
                 }
-                let k = b.key(at);
+                s.overlaps = !hits.is_empty();
+                let k = b.key(s.at);
                 b.map.entry(k).or_default().push(out.len());
-                out.push(PlacedStone {
-                    at,
-                    radius: r,
-                    object: o.id,
-                    color: bl.stone.color,
-                    overlaps: !hits.is_empty(),
-                });
+                out.push(s);
+                rings.push(ring);
             }
         }
         out
@@ -469,9 +1054,41 @@ pub const MARK_ARM_MM: f64 = 3.0;
 #[derive(Debug, Clone, PartialEq)]
 pub struct TemplateHole {
     pub at: Point,
+    /// The diameter of a round hole, or of the circle that covers the hole.
     pub diameter_mm: f64,
     /// The stone that goes in it.
     pub stone: Stone,
+    /// The outline of a hole that is not round.
+    pub outline: Option<Vec<Point>>,
+}
+
+impl TemplateHole {
+    /// The outline of the hole.
+    pub fn ring(&self) -> Vec<Point> {
+        let round = || {
+            let r = self.diameter_mm / 2.0;
+            (0..48)
+                .map(|i| {
+                    let (s, c) = math::sin_cos_deg(7.5 * f64::from(i));
+                    self.at + Point::new(r * c, r * s)
+                })
+                .collect()
+        };
+        self.outline.clone().unwrap_or_else(round)
+    }
+}
+
+/// How a template goes into files (ADR 0364).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TemplateFiles {
+    /// All stones in one file.
+    #[default]
+    One,
+    /// A file for each color.
+    Colors,
+    /// A file for each kind of stone.
+    Stones,
 }
 
 /// A rhinestone template (P9 Milestone 4): a hole for each stone, and
@@ -482,11 +1099,57 @@ pub struct StoneTemplate {
     pub holes: Vec<TemplateHole>,
     /// The centers of the registration crosses.
     pub marks: Vec<Point>,
+    /// The box of the whole template, for a template with a part of its
+    /// stones: all files of a design have the same page.
+    pub page: Option<BBox>,
 }
 
 impl StoneTemplate {
+    /// The parts of the template, each with the text for its file name (empty
+    /// for all stones in one file). Each part has all marks and the page of
+    /// the whole template, so the templates lie on each other.
+    pub fn parts(&self, how: TemplateFiles) -> Vec<(String, StoneTemplate)> {
+        let name = |s: &Stone| match how {
+            TemplateFiles::One => String::new(),
+            TemplateFiles::Colors => s.name.clone(),
+            TemplateFiles::Stones => s.file_label(),
+        };
+        let same = |a: &Stone, b: &Stone| match how {
+            TemplateFiles::One => true,
+            TemplateFiles::Colors => a.color == b.color && a.name == b.name,
+            TemplateFiles::Stones => a == b,
+        };
+        let page = self.bbox();
+        let mut out: Vec<(String, Stone, StoneTemplate)> = Vec::new();
+        for h in &self.holes {
+            let k = out.iter().position(|(_, s, _)| same(s, &h.stone)).unwrap_or_else(|| {
+                // A name one time only: two colors can have the same name.
+                let base = file_word(&name(&h.stone));
+                let taken = |n: &String| out.iter().any(|(x, _, _)| x.eq_ignore_ascii_case(n));
+                let mut n = base.clone();
+                let mut i = 2;
+                while taken(&n) {
+                    n = format!("{base} {i}");
+                    i += 1;
+                }
+                let empty = StoneTemplate {
+                    holes: Vec::new(),
+                    marks: self.marks.clone(),
+                    page,
+                };
+                out.push((n, h.stone.clone(), empty));
+                out.len() - 1
+            });
+            out[k].2.holes.push(h.clone());
+        }
+        out.into_iter().map(|(n, _, t)| (n, t)).collect()
+    }
+
     /// The box of the holes and the marks.
     pub fn bbox(&self) -> Option<BBox> {
+        if self.page.is_some() {
+            return self.page;
+        }
         let holes = self
             .holes
             .iter()
@@ -510,6 +1173,20 @@ impl StoneTemplate {
         }
         out
     }
+}
+
+/// A text as a part of a file name: no characters that a file name cannot have.
+fn file_word(s: &str) -> String {
+    let t: String = (s.chars())
+        .map(|c| {
+            if c.is_control() || "<>:\"/\\|?*#".contains(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    t.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The thread of the sewn template marks: a color that is easy to see and
@@ -597,17 +1274,33 @@ impl Design {
     pub fn stone_template(&self, clearance_mm: f64) -> Option<StoneTemplate> {
         let rot = self.rotation_transform();
         let stones = self.stones();
+        let more = clearance_mm.max(0.0);
         let holes: Vec<TemplateHole> = stones
             .iter()
-            .filter_map(|s| {
-                let ObjectKind::Bling(b) = &self.object(s.object)?.kind else {
-                    return None;
+            .map(|s| {
+                let outline = (!s.stone.shape.is_round()).then(|| {
+                    let ring: Vec<Point> = s.outline().into_iter().map(|p| rot.apply(p)).collect();
+                    // The corners stay corners, but a tip gets a round hole: with
+                    // a sharp one the tip of a heart had a cut of 2 mm.
+                    let area = [Region::new(ring.clone(), Vec::new())];
+                    let with = |join| region::offset(&area, more / 2.0, join);
+                    let hole = region::union(&with(Join::ShortMiter), &with(Join::Round));
+                    match hole.into_iter().next() {
+                        Some(r) if more > 0.0 => r.outer,
+                        _ => ring,
+                    }
+                });
+                let at = rot.apply(s.at);
+                let diameter_mm = match &outline {
+                    None => 2.0 * s.radius + more,
+                    Some(o) => 2.0 * o.iter().map(|p| p.distance(at)).fold(0.0, f64::max),
                 };
-                Some(TemplateHole {
-                    at: rot.apply(s.at),
-                    diameter_mm: 2.0 * s.radius + clearance_mm.max(0.0),
-                    stone: b.stone.clone(),
-                })
+                TemplateHole {
+                    at,
+                    diameter_mm,
+                    stone: (*s.stone).clone(),
+                    outline,
+                }
             })
             .collect();
         let b = holes
@@ -619,7 +1312,11 @@ impl Design {
             Some(c) => c.into_iter().map(|p| rot.apply(p)).collect(),
             None => vec![b.min, Point::new(b.max.x, b.min.y), b.max, Point::new(b.min.x, b.max.y)],
         };
-        Some(StoneTemplate { holes, marks })
+        Some(StoneTemplate {
+            holes,
+            marks,
+            page: None,
+        })
     }
 }
 
@@ -869,5 +1566,317 @@ mod tests {
             },
         );
         assert_ne!(d.template_marks, Some(line));
+    }
+
+    fn shaped(shape: StoneShape) -> Stone {
+        Stone::default().with_shape(shape)
+    }
+
+    fn one(b: Bling) -> Design {
+        let mut d = Design::new("t");
+        let t = d.add_thread("Stones", Rgb(0, 0, 0));
+        d.add_object(t, ObjectKind::Bling(Box::new(b)));
+        d
+    }
+
+    fn bling(d: &mut Design) -> &mut Bling {
+        let id = d.objects()[0].id;
+        match d.object_mut(id).map(|o| &mut o.kind) {
+            Some(ObjectKind::Bling(b)) => b,
+            _ => panic!("rhinestones"),
+        }
+    }
+
+    /// The least space between the stones of a design, from their outlines.
+    fn least_gap(s: &[PlacedStone]) -> f64 {
+        let rings: Vec<Vec<Point>> = s.iter().map(PlacedStone::outline).collect();
+        let mut least = f64::INFINITY;
+        for i in 0..s.len() {
+            for j in i + 1..s.len() {
+                if s[i].at.distance(s[j].at) < s[i].radius + s[j].radius + 1.0 {
+                    least = least.min(stone_shape::distance(&rings[i], &rings[j]));
+                }
+            }
+        }
+        least
+    }
+
+    #[test]
+    fn stones_of_each_shape_lie_apart_and_inside() {
+        let outer = Path::rect(BBox::new(p(0.0, 0.0), p(50.0, 40.0)));
+        let hole = Path::ellipse(p(25.0, 20.0), 7.0, 5.0);
+        for shape in StoneShape::ALL {
+            for layout in [
+                BlingLayout::Run {
+                    path: Path::ellipse(p(20.0, 20.0), 25.0, 18.0),
+                },
+                BlingLayout::Fill {
+                    outer: outer.clone(),
+                    holes: vec![hole.clone()],
+                    fill: BlingFill::Rows { angle_deg: 20.0 },
+                },
+                BlingLayout::Fill {
+                    outer: outer.clone(),
+                    holes: vec![hole.clone()],
+                    fill: BlingFill::Rings,
+                },
+            ] {
+                for turn in [0.0, 35.0] {
+                    let fill = matches!(layout, BlingLayout::Fill { .. });
+                    let d = one(Bling {
+                        turn_deg: turn,
+                        ..Bling::new(shaped(shape), layout.clone())
+                    });
+                    let s = d.stones();
+                    assert!(s.len() >= 12, "{shape:?} {layout:?}: {}", s.len());
+                    assert!(s.iter().all(|x| !x.overlaps));
+                    let gap = least_gap(&s);
+                    assert!(gap >= MIN_CLEAR_MM - 0.02, "{shape:?} {turn} {gap}");
+                    if fill {
+                        let area = fill_regions(&outer, std::slice::from_ref(&hole));
+                        for q in s
+                            .iter()
+                            .flat_map(|x| x.outline().into_iter().map(|q| x.at.lerp(q, 0.97)))
+                        {
+                            assert!(area.iter().any(|r| r.contains(q)), "{shape:?} {q:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_stone_of_a_run_points_along_the_line() {
+        let path = Path::new().move_to(p(0.0, 0.0)).line_to(p(0.0, 30.0));
+        let mut d = one(Bling::new(shaped(StoneShape::Drop), BlingLayout::Run { path }));
+        // The tip of each stone is down, as the line goes.
+        let tip = |s: &PlacedStone| (s.outline()[0] - s.at).normalized().unwrap();
+        assert!(d.stones().iter().all(|s| tip(s).distance(p(0.0, 1.0)) < 1e-9));
+        // Six stones of 6 mm, 0.5 mm apart, fit in 30 mm: 5 steps of 6.
+        assert_eq!(d.stones().len(), 5);
+        bling(&mut d).turn_deg = 30.0;
+        let before = d.stones();
+        // Each move of the design: the outlines go with it.
+        for t in [
+            Transform::rotate_deg(33.0),
+            Transform::scale(-1.0, 1.0),
+            Transform::scale(1.0, -1.0).then(Transform::rotate_deg(70.0)),
+        ] {
+            let mut e = d.clone();
+            bling(&mut e).transform(&t);
+            for (a, b) in before.iter().zip(e.stones()) {
+                assert!(b.at.distance(t.apply(a.at)) < 1e-6);
+                assert!(tip(&b).distance(t.apply_vector(tip(a))) < 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn a_turned_fill_keeps_the_angle_of_its_stones() {
+        let outer = Path::rect(BBox::new(p(0.0, 0.0), p(40.0, 30.0)));
+        for layout in [
+            BlingLayout::Stones {
+                points: vec![p(1.0, 2.0), p(15.0, 8.0)],
+            },
+            BlingLayout::Fill {
+                outer,
+                holes: Vec::new(),
+                fill: BlingFill::Rows { angle_deg: 20.0 },
+            },
+        ] {
+            let d = one(Bling {
+                turn_deg: 10.0,
+                ..Bling::new(shaped(StoneShape::Drop), layout)
+            });
+            let a = d.stones()[0].clone();
+            for t in [
+                Transform::rotate_deg(33.0),
+                Transform::rotate_deg(200.0),
+                Transform::scale(-1.0, 1.0),
+                Transform::scale(1.0, -1.0),
+            ] {
+                let mut e = d.clone();
+                bling(&mut e).transform(&t);
+                let want = t.apply_vector(a.outline()[0] - a.at);
+                for b in e.stones() {
+                    assert!((b.outline()[0] - b.at).distance(want) < 1e-6, "{t:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn changes_of_single_stones_stay_with_them() {
+        let path = Path::new().move_to(p(0.0, 0.0)).line_to(p(30.0, 0.0));
+        let mut d = one(Bling::new(Stone::default(), BlingLayout::Run { path }));
+        let plain = d.clone();
+        let laid: Vec<Point> = d.stones().iter().map(|s| s.laid).collect();
+        let red = Stone {
+            name: "Red".into(),
+            color: Rgb(190, 20, 40),
+            ..Stone::default()
+        };
+        let b = bling(&mut d);
+        assert_eq!(b.edit_stones(&laid[2..3], &StoneChange::Move(p(0.0, 5.0))), 1);
+        assert_eq!(b.edit_stones(&laid[4..6], &StoneChange::Stone(red.clone())), 2);
+        assert_eq!(b.edit_stones(&laid[7..8], &StoneChange::Remove), 1);
+        assert_eq!(b.edit_stones(&[p(99.0, 0.0)], &StoneChange::Remove), 0);
+        let s = d.stones();
+        assert_eq!(s.len(), 9);
+        assert!(s[2].at.distance(laid[2] + p(0.0, 5.0)) < 1e-9 && s[2].edited);
+        assert_eq!((&*s[4].stone, &*s[5].stone, s[4].color), (&red, &red, red.color));
+        assert!(!s.iter().any(|x| x.laid == laid[7]));
+        // It goes with a turn, a mirror and a copy.
+        let t = Transform::scale(-1.0, 1.0).then(Transform::rotate_deg(40.0));
+        let mut e = d.clone();
+        bling(&mut e).transform(&t);
+        let r = e.stones();
+        assert_eq!(r.len(), 9);
+        for (a, b) in s.iter().zip(&r) {
+            assert!(b.at.distance(t.apply(a.at)) < 1e-6 && a.stone == b.stone);
+        }
+        // A small change of the gap keeps the changes on their stones.
+        bling(&mut e).gap_mm = 0.45;
+        assert_eq!(e.stones().len(), 9);
+        assert_eq!(e.stones().iter().filter(|s| *s.stone == red).count(), 2);
+        // Single stones look the same.
+        let id = d.objects()[0].id;
+        let mut e = d.clone();
+        assert_eq!(e.to_single_stones(&[id]), 1);
+        let r = e.stones();
+        assert!(s.iter().zip(&r).all(|(a, b)| a.at == b.at && a.stone == b.stone) && r.len() == 9);
+        // Put back: as before the changes, also in the file.
+        let all: Vec<Point> = s.iter().map(|x| x.laid).collect();
+        let b = bling(&mut d);
+        b.edit_stones(&all, &StoneChange::Reset);
+        assert_eq!(b.edits.len(), 1, "a removed stone is not in the list");
+        b.edits.clear();
+        assert_eq!(
+            serde_json::to_string(&d.objects()[0].kind).unwrap(),
+            serde_json::to_string(&plain.objects()[0].kind).unwrap()
+        );
+    }
+
+    #[test]
+    fn a_stone_moved_on_another_one_gets_its_mark() {
+        let path = Path::new().move_to(p(0.0, 0.0)).line_to(p(30.0, 0.0));
+        let mut d = one(Bling::new(Stone::default(), BlingLayout::Run { path }));
+        let laid: Vec<Point> = d.stones().iter().map(|s| s.laid).collect();
+        for (k, by) in [(1, 2.0), (1, -2.0)] {
+            let mut e = d.clone();
+            bling(&mut e).edit_stones(&laid[k..=k], &StoneChange::Move(p(by, 0.0)));
+            let s = e.stones();
+            assert_eq!(s.len(), 10, "no stone goes away");
+            assert_eq!(s.iter().filter(|x| x.overlaps).count(), 2, "{by}");
+        }
+        // Single stones: the place is in the layout, and a turn goes along.
+        let id = d.objects()[0].id;
+        d.to_single_stones(&[id]);
+        let drop = shaped(StoneShape::Drop);
+        let b = bling(&mut d);
+        b.edit_stones(&laid[3..4], &StoneChange::Stone(drop.clone()));
+        b.edit_stones(&laid[3..4], &StoneChange::Turn(400.0));
+        b.edit_stones(&laid[3..4], &StoneChange::Move(p(0.0, 9.0)));
+        b.edit_stones(&laid[..2], &StoneChange::Remove);
+        let s = d.stones();
+        assert_eq!(s.len(), 8);
+        let x = s.iter().find(|x| *x.stone == drop).unwrap();
+        assert!(x.at.distance(laid[3] + p(0.0, 9.0)) < 1e-9 && (x.angle_deg - 40.0).abs() < 1e-9);
+        // Reshape moves the stones one by one.
+        let b = bling(&mut d);
+        let BlingLayout::Stones { points } = &b.layout else {
+            panic!()
+        };
+        let moved: Vec<Point> = points.iter().map(|q| *q + p(3.0, 4.0)).collect();
+        b.set_points(moved);
+        let s = d.stones();
+        assert!(
+            s.iter()
+                .any(|x| *x.stone == drop && x.at.distance(laid[3] + p(3.0, 13.0)) < 1e-9)
+        );
+    }
+
+    #[test]
+    fn a_hole_fits_its_stone() {
+        for shape in StoneShape::ALL {
+            let mut d = one(Bling {
+                turn_deg: 25.0,
+                ..Bling::new(
+                    shaped(shape),
+                    BlingLayout::Stones {
+                        points: vec![p(3.0, 4.0)],
+                    },
+                )
+            });
+            d.rotation = crate::Rotation::Deg90;
+            let rot = d.rotation_transform();
+            let t = d.stone_template(0.3).unwrap();
+            let stone: Vec<Point> = d.stones()[0].outline().iter().map(|q| rot.apply(*q)).collect();
+            let hole = t.holes[0].ring();
+            // The stone is in the hole, 0.15 mm from its edge all round.
+            for q in &stone {
+                assert!(stone_shape::contains(&hole, *q), "{shape:?}");
+                let gap = (0..hole.len())
+                    .map(|i| q.distance_to_segment(hole[i], hole[(i + 1) % hole.len()]))
+                    .fold(f64::INFINITY, f64::min);
+                // More room in the notch of a heart and between the
+                // points of a star.
+                let most = if matches!(shape, StoneShape::Heart | StoneShape::Star) {
+                    0.5
+                } else {
+                    0.16
+                };
+                assert!((0.14..most).contains(&gap), "{shape:?} {gap}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_files_of_a_template_lie_on_each_other() {
+        let gold = Stone {
+            name: "Gold".into(),
+            color: Rgb(212, 170, 60),
+            ..Stone::default()
+        };
+        let mut d = one(Bling::new(
+            Stone::default(),
+            BlingLayout::Stones {
+                points: vec![p(0.0, 0.0), p(10.0, 0.0)],
+            },
+        ));
+        let t = d.threads[0].id;
+        for (stone, x) in [
+            (gold.clone(), 20.0),
+            (Stone { ss: 20, ..gold }, 30.0),
+            (shaped(StoneShape::Star), 40.0),
+        ] {
+            d.add_object(
+                t,
+                ObjectKind::Bling(Box::new(Bling::new(
+                    stone,
+                    BlingLayout::Stones {
+                        points: vec![p(x, 0.0)],
+                    },
+                ))),
+            );
+        }
+        let all = d.stone_template(0.3).unwrap();
+        for (how, names) in [
+            (TemplateFiles::One, vec![""]),
+            (TemplateFiles::Colors, vec!["Crystal", "Gold"]),
+            (
+                TemplateFiles::Stones,
+                vec!["SS10 Crystal", "SS10 Gold", "SS20 Gold", "Star 4 mm Crystal"],
+            ),
+        ] {
+            let parts = all.parts(how);
+            assert_eq!(parts.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), names);
+            assert_eq!(parts.iter().map(|x| x.1.holes.len()).sum::<usize>(), 5);
+            for (_, x) in parts {
+                assert_eq!((x.bbox(), &x.marks), (all.bbox(), &all.marks));
+            }
+        }
+        assert_eq!(file_word("a/b: c*\n"), "a b c");
     }
 }

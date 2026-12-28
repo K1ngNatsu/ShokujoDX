@@ -302,6 +302,7 @@ fn all_off() -> emb_cli::OutputOptions {
         barcode: emb_render::barcode::BarcodeKind::None,
         stone_template: false,
         stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        stone_files: Default::default(),
         pattern: false,
         flat_picture: false,
         picture_dpi: emb_cli::DEFAULT_DPI,
