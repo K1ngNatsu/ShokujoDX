@@ -55,6 +55,21 @@ region, and below 600 points in both directions one view at a time, each a
 tab. The line between the two moves with a drag. The kiosk and the lessons
 have one view: they close the second one.
 
+**The session.** A quit writes the pair in the session file (which tab, which
+side is active, the share of the room, the View options), and the next start
+opens it again. An older file has no pair and opens as before. The automatic
+backup goes through all open designs, so it has both. After a crash, the
+designs come back one by one from Recover Designs, with no pair.
+
+**Speed.** The stitches of the other view stay from frame to frame while
+nothing of them changes (`beside::plan_mesh`). The stitches of all views go in
+one buffer of the graphics card, so each of two views has half of the limit
+(ADR 0122). Two designs of 100,000 stitches, all in view, in the release build
+on the computer of the project, without the time of the graphics card: 11 ms
+for a frame against 7.5 ms with one design; in the 3D look, less than 1 ms in
+both cases. A drag that moves all 28 objects of such a design takes 45 ms
+against 42 ms.
+
 ## How no use of the active design was missed
 
 - `beside::tests::each_field_has_its_place` takes `AppState` apart with no

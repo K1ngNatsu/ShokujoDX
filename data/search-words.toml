@@ -4,6 +4,7 @@
 # language. Use lower case.
 
 [en]
+"OtherDesign" = "two designs both side by side compare drag copy between second"
 "Tool(LibraryShape)" = "heart arrow badge symbol cloud leaf moon crown gear basic shapes"
 "Tool(Sections)" = "mixed stitch types run satin one line change type"
 "CopyAgain" = "repeat duplicate row step last copy"
@@ -163,6 +164,7 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"OtherDesign" = "zwei designs beide nebeneinander vergleichen ziehen kopieren zweites"
 "Tool(LibraryShape)" = "herz pfeil abzeichen symbol wolke blatt mond krone zahnrad grundformen"
 "Tool(Sections)" = "gemischt sticharten steppstich satin eine linie wechseln"
 "CopyAgain" = "wiederholen duplizieren reihe letzte kopie"
@@ -227,6 +229,7 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"OtherDesign" = "dos diseños ambos lado a lado comparar arrastrar copiar segundo"
 "Tool(LibraryShape)" = "corazón flecha insignia símbolo nube hoja luna corona engranaje"
 "Tool(Sections)" = "mixta tipos de puntada recta satén una línea cambiar"
 "CopyAgain" = "repetir duplicar fila última copia"
@@ -291,6 +294,7 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"OtherDesign" = "2つのデザイン 両方 並べる 比較 ドラッグ コピー"
 "Tool(LibraryShape)" = "ハート 矢印 バッジ 雲 葉 月 王冠 歯車 図形"
 "Tool(Sections)" = "混合 ステッチの種類 ラン サテン 切り替え"
 "CopyAgain" = "繰り返し 複製 列"

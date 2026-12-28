@@ -1727,7 +1727,7 @@ pub fn paint(
 ) {
     let view = st.view;
     if let Some(missing) = frame.missing.iter().copied().reduce(|a, b| a.union(b)) {
-        let mesh = fitted_mesh(rect, &view, segs, false, look, table).0;
+        let mesh = crate::canvas::fitted_mesh_with(rect, &view, segs, false, look, table, st.mesh_limit()).0;
         painter
             .with_clip_rect(missing.intersect(painter.clip_rect()))
             .add(Shape::mesh(mesh));

@@ -217,6 +217,11 @@ the roadmap.
 - A column along a shape of the library is narrower where the shape has no
   room. Sharp inner corners still get more layers of thread than a side, as for
   each satin column.
+- Two designs side by side (ADR 0318, 0319): a job of the design in the other
+  view (a new plan is not one) gives its result when that design is the active
+  one. A drag that moves many objects of a design of 100,000 stitches takes
+  about 40 ms for each frame, as with one design. A move between designs is
+  one undo step in each design, not one for both.
 - A merge of copies that has started runs to its end on its thread, also when
   the values change (ADR 0314).
 
@@ -621,7 +626,6 @@ The inventory has a note for each.
 - **Connections:** sending to machines over a network (no maker publishes
   a protocol; for the Brother Skitch, see "Ideas from zigzag"), the
   scanner (the operating system scans), the runtime setup of a machine.
-- **Workspace:** two groups of editable design tabs (the owner decides
-  again: `docs/design/parity-plan.md`, P30) and toolbars (the
-  split view, the views, the ribbon and the quick access buttons do the
+- **Workspace:** more than two designs side by side (two are done, ADR
+  0318) and toolbars (the split view, the views, the ribbon and the quick access buttons do the
   job); WMF export (EMF and SVG do the job).

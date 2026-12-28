@@ -79,6 +79,21 @@ pub struct Closed {
     pub tabs: Vec<TabEntry>,
     /// The tab in front (its number in `tabs`).
     pub front: usize,
+    /// The second view, if two designs showed (ADR 0318).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beside: Option<BesideEntry>,
+}
+
+/// The view of the design that was not the active one.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BesideEntry {
+    /// Its tab (the number in `Closed::tabs`).
+    pub tab: usize,
+    /// The active design was in the second view.
+    pub second: bool,
+    /// The part of the room that the first view had.
+    pub share: f32,
+    pub options: crate::viewtools::ViewOptions,
 }
 
 /// The backups of this session.
@@ -374,6 +389,7 @@ impl AppState {
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut tabs = Vec::new();
         let mut front = 0;
+        let mut beside = None;
         for i in 0..self.tabs.len() {
             let (id, doc, file, view) = match &self.tabs[i] {
                 Some(s) => (s.doc_id, &s.doc, s.file_path.clone(), &s.view),
@@ -395,6 +411,9 @@ impl AppState {
             };
             if i == self.active_tab {
                 front = tabs.len();
+            }
+            if Some(id) == self.other_doc() {
+                beside = self.beside.pair.as_ref().map(|p| p.entry(tabs.len()));
             }
             tabs.push(TabEntry {
                 name: doc.design().name.clone(),
@@ -420,7 +439,12 @@ impl AppState {
         let s = SessionFile {
             heartbeat: now,
             docs: Vec::new(),
-            closed: Some(Closed { at: now, tabs, front }),
+            closed: Some(Closed {
+                at: now,
+                tabs,
+                front,
+                beside,
+            }),
         };
         write_session_file(&dir, &s)
     }
@@ -433,6 +457,7 @@ impl AppState {
         };
         let own = self.backups.session_dir();
         let mut front = None;
+        let mut beside = None;
         let mut count = 0;
         let mut missing = Vec::new();
         let mut old = Vec::new();
@@ -482,6 +507,9 @@ impl AppState {
                 if k == closed.front {
                     front = Some(self.active_tab);
                 }
+                if let Some(b) = closed.beside.filter(|b| b.tab == k) {
+                    beside = Some((self.doc_id, b));
+                }
             }
             // A design that did not open keeps its folder, but not in the
             // list of the tabs: the next start tries only that tab again.
@@ -493,6 +521,9 @@ impl AppState {
         }
         if let Some(i) = front {
             self.switch_tab(i);
+            if let Some((doc, b)) = beside {
+                self.restore_pair(doc, &b);
+            }
         }
         // The backups of this session first, then the folders of before go:
         // there is a copy on the disk at each moment, also with the
@@ -757,6 +788,53 @@ mod tests {
         // The session folder of the quit is gone.
         assert!(find_closed(&r, None).is_empty());
         std::fs::remove_dir_all(&r).ok();
+    }
+
+    #[test]
+    fn two_designs_side_by_side_come_back() {
+        let r = root("beside");
+        std::fs::create_dir_all(&r).unwrap();
+        let mut a = blank_with_backups(&r);
+        for name in ["First", "Second", "Third"] {
+            a.st.start_design(small(name));
+            a.st.doc.mark_unsaved();
+        }
+        // The active design is in the second view, with a view of its own.
+        a.st.open_pair(0);
+        a.st.switch_tab(0);
+        a.st.view.zoom = 3.5;
+        a.st.beside.pair.as_mut().unwrap().share = 0.3;
+        a.st.with_other(|st| st.view.zoom = 1.25);
+        a.st.show_jumps = true;
+        a.st.switch_tab(2);
+        a.st.show_jumps = false;
+        a.st.switch_tab(0);
+        // The automatic backup has both.
+        a.st.write_backups(unix_now()).unwrap();
+        assert_eq!(a.st.backups.written.len(), 3);
+        a.st.request(crate::file::Pending::Quit);
+        let mut b = blank_with_backups(&r);
+        assert_eq!(b.st.restore_tabs(), 3);
+        assert_eq!(b.st.doc.design().name, "First");
+        let p = b.st.beside.pair.as_ref().unwrap();
+        assert!(p.second && (p.share - 0.3).abs() < 1e-6);
+        assert_eq!(b.st.tab_of_doc(p.other), Some(2));
+        assert_eq!(b.st.view.zoom, 3.5);
+        assert_eq!(b.st.with_other(|st| (st.view.zoom, st.show_jumps)), Some((1.25, false)));
+        std::fs::remove_dir_all(&r).ok();
+        // A damaged entry does not open a view.
+        let doc = b.st.doc_id;
+        b.st.close_pair();
+        let entry = BesideEntry {
+            tab: 0,
+            second: true,
+            share: f32::NAN,
+            options: Default::default(),
+        };
+        b.st.restore_pair(doc, &entry);
+        assert!(b.st.beside.pair.is_none(), "one design in both views");
+        b.st.restore_pair(b.st.doc_id + 999, &entry);
+        assert!(b.st.beside.pair.is_none());
     }
 
     /// With the option off, a quit asks about the changes as before.

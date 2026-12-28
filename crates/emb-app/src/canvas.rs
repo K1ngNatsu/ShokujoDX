@@ -564,8 +564,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         match tiles {
             Some(frame) => crate::stitch_tiles::paint(&now, rect, st, frame, &segs, look, &table),
             None => {
-                let mesh = fitted_mesh(rect, &st.view, &segs, st.show_jumps, look, &table).0;
-                now.add(Shape::mesh(mesh));
+                now.add(Shape::Mesh(crate::beside::plan_mesh(st, rect, &segs, look, &table)));
             }
         }
         // The stitches before a change, on the left of the line (ADR 0129).
@@ -1191,7 +1190,7 @@ pub fn fitted_mesh(
 }
 
 /// As [`fitted_mesh`], with a limit of `max` vertices.
-fn fitted_mesh_with(
+pub(crate) fn fitted_mesh_with(
     rect: Rect,
     view: &CanvasView,
     segments: &[(Segment, Color32)],

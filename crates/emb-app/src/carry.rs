@@ -375,6 +375,36 @@ fn mark(ctx: &egui::Context, pos: Pos2, text: &str, moves: bool) {
     painter.galley(rect.min + vec2(6.0, 4.0), galley, Color32::WHITE);
 }
 
+/// Objects over the other view, for the pictures of the windows: with the
+/// mark, or with the buttons of a touch screen.
+#[cfg(test)]
+pub(crate) fn hang_for_pictures(st: &mut AppState, ask: bool) {
+    let to = st.other_doc().expect("two views");
+    let d = st.doc.design();
+    let o = &d.objects()[0];
+    let c = Carry {
+        from: st.doc_id,
+        to,
+        ids: vec![o.id],
+        start: o.control_bbox().expect("a place").center(),
+        over_view: true,
+        pos: Pos2::new(900.0, 420.0),
+        moves: false,
+        touch: ask,
+        lines: Arc::new(crate::ghost::outlines(d, &[o.id])),
+    };
+    if ask {
+        st.beside.carrying.ask = Some(c);
+    } else {
+        st.drag = Some(DragOp::Move {
+            originals: vec![(**o).clone()],
+            start: c.start,
+            key: emb_model::MergeKey(String::new()),
+        });
+        st.beside.carrying.now = Some(c);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use eframe::egui::{Event, Key, PointerButton, TouchPhase};
@@ -638,5 +668,25 @@ mod tests {
             assert_eq!(objects(&a2), objects(&a) - usize::from(moves));
             assert_eq!(t.st().active_tab, 1);
         }
+    }
+
+    /// A drop that the other design refuses (too far out) changes nothing,
+    /// also not for a move, and its notice shows there.
+    #[test]
+    fn a_refused_drop_leaves_both_designs() {
+        let mut t = Two::new();
+        t.st().with_other(|st| st.view.center = Point::new(1e9, 0.0));
+        t.st().with_other(|st| st.fit_requested = false);
+        let (before, steps) = (t.designs(), t.steps());
+        let p = t.at(false, 0);
+        let q = t.rect(true).center();
+        carry(&mut t, p, q, Modifiers::SHIFT);
+        assert!(t.view_point(true, q).x > 1e8);
+        drop(&mut t, q);
+        assert_eq!((t.designs(), t.steps()), (before, steps));
+        assert_eq!(t.st().active_tab, 1);
+        assert!(!t.st().message.starts_with("Moved"), "{}", t.st().message);
+        assert!(t.st().beside.carrying.moved.is_empty());
+        assert!(t.st().asks() || !t.st().message.is_empty(), "it says why");
     }
 }

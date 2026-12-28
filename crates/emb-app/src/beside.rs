@@ -12,10 +12,13 @@
 //! through [`AppState::switch_tab`], the one door from one design to another:
 //! it ends the windows, the drags and the previews of the design before.
 
-use eframe::egui::{self, PointerButton, Pos2, Rect, Stroke};
+use std::sync::Arc;
+
+use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Stroke};
 
 use crate::a11y::Named;
 use crate::app::{AppState, Tab};
+use crate::canvas::MeshLook;
 use crate::i18n::{fill, tr};
 use crate::tabs::DocSlot;
 
@@ -47,6 +50,64 @@ pub struct Beside {
     /// A clipart item that was dropped on the other view, and the place on
     /// the screen: it goes in when that view is the active one.
     clipart: Option<(std::path::PathBuf, Pos2)>,
+    /// The stitches of the view that is not the active one, from the last
+    /// frame: they change seldom.
+    mesh: Option<(MeshKey, Arc<egui::Mesh>)>,
+}
+
+/// What the mesh of the stitches of a view comes from.
+struct MeshKey {
+    rect: Rect,
+    view: crate::canvas::CanvasView,
+    segments: Segments,
+    jumps: bool,
+    look: MeshLook,
+    light: emb_render::thread3d::Lighting,
+    limit: usize,
+}
+
+type Segments = Arc<Vec<(emb_render::Segment, Color32)>>;
+
+impl MeshKey {
+    fn same(&self, o: &MeshKey) -> bool {
+        Arc::ptr_eq(&self.segments, &o.segments)
+            && (self.rect, self.view, self.jumps, self.look) == (o.rect, o.view, o.jumps, o.look)
+            && (self.light, self.limit) == (o.light, o.limit)
+    }
+}
+
+/// The mesh of the stitches `segments` for the canvas. The one of the view
+/// that is not the active one stays until something of it changes.
+pub(crate) fn plan_mesh(
+    st: &mut AppState,
+    rect: Rect,
+    segments: &Segments,
+    look: MeshLook,
+    table: &emb_render::thread3d::ShadeTable,
+) -> Arc<egui::Mesh> {
+    let key = MeshKey {
+        rect,
+        view: st.view,
+        segments: segments.clone(),
+        jumps: st.show_jumps,
+        look,
+        light: table.lighting,
+        limit: st.mesh_limit(),
+    };
+    let make = |k: &MeshKey| {
+        Arc::new(crate::canvas::fitted_mesh_with(k.rect, &k.view, &k.segments, k.jumps, k.look, table, k.limit).0)
+    };
+    if !st.beside.watching {
+        return make(&key);
+    }
+    match &st.beside.mesh {
+        Some((k, mesh)) if k.same(&key) => mesh.clone(),
+        _ => {
+            let mesh = make(&key);
+            st.beside.mesh = Some((key, mesh.clone()));
+            mesh
+        }
+    }
 }
 
 /// How the two views lie.
@@ -93,6 +154,18 @@ pub struct Pair {
     laid: Option<Layout>,
     below: bool,
     front: Option<bool>,
+}
+
+impl Pair {
+    /// The second view for the session file; `tab`: its place in the list.
+    pub(crate) fn entry(&self, tab: usize) -> crate::backup::BesideEntry {
+        crate::backup::BesideEntry {
+            tab,
+            second: self.second,
+            share: self.share,
+            options: self.rest.options,
+        }
+    }
 }
 
 /// What a view of a design has of its own: the View options, the stitch
@@ -479,6 +552,33 @@ impl AppState {
         self.fit_requested = true;
     }
 
+    /// The two views of the last time (the active design is in front again).
+    pub(crate) fn restore_pair(&mut self, other: u64, e: &crate::backup::BesideEntry) {
+        let Some(tab) = self.tab_of_doc(other).filter(|i| *i != self.active_tab) else {
+            return;
+        };
+        let fit = self.fit_requested;
+        self.open_pair(tab);
+        self.fit_requested = fit;
+        let options = self.options_of_view(e.options);
+        if let Some(p) = &mut self.beside.pair {
+            p.second = e.second;
+            *p.rest = ViewState::new(options);
+            // The place of each view comes back too.
+            p.rest.fit_requested = false;
+            if e.share.is_finite() {
+                p.share = e.share.clamp(0.1, 0.9);
+            }
+        }
+    }
+
+    /// The most vertices of the stitches of one view: all views of a frame
+    /// go in one buffer of the graphics card
+    /// ([`crate::canvas::MAX_MESH_VERTICES`]).
+    pub(crate) fn mesh_limit(&self) -> usize {
+        crate::canvas::MAX_MESH_VERTICES / if self.beside.pair.is_some() { 2 } else { 1 }
+    }
+
     /// One view again: the active design stays on the screen, and the other
     /// one stays open in its tab.
     pub fn close_pair(&mut self) {
@@ -486,6 +586,7 @@ impl AppState {
         self.beside.pending = None;
         self.beside.entering = false;
         self.beside.clipart = None;
+        self.beside.mesh = None;
     }
 
     /// Closes the second view (`second`) or the first one.
@@ -1447,6 +1548,63 @@ pub(crate) mod tests {
         assert!(a.right() <= b.left(), "{a:?} {b:?}");
     }
 
+    /// The line between the views moves with a drag, and stays where the
+    /// user put it, also after a change of the active design and after the
+    /// session comes back.
+    #[test]
+    fn the_line_between_the_views_moves() {
+        let mut t = Two::new();
+        let part = |t: &mut Two| t.rect(false).width() / (t.rect(false).width() + t.rect(true).width());
+        assert!((part(&mut t) - 0.5).abs() < 0.03, "{}", part(&mut t));
+        let (a, b) = (t.rect(false), t.rect(true));
+        let line = Pos2::new((a.right() + b.left()) / 2.0, a.center().y);
+        let before = t.designs();
+        t.drag(line, line - vec2(120.0, 0.0));
+        t.frame(vec![]);
+        let moved = part(&mut t);
+        assert!(moved < 0.42, "{moved}");
+        t.st().switch_tab(1);
+        t.frame(vec![]);
+        t.frame(vec![]);
+        assert!((part(&mut t) - moved).abs() < 0.01, "{} {moved}", part(&mut t));
+        // The next start.
+        let entry = t.st().beside.pair.as_ref().unwrap().entry(0);
+        let other = t.st().other_doc().unwrap();
+        t.st().close_pair();
+        t.frame(vec![]);
+        t.frame(vec![]);
+        t.st().restore_pair(other, &entry);
+        for _ in 0..4 {
+            t.frame(vec![]);
+        }
+        assert!((part(&mut t) - moved).abs() < 0.02, "{} {moved}", part(&mut t));
+        assert_eq!(t.designs(), before);
+    }
+
+    /// Each design keeps its hoop and its machine, and the panels follow the
+    /// active one.
+    #[test]
+    fn each_design_has_its_own_hoop_and_machine() {
+        let mut t = Two::new();
+        t.second(|d| {
+            d.machine = Some("brother_pr1055x".into());
+            d.hoop.center = emb_geom::Point::new(10.0, 0.0);
+        });
+        let steps = t.steps();
+        let a = t.st().doc.design().machine.clone();
+        assert_ne!(a.as_deref(), Some("brother_pr1055x"));
+        let q = t.rect(true).center();
+        for (p, second) in [(q, true), (t.rect(false).center(), false), (q, true)] {
+            t.click(p);
+            t.frame(vec![]);
+            t.frame(vec![]);
+            let machine = t.st().doc.design().machine.clone();
+            assert_eq!(machine.as_deref() == Some("brother_pr1055x"), second);
+            assert_eq!(t.st().doc.design().hoop.center.x == 10.0, second);
+        }
+        assert_eq!(t.steps(), steps, "no change by looking");
+    }
+
     #[test]
     fn a_small_screen_shows_one_view_at_a_time() {
         let mut t = Two::sized(vec2(560.0, 520.0));
@@ -1790,5 +1948,149 @@ pub(crate) mod tests {
             changed[0] > 25 && changed[1] > 25 && ran > 60 && dropped > 10,
             "{changed:?} {ran} {dropped}"
         );
+    }
+
+    /// The stitches of the other view stay from frame to frame, and each
+    /// change of what they show makes them again.
+    #[test]
+    fn the_stitches_of_the_other_view_are_never_old() {
+        let mut t = Two::new();
+        let mesh = |t: &mut Two| {
+            for _ in 0..40 {
+                t.frame(vec![]);
+                if t.st().with_other(|st| st.plan_waits) == Some(false) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            t.frame(vec![]);
+            t.st().beside.mesh.as_ref().unwrap().1.clone()
+        };
+        let a = mesh(&mut t);
+        assert!(Arc::ptr_eq(&a, &mesh(&mut t)), "kept");
+        t.st().with_other(|st| st.view.zoom *= 1.5);
+        let b = mesh(&mut t);
+        assert_ne!(a.vertices, b.vertices, "zoom");
+        t.st()
+            .with_other(|st| st.doc.edit("t", |d| d.threads[0].color = emb_model::Rgb(9, 8, 7)));
+        let c = mesh(&mut t);
+        assert_ne!(b.vertices, c.vertices, "color");
+        t.st().with_other(|st| st.undo());
+        assert_eq!(mesh(&mut t).vertices, b.vertices, "undo");
+        t.st().with_other(|st| st.cursor = Some(3));
+        assert_ne!(mesh(&mut t).vertices, b.vertices, "player");
+        // Both views go in one buffer.
+        assert_eq!(t.st().mesh_limit() * 2, crate::canvas::MAX_MESH_VERTICES);
+        t.st().close_pair();
+        assert!(t.st().beside.mesh.is_none());
+        assert_eq!(t.st().mesh_limit(), crate::canvas::MAX_MESH_VERTICES);
+    }
+
+    /// The kiosk and a lesson have one view.
+    #[test]
+    fn the_kiosk_and_a_lesson_have_one_view() {
+        let mut t = Two::new();
+        t.st().open_kiosk();
+        t.frame(vec![]);
+        t.frame(vec![]);
+        assert!(t.st().beside.pair.is_none());
+        let mut t = Two::new();
+        t.st().start_lesson("tutorial-first-design", 0);
+        t.frame(vec![]);
+        t.frame(vec![]);
+        assert!(t.st().lesson.is_some() && t.st().beside.pair.is_none());
+        let s = crate::ribbon::SelInfo::of(t.st());
+        assert!(!t.st().can(crate::ribbon::Cmd::OtherDesign, &s));
+    }
+
+    /// The time of a frame with two large designs, against one. Run it in
+    /// the release build:
+    /// `cargo test --release -p emb-app --bin emb-app -- --ignored --nocapture time_of_two`
+    #[test]
+    #[ignore = "a measurement"]
+    fn time_of_two_large_designs() {
+        let large = |shift: f64| {
+            let mut d = emb_model::Design::new("Large");
+            for k in 0..28 {
+                let th = d.add_thread(format!("t{k}"), emb_model::Rgb(9 * k as u8, 90, 250 - 9 * k as u8));
+                let (x, y) = (f64::from(k % 4) * 45.0 + shift, f64::from(k / 4) * 45.0);
+                d.add_object(
+                    th,
+                    emb_model::ObjectKind::Fill {
+                        outer: emb_geom::Path::rect(emb_geom::BBox::new(
+                            emb_geom::Point::new(x, y),
+                            emb_geom::Point::new(x + 60.0, y + 60.0),
+                        )),
+                        holes: Vec::new(),
+                        params: Default::default(),
+                    },
+                );
+            }
+            d
+        };
+        for look in ["stitches", "thread", "3D"] {
+            for pair in [false, true] {
+                let mut t = Two::new();
+                t.st().close_pair();
+                let mut n = [0, 0];
+                for (i, count) in n.iter_mut().enumerate() {
+                    t.st().switch_tab(i);
+                    t.st().doc = emb_model::Document::new(large(i as f64));
+                    t.st().selection.clear();
+                    *count = t.st().plan_view().plan.stitches.stitch_count();
+                }
+                let st = t.st();
+                st.show_thread_look = look != "stitches";
+                let mut s = st.settings.clone();
+                s.look.three_d = look == "3D";
+                s.look.surface = true;
+                st.set_settings(s);
+                st.switch_tab(0);
+                if pair {
+                    st.open_pair(1);
+                }
+                st.fit_requested = true;
+                // The tiles of the 3D look come from threads.
+                let start = std::time::Instant::now();
+                while start.elapsed().as_secs_f64() < if look == "3D" { 12.0 } else { 0.5 } {
+                    t.frame(vec![]);
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                let time = |t: &mut Two, what: &str, events: &dyn Fn(usize) -> Vec<Event>| {
+                    let mut ms = Vec::new();
+                    for k in 0..60 {
+                        let at = std::time::Instant::now();
+                        let out = t.run(events(k));
+                        let shapes = t.ctx.tessellate(out.shapes, out.pixels_per_point);
+                        ms.push(at.elapsed().as_secs_f64() * 1000.0);
+                        drop(shapes);
+                    }
+                    ms.sort_by(f64::total_cmp);
+                    let views = if pair { 2 } else { 1 };
+                    println!(
+                        "{look:9} views {views} {what:5} median {:6.2} ms, worst {:6.2} ms ({n:?})",
+                        ms[30], ms[59]
+                    );
+                };
+                time(&mut t, "still", &|_| vec![]);
+                let c = t.st().canvas_rect.unwrap().center();
+                t.frame(vec![Event::PointerMoved(c)]);
+                time(&mut t, "zoom", &|k| {
+                    vec![Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Line,
+                        delta: vec2(0.0, if k % 20 < 10 { 1.0 } else { -1.0 }),
+                        phase: egui::TouchPhase::Move,
+                        modifiers: Modifiers::NONE,
+                    }]
+                });
+                t.st().fit_requested = true;
+                t.frame(vec![]);
+                t.st().select_all();
+                t.frame(vec![Event::PointerMoved(c)]);
+                t.button(c, true);
+                time(&mut t, "drag", &|k| vec![Event::PointerMoved(c + vec2(k as f32, 0.0))]);
+                t.button(c, false);
+            }
+        }
     }
 }

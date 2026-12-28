@@ -233,7 +233,16 @@ threads, pictures and functions in each arrangement, in Duplicate and in Copy
 Again, and the copies sew in hoopings. The zero of the rulers changes no
 machine file, no sheet and no script.
 
-**Open.** Milestone 6 (`p30-plan.md`). The known limits are
+**Milestone 6 (2026-12-27).** Two designs side by side, and both can be
+changed (ADR 0318, 0319). Each of the 250 fields of the program state is in a
+list that says what it does when the active design changes. This found faults
+that were there before, with two tabs: Before and After drew one design over
+another one, and some windows kept a thread or a row number of the design
+before. A random test makes presses, drags, keys and commands in both views,
+and the design with no input stays the same to the bit. A frame with two
+designs of 100,000 stitches takes 11 ms (one design: 7.5 ms).
+
+**Open.** The independent review of Milestone 6. The known limits are
 in section 5 of `open-work.md`.
 
 ## Audit of P32 (2026-12-27)

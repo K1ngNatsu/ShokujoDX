@@ -895,6 +895,31 @@ fn scenes() -> Vec<Scene> {
         st.start_sketch();
         st.toggle_sketch_keys();
     }));
+    // Two designs side by side (ADR 0318), and a drag from one to the other
+    // one (ADR 0319).
+    for ask in [false, true] {
+        let name = if ask { "two designs touch" } else { "two designs" };
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            let mut d = emb_model::Design::new("Baumwolltasche Sommerfest");
+            for (k, c) in [(190, 40, 60), (30, 90, 160)].into_iter().enumerate() {
+                let th = d.add_thread(format!("Thread {k}"), emb_model::Rgb(c.0, c.1, c.2));
+                let at = emb_geom::Point::new(-25.0 + 30.0 * k as f64, -10.0);
+                d.add_object(
+                    th,
+                    emb_model::ObjectKind::Fill {
+                        outer: emb_geom::Path::rect(emb_geom::BBox::new(at, at + emb_geom::Point::new(24.0, 24.0))),
+                        holes: Vec::new(),
+                        params: Default::default(),
+                    },
+                );
+            }
+            st.start_design(d);
+            let i = st.active_tab;
+            st.switch_tab(0);
+            st.open_pair(i);
+            crate::carry::hang_for_pictures(st, ask);
+        }));
+    }
     // The Change Shortcuts window that asks about a key (ADR 0310).
     v.push(Scene::new("shortcuts ask", View::Windows, |st, _| {
         st.toggle_shortcuts();

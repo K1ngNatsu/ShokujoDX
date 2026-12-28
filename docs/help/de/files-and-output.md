@@ -35,7 +35,8 @@ Einstellungen; **Hilfe > Info** zeigt, wo er ist.
 Wenn Sie das Programm beenden, behält es die offenen Designs mit ihren
 nicht gespeicherten Änderungen und fragt nichts. Beim nächsten Start
 öffnen sich die Tabs wieder, mit demselben Tab vorne und derselben
-Ansicht (**Optionen > Offene Tabs**). Nach einem Absturz zeigt das
+Ansicht (**Optionen > Offene Tabs**). Zwei Designs nebeneinander kommen
+nebeneinander zurück. Nach einem Absturz zeigt das
 Fenster **Designs wiederherstellen** die Sicherungen wie bisher.
 
 Eine Datei, die Sie öffnen, während das Programm läuft (Doppelklick,

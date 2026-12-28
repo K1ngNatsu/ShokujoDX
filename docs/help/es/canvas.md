@@ -2,7 +2,7 @@
 id: canvas
 title: El lienzo y la selección
 group: design
-keywords: acoplar, acoplada, ventana de comando, esquina, lienzo, zoom, desplazar, mover, vista, seleccionar, selección, cruce, cuadro, lazo, empujar, flecha, tiradores, escalar, ocultar, cuadrícula, guías, reglas, marcador de regla, línea de construcción, punto de construcción, discontinua, bloquear guía, color de guía, intersección, ajustar, medir, vistas, vista dividida, vista general, otro diseño, comparar, lado a lado, paneles, modo oscuro
+keywords: acoplar, acoplada, ventana de comando, esquina, lienzo, zoom, desplazar, mover, vista, seleccionar, selección, cruce, cuadro, lazo, empujar, flecha, tiradores, escalar, ocultar, cuadrícula, guías, reglas, marcador de regla, línea de construcción, punto de construcción, discontinua, bloquear guía, color de guía, intersección, ajustar, medir, vistas, vista dividida, vista general, otro diseño, comparar, lado a lado, paneles, modo oscuro, dos diseños, ambos diseños, copiar a otro diseño, mover a otro diseño, arrastrar a una pestaña
 ---
 # El lienzo y la selección
 
@@ -38,8 +38,36 @@ la parte trasera de la máquina.
     zoom y su aspecto de hilo. Úsela para ver el tamaño real y un detalle
     a la vez.
   - **Vista nueva**: hasta tres vistas más del diseño.
-  - **Otro diseño**: otro diseño abierto junto a este. Haga clic en
-    **Editar este diseño** para trabajar en él.
+  - **Otro diseño**: otro diseño abierto junto a este (vea más abajo).
+
+## Dos diseños lado a lado
+
+**Ver > Vistas > Otro diseño** muestra un segundo diseño abierto, y puede
+trabajar en los dos. El mismo comando, o la × sobre una vista, vuelve a una
+sola vista.
+
+- El diseño activo tiene un marco de color, un lápiz y su nombre en negrita.
+  Los paneles, las ventanas, las teclas y Deshacer actúan solo sobre este
+  diseño.
+- Haga clic en la otra vista para activar su diseño. Este primer clic no hace
+  nada más, pero arrastrar un objeto funciona enseguida. La rueda del ratón
+  hace zoom en la vista que está bajo el puntero.
+- Cada vista tiene su propio zoom, sus opciones de vista y su reproductor de
+  puntadas, y cada diseño su propio bastidor y su máquina. La lista sobre una
+  vista muestra allí otro diseño abierto. Para dos vistas de un diseño, use
+  **Vista nueva**.
+- Arrastre objetos a la otra vista: se **copian** allí. Mantenga **Mayús**
+  para **moverlos**. Una marca junto al puntero dice qué ocurre. En una
+  pantalla táctil, unos botones preguntan después de soltar. **Esc** termina
+  el arrastre.
+- Arrastre objetos a la pestaña de un diseño: llegan allí al mismo lugar,
+  también cuando solo se ve un diseño.
+- Las copias conservan su tamaño, y sus colores de hilo van con ellas. El
+  arrastre es un paso de deshacer en cada diseño que cambia. Para anular un
+  movimiento, use Deshacer en los dos diseños.
+- En una pantalla alta, una vista está encima de la otra. En una pantalla
+  pequeña, cada vista es una pestaña. Arrastre la línea entre las vistas para
+  cambiar su tamaño.
 
 ## Seleccionar objetos
 

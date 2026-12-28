@@ -34,7 +34,8 @@ ajustes; **Ayuda > Acerca de** muestra dónde está.
 Al salir, el programa conserva los diseños abiertos con sus cambios sin
 guardar, y no pregunta nada. En el siguiente inicio, las pestañas se
 abren de nuevo, con la misma pestaña delante y la misma vista
-(**Opciones > Pestañas abiertas**). Después de un fallo, la ventana
+(**Opciones > Pestañas abiertas**). Dos diseños lado a lado vuelven lado a
+lado. Después de un fallo, la ventana
 **Recuperar diseños** muestra las copias como antes.
 
 Un archivo que abre mientras el programa se ejecuta (doble clic, **Abrir

@@ -288,12 +288,11 @@ P25 to P29 exist, so that shortcuts and options include them.
    *Done when:* each shape of the library can become a line, a column, a
    fill or artwork.
 6. **Two designs side by side.** Edit two designs at the same time. We
-   did not plan this before, so the owner decides again.
+   did not plan this before; the owner chose it on 2026-12-27.
    *Done when:* a drag from one design to the other copies the object.
 
-State: Milestones 1 to 5 are done in software and audited (2026-12-27,
-ADRs 0310 to 0317). Milestone 6 is not built: `p30-plan.md` says what it
-needs, its risk and its size, and the owner decides.
+State: done in software (2026-12-27, ADRs 0310 to 0319). Milestones 1 to 5
+have their audit; the independent review of Milestone 6 comes next.
 
 ## P31. Decorative stitching (L)
 
@@ -459,8 +458,7 @@ milestone starts when a tester has the machine.
 
 1. The order of the phases. P28 can come first, because it needs no
    engine work.
-2. Two designs side by side (P30 M6): it was not planned before, because
-   Other Design covers the main use.
+2. Two designs side by side (P30 M6): the owner chose it on 2026-12-27.
 3. The 3D view on the graphics card (P35): only the trial is certain.
 4. Which special fonts come first (P32 M2). Each font is content that a
    person must look at.
@@ -486,7 +484,7 @@ milestone, but CSD files.
 
 | Area | Feature | State | Milestone |
 | --- | --- | --- | --- |
-| Workspace and viewing | Two designs side by side | Partly | P30 M6 |
+| Workspace and viewing | Two designs side by side | Done | P30 M6 |
 | Workspace and viewing | Custom keyboard shortcuts | Missing | P30 M1 |
 | Workspace and viewing | Snapping | Partly | P30 M2 |
 | Workspace and viewing | 3D view drawn by the graphics card | Missing | P35 M2 |

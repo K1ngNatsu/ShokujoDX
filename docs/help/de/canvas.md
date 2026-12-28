@@ -2,7 +2,7 @@
 id: canvas
 title: Die Arbeitsfläche und die Auswahl
 group: design
-keywords: andocken, angedockt, befehlsfenster, ecke, arbeitsfläche, zoom, verschieben, bewegen, ansicht, auswählen, auswahl, kreuzend, rahmen, lasso, schubsen, pfeil, griffe, skalieren, ausblenden, raster, hilfslinien, lineale, linealmarke, konstruktionslinie, konstruktionspunkt, gestrichelt, hilfslinie sperren, hilfslinienfarbe, schnittpunkt, einrasten, messen, ansichten, geteilte ansicht, übersicht, anderes design, vergleichen, nebeneinander, bereiche, dunkler modus
+keywords: andocken, angedockt, befehlsfenster, ecke, arbeitsfläche, zoom, verschieben, bewegen, ansicht, auswählen, auswahl, kreuzend, rahmen, lasso, schubsen, pfeil, griffe, skalieren, ausblenden, raster, hilfslinien, lineale, linealmarke, konstruktionslinie, konstruktionspunkt, gestrichelt, hilfslinie sperren, hilfslinienfarbe, schnittpunkt, einrasten, messen, ansichten, geteilte ansicht, übersicht, anderes design, vergleichen, nebeneinander, bereiche, dunkler modus, zwei Designs, beide Designs, in ein anderes Design kopieren, in ein anderes Design verschieben, auf einen Tab ziehen
 ---
 # Die Arbeitsfläche und die Auswahl
 
@@ -38,8 +38,37 @@ Arbeitsfläche ist die Rückseite der Maschine.
     Zoom und eigener Garnansicht. Benutzen Sie sie, um die echte Größe und
     ein Detail gleichzeitig zu sehen.
   - **Neue Ansicht**: bis zu drei weitere Ansichten des Designs.
-  - **Anderes Design**: ein anderes offenes Design neben diesem. Klicken
-    Sie auf **Dieses Design bearbeiten**, um daran zu arbeiten.
+  - **Anderes Design**: ein anderes offenes Design neben diesem (siehe
+    unten).
+
+## Zwei Designs nebeneinander
+
+**Ansicht > Ansichten > Anderes Design** zeigt ein zweites offenes Design, und
+Sie können an beiden arbeiten. Derselbe Befehl oder das × über einer Ansicht
+führt zurück zu einer Ansicht.
+
+- Das aktive Design hat einen farbigen Rahmen, einen Stift und seinen Namen in
+  Fettschrift. Die Bereiche, die Fenster, die Tasten und Rückgängig wirken
+  nur auf dieses Design.
+- Klicken Sie in die andere Ansicht, um ihr Design zum aktiven zu machen.
+  Dieser erste Klick tut sonst nichts, aber das Ziehen eines Objekts geht
+  sofort. Das Mausrad zoomt die Ansicht unter dem Zeiger.
+- Jede Ansicht hat ihren eigenen Zoom, ihre Ansichtsoptionen und ihren
+  Stich-Player, und jedes Design seinen eigenen Rahmen und seine Maschine. Die
+  Liste über einer Ansicht zeigt dort ein anderes offenes Design. Für zwei
+  Ansichten eines Designs benutzen Sie **Neue Ansicht**.
+- Ziehen Sie Objekte in die andere Ansicht: Sie werden dorthin **kopiert**.
+  Halten Sie **Umschalt**, um sie zu **verschieben**. Ein Zeichen am Zeiger
+  sagt, was geschieht. Auf einem Touchscreen fragen Schaltflächen nach dem
+  Loslassen. **Esc** beendet das Ziehen.
+- Ziehen Sie Objekte auf den Tab eines Designs: Sie kommen dort an dieselbe
+  Stelle, auch wenn nur ein Design zu sehen ist.
+- Die Kopien behalten ihre Größe, und ihre Garnfarben kommen mit. Das Ziehen
+  ist ein Rückgängig-Schritt in jedem Design, das sich ändert. Um ein
+  Verschieben zurückzunehmen, benutzen Sie Rückgängig in beiden Designs.
+- Auf einem hohen Bildschirm liegt eine Ansicht über der anderen. Auf einem
+  kleinen Bildschirm ist jede Ansicht ein Tab. Ziehen Sie die Linie zwischen
+  den Ansichten, um ihre Größe zu ändern.
 
 ## Objekte auswählen
 
