@@ -154,6 +154,59 @@ fn the_dense_end_stays_where_it_is() {
     }
 }
 
+/// The shape is turned over or turned round: each place of it keeps its
+/// density, in a blend and with a density profile.
+#[test]
+fn a_mirror_and_a_half_turn_take_the_density_along() {
+    let fade = Accordion {
+        points: vec![(0.0, 1.0), (0.3, 1.5), (1.0, 6.0)],
+    };
+    for kind in FillPattern::all().into_iter().map(fill).filter(ObjectKind::takes_blend) {
+        let n = name(&kind);
+        for blend in [true, false] {
+            let (mut d, id) = design(kind.clone());
+            if let ObjectKind::Fill { params, .. } = &mut d.object_mut(id).unwrap().kind {
+                if blend {
+                    let share = emb_model::RowShare::of_layers(&[[100.0, 60.0, 20.0, 0.0, 0.0]])[0];
+                    params.share = Some(Box::new(share));
+                } else {
+                    params.accordion = Some(fade.clone());
+                    params.curve_profile = true;
+                }
+            }
+            // The mean distance from the middle of the shape, and the mean
+            // place.
+            let at = |d: &Design| {
+                let s = sewn(d);
+                let c = d.object(id).unwrap().control_bbox().unwrap().center();
+                let on = s.records.iter().filter(|r| r.kind == StitchKind::Stitch);
+                let all: Vec<Point> = on.map(|r| r.pos - c).collect();
+                let k = 1.0 / all.len().max(1) as f64;
+                let mean = all.iter().fold(Point::ZERO, |a, p| a + *p) * k;
+                (mean, all.iter().map(|p| p.length()).sum::<f64>() * k)
+            };
+            let before = at(&d);
+            // Few rows give a coarse mean (the rows of an open zigzag fill
+            // are far apart, and those of a motif fill too).
+            let off = match &n {
+                n if n.starts_with("Motif") => 7.5,
+                n if n.contains("Zigzag") => 5.0,
+                _ => 2.5,
+            };
+            for (x, y) in [(-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+                let mut d = d.clone();
+                d.transform_objects(&[id], &emb_geom::Transform::scale(x, y));
+                let after = at(&d);
+                let want = Point::new(before.0.x * x, before.0.y * y);
+                assert!(
+                    after.0.distance(want) < off && (after.1 - before.1).abs() < off,
+                    "{n} blend {blend} ({x}, {y}): {before:?} {after:?}"
+                );
+            }
+        }
+    }
+}
+
 /// The profile of the curved types changes the rows, and a file of before
 /// with a profile there sews as before.
 #[test]

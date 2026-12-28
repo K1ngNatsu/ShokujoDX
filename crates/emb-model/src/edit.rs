@@ -112,8 +112,20 @@ fn transform_rows(p: &mut FillParams, t: &Transform) {
         t.apply_vector(Point::new(0.0, 1.0)),
     );
     let across = along != (x.cross(y) < 0.0);
-    if across && let Some(s) = &mut p.share {
-        **s = s.reversed();
+    // Rings go from the edge to the middle, or back: no side is the first.
+    let rings = matches!(
+        p.pattern,
+        FillPattern::Offset | FillPattern::Spiral | FillPattern::Circular { .. }
+    );
+    if across && !rings {
+        if let Some(s) = &mut p.share {
+            **s = s.reversed();
+        }
+        if let Some(a) = &mut p.accordion {
+            // The shading goes with the shape.
+            a.points.iter_mut().for_each(|q| q.0 = 1.0 - q.0);
+            a.points.reverse();
+        }
     }
     if let Some(o) = &mut p.row_offsets {
         o.mirror(across, along);

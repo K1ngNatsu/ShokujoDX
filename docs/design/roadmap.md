@@ -196,6 +196,11 @@ each type with each new setting.
   with one long stitch.
 - A new blend in the place of an old one removed a locked layer. The program does
   not make the blend and says why. Linked objects make no blend.
+- A mirror or a half turn of an offset, a spiral or a circular fill turned
+  its blend inside out. The rings keep their order.
+- The accordion spacing of a fill did not go with the shape in a mirror or a
+  half turn (a fault of before P31). It does now; only the command changes,
+  so a design that is opened sews as before.
 - **Damaged files**: the center of a circular fill, an offset or a spiral
   1 km from the shape, and a motif with a point far away, took up to 80
   seconds. The center goes at most 3 m away, and only the rings that come to
