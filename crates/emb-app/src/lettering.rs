@@ -1651,7 +1651,7 @@ pub fn kind_name(k: FontKind) -> &'static str {
 pub fn font_picker(ui: &mut egui::Ui, st: &mut AppState, font: &mut FontRef, salt: &str) -> bool {
     st.fonts.start_scan();
     let mut changed = false;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Font"));
         let families = st.fonts.families();
         // A click in the list (in its search field, on its scroll bar)
@@ -1724,6 +1724,10 @@ pub fn font_picker(ui: &mut egui::Ui, st: &mut AppState, font: &mut FontRef, sal
             });
         let styles = st.fonts.styles(&font.family, font.kind);
         if styles.len() > 1 {
+            // (The property bar is one line that scrolls to the side.)
+            if salt != "bar" {
+                crate::kit::next_line(ui);
+            }
             egui::ComboBox::from_id_salt(("font_style", salt))
                 .selected_text(&font.style)
                 .show_ui(ui, |ui| {

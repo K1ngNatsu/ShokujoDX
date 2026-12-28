@@ -76,6 +76,7 @@ This file has the notes of one area of the project. The program window: the star
 - The button at the edge of the canvas hides the side panels (`AppState::side_hidden`, the dock is kept), and a tall narrow window has them under the canvas (`default_dock_for`).
 - Tests send touches with `test_util::touch`, `touch_screen` and `Harness::pinch`.
 - The windows fit a phone (ADR 0351): a row of controls in a window is `kit::row`, not `ui.horizontal`; `kit::next_line` goes before a list or a slider in the row, a form is `kit::form`, and a picture takes `kit::picture_width`. The test `each_window_fits_a_phone` draws all scenes; `EMB_PICTURES_LANGS=en,de cargo test --release -p emb-app -- --ignored write_phone_pictures --nocapture` writes the pictures and a report to `target/window-pictures/phone`.
+- The text font has no arrows, and a browser has no font of the computer: `icons::install_with` puts the font for code (Hack) at the end of the list. The test `each_text_has_glyphs_with_the_fonts_of_the_program` reads the texts of `template.toml`, `de.toml` and `es.toml`. `Fonts::has_glyph` of egui also says no for characters that show.
 
 ## Tabs and one program
 
