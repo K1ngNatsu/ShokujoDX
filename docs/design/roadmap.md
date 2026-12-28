@@ -211,6 +211,12 @@ and 4 %.
   design was drawn. They are no fault now.
 - **Close** in the tilt view took the picture away that the same frame showed.
 - **The second view** (two designs side by side) kept the memory of the card.
+- **The setting** was gray with the thread look off, but the tilt view works then too.
+
+**The program itself** (its window, NVIDIA, a design of two colors, Turn by itself): the
+picture of the card from 0.23 seconds after the first move, 17 ms between two
+frames (the speed of the screen) and 19 ms at most, the picture of the processor 0.4
+seconds after the stop, and nothing on the card after Close.
 
 **Found, and not a part of P35.** The heights of the 3D look grow with no limit
 where rows of stitches lie nearer than about 0.1 mm to each other (more than four
