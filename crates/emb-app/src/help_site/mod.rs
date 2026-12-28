@@ -706,7 +706,8 @@ mod tests {
             println!("{} movies: {:.1} MB", all.len(), mb(size.into_inner()));
         }
         let there = |code: &str, id: &str| out.join(code).join("movies").join(format!("{id}.gif")).is_file();
-        let movies: BTreeSet<String> = movie::lessons()
+        // (All tutorials, also when only one gets its movie again.)
+        let movies: BTreeSet<String> = crate::tutorial_steps::step_files()
             .into_iter()
             .map(|(id, _)| id)
             .filter(|id| LANGUAGES.iter().all(|(c, _)| there(c, id)))
