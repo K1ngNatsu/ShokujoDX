@@ -728,6 +728,7 @@ pub fn stitch_surface(
             weight: s.thread_weight,
             lift_mm: 0.0,
             record: i as u32,
+            cord: s.cord,
         })
         .collect();
     let laid = crate::surface::lay(&strands, pieces);

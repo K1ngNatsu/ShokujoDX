@@ -78,6 +78,13 @@ fn transform_stamps(stamps: &mut [crate::StampPlacement], t: &Transform) {
     }
 }
 
+/// The two sides of a jagged edge change places.
+pub(crate) fn swap_jagged(a: &mut f64, b: &mut Option<f64>) {
+    if let Some(b) = b {
+        std::mem::swap(a, b);
+    }
+}
+
 /// Turns and mirrors the settings of the rows of a fill that have a
 /// direction: the angle, the row layers of the underlay, the pull of each
 /// end and the offsets of the rows.
@@ -95,6 +102,9 @@ fn transform_rows(p: &mut FillParams, t: &Transform) {
         // The ends of the rows change places.
         p.pull_b_mm = Some(p.pull_compensation_mm);
         p.pull_compensation_mm = b;
+    }
+    if along {
+        swap_jagged(&mut p.jagged_mm, &mut p.jagged_b_mm);
     }
     // The rows are counted at a right angle to the angle.
     let (x, y) = (

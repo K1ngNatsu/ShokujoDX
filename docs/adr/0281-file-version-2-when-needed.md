@@ -68,6 +68,9 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | More settings of a motif fill (`MotifMore`, P31, ADR 0323) | sews the motif fill with no such settings | 2 |
 | Motifs of a run that grow or fit the curves (`MotifRun::end_percent`, `fit_curves`, P31, ADR 0323) | sews motifs of one size | 2 |
 | Even density of curved fills (`FillParams::even_density`, P31, ADR 0324) | sews the rows closer together in narrow parts | 2 |
+| The parts of the hand look (`hand_look`, P31, ADR 0325) | does not move or repeat the stitches | 2 |
+| A jagged edge of side B (`jagged_b_mm`, P31, ADR 0325) | sews side B as side A | 2 |
+| The width of a cord and the spacing of its zigzag (`RunningParams::cord`, P31, ADR 0326) | sews the zigzag 2 mm wide | 2 (its color and name: 1) |
 
 - A new setting in **Current Properties** or in a style does not give version
   2: no object sews with it yet. Each of them can be read by 0.9.0.

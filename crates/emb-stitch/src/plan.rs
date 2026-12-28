@@ -232,8 +232,27 @@ impl PlanStop {
             Some(FunctionKind::Stop { note }) if !note.trim().is_empty() => {
                 note.trim().chars().take(StitchFunction::MAX_NOTE).collect()
             }
-            _ => self.reason.text().to_string(),
+            _ => match (self.reason, design.cord_of(self.object)) {
+                (StopReason::PlaceCord, Some(c)) => format!("{} ({})", self.reason.text(), cord_text(&c)),
+                _ => self.reason.text().to_string(),
+            },
         }
+    }
+}
+
+/// The cord of a line for the operator: its name, its width and its length.
+fn cord_text(c: &emb_model::PlacedCord) -> String {
+    let size = text::fill(
+        "{} wide, {} long",
+        &[
+            &emb_geom::units::current().fmt_trim(c.cord.width_mm, 1),
+            &emb_geom::units::current().fmt_trim(c.length_mm(), 0),
+        ],
+    );
+    if c.cord.name.is_empty() {
+        size
+    } else {
+        format!("{}, {size}", c.cord.name)
     }
 }
 

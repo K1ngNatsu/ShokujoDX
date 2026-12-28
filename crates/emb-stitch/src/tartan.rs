@@ -92,7 +92,7 @@ pub fn tartan(shape: &Shape, p: &FillParams, sett: &Sett, color: u32, entry: Poi
             staggers: FILL_STAGGERS,
             split: RowSplit {
                 keep: Some(RowKeep::Bands(b)),
-                jagged_mm: p.jagged_mm,
+                jagged_mm: p.jagged_sides(),
                 ..RowSplit::default()
             },
         };

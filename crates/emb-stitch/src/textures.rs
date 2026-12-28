@@ -468,10 +468,12 @@ fn columns(
         split_pattern,
         accordion: p.accordion.clone(),
         jagged_mm: p.jagged_mm,
+        jagged_b_mm: p.jagged_b_mm,
         stamps: p.sewn_stamps().to_vec(),
         ..SatinParams::default()
     };
     let spacing = p.spacing_mm.max(MIN_SPACING_MM);
+    let hand = crate::effects::Hand::new(p.hand_mm, &p.hand_look);
     let mut todo = match &p.direction {
         Some(dir) if dir.points.len() >= 2 => guided_sections(shape, dir, spacing, p.section_overlap_mm),
         _ => column_sections(shape, p.angle_deg, spacing, p.section_overlap_mm),
@@ -489,7 +491,7 @@ fn columns(
             if !sew_round(&todo, &params, entry, &mut round, ways) {
                 break;
             }
-            let shows = round.shown_mm(p.hand_mm);
+            let shows = round.shown_mm(hand);
             if best
                 .as_ref()
                 .is_none_or(|(b, most)| round.no_more_trims(b) && shows < *most)
@@ -511,7 +513,7 @@ fn columns(
     let start = (todo.len() > 1 && !many).then(|| (sewer.clone(), todo.clone()));
     sew_sections(&mut todo, &params, entry, sewer, Ways::Middle);
     let Some((start, todo)) = start else { return };
-    let mut most = sewer.shown_mm(p.hand_mm) - MIN_GAIN_MM;
+    let mut most = sewer.shown_mm(hand) - MIN_GAIN_MM;
     if most < 0.0 {
         return;
     }
@@ -523,7 +525,7 @@ fn columns(
             return;
         }
         if round.no_more_trims(&before) {
-            let shows = round.shown_mm(p.hand_mm);
+            let shows = round.shown_mm(hand);
             if shows <= most {
                 // The next way must be better than this one.
                 most = shows - 1e-6;
@@ -1504,7 +1506,7 @@ mod tests {
             let mut todo = column_sections(&shape, p.angle_deg, p.spacing_mm, 0.0);
             sew_sections(&mut todo, &params, Point::ZERO, &mut before, Ways::Middle);
             assert!(now.no_more_trims(&before), "{i}");
-            let (a, b) = (now.shown_mm(0.0), before.shown_mm(0.0));
+            let (a, b) = (now.shown_mm(Default::default()), before.shown_mm(Default::default()));
             if now.runs == before.runs {
                 same += 1;
             } else {

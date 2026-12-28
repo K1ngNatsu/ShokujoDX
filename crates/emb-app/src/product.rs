@@ -556,8 +556,9 @@ impl AppState {
     /// As [`AppState::decoration_picture`], at `px_per_mm`.
     pub fn decoration_picture_at(&mut self, px_per_mm: f64) -> Option<emb_render::raster::Picture> {
         let v = self.doc.design().product.clone()?;
+        let plan = self.plan_view().plan.clone();
         let design = Sewn {
-            segments: self.plan_view().segments.iter().map(|(s, _)| *s).collect(),
+            segments: segments_of(self.doc.design(), &plan),
             pieces: emb_render::product::fabric_of(self.doc.design()),
         };
         let look = picture_look(&self.settings.look);
@@ -857,6 +858,20 @@ pub(crate) fn picture_look(settings: &crate::viewtools::LookSettings) -> emb_ren
     }
 }
 
+/// The stitches of the plan `plan` of `design` and its cords (view mm).
+pub(crate) fn segments_of(design: &emb_model::Design, plan: &emb_stitch::StitchPlan) -> Vec<Segment> {
+    let back = design.from_hoop_transform();
+    let marks = emb_render::strand::marks(design, plan.spans.iter().map(|s| (s.object, s.records.clone())));
+    emb_render::strand::segments_with_cords(&plan.stitches, &marks)
+        .into_iter()
+        .map(|s| Segment {
+            a: back.apply(s.a),
+            b: back.apply(s.b),
+            ..s
+        })
+        .collect()
+}
+
 /// The stitches of the other design `e` (view mm, its center at (0, 0)).
 pub(crate) fn stitch_extra(e: &ProductExtra, machines: &emb_model::MachineCatalog) -> Sewn {
     let opts = e
@@ -866,15 +881,7 @@ pub(crate) fn stitch_extra(e: &ProductExtra, machines: &emb_model::MachineCatalo
         .and_then(|id| machines.get(id))
         .map_or_else(PlanOptions::default, PlanOptions::for_machine);
     let plan = build_plan(&e.design, &opts, &mut StitchCache::default());
-    let back = e.design.from_hoop_transform();
-    let segments = emb_render::segments(&plan.stitches)
-        .into_iter()
-        .map(|s| Segment {
-            a: back.apply(s.a),
-            b: back.apply(s.b),
-            ..s
-        })
-        .collect();
+    let segments = segments_of(&e.design, &plan);
     let pieces = emb_render::product::fabric_of(&e.design);
     Sewn { segments, pieces }.at(Point::ZERO - e.center())
 }
@@ -966,15 +973,7 @@ pub fn pictures_of_design(
     let Some(v) = design.product.as_ref() else {
         return Vec::new();
     };
-    let back = design.from_hoop_transform();
-    let segments: Vec<Segment> = emb_render::segments(&plan.stitches)
-        .into_iter()
-        .map(|s| Segment {
-            a: back.apply(s.a),
-            b: back.apply(s.b),
-            ..s
-        })
-        .collect();
+    let segments = segments_of(design, plan);
     let sewn = Sewn {
         segments,
         pieces: emb_render::product::fabric_of(design),

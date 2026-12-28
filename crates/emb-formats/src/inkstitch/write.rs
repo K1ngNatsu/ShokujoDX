@@ -712,10 +712,10 @@ impl Writer<'_> {
         if p.trapunto {
             self.warn(Warning::Setting(text::tr("Trapunto")));
         }
-        if p.jagged_mm > 0.0 {
+        if p.jagged_sides().0.max(p.jagged_sides().1) > 0.0 {
             self.warn(Warning::Setting(text::tr("Jagged edge")));
         }
-        if p.hand_mm > 0.0 {
+        if p.hand_mm > 0.0 || p.hand_look.is_active(p.hand_mm) {
             self.warn(Warning::Setting(text::tr("Hand-stitch effect")));
         }
         if p.direction.is_some() {
@@ -837,8 +837,14 @@ impl Writer<'_> {
                 p.pattern.takes_stamps() && !p.stamps.is_empty(),
                 text::tr("Carving stamps"),
             ),
-            (p.jagged_mm > 0.0, text::tr("Jagged edge")),
-            (p.hand_mm > 0.0, text::tr("Hand-stitch effect")),
+            (
+                p.jagged_sides().0.max(p.jagged_sides().1) > 0.0,
+                text::tr("Jagged edge"),
+            ),
+            (
+                p.hand_mm > 0.0 || p.hand_look.is_active(p.hand_mm),
+                text::tr("Hand-stitch effect"),
+            ),
             (p.puff, text::tr("Puff")),
             (p.omit_last, text::tr("Omit the last stitch")),
             (p.lean_deg.abs() > 1e-9, text::tr("Lean")),
@@ -1033,7 +1039,7 @@ impl Writer<'_> {
         if p.cut {
             params.push(("cutwork_needle", "1".into()));
         }
-        if p.hand_mm > 0.0 {
+        if p.hand_mm > 0.0 || p.hand_look.is_active(p.hand_mm) {
             self.warn(Warning::Setting(text::tr("Hand-stitch effect")));
         }
         if p.cording {

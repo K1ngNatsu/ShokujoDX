@@ -8,7 +8,8 @@ use std::ops::RangeInclusive;
 
 use eframe::egui;
 use emb_model::{
-    Accordion, Corner, FillParams, LineBorder, MergeKey, ObjectId, ObjectKind, RunningParams, SatinParams,
+    Accordion, Cord, Corner, FillParams, HandLook, LineBorder, MergeKey, ObjectId, ObjectKind, RunningParams,
+    SatinParams,
 };
 
 use crate::app::AppState;
@@ -232,7 +233,16 @@ fn accordion_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Op
     }
 }
 
-fn hand_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, value: f64) {
+/// The hand-stitch effect of an object and the parts of its look.
+fn hand_of(k: &mut ObjectKind) -> Option<(&mut f64, &mut HandLook)> {
+    match k {
+        ObjectKind::Running { params, .. } => Some((&mut params.hand_mm, &mut *params.hand_look)),
+        ObjectKind::Fill { params, .. } => Some((&mut params.hand_mm, &mut *params.hand_look)),
+        k => column_params(k).map(|c| (&mut c.hand_mm, &mut *c.hand_look)),
+    }
+}
+
+fn hand_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, value: f64, look: &HandLook) {
     slider(
         ui,
         st,
@@ -245,16 +255,225 @@ fn hand_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, value: f64) {
             suffix: " mm",
         },
         value,
-        |k, v| match k {
-            ObjectKind::Running { params, .. } => params.hand_mm = v,
-            ObjectKind::Fill { params, .. } => params.hand_mm = v,
-            k => {
-                if let Some(c) = column_params(k) {
-                    c.hand_mm = v;
-                }
+        |k, v| {
+            if let Some((mm, _)) = hand_of(k) {
+                *mm = v;
             }
         },
     );
+    crate::stitch_control::folded(ui, tr("Hand look"), "fx_hand").show(ui, |ui| {
+        type Set = fn(&mut HandLook, f64);
+        let parts: [(&str, &str, &str, f64, f64, &str, Set); 3] = [
+            (
+                "hand_along",
+                tr("Along the stitches"),
+                tr("Needle points move along the stitches by up to this much: long and short stitches, uneven ends."),
+                look.along_mm,
+                HandLook::MAX_MM,
+                " mm",
+                |h, v| h.along_mm = v,
+            ),
+            (
+                "hand_across",
+                tr("Across the stitches"),
+                tr("Needle points move across the stitches by up to this much: the stitches get different angles."),
+                look.across_mm,
+                HandLook::MAX_MM,
+                " mm",
+                |h, v| h.across_mm = v,
+            ),
+            (
+                "hand_thick",
+                tr("Thicker stitches"),
+                tr("This part of the stitches sews three times, so it looks like a thicker thread. It adds stitches."),
+                look.thick_percent,
+                100.0,
+                " %",
+                |h, v| h.thick_percent = v,
+            ),
+        ];
+        for (key, label, help, value, max, suffix, set) in parts {
+            let effect = Effect {
+                key,
+                label,
+                help,
+                range: 0.0..=max,
+                suffix,
+            };
+            slider(ui, st, id, effect, value, |k, v| {
+                if let Some((_, h)) = hand_of(k) {
+                    set(h, v);
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            let help = tr("Each number gives another random look with the same settings.");
+            ui.label(tr("Variant")).on_hover_text(help);
+            let mut n = look.look;
+            let r = ui.add(crate::workspace::drag(&mut n).range(0..=HandLook::MAX_LOOK));
+            let next = ui.button(tr("Next")).on_hover_text(help).clicked();
+            if next {
+                n = if n >= HandLook::MAX_LOOK { 0 } else { n + 1 };
+            }
+            if n != look.look {
+                let key = MergeKey::new(format!("{}:fx:hand_look", id.0));
+                st.doc.edit_merged(tr("Change the hand look"), key, |d| {
+                    if let Some((_, h)) = d.object_mut(id).and_then(|o| hand_of(&mut o.kind)) {
+                        h.look = n;
+                    }
+                });
+            }
+            if next || r.drag_stopped() || r.lost_focus() {
+                st.doc.end_merge();
+            }
+        });
+    });
+}
+
+/// The two amounts of a jagged edge.
+fn jagged_of(k: &mut ObjectKind) -> Option<(&mut f64, &mut Option<f64>)> {
+    if let ObjectKind::Fill { params, .. } = k {
+        return Some((&mut params.jagged_mm, &mut params.jagged_b_mm));
+    }
+    column_params(k).map(|c| (&mut c.jagged_mm, &mut c.jagged_b_mm))
+}
+
+fn jagged_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, a: f64, b: Option<f64>) {
+    slider(
+        ui,
+        st,
+        id,
+        Effect {
+            key: "jagged",
+            label: tr("Jagged edge"),
+            help: tr(words::JAGGED_HELP),
+            range: 0.0..=5.0,
+            suffix: " mm",
+        },
+        a,
+        |k, v| {
+            if let Some((a, _)) = jagged_of(k) {
+                *a = v;
+            }
+        },
+    );
+    check(
+        ui,
+        st,
+        id,
+        tr("Other jagged edge for side B"),
+        tr(words::JAGGED_SIDES_HELP),
+        b.is_some(),
+        |k, v| {
+            if let Some((a, b)) = jagged_of(k) {
+                *b = v.then_some(*a);
+            }
+        },
+    );
+    if let Some(b) = b {
+        slider(
+            ui,
+            st,
+            id,
+            Effect {
+                key: "jaggedb",
+                label: tr("Jagged side B"),
+                help: tr(words::JAGGED_SIDES_HELP),
+                range: 0.0..=5.0,
+                suffix: " mm",
+            },
+            b,
+            |k, v| {
+                if let Some((_, b)) = jagged_of(k) {
+                    *b = Some(v);
+                }
+            },
+        );
+    }
+}
+
+/// The cord of a line with cording: its size, its color and its name, and
+/// the zigzag over it.
+fn cord_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &RunningParams) {
+    let cord = &p.cord;
+    let sizes = [
+        (
+            "cord_width",
+            tr("Cord width"),
+            tr("The width of the cord. The zigzag goes over the cord, and its needle points are beside it."),
+            cord.width_mm,
+            Cord::WIDTHS_MM,
+        ),
+        (
+            "cord_hold",
+            tr("Zigzag spacing"),
+            tr("The distance between the stitches that hold the cord down."),
+            cord.hold_spacing_mm,
+            Cord::HOLD_SPACINGS_MM,
+        ),
+    ];
+    for (k, (key, label, help, value, range)) in sizes.into_iter().enumerate() {
+        let effect = Effect {
+            key,
+            label,
+            help,
+            range,
+            suffix: " mm",
+        };
+        slider(ui, st, id, effect, value, |o, v| {
+            if let Some(r) = run_params(o) {
+                *[&mut r.cord.width_mm, &mut r.cord.hold_spacing_mm][k] = v;
+            }
+        });
+    }
+    let mut change: Option<Cord> = None;
+    let mut done = false;
+    ui.horizontal(|ui| {
+        let help = tr("The color of the cord in the views and on the worksheet. A cord is not a thread: it does not change the colors of the design.");
+        ui.label(tr("Cord color")).on_hover_text(help);
+        let mut c = cord.color;
+        crate::color_pick::button(ui, &mut c);
+        if c != cord.color {
+            change = Some(Cord { color: c, ..(**cord).clone() });
+        }
+    });
+    ui.horizontal(|ui| {
+        let help = tr("The name of the cord on the worksheet, for example its product and number.");
+        ui.label(tr("Cord name")).on_hover_text(help);
+        let mut name = cord.name.clone();
+        let r = ui
+            .add(
+                egui::TextEdit::singleline(&mut name)
+                    .char_limit(Cord::MAX_NAME)
+                    .desired_width(130.0),
+            )
+            .on_hover_text(help);
+        if r.changed() {
+            change = Some(Cord {
+                name,
+                ..(**cord).clone()
+            });
+        }
+        done = r.lost_focus();
+    });
+    if let Some(c) = change {
+        let key = MergeKey::new(format!("{}:fx:cord", id.0));
+        st.doc.edit_merged(tr("Change the cord"), key, |d| {
+            if let Some(r) = d.object_mut(id).and_then(|o| run_params(&mut o.kind)) {
+                *r.cord = c;
+            }
+        });
+    }
+    if done {
+        st.doc.end_merge();
+    }
+    if let Some(c) = st.doc.design().cord_of(id) {
+        ui.label(crate::i18n::fill(
+            "Length of the cord: {}",
+            &[&emb_geom::units::current().fmt_trim(c.length_mm(), 0)],
+        ))
+        .on_hover_text(tr("On the design. Cut the cord longer than this, for its ends."));
+    }
 }
 
 /// Effects of a plain running line: hand stitch and cording.
@@ -264,12 +483,15 @@ pub fn running_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &R
         if p.style != emb_model::RunStyle::Manual && !p.cording {
             crate::stitch_control::curve_gap_ui(ui, st, id, p);
         }
-        hand_ui(ui, st, id, p.hand_mm);
+        hand_ui(ui, st, id, p.hand_mm, &p.hand_look);
         check(ui, st, id, tr("Cording"), tr(words::CORDING_HELP), p.cording, |k, v| {
             if let Some(r) = run_params(k) {
                 r.cording = v;
             }
         });
+        if p.cording {
+            cord_ui(ui, st, id, p);
+        }
     });
 }
 
@@ -376,21 +598,8 @@ pub fn column_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &Sa
             },
         );
         accordion_ui(ui, st, id, &p.accordion);
-        slider(
-            ui,
-            st,
-            id,
-            Effect {
-                key: "jagged",
-                label: tr("Jagged edge"),
-                help: tr(words::JAGGED_HELP),
-                range: 0.0..=5.0,
-                suffix: " mm",
-            },
-            p.jagged_mm,
-            set(|c, v| c.jagged_mm = v),
-        );
-        hand_ui(ui, st, id, p.hand_mm);
+        jagged_ui(ui, st, id, p.jagged_mm, p.jagged_b_mm);
+        hand_ui(ui, st, id, p.hand_mm, &p.hand_look);
         slider(
             ui,
             st,
@@ -454,25 +663,8 @@ pub fn fill_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &Fill
             },
         );
         accordion_ui(ui, st, id, &p.accordion);
-        slider(
-            ui,
-            st,
-            id,
-            Effect {
-                key: "jagged",
-                label: tr("Jagged edge"),
-                help: tr(words::JAGGED_HELP),
-                range: 0.0..=5.0,
-                suffix: " mm",
-            },
-            p.jagged_mm,
-            |k, v| {
-                if let Some(f) = fill_params(k) {
-                    f.jagged_mm = v;
-                }
-            },
-        );
-        hand_ui(ui, st, id, p.hand_mm);
+        jagged_ui(ui, st, id, p.jagged_mm, p.jagged_b_mm);
+        hand_ui(ui, st, id, p.hand_mm, &p.hand_look);
     });
 }
 
@@ -496,6 +688,7 @@ mod tests {
                         path: Path::new().move_to(Point::ZERO).line_to(Point::new(30.0, 0.0)),
                         params: RunningParams {
                             hand_mm: 0.3,
+                            cording: true,
                             ..RunningParams::default()
                         },
                     },
@@ -511,6 +704,7 @@ mod tests {
                         ),
                         params: SatinParams {
                             pull_b_mm: Some(0.3),
+                            jagged_b_mm: Some(0.3),
                             accordion: Some(Accordion {
                                 points: vec![(0.0, 1.0), (0.4, 3.0), (1.0, 1.0)],
                             }),

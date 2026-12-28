@@ -126,8 +126,9 @@ fn covers(p: &FillParams) -> bool {
     (rows || satin)
         && whole
         && p.accordion.is_none()
-        && p.jagged_mm <= 0.0
+        && p.jagged_sides().0.max(p.jagged_sides().1) <= 0.0
         && p.hand_mm <= 0.0
+        && !p.hand_look.is_active(p.hand_mm)
         && p.spacing_mm < OPEN_SPACING_MM
 }
 
@@ -385,6 +386,7 @@ mod tests {
             while (b - x).abs() > 1e-9 {
                 let nx = if b > a { (x + 3.0).min(b) } else { (x - 3.0).max(b) };
                 out.push(Strand {
+                    cord: None,
                     a: Point::new(x, y),
                     b: Point::new(nx, y),
                     color: Rgb(30, 60, 160),

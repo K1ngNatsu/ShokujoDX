@@ -788,6 +788,7 @@ pub(crate) fn thin_across(pairs: Vec<(Point, Point)>, step: f64) -> Vec<(Point, 
 /// Satin top stitching: zigzag through `pairs` (one needle point a pair, sides
 /// in turn) from the first pair to the last.
 pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point> {
+    let (jagged_a, jagged_b) = p.jagged_sides();
     let (comp_a, comp_b) = (p.pull_compensation_mm, p.pull_b_mm.unwrap_or(p.pull_compensation_mm));
     let n = pairs.len();
     let short_dist = if p.short_distance_mm > 0.0 {
@@ -825,8 +826,9 @@ pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point>
             let comp = if j.is_multiple_of(2) { comp_a } else { comp_b } + w * p.pull_percent / 100.0;
             pt = this + u * comp;
             // Jagged edge: the needle point moves in at random.
-            if p.jagged_mm > 0.0 {
-                pt -= u * (p.jagged_mm.min(w * 0.45) * crate::effects::hash01(JAGGED_SEED, j as u64));
+            let jagged = if j.is_multiple_of(2) { jagged_a } else { jagged_b };
+            if jagged > 0.0 {
+                pt -= u * (jagged.min(w * 0.45) * crate::effects::hash01(JAGGED_SEED, j as u64));
             }
             // Short stitch: every second stitch on a side with crowded stitches.
             if p.short_stitches && j >= 2 && (j / 2) % 2 == 1 && crowded(j) {

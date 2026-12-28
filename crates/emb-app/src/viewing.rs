@@ -332,6 +332,7 @@ pub fn segments_where(st: &mut AppState, from: usize, only: Option<&[ObjectId]>)
                             // The kind and the weight of the thread (ADR 0123).
                             thread_kind: of.map_or(plain.thread_kind, |t| t.kind),
                             thread_weight: of.map_or(plain.thread_weight, |t| t.weight),
+                            ..plain
                         },
                         color,
                     ));

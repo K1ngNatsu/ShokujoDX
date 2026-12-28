@@ -69,6 +69,7 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - What is not thread (ADR 0128): a `surface::Piece` (`PieceKind`: appliqué `Fabric` with its weave, `Stone`, trapunto `Pad`, cutwork `Hole`) from `strand::pieces(design)` (output coordinates; the canvas uses `Piece::transformed`); `lay` and `relay` take the pieces.
 - A new kind of piece needs its floor in `Grid::piece` (what the stitches lie on), its pixels in `Laid::tile`, its top in `Piece::top` and its light in `sheen::Lit::at`.
 - A thread is round across from the floor under it.
+- A cord (ADR 0326) is not a piece: it is a row of strands with `Strand::cord`, laid at the stop of its object (`strand::CordMark`), so it lies on the stitches before it. A new literal of `Strand` or `Segment` needs `cord` (`None` for thread). Pictures from segments take `strand::segments_with_cords`.
 - The cut lines of cutting needles are not thread (`strand::Marks::cuts`); holes are `Tile::behind` and show `sheen::BEHIND`.
 - `Ground` has `lace` (no fabric, no shadow on it) and `loft_mm` (the fabric preset `quilt`: the fabric rises from the stitches in the finish of a block).
 - `Weave::Aida` and the preset `aida` are for cross stitch; `AppliqueParams::weave` is the weave of appliqué fabric.

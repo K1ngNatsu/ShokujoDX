@@ -47,6 +47,8 @@ pub struct Marks {
     /// The record ranges that the fabric pulls in, with the pull
     /// ([`pull_points`]).
     pub pulls: Vec<(Range<usize>, Pull)>,
+    /// The cords (P31, ADR 0326).
+    pub cords: Vec<CordMark>,
 }
 
 /// The pull of the fabric on a line of stitches, at each end of the line,
@@ -97,6 +99,113 @@ pub struct Strand {
     /// The record of the plan at the end of the stitch: the stitch player
     /// shows the stitch from this record on.
     pub record: u32,
+    /// A part of a cord (P31, ADR 0326), not a stitch: its width.
+    pub cord: Option<CordPart>,
+}
+
+/// A part of a cord that lies on the fabric and on the stitches before it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CordPart {
+    pub width_mm: f64,
+    /// The length of the cord before this part, mm (its twist goes on).
+    pub at_mm: f64,
+}
+
+impl Strand {
+    /// The width of the thread or of the cord, mm.
+    pub fn width_mm(&self) -> f64 {
+        self.cord
+            .map_or_else(|| emb_model::thread::width_mm(self.weight), |c| c.width_mm)
+    }
+}
+
+/// A cord of the design in output coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CordMark {
+    /// The records of its object: the operator lays the cord at the first
+    /// stop in them.
+    pub records: Range<usize>,
+    pub cord: emb_model::Cord,
+    pub lines: Vec<Vec<Point>>,
+}
+
+impl CordMark {
+    /// The record before which the cord is laid: the stop of the object (a
+    /// machine with no stops: the trim after the line that shows the
+    /// place).
+    fn place(&self, records: &[StitchRecord]) -> usize {
+        let end = self.records.end.min(records.len());
+        let start = self.records.start.min(end);
+        let first = |kind| records[start..end].iter().position(|r| r.kind == kind);
+        first(StitchKind::Stop)
+            .or_else(|| first(StitchKind::Trim))
+            .map_or(start, |i| start + i)
+    }
+
+    /// The parts of the cord.
+    fn strands(&self, record: usize) -> impl Iterator<Item = Strand> + '_ {
+        self.lines.iter().flat_map(move |line| {
+            let mut at_mm = 0.0;
+            line.windows(2).map(move |w| {
+                let cord = CordPart {
+                    width_mm: self.cord.width_mm,
+                    at_mm,
+                };
+                at_mm += w[0].distance(w[1]);
+                Strand {
+                    a: w[0],
+                    b: w[1],
+                    color: self.cord.color,
+                    // A cord has no shine.
+                    kind: ThreadKind::Cotton,
+                    weight: emb_model::thread::DEFAULT_WEIGHT,
+                    lift_mm: 0.0,
+                    record: record as u32,
+                    cord: Some(cord),
+                }
+            })
+        })
+    }
+}
+
+/// The cords of the design as parts, each with the place in the records
+/// where it is laid (in the order of these places).
+fn cord_strands(records: &[StitchRecord], marks: &Marks) -> std::vec::IntoIter<(usize, Vec<Strand>)> {
+    let mut out: Vec<(usize, Vec<Strand>)> = (marks.cords.iter())
+        .map(|c| {
+            let at = c.place(records);
+            (at, c.strands(at).collect())
+        })
+        .collect();
+    out.sort_by_key(|(at, _)| *at);
+    out.into_iter()
+}
+
+/// The segments of a plan ([`crate::segments`]) with the cords of the
+/// design between them, each where it is laid.
+pub fn segments_with_cords(design: &StitchDesign, marks: &Marks) -> Vec<crate::Segment> {
+    if marks.cords.is_empty() {
+        return crate::segments(design);
+    }
+    let mut out = Vec::new();
+    let mut from = 0;
+    let all = crate::segments_at(design);
+    for (at, parts) in cord_strands(&design.records, marks) {
+        let to = from + all[from..].partition_point(|(i, _)| *i < at);
+        out.extend(all[from..to].iter().map(|(_, s)| *s));
+        from = to;
+        out.extend(parts.into_iter().map(|p| crate::Segment {
+            a: p.a,
+            b: p.b,
+            color: p.color,
+            kind: crate::SegmentKind::Stitch,
+            thread_kind: p.kind,
+            thread_weight: p.weight,
+            cord: p.cord,
+        }));
+    }
+    out.extend(all[from..].iter().map(|(_, s)| *s));
+    out
 }
 
 /// The stitches of `design` in sew order (jumps and the movements after a
@@ -127,7 +236,11 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
     let mut last: Option<Point> = None;
     let mut cut = false;
     let thread = |i: usize| design.threads.get(i);
+    let mut cords = cord_strands(&design.records, marks).peekable();
     for (i, r) in design.records.iter().enumerate() {
+        while let Some((_, parts)) = cords.next_if(|(at, _)| *at <= i) {
+            out.extend(parts);
+        }
         match r.kind {
             StitchKind::Stitch | StitchKind::Jump => {
                 let p = pos[i];
@@ -146,6 +259,7 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
                         weight: t.map_or(emb_model::thread::DEFAULT_WEIGHT, |t| t.weight),
                         lift_mm: lift.get(i).copied().unwrap_or(0.0),
                         record: i as u32,
+                        cord: None,
                     });
                 }
                 if r.kind == StitchKind::Stitch {
@@ -195,6 +309,7 @@ pub fn marks(design: &Design, spans: impl IntoIterator<Item = (ObjectId, Range<u
             Some(ObjectKind::Satin { params, .. }) if params.puff => m.lifts.push((r.clone(), FOAM_MM)),
             Some(ObjectKind::Lettering(l)) if l.satin.puff => m.lifts.push((r.clone(), FOAM_MM)),
             Some(ObjectKind::Running { params, .. }) if params.cut => m.cuts.push(r.clone()),
+            Some(ObjectKind::Running { params, .. }) if params.cording => m.cords.extend(cord_mark(design, id, &r)),
             _ => {}
         }
         let pull = match kind {
@@ -212,6 +327,27 @@ pub fn marks(design: &Design, spans: impl IntoIterator<Item = (ObjectId, Range<u
         }
     }
     m
+}
+
+/// The cord of the object `id` with the records `records`.
+fn cord_mark(design: &Design, id: ObjectId, records: &Range<usize>) -> Option<CordMark> {
+    let to_out = design.output_transform();
+    let placed = design.cord_of(id)?;
+    Some(CordMark {
+        records: records.clone(),
+        cord: placed.cord,
+        lines: placed
+            .lines
+            .iter()
+            .map(|l| {
+                let mut pts: Vec<Point> = l.points.iter().map(|p| to_out.apply(*p)).collect();
+                if l.closed {
+                    pts.push(pts[0]);
+                }
+                pts
+            })
+            .collect(),
+    })
 }
 
 /// Moves the needle points of the records `range` of `records` in by the
@@ -658,5 +794,76 @@ mod tests {
             let moved = ((q.x - x).powi(2) + (q.y - y).powi(2)).sqrt();
             assert!(moved <= 0.1 + 1e-9, "{moved}");
         }
+    }
+
+    /// The cord lies on the stitches before its stop, and the zigzag after
+    /// it goes over the cord; a cord is no thread.
+    #[test]
+    fn a_cord_is_between_the_line_and_the_zigzag() {
+        use emb_model::{Cord, ObjectKind, RunningParams};
+        let mut d = Design::new("Cord");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let mut params = RunningParams {
+            cording: true,
+            ..Default::default()
+        };
+        *params.cord = Cord {
+            width_mm: 3.0,
+            color: Rgb(1, 2, 3),
+            ..Default::default()
+        };
+        let path = emb_geom::Path::new()
+            .move_to(Point::new(-20.0, 0.0))
+            .line_to(Point::new(20.0, 0.0));
+        let id = d.add_object(t, ObjectKind::Running { path, params });
+        let at = |x: f64, y: f64, k| StitchRecord::new(Point::new(x, y), k);
+        let mut records = vec![at(-20.0, 0.0, StitchKind::Stitch)];
+        records.extend((1..=20).map(|i| at(-20.0 + 2.0 * f64::from(i), 0.0, StitchKind::Stitch)));
+        records.push(at(20.0, 0.0, StitchKind::Trim));
+        records.push(at(20.0, 0.0, StitchKind::Stop));
+        records.extend((0..=20).map(|i| {
+            let side = if i % 2 == 0 { 1.9 } else { -1.9 };
+            at(20.0 - 2.0 * f64::from(i), side, StitchKind::Stitch)
+        }));
+        let n = records.len();
+        let plan = StitchDesign {
+            threads: d.threads.iter().map(|t| Thread { ..t.clone() }).collect(),
+            records,
+        };
+        let m = marks(&d, [(id, 0..n)]);
+        let s = strands(&plan, &m);
+        let first = s.iter().position(|s| s.cord.is_some()).unwrap();
+        assert_eq!(first, 20, "after the line");
+        assert!(s[..first].iter().all(|s| s.cord.is_none()) && s.len() > first + 15);
+        let laid = crate::surface::lay(&s, &pieces(&d));
+        // In the middle: the top of the cord, with or without a stitch on it.
+        let h = laid.max_height_in(emb_geom::BBox::new(Point::new(-9.0, -0.2), Point::new(9.0, 0.2)));
+        assert!((3.0..4.2).contains(&h), "{h}");
+        let show = laid.surface(
+            emb_geom::BBox::new(Point::new(-10.0, -3.0), Point::new(10.0, 3.0)),
+            10.0,
+        );
+        let (mut cord, mut red) = (0, 0);
+        for y in 0..show.height {
+            for x in 0..show.width {
+                let (tile, k) = show.at(x, y);
+                let c = tile.color[k];
+                if tile.cover[k] > 128 {
+                    cord += usize::from(c[0] < 10);
+                    red += usize::from(c[0] > 100);
+                }
+            }
+        }
+        assert!(cord > 2000 && red > 200, "the cord {cord}, the thread {red}");
+        // The product gets the same parts, in the same order.
+        let segs = segments_with_cords(&plan, &m);
+        assert_eq!(segs.iter().position(|s| s.cord.is_some()), Some(20));
+        // A change lays the same as new.
+        let mut less = s.clone();
+        less.remove(5);
+        assert_eq!(
+            crate::surface::relay(&laid, &less, &[]).0,
+            crate::surface::lay(&less, &[])
+        );
     }
 }

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ThreadId;
 use crate::applique::{AppliqueParams, AppliquePiece};
+use crate::cord::{Cord, HandLook};
 use crate::layout::PatternLayout;
 use crate::motif::{Motif, MotifRun};
 use crate::motif_fill::{MotifMore, MotifSizes};
@@ -1603,10 +1604,17 @@ pub struct RunningParams {
     /// much, so the line looks sewn by hand (0: off).
     #[serde(skip_serializing_if = "is_zero")]
     pub hand_mm: f64,
+    /// The parts of the hand-stitch look with a value of their own (P31,
+    /// ADR 0325).
+    #[serde(default, skip_serializing_if = "hand_is_default")]
+    pub hand_look: Box<HandLook>,
     /// Cording: a run to show where the cord goes, a stop to lay the cord,
     /// then a zigzag that holds the cord down.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub cording: bool,
+    /// The cord of a line with cording (P31, ADR 0326).
+    #[serde(default, skip_serializing_if = "cord_is_default")]
+    pub cord: Box<Cord>,
     /// With a ripple, the line sews as copies of itself that get smaller
     /// round a point or move along a guide (P11 Milestone 4). The border
     /// and the motif are not used then.
@@ -1723,7 +1731,17 @@ impl Ripple {
     pub const MAX_LINES: u32 = 500;
 }
 
-fn is_zero(v: &f64) -> bool {
+/// serde: the default look is not written.
+fn hand_is_default(h: &HandLook) -> bool {
+    *h == HandLook::default()
+}
+
+/// serde: the default cord is not written.
+fn cord_is_default(c: &Cord) -> bool {
+    *c == Cord::default()
+}
+
+pub(crate) fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 
@@ -1737,7 +1755,9 @@ impl Default for RunningParams {
             border: None,
             motif: None,
             hand_mm: 0.0,
+            hand_look: Box::default(),
             cording: false,
+            cord: Box::default(),
             ripple: None,
             cut: false,
             curve_gap_mm: 0.0,
@@ -1978,9 +1998,17 @@ pub struct SatinParams {
     /// this much (fur, grass); 0: off.
     #[serde(skip_serializing_if = "is_zero")]
     pub jagged_mm: f64,
+    /// Another amount for the other side (rail B of a column, the far end
+    /// of the rows of a fill; P31, ADR 0325). None: as `jagged_mm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jagged_b_mm: Option<f64>,
     /// Hand-stitch effect: needle points move at random by up to this much.
     #[serde(skip_serializing_if = "is_zero")]
     pub hand_mm: f64,
+    /// The parts of the hand-stitch look with a value of their own (P31,
+    /// ADR 0325).
+    #[serde(default, skip_serializing_if = "hand_is_default")]
+    pub hand_look: Box<HandLook>,
     /// Pull compensation as a percent of the width, on each side, added to
     /// `pull_compensation_mm`.
     #[serde(skip_serializing_if = "is_zero")]
@@ -2315,7 +2343,9 @@ impl Default for SatinParams {
             auto_spacing: false,
             accordion: None,
             jagged_mm: 0.0,
+            jagged_b_mm: None,
             hand_mm: 0.0,
+            hand_look: Box::default(),
             pull_percent: 0.0,
             pull_b_mm: None,
             omit_last: false,
@@ -2342,6 +2372,11 @@ impl SatinParams {
         [(0.0, 130.0), (3.0, 100.0), (5.0, 80.0)]
             .map(|(width_mm, percent)| DensityStep { width_mm, percent })
             .to_vec()
+    }
+
+    /// The jagged edge of rail A and of rail B, mm.
+    pub fn jagged_sides(&self) -> (f64, f64) {
+        (self.jagged_mm, self.jagged_b_mm.unwrap_or(self.jagged_mm))
     }
 
     /// The band of the column, if the column is one of two or more bands
@@ -2436,9 +2471,17 @@ pub struct FillParams {
     /// Jagged edge: row ends move in at random by up to this much; 0: off.
     #[serde(skip_serializing_if = "is_zero")]
     pub jagged_mm: f64,
+    /// Another amount for the other side (rail B of a column, the far end
+    /// of the rows of a fill; P31, ADR 0325). None: as `jagged_mm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jagged_b_mm: Option<f64>,
     /// Hand-stitch effect: needle points move at random by up to this much.
     #[serde(skip_serializing_if = "is_zero")]
     pub hand_mm: f64,
+    /// The parts of the hand-stitch look with a value of their own (P31,
+    /// ADR 0325).
+    #[serde(default, skip_serializing_if = "hand_is_default")]
+    pub hand_look: Box<HandLook>,
     /// A direction line for the column types (satin and the others): the
     /// stitches go at its angle to the line at each place, so they turn
     /// with the line. Without it, they go at `angle_deg`.
@@ -2630,7 +2673,9 @@ impl Default for FillParams {
             trapunto: false,
             accordion: None,
             jagged_mm: 0.0,
+            jagged_b_mm: None,
             hand_mm: 0.0,
+            hand_look: Box::default(),
             direction: None,
             underlay_by_section: false,
             row_offsets: None,
@@ -2680,6 +2725,11 @@ impl RunningParams {
 }
 
 impl FillParams {
+    /// The jagged edge of the two ends of the rows, mm.
+    pub fn jagged_sides(&self) -> (f64, f64) {
+        (self.jagged_mm, self.jagged_b_mm.unwrap_or(self.jagged_mm))
+    }
+
     /// `true` if the fill has settings of its own for the parts of a satin
     /// fill or for its travel (ADR 0261).
     pub fn has_part_settings(&self) -> bool {
@@ -2819,7 +2869,9 @@ impl FillParams {
             trapunto: self.trapunto,
             accordion: self.accordion.clone(),
             jagged_mm: self.jagged_mm,
+            jagged_b_mm: self.jagged_b_mm,
             hand_mm: self.hand_mm,
+            hand_look: self.hand_look.clone(),
             underlay_by_section: self.underlay_by_section,
             row_offsets: self.row_offsets.clone(),
             row_random_percent: self.row_random_percent,

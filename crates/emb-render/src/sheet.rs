@@ -288,6 +288,9 @@ pub struct SheetData {
     /// (its name and color).
     pub stones: SheetStones,
     pub stone_counts: StoneCounts,
+    /// The cords (P31, ADR 0326): each kind with its length. They are not
+    /// in the colors.
+    pub cords: Vec<SheetCord>,
     /// The order of the processes of a design with more than one
     /// (embroidery and rhinestones), as steps.
     pub process_steps: Vec<String>,
@@ -316,6 +319,15 @@ pub struct SheetData {
 }
 
 impl SheetData {
+    /// What is not thread in `design`: the appliqué fabric, the cords and
+    /// the rhinestones.
+    pub fn set_not_thread(&mut self, design: &emb_model::Design) {
+        self.fabric_areas = fabric_areas(design);
+        self.fabric_areas.extend(cord_areas(design));
+        self.cords = cords_of(design);
+        (self.stones, self.stone_counts) = stones_of(design);
+    }
+
     /// The text of the barcode: the order number, else `file_name` (so a
     /// shop system finds the order or the design).
     pub fn barcode_text(&self, file_name: &str) -> String {
@@ -539,10 +551,61 @@ pub fn stones_of(design: &emb_model::Design) -> (SheetStones, StoneCounts) {
     (placed, counts)
 }
 
-/// The areas of the design picture: the appliqué fabric and each stone as
-/// a disk in its color (output coordinates).
+/// The cords of a design (P31, ADR 0326) as areas in output coordinates.
+pub fn cord_areas(design: &emb_model::Design) -> Vec<(Vec<Vec<Point>>, Rgb)> {
+    let to_out = design.output_transform();
+    let area = |c: &emb_model::PlacedCord| {
+        // Lines that cross each other make one area.
+        emb_geom::region::offset_lines(&c.lines, c.cord.width_mm / 2.0, emb_geom::region::Join::Round)
+            .iter()
+            .map(|r| {
+                let rings = std::iter::once(&r.outer).chain(&r.holes);
+                let rings = rings.map(|l| l.iter().map(|p| to_out.apply(*p)).collect());
+                (rings.collect(), c.cord.color)
+            })
+            .collect::<Vec<_>>()
+    };
+    design.cords().iter().flat_map(area).collect()
+}
+
+/// One kind of cord on the worksheet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SheetCord {
+    pub cord: emb_model::Cord,
+    /// The number of lines with it, and their length together, mm.
+    pub lines: usize,
+    pub length_mm: f64,
+}
+
+/// The cords of a design, one line for each kind (its name, width and
+/// color).
+pub fn cords_of(design: &emb_model::Design) -> Vec<SheetCord> {
+    let mut out: Vec<SheetCord> = Vec::new();
+    for c in design.cords() {
+        let (n, mm) = (c.lines.len(), c.length_mm());
+        let same = |s: &&mut SheetCord| {
+            (&s.cord.name, s.cord.width_mm, s.cord.color) == (&c.cord.name, c.cord.width_mm, c.cord.color)
+        };
+        match out.iter_mut().find(same) {
+            Some(s) => {
+                s.lines += n;
+                s.length_mm += mm;
+            }
+            None => out.push(SheetCord {
+                cord: c.cord,
+                lines: n,
+                length_mm: mm,
+            }),
+        }
+    }
+    out
+}
+
+/// The areas of the design picture: the appliqué fabric, the cords, and
+/// each stone as a disk in its color (output coordinates).
 pub fn picture_areas(design: &emb_model::Design) -> Vec<(Vec<Vec<Point>>, Rgb)> {
     let mut out = fabric_areas(design);
+    out.extend(cord_areas(design));
     for (c, r, color) in stones_of(design).0 {
         let disk = (0..16)
             .map(|i| {
@@ -1059,6 +1122,51 @@ fn stone_list(f: &mut Flow, counts: &[(String, Rgb, usize)]) {
     f.y += 3.0;
 }
 
+/// The cords to lay: each kind with its color, its width and its length.
+fn cord_list(f: &mut Flow, cords: &[SheetCord]) {
+    if cords.is_empty() {
+        return;
+    }
+    f.room(5.5);
+    let y = f.line(5.5);
+    f.page.text(
+        MARGIN,
+        y,
+        10.0,
+        true,
+        text::tr("Cords (not sewn: lay them at the stops)"),
+    );
+    for c in cords {
+        let y = f.line(4.8);
+        f.page.ops.push(Op::Rect {
+            rect: BBox::new(Point::new(MARGIN, y - 3.4), Point::new(MARGIN + 4.0, y + 0.6)),
+            fill: Some(c.cord.color),
+            stroke: Some((0.15, BLACK)),
+        });
+        let Rgb(r, g, b) = c.cord.color;
+        let mut line = text::fill(
+            "{} wide, color #{}: {} long, pieces: {}",
+            &[
+                &units::current().fmt_trim(c.cord.width_mm, 1),
+                &format!("{r:02X}{g:02X}{b:02X}"),
+                &units::current().fmt_trim(c.length_mm, 0),
+                &c.lines,
+            ],
+        );
+        if !c.cord.name.is_empty() {
+            line = format!("{}, {line}", c.cord.name);
+        }
+        f.page.text(
+            MARGIN + 7.0,
+            y,
+            9.5,
+            false,
+            crate::page::cut(&line, 9.5, f.page.width_mm - 2.0 * MARGIN - 7.0),
+        );
+    }
+    f.y += 3.0;
+}
+
 /// The production worksheet: one page, and more pages if the color table
 /// is long.
 pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
@@ -1261,6 +1369,11 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
     };
     let needles_h = needle_list_height(d);
     let stones_h = needles_h
+        + if d.cords.is_empty() {
+            0.0
+        } else {
+            8.5 + 4.8 * d.cords.len() as f64
+        }
         + if d.stone_counts.is_empty() {
             0.0
         } else {
@@ -1282,6 +1395,7 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
     stop_list(&mut f, &d.stop_notes);
     piece_list(&mut f, &d.fabric_pieces);
     buy_list(&mut f, &d.to_buy);
+    cord_list(&mut f, &d.cords);
     stone_list(&mut f, &d.stone_counts);
     step_list(&mut f, &d.process_steps);
     notes(&mut f, &notes_text, 95);
@@ -1986,6 +2100,39 @@ mod tests {
             }
         }
         assert!(pages[0].ops.iter().any(|o| matches!(o, Op::Stitches { .. })));
+    }
+
+    /// The cords are a list of their own: they add no color (P31).
+    #[test]
+    fn the_worksheet_lists_the_cords() {
+        use emb_model::{Cord, ObjectKind, RunningParams};
+        let mut d = emb_model::Design::new("Cords");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        for (y, name) in [(0.0, "gold"), (20.0, "gold"), (40.0, "")] {
+            let params = RunningParams {
+                cording: true,
+                cord: Box::new(Cord {
+                    width_mm: 3.0,
+                    name: name.into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            let path = emb_geom::Path::new()
+                .move_to(Point::new(0.0, y))
+                .line_to(Point::new(50.0, y));
+            d.add_object(t, ObjectKind::Running { path, params });
+        }
+        let mut s = data(2);
+        let colors = s.colors.len();
+        s.set_not_thread(&d);
+        assert_eq!((s.cords.len(), s.colors.len()), (2, colors));
+        assert_eq!((s.cords[0].lines, s.cords[0].length_mm), (2, 100.0));
+        assert_eq!(s.fabric_areas.len(), 3);
+        let pages = production(&s, Paper::A4);
+        let texts: Vec<String> = pages.iter().flat_map(texts).collect();
+        let want = "gold, 3 mm wide, color #B88648: 100 mm long, pieces: 2";
+        assert!(texts.iter().any(|t| *t == want), "{texts:?}");
     }
 
     /// The worksheet in inches: the lengths in inches, the size in both

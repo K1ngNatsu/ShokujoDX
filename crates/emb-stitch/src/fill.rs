@@ -59,8 +59,9 @@ pub struct RowSplit {
     pub lines: Vec<Vec<Point>>,
     /// Needle points only at the lines (user split).
     pub only_lines: bool,
-    /// Jagged edge: row ends move in at random by up to this much.
-    pub jagged_mm: f64,
+    /// Jagged edge: the ends of the rows (at the start and at the end of
+    /// the angle) move in at random by up to this much.
+    pub jagged_mm: (f64, f64),
     /// Accordion spacing: rows are left out so the spacing grows to this
     /// factor across the rows.
     pub accordion: Option<emb_model::Accordion>,
@@ -592,11 +593,12 @@ pub fn sew_tatami_with<'a>(
         let mut ready: Vec<Row> = Vec::with_capacity(sec.len());
         for seg in &sec {
             let (mut l, mut r) = row_ends(seg, &t);
-            if t.split.jagged_mm > 0.0 {
-                let j = t.split.jagged_mm.min((r - l) * 0.3);
+            if t.split.jagged_mm.0 > 0.0 || t.split.jagged_mm.1 > 0.0 {
+                let most = (r - l) * 0.3;
+                let (ja, jb) = (t.split.jagged_mm.0.min(most), t.split.jagged_mm.1.min(most));
                 let key = (seg.k as u64).wrapping_mul(2654435761) ^ seg.u0.to_bits();
-                l += j * crate::effects::hash01(JAGGED_SEED, key);
-                r -= j * crate::effects::hash01(JAGGED_SEED, key ^ 1);
+                l += ja * crate::effects::hash01(JAGGED_SEED, key);
+                r -= jb * crate::effects::hash01(JAGGED_SEED, key ^ 1);
             }
             if let RowEnds::Staggered { short_mm } = t.split.ends
                 && seg.k.rem_euclid(2) == 1

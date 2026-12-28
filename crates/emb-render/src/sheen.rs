@@ -686,6 +686,7 @@ mod tests {
 
     fn strand(a: (f64, f64), b: (f64, f64), kind: ThreadKind) -> Strand {
         Strand {
+            cord: None,
             a: Point::new(a.0, a.1),
             b: Point::new(b.0, b.1),
             color: Rgb(120, 60, 60),

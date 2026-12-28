@@ -61,6 +61,8 @@ fn in_kind(k: &ObjectKind) -> bool {
 fn in_running(p: &RunningParams) -> bool {
     (p.motif.as_ref()).is_some_and(|m| m.fit_curves || m.end_percent != 100.0)
         || p.curve_gap_mm != 0.0
+        || p.hand_look.is_active(p.hand_mm)
+        || (p.cording && p.cord.changes_stitches())
         || p.sculpt.is_some()
         || p.border.as_ref().is_some_and(in_border)
 }
@@ -83,6 +85,8 @@ fn in_satin(p: &SatinParams) -> bool {
                 .is_some_and(crate::SplitPattern::has_plain_fill))
         || p.thread_percent != 100.0
         || p.repeats != 1
+        || p.jagged_b_mm.is_some_and(|b| b != p.jagged_mm)
+        || p.hand_look.is_active(p.hand_mm)
         || p.short_distance_mm != 0.0
         || p.short_percent != 0.0
         || in_underlay(&p.underlay)
@@ -110,6 +114,8 @@ fn in_fill(p: &FillParams) -> bool {
         || p.row_random_percent != 0.0
         || p.row_ends != RowEnds::Square
         || p.pull_b_mm.is_some()
+        || p.jagged_b_mm.is_some_and(|b| b != p.jagged_mm)
+        || p.hand_look.is_active(p.hand_mm)
         || p.pull_percent != 0.0
         || p.has_part_settings()
         || in_underlay(&p.underlay)

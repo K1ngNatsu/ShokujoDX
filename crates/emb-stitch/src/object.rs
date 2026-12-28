@@ -307,11 +307,12 @@ pub fn stitch_object(obj: &DesignObject, entry: Point) -> Result<ObjectStitches,
         }
         kind => stitch_kind(kind, entry, obj.end)?,
     };
+    use crate::effects::Hand;
     let hand = match &obj.kind {
-        ObjectKind::Running { params, .. } => params.hand_mm,
-        ObjectKind::Satin { params, .. } => params.hand_mm,
-        ObjectKind::Fill { params, .. } => params.hand_mm,
-        _ => 0.0,
+        ObjectKind::Running { params, .. } => Hand::new(params.hand_mm, &params.hand_look),
+        ObjectKind::Satin { params, .. } => Hand::new(params.hand_mm, &params.hand_look),
+        ObjectKind::Fill { params, .. } => Hand::new(params.hand_mm, &params.hand_look),
+        _ => Hand::default(),
     };
     // The stitches of a column that repeat are in its needle points (those
     // of a line are not yet: the plan makes them).
@@ -321,7 +322,11 @@ pub fn stitch_object(obj: &DesignObject, entry: Point) -> Result<ObjectStitches,
         _ => 1,
     };
     for (i, r) in s.runs.iter_mut().enumerate() {
-        crate::effects::hand(&mut r.points, hand, crate::effects::HAND_SEED + i as u64, repeats > 1);
+        hand.apply(&mut r.points, i, repeats > 1);
+        // Not the stitches that repeat already, in a pattern or at all.
+        if repeats <= 1 && r.repeats <= 1 && r.times.is_empty() && r.style == RunStyle::Run {
+            r.times = hand.times(&r.points, i, &r.travel);
+        }
     }
     Ok(s)
 }
@@ -351,7 +356,7 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
             };
             let lines = path.flatten(running::flatten_tol(FLATTEN_TOL_MM, gap));
             let runs: Vec<Run> = if params.cording {
-                cording_runs(&lines, params.stitch_length_mm)
+                cording_runs(&lines, params.stitch_length_mm, &params.cord.sound())
             } else if let Some(r) = &params.ripple {
                 lines
                     .iter()
@@ -530,10 +535,11 @@ fn styled_run(line: &Polyline, params: &emb_model::RunningParams, style: RunStyl
 }
 
 /// Cording: for each part of the line, a run along it, then a trim and a
-/// stop to lay the cord, then an open zigzag over the cord.
-fn cording_runs(lines: &[Polyline], stitch_len: f64) -> Vec<Run> {
+/// stop to lay the cord, then an open zigzag over the cord, a little wider
+/// than the cord (P31, ADR 0326).
+fn cording_runs(lines: &[Polyline], stitch_len: f64, cord: &emb_model::Cord) -> Vec<Run> {
     let zigzag = emb_model::SatinParams {
-        spacing_mm: crate::effects::CORD_SPACING_MM,
+        spacing_mm: cord.hold_spacing_mm,
         pull_compensation_mm: 0.0,
         underlay: Underlay::None,
         ..emb_model::SatinParams::with_pattern(emb_model::ColumnPattern::Zigzag)
@@ -552,7 +558,7 @@ fn cording_runs(lines: &[Polyline], stitch_len: f64) -> Vec<Run> {
             ..Run::new(pts)
         });
         let Some(path) = path_of_polyline(pl) else { continue };
-        let g = SatinGeometry::from_centerline(&path, crate::effects::CORD_ZIGZAG_MM);
+        let g = SatinGeometry::from_centerline(&path, cord.hold_width_mm());
         if let Some(z) = satin::satin(&g, &zigzag, end, None) {
             cover.push(Run::new(z));
         }
@@ -1794,7 +1800,7 @@ fn row_split(shape: &Shape, p: &FillParams) -> Option<crate::fill::RowSplit> {
     split.ends = p.row_ends;
     split.pull_b_mm = p.pull_b_mm;
     split.pull_percent = p.pull_percent;
-    split.jagged_mm = p.jagged_mm;
+    split.jagged_mm = p.jagged_sides();
     split.accordion = p.accordion.clone();
     Some(split)
 }

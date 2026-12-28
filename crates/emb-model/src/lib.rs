@@ -26,6 +26,7 @@ pub mod buttonhole;
 pub mod chart;
 pub mod colorway;
 mod copies;
+pub mod cord;
 pub mod cross;
 pub mod cutwork;
 pub mod decor;
@@ -100,6 +101,7 @@ pub use bling::{Bling, BlingFill, BlingLayout, Stone};
 pub use buttonhole::{ButtonholeRecord, ButtonholeShape, ButtonholeSpec};
 pub use chart::{ChartThread, Lab, ThreadChart};
 pub use colorway::{Colorway, ThreadLook};
+pub use cord::{Cord, HandLook, PlacedCord};
 pub use cross::{CrossOrder, CrossParams, CrossStitch};
 pub use decor::{BlendRecord, Frame, FrameShape, FrameStitch};
 pub use design::{

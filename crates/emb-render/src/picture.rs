@@ -96,6 +96,7 @@ impl Embroidery {
                 weight: s.thread_weight,
                 lift_mm: 0.0,
                 record: i as u32,
+                cord: s.cord,
             })
             .collect();
         Embroidery {
@@ -445,6 +446,7 @@ mod tests {
                 let y = 0.2 * k as f64;
                 let (a, b) = if k % 2 == 0 { (0.0, 5.0) } else { (5.0, 0.0) };
                 Segment {
+                    cord: None,
                     a: Point::new(a, y),
                     b: Point::new(b, y + 0.2),
                     color: Rgb(30, 60, 160),
@@ -612,6 +614,7 @@ mod tests {
     #[test]
     fn wrong_values_make_a_picture_and_no_error() {
         let seg = |a: (f64, f64), b: (f64, f64), weight: u16| Segment {
+            cord: None,
             a: Point::new(a.0, a.1),
             b: Point::new(b.0, b.1),
             color: Rgb(200, 30, 30),

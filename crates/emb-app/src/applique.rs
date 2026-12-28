@@ -1072,6 +1072,34 @@ pub fn draw_fabric(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
     }
 }
 
+/// Draws the cords under the stitches (the flat look; the surface of the
+/// stitches has them too).
+pub fn draw_cords(painter: &egui::Painter, rect: Rect, st: &AppState) {
+    let d = st.doc.design();
+    let rot = d.rotation_transform();
+    let scale = st
+        .view
+        .to_screen(rect, Point::new(1.0, 0.0))
+        .distance(st.view.to_screen(rect, Point::ZERO));
+    for o in d.objects().iter().filter(|o| st.view_filter.shows(o)) {
+        let Some(c) = d.cord_of(o.id) else { continue };
+        let stroke = Stroke::new((c.cord.width_mm as f32 * scale).max(1.0), color32(c.cord.color));
+        for l in &c.lines {
+            let mut pts: Vec<Pos2> = l
+                .points
+                .iter()
+                .map(|p| st.view.to_screen(rect, rot.apply(*p)))
+                .collect();
+            pts.dedup();
+            painter.add(if l.closed {
+                Shape::closed_line(pts, stroke)
+            } else {
+                Shape::line(pts, stroke)
+            });
+        }
+    }
+}
+
 impl AppState {
     /// The appliqué pieces for the cutter file: of the selected appliqué
     /// objects, or of all of them when none is selected.

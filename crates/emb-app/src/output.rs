@@ -590,8 +590,7 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
         d.backing = Some(f.backing.clone());
         d.topping = f.topping_for(design).map(str::to_string);
     }
-    d.fabric_areas = sheet::fabric_areas(design);
-    (d.stones, d.stone_counts) = sheet::stones_of(design);
+    d.set_not_thread(design);
     d.notes = design.notes.clone();
     d.order = design.order.clone();
     d.status = design.status;

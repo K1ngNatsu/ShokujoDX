@@ -413,6 +413,36 @@ fn cases() -> Vec<Case> {
     });
     case!("even density of a type that has none", 1, |d| fill(d, FILL)
         .even_density = true);
+    // P31 Milestone 6.
+    case!("cording as before", 1, |d| run(d, RUN).cording = true);
+    case!("the color and the name of a cord", 1, |d| {
+        let p = run(d, RUN);
+        p.cording = true;
+        p.cord.color = Rgb(1, 2, 3);
+        p.cord.name = "Red cord".into();
+    });
+    case!("the width of a cord", 2, |d| {
+        let p = run(d, RUN);
+        p.cording = true;
+        p.cord.width_mm = 3.0;
+    });
+    case!("a cord of a line with no cording", 1, |d| run(d, RUN).cord.width_mm =
+        3.0);
+    case!("the same jagged edge", 1, |d| fill(d, FILL).jagged_b_mm = Some(0.0));
+    case!("another jagged edge", 2, |d| fill(d, FILL).jagged_b_mm = Some(1.0));
+    case!("another jagged edge of a column", 2, |d| satin(d).jagged_b_mm =
+        Some(1.0));
+    case!("hand look", 2, |d| run(d, RUN).hand_look.along_mm = 0.8);
+    case!("thicker stitches", 2, |d| fill(d, FILL).hand_look.thick_percent = 30.0);
+    case!("hand look of a column", 2, |d| satin(d).hand_look.across_mm = 0.2);
+    case!("the variant of a look with no effect", 1, |d| fill(d, FILL)
+        .hand_look
+        .look = 4);
+    case!("the variant of the hand stitch", 2, |d| {
+        let p = fill(d, FILL);
+        p.hand_mm = 0.3;
+        p.hand_look.look = 4;
+    });
     // P28 and P33: nothing that changes the stitches.
     case!("status and words", 1, |d| {
         d.status = Some(emb_model::order::DesignStatus::Approved);

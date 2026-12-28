@@ -510,6 +510,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     crate::sketch::draw_objects(&painter, &map, st);
     if st.show_applique_fabric {
         crate::applique::draw_fabric(&painter, rect, st);
+        crate::applique::draw_cords(&painter, rect, st);
     }
     st.paint_plan_in(ui.ctx());
     if st.show_plan {
@@ -1783,6 +1784,7 @@ mod tests {
         };
         let table = emb_render::thread3d::ShadeTable::new(Default::default());
         let seg = |kind: emb_model::ThreadKind, weight: u16| Segment {
+            cord: None,
             a: Point::new(-4.0, 0.0),
             b: Point::new(4.0, 0.0),
             color: Rgb(120, 60, 60),

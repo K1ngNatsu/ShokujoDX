@@ -226,6 +226,7 @@ pub const FRACTIONAL_HELP: &str =
 pub const AUTO_SPACING_HELP: &str = "Narrow parts of the column get more open spacing, wide parts denser spacing.";
 pub const ACCORDION_HELP: &str = "The spacing changes from start to end, for shading. Custom: set the spacing (× the set spacing) at points along the object.";
 pub const JAGGED_HELP: &str = "The edge stitches end at random distances, for fur or grass. 0: off.";
+pub const JAGGED_SIDES_HELP: &str = "Side B (rail B of a column, the far end of the rows of a fill) gets its own jagged edge. The set value is for the other side. 0: a clean edge.";
 pub const PULL_PERCENT_HELP: &str = "More pull compensation for wider columns: a percent of the width on each side.";
 pub const PULL_SIDES_HELP: &str = "Rail B gets its own pull compensation (the set value is for rail A).";
 pub const TRAPUNTO_HELP: &str = "Travel goes along the edge, not across the inside, so the inside can be padded.";

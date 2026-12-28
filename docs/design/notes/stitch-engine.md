@@ -73,6 +73,8 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 - Carving stamps on satin (P31, ADR 0322): `emb_stitch::stamps::pressed` works on the finished top stitches of a column; `ObjectKind::stamps` and `stamps_mut` are the stamps of any object, and `FillParams::sewn_stamps` those that sew.
 - Motifs (P31, ADR 0323): `emb_model::motif_fill::MotifGrid` has the rows and the warp of a motif fill; `motifs::run_sized` places the motifs of a run that grow or fit the curves (two motifs share a rib). `no_motif_overlaps_the_next_one_on_the_test_curves` has the test curves.
 - Curved fills with even density (P31, ADR 0324): `emb_stitch::even`; the density map test is `crates/emb-cli/tests/even_density.rs`, with a measure of the speed (`speed_of_large_fills`).
+- The hand look (P31, ADR 0325) is `effects::Hand`: a place that needs the moved points takes a `Hand`, not `hand_mm`. A setting with two sides swaps them in `edit::swap_jagged` and where `pull_b_mm` does.
+- A cord (P31, ADR 0326) is `emb_model::Cord`; `Design::cords` gives all of them with each value in its range.
 
 ## Lace, quilting, puff and cutwork
 

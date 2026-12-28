@@ -632,6 +632,35 @@ fn deco_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
             }),
         ),
         (
+            "cord",
+            ObjectKind::Running {
+                path: emb_geom::Path::ellipse(p(0.0, 60.0), 30.0, 22.0),
+                params: emb_model::RunningParams {
+                    cording: true,
+                    cord: Box::new(emb_model::Cord {
+                        width_mm: 3.0,
+                        name: "Twisted cord 12".into(),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            },
+        ),
+        (
+            "hand look",
+            fill(FillParams {
+                jagged_mm: 2.0,
+                jagged_b_mm: Some(0.0),
+                hand_look: Box::new(emb_model::HandLook {
+                    along_mm: 0.6,
+                    across_mm: 0.3,
+                    thick_percent: 20.0,
+                    look: 3,
+                }),
+                ..FillParams::default()
+            }),
+        ),
+        (
             "motif run",
             ObjectKind::Running {
                 path: emb_geom::Path::rect(emb_geom::BBox::new(p(-40.0, -30.0), p(40.0, 30.0))),
