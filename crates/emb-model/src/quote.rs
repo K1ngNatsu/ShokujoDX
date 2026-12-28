@@ -308,7 +308,8 @@ pub fn cents(v: f64) -> f64 {
 
 /// A money value as text, with the currency before the number.
 pub fn money_text(currency: &str, v: f64) -> String {
-    let v = cents(v);
+    // (The sum of no lines is -0.)
+    let v = cents(v) + 0.0;
     if v < 0.0 {
         format!("-{currency}{:.2}", -v)
     } else {
@@ -697,5 +698,14 @@ percent_off = 10
         };
         assert_eq!(thread_count(&s), 2);
         assert_eq!(Piece::of(&s).stitches, 3);
+    }
+
+    /// The sum of no lines is no negative number.
+    #[test]
+    fn nothing_costs_zero() {
+        assert_eq!(money_text("$", -0.0), "$0.00");
+        assert_eq!(money_text("$", -0.001), "$0.00");
+        let q = quote(&PriceList::default(), Piece::default(), &Order::default());
+        assert!(!money_text("", q.total).starts_with('-'));
     }
 }

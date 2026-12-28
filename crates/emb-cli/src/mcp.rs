@@ -284,8 +284,15 @@ impl Session {
                 },
             )
         });
+        let news = self.doc.take_blend_news();
         match out {
-            Ok(out) => {
+            Ok(mut out) => {
+                if let (1.., Some(v)) = (news.joined, out.value.as_object_mut()) {
+                    v.insert(
+                        "blends_joined".into(),
+                        json!("A blend is one object now, in the color of its first layer: its layers cannot share rows any more."),
+                    );
+                }
                 let mut content = vec![json!({"type": "text", "text": out.value.to_string()})];
                 if let Some(png) = &out.png {
                     content.push(json!({"type": "image", "data": base64(png), "mimeType": "image/png"}));
@@ -2600,7 +2607,9 @@ fn put_settings(kind: &mut ObjectKind, v: Value) -> Result<(), String> {
 }
 
 /// `key` is a setting of `kind`: it is in its settings, or a value makes
-/// it so (a setting at its default value is not written).
+/// it so (a setting at its default value is not written), or it cannot have
+/// a value of another kind (a group of settings, as `cord`: `{}` is its
+/// default value).
 fn is_setting(kind: &ObjectKind, key: &str) -> bool {
     let Some(Value::Object(all)) = all_settings(kind) else {
         return false;
@@ -2621,8 +2630,66 @@ fn is_setting(kind: &ObjectKind, key: &str) -> bool {
         let mut m = all.clone();
         m.insert(key.into(), probe);
         let mut k = kind.clone();
-        put_settings(&mut k, Value::Object(m)).is_ok() && all_settings(&k).is_some_and(|v| v.get(key).is_some())
+        put_settings(&mut k, Value::Object(m)).is_err() || all_settings(&k).is_some_and(|v| v.get(key).is_some())
     })
+}
+
+/// The most that the panel gives for a jagged edge, mm.
+const MAX_JAGGED_MM: f64 = 5.0;
+
+/// Why the settings `named` of `kind` cannot sew as they are: a value out
+/// of its range, or a setting that the fill type does not use. (The program
+/// itself sews the nearest value.)
+fn wrong_setting(kind: &ObjectKind, named: &[String]) -> Option<String> {
+    use emb_model::{Cord, HandLook, PatternLayout};
+    let has = |k: &str| named.iter().any(|n| n == k);
+    let (hand, jagged) = match kind {
+        ObjectKind::Running { params, .. } => {
+            if has("cord") && *params.cord != params.cord.sound() {
+                return Some(format!(
+                    "`cord` is out of range: width_mm is {} to {} mm, hold_spacing_mm is {} to {} mm, and name has at most {} characters",
+                    Cord::WIDTHS_MM.start(),
+                    Cord::WIDTHS_MM.end(),
+                    Cord::HOLD_SPACINGS_MM.start(),
+                    Cord::HOLD_SPACINGS_MM.end(),
+                    Cord::MAX_NAME
+                ));
+            }
+            (&params.hand_look, None)
+        }
+        ObjectKind::Satin { params, .. } => (&params.hand_look, params.jagged_b_mm),
+        ObjectKind::Fill { params, .. } => {
+            if has("even_density") && params.even_density && !params.pattern.has_even_density() {
+                return Some(
+                    "`even_density` is for the fill types contour, radial, guided and florentine: this fill type has no use for it"
+                        .into(),
+                );
+            }
+            let l = &params.layout;
+            let real = l.turn_deg.is_finite() && (0.0..=PatternLayout::MAX_HOLE_MM).contains(&l.hole_mm);
+            if has("layout") && !(real && PatternLayout::SIZES.contains(&l.size_percent)) {
+                return Some(format!(
+                    "`layout` is out of range: size_percent is {} to {}, and hole_mm is 0 to {} mm",
+                    PatternLayout::SIZES.start(),
+                    PatternLayout::SIZES.end(),
+                    PatternLayout::MAX_HOLE_MM
+                ));
+            }
+            (&params.hand_look, params.jagged_b_mm)
+        }
+        _ => return None,
+    };
+    if has("hand_look") && **hand != hand.sound() {
+        return Some(format!(
+            "`hand_look` is out of range: along_mm and across_mm are 0 to {} mm, thick_percent is 0 to 100, and look is 0 to {}",
+            HandLook::MAX_MM,
+            HandLook::MAX_LOOK
+        ));
+    }
+    if has("jagged_b_mm") && jagged.is_some_and(|v| !(0.0..=MAX_JAGGED_MM).contains(&v)) {
+        return Some(format!("`jagged_b_mm` is out of range: it is 0 to {MAX_JAGGED_MM} mm"));
+    }
+    None
 }
 
 /// `kind` with the settings of `patch`; lettering is laid out again.
@@ -2673,11 +2740,15 @@ fn with_settings(kind: &ObjectKind, patch: &Map<String, Value>) -> Result<Object
         let edits = serde_json::to_value(&l.edits).map_err(|e| e.to_string())?;
         all.insert("edits".into(), edits);
     }
+    let named: Vec<String> = patch.keys().cloned().collect();
     for (k, v) in patch {
         merge_value(all.entry(k).or_insert(Value::Null), v);
     }
     let mut new = kind.clone();
     put_settings(&mut new, Value::Object(all)).map_err(|e| format!("these settings do not fit: {e}"))?;
+    if let Some(why) = wrong_setting(&new, &named) {
+        return Err(why);
+    }
     if let ObjectKind::Lettering(l) = &mut new {
         if emb_letter::relayout_shapes(l) {
             return Ok(new);
@@ -3220,5 +3291,45 @@ mod tests {
         let mut s = Session::new();
         assert_eq!(s.call(&tool, &Map::new())["isError"], true);
         assert_eq!(s.design().name, "Design");
+    }
+
+    /// The settings of P31: a value out of its range, and a setting that the
+    /// type does not use, give an error that says what is allowed.
+    #[test]
+    fn wrong_decorative_settings_give_an_error() {
+        let mut s = Session::new();
+        let mut call = |name: &str, args: Value| {
+            let m = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": args}});
+            s.handle(&m).unwrap()["result"].clone()
+        };
+        let mut add = |path: &str, stitch: &str| {
+            let r = call("add_shape", json!({"svg_path": path, "stitch": stitch}));
+            r["structuredContent"]["added"].clone()
+        };
+        let line = add("M 0 0 L 40 0", "run");
+        let fill = add("M 0 10 H 40 V 40 H 0 Z", "fill");
+        let contour = json!({"type": "contour"});
+        for (id, settings, word) in [
+            (&line, json!({"cording": true, "cord": {"width_mm": 1e300}}), "0.4 to 8"),
+            (&line, json!({"cord": {"width_mm": -3.0}}), "0.4 to 8"),
+            (&line, json!({"cord": {"hold_spacing_mm": 0.0}}), "0.8 to 10"),
+            (&fill, json!({"even_density": true}), "contour"),
+            (&fill, json!({"layout": {"size_percent": 1e9}}), "5 to 400"),
+            (&fill, json!({"jagged_b_mm": -1.0}), "0 to 5"),
+            (&fill, json!({"hand_look": {"along_mm": 90.0}}), "0 to 1.5"),
+        ] {
+            let r = call("set_settings", json!({"ids": [id], "settings": settings}));
+            assert_eq!(r["isError"], true, "{settings}: {r}");
+            assert!(r["content"][0]["text"].as_str().unwrap().contains(word), "{word}: {r}");
+        }
+        for (id, settings) in [
+            (&line, json!({"cording": true, "cord": {"width_mm": 3.0}})),
+            (&fill, json!({"pattern": contour, "even_density": true})),
+            (&fill, json!({"jagged_b_mm": 1.0, "layout": {"size_percent": 50.0}})),
+        ] {
+            let r = call("set_settings", json!({"ids": [id], "settings": settings}));
+            assert_eq!(r["isError"], false, "{settings}: {r}");
+        }
     }
 }

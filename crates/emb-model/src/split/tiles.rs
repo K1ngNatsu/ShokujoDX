@@ -489,4 +489,19 @@ mod tests {
         let many = vec![vec![Point::ZERO, Point::new(1.0, 1.0)]; MAX_LINES + 1];
         assert!(SplitPattern::from_drawing("x", &many, &[], 8.0).is_none());
     }
+
+    /// A wide area of satin gets needle points: no stitch is longer than a
+    /// satin stitch can be.
+    #[test]
+    fn wide_satin_gets_needle_points() {
+        let p = |x, y| Point::new(x, y);
+        let art = SplitArt {
+            height_mm: 8.0,
+            lines: vec![],
+            satin: vec![vec![p(0.1, 0.1), p(0.9, 0.1), p(0.9, 0.9), p(0.1, 0.9)]],
+        };
+        let r = row(&SplitPattern::from_art("Wide", 25.0, art), 10);
+        assert!(r.len() > 2);
+        assert!(r.windows(2).all(|w| w[1] - w[0] <= MAX_SATIN_MM + NEAR_MM), "{r:?}");
+    }
 }

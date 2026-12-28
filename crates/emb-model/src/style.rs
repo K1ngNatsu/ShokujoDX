@@ -31,11 +31,7 @@ impl CurrentProperties {
     pub fn take_from(&mut self, kind: &ObjectKind) -> bool {
         match kind {
             ObjectKind::Running { params, .. } => {
-                self.running = params.clone();
-                if let Some(b) = &mut self.running.border {
-                    b.column.stamps.clear();
-                    b.column.share = None;
-                }
+                self.running = params.for_another(&RunningParams::default());
             }
             // The stamps, the centers and the direction lines are places in
             // the design: a new object does not get them.
@@ -84,18 +80,7 @@ fn set_params(
     match kind {
         ObjectKind::Running { params, .. } => {
             // The stamps of a line with a width stay, as those of a column.
-            let own = params
-                .border
-                .as_ref()
-                .map(|b| b.column.stamps.clone())
-                .unwrap_or_default();
-            let running = running.map(|r| {
-                let mut r = r.clone();
-                if let Some(b) = &mut r.border {
-                    b.column.stamps = own;
-                }
-                r
-            });
+            let running = running.map(|r| r.for_another(params));
             set(params, running.as_ref())
         }
         ObjectKind::Satin { params, .. } => {

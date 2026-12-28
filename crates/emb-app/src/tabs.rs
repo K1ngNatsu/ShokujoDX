@@ -116,6 +116,8 @@ impl AppState {
         self.ghost = None;
         // A drag ends here, with what it did until now.
         self.drag = None;
+        // (Also the start of a drag of Place Motif.)
+        self.draw.motif_from = None;
         self.drag_ended();
         // Copy Again in another design has the way as it is now.
         self.keep_copy_way();

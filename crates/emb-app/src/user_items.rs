@@ -191,6 +191,27 @@ pub fn cached<T: UserItem>(ctx: &egui::Context) -> Arc<Items<T>> {
     l
 }
 
+/// The Delete button for the file `file`: the first click asks, the second
+/// one deletes (`true`). Another file takes the question back.
+pub fn delete_button(ui: &mut egui::Ui, asked: &mut Option<PathBuf>, file: Option<&Path>, help: &str) -> bool {
+    if asked.is_some() && asked.as_deref() != file {
+        *asked = None;
+    }
+    let sure = asked.is_some();
+    let text = if sure {
+        tr("Click again to delete")
+    } else {
+        tr("Delete")
+    };
+    let clicked = (ui.add_enabled(file.is_some(), egui::Button::new(text)))
+        .on_hover_text(help)
+        .clicked();
+    if clicked {
+        *asked = file.filter(|_| !sure).map(Path::to_path_buf);
+    }
+    clicked && sure
+}
+
 /// Reads the folder again in the next frame.
 pub fn forget<T: UserItem>(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove::<(f64, Arc<Items<T>>)>(egui::Id::new(("user items", T::FOLDER))));

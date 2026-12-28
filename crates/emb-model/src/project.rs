@@ -205,6 +205,10 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
             pattern
                 && split_is_right(&params.pattern)
                 && params.layout.center.is_none_or(in_range)
+                && (params.whole.as_deref()).is_none_or(|(outer, holes)| {
+                    let mut paths = std::iter::once(outer).chain(holes);
+                    paths.all(|p| p.points().all(in_range))
+                })
                 && size(params.layout.hole_mm)
                 && size(params.layout.size_percent)
                 && size(params.layout.turn_deg)

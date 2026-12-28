@@ -43,9 +43,15 @@ pub struct LayoutDrag {
 }
 
 impl AppState {
-    /// The selected object, if it has a pattern with handles.
+    /// The selected object, if it has a pattern with handles. A selected
+    /// blend: its first layer.
     pub fn layout_object(&self) -> Option<(ObjectId, &ObjectKind)> {
-        let o = self.doc.design().object(self.selection.single()?)?;
+        let id = self.selection.single().or_else(|| {
+            let layers = self.selected_blend()?.1;
+            let all = self.selection.len() == layers.len() && layers.iter().all(|l| self.selection.contains(*l));
+            (all && !self.locked_blend(&layers)).then_some(layers[0])
+        })?;
+        let o = self.doc.design().object(id)?;
         (!o.locked && !o.kind.layout_parts().is_empty()).then_some((o.id, &o.kind))
     }
 
@@ -163,9 +169,16 @@ fn drag_to(st: &mut AppState, map: &ViewMap, d: &LayoutDrag, p: Point, shift: bo
         None => return,
     };
     if new.set_handle(d.part, to) && st.doc.design().object(id).is_some_and(|o| o.kind != new) {
+        // The layers of a selected blend have one pattern.
+        let layers: Vec<ObjectId> = st.selection.ids().iter().copied().filter(|l| *l != id).collect();
         st.doc.edit_merged(label, d.key.clone(), |design| {
             if let Some(o) = design.object_mut(id) {
                 o.kind = new;
+            }
+            for l in layers {
+                if let Some(o) = design.object_mut(l) {
+                    o.kind.set_handle(d.part, to);
+                }
             }
         });
     }

@@ -391,6 +391,10 @@ pub fn merge_copies(d: &mut emb_model::Design, sets: &[Vec<ObjectId>]) -> Vec<Ob
 /// The objects `ids` become `new` in the place of the first one. Returns the
 /// new objects and the number of color changes that went.
 fn replace_joined(d: &mut emb_model::Design, ids: &[ObjectId], new: Vec<ObjectKind>) -> (Vec<ObjectId>, usize) {
+    if let Some(id) = d.join_next_layers(ids) {
+        // (`Document::take_blend_news` has the color changes that went.)
+        return (vec![id], 0);
+    }
     let lost = d.join_functions(ids[0], &ids[1..]);
     for id in &ids[1..] {
         d.remove_object(*id);

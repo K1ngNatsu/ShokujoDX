@@ -866,4 +866,52 @@ mod tests {
             crate::surface::lay(&less, &[])
         );
     }
+
+    /// Each cord is laid in the stitches of its line, in the order in which
+    /// the lines sew (not the order of the objects); a machine with no stops
+    /// lays it at the trim.
+    #[test]
+    fn cords_are_laid_in_the_sew_order() {
+        use emb_model::{ObjectKind, RunningParams};
+        let mut d = Design::new("Cords");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let mut line = |y: f64| {
+            let params = RunningParams {
+                cording: true,
+                ..Default::default()
+            };
+            let path = emb_geom::Path::new()
+                .move_to(Point::new(0.0, y))
+                .line_to(Point::new(10.0, y));
+            d.add_object(t, ObjectKind::Running { path, params })
+        };
+        let (a, b) = (line(0.0), line(20.0));
+        for lay in [StitchKind::Stop, StitchKind::Trim] {
+            // The second line sews first.
+            let mut records = Vec::new();
+            let mut spans = Vec::new();
+            for (id, y) in [(b, 20.0), (a, 0.0)] {
+                let from = records.len();
+                let at = |x: f64, k| StitchRecord::new(Point::new(x, y), k);
+                records.extend((0..=5).map(|i| at(2.0 * f64::from(i), StitchKind::Stitch)));
+                records.push(at(10.0, lay));
+                records.extend((0..=5).map(|i| at(10.0 - 2.0 * f64::from(i), StitchKind::Stitch)));
+                records.push(at(0.0, StitchKind::Trim));
+                spans.push((id, from..records.len()));
+            }
+            // (In the order of the objects.)
+            spans.reverse();
+            let plan = StitchDesign {
+                threads: d.threads.clone(),
+                records,
+            };
+            // (`true`: a part of a cord.)
+            let mut order: Vec<(bool, i64)> = (strands(&plan, &marks(&d, spans)).iter())
+                .map(|s| (s.cord.is_some(), s.a.y as i64))
+                .collect();
+            order.dedup();
+            let want = [(false, 20), (true, 20), (false, 20), (false, 0), (true, 0), (false, 0)];
+            assert_eq!(order, want, "{lay:?}");
+        }
+    }
 }

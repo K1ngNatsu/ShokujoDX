@@ -138,8 +138,11 @@ impl AppState {
             let background = (!clear).then_some(d.background).flatten();
             let k = px_per_mm(b, dpi);
             if flat {
-                let segments = emb_render::segments(&stitches);
-                let areas = emb_render::sheet::picture_areas(&d);
+                // The cords are between the stitches, where they are laid.
+                let spans = plan.spans.iter().map(|s| (s.object, s.records.clone()));
+                let marks = emb_render::strand::marks(&d, spans);
+                let segments = emb_render::strand::segments_with_cords(&stitches, &marks);
+                let areas = emb_render::sheet::areas_under_stitches(&d);
                 return emb_render::raster::picture_at_look(&segments, &areas, b, k, 0.4, background, &look);
             }
             let ground = Some(emb_render::fabric::Ground::of(&fabrics.of(&d), &d));

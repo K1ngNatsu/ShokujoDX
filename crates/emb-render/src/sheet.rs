@@ -328,6 +328,22 @@ impl SheetData {
         (self.stones, self.stone_counts) = stones_of(design);
     }
 
+    /// The cords of the design `hoopings`, for each hooping by itself: a
+    /// cord over a cut is a piece in each of them.
+    pub fn set_cords_of_hoopings(&mut self, hoopings: &[emb_model::hooping::HoopingOut]) {
+        if hoopings.len() < 2 {
+            return;
+        }
+        let of = |(i, h): (usize, &emb_model::hooping::HoopingOut)| {
+            let cords = cords_of(&h.design).into_iter();
+            cords.map(move |c| SheetCord {
+                hooping: Some(i + 1),
+                ..c
+            })
+        };
+        self.cords = hoopings.iter().enumerate().flat_map(of).collect();
+    }
+
     /// The text of the barcode: the order number, else `file_name` (so a
     /// shop system finds the order or the design).
     pub fn barcode_text(&self, file_name: &str) -> String {
@@ -575,6 +591,9 @@ pub struct SheetCord {
     /// The number of lines with it, and their length together, mm.
     pub lines: usize,
     pub length_mm: f64,
+    /// The hooping that it is laid in, from 1 (a design in more than one
+    /// hooping: a cord over the cut is a piece in each).
+    pub hooping: Option<usize>,
 }
 
 /// The cords of a design, one line for each kind (its name, width and
@@ -595,6 +614,7 @@ pub fn cords_of(design: &emb_model::Design) -> Vec<SheetCord> {
                 cord: c.cord,
                 lines: n,
                 length_mm: mm,
+                hooping: None,
             }),
         }
     }
@@ -604,8 +624,15 @@ pub fn cords_of(design: &emb_model::Design) -> Vec<SheetCord> {
 /// The areas of the design picture: the appliqué fabric, the cords, and
 /// each stone as a disk in its color (output coordinates).
 pub fn picture_areas(design: &emb_model::Design) -> Vec<(Vec<Vec<Point>>, Rgb)> {
-    let mut out = fabric_areas(design);
+    let mut out = areas_under_stitches(design);
     out.extend(cord_areas(design));
+    out
+}
+
+/// As [`picture_areas`] with no cords, for a picture that draws the cords
+/// between the stitches (`strand::segments_with_cords`).
+pub fn areas_under_stitches(design: &emb_model::Design) -> Vec<(Vec<Vec<Point>>, Rgb)> {
+    let mut out = fabric_areas(design);
     for (c, r, color) in stones_of(design).0 {
         let disk = (0..16)
             .map(|i| {
@@ -1155,6 +1182,9 @@ fn cord_list(f: &mut Flow, cords: &[SheetCord]) {
         );
         if !c.cord.name.is_empty() {
             line = format!("{}, {line}", c.cord.name);
+        }
+        if let Some(n) = c.hooping {
+            line = format!("{}: {line}", text::fill("Hooping {}", &[&n]));
         }
         f.page.text(
             MARGIN + 7.0,

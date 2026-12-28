@@ -408,7 +408,12 @@ pub fn design_picture(
         px_per_mm.min(f64::from(MAX_PICTURE_SIDE) / b.width().max(b.height()).max(1e-9))
     });
     if look.lighting.is_none() {
-        return crate::raster::picture_look(&segments, &areas, px_per_mm, 0.4, margin_mm, background, look);
+        // The cord is over the line that shows its place and under the
+        // stitches that hold it.
+        let segments = crate::strand::segments_with_cords(stitches, &crate::strand::marks(design, spans));
+        let areas = crate::sheet::areas_under_stitches(design);
+        let b = area.unwrap_or(BBox::new(Point::ZERO, Point::new(1.0, 1.0)));
+        return crate::raster::picture_at_look(&segments, &areas, b, px_per_mm, 0.4, background, look);
     }
     let e = Embroidery::of_design(design, stitches, spans, ground);
     let b = area

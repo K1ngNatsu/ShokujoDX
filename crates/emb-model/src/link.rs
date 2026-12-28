@@ -90,6 +90,49 @@ pub(crate) fn hash_area(area: &[Region], h: &mut impl Hasher) {
     }
 }
 
+/// Gives `original` the settings that belong to a place in the design, and
+/// that the user changed on its `pieces` after the cut: the stamps, the
+/// center, the direction line and the rows of a blend. (The other settings of
+/// a piece go to the original as a style does, without these.)
+fn keep_places(original: &mut ObjectKind, pieces: &[&ObjectKind]) {
+    let ObjectKind::Fill { params: own, .. } = original else {
+        return;
+    };
+    let of = |k: &&ObjectKind| match k {
+        ObjectKind::Fill { params, .. } => Some(params.clone()),
+        _ => None,
+    };
+    let pieces: Vec<crate::FillParams> = pieces.iter().filter_map(of).collect();
+    // The first piece that is not as the original was.
+    let center = pieces
+        .iter()
+        .map(crate::FillParams::center)
+        .find(|c| *c != own.center());
+    if let Some(p) = pieces.iter().find(|p| p.direction != own.direction) {
+        own.direction = p.direction.clone();
+    }
+    if let Some(p) = pieces.iter().find(|p| p.share != own.share) {
+        own.share = p.share.clone();
+    }
+    if let Some(c) = center {
+        own.set_center(c);
+    }
+    own.stamps = stamps_of(&own.stamps, &pieces);
+}
+
+/// The stamps of the `pieces` together. Each piece got all stamps `before`:
+/// one that is not in a piece any more is gone.
+fn stamps_of(before: &[crate::StampPlacement], pieces: &[crate::FillParams]) -> Vec<crate::StampPlacement> {
+    let there = |s: &&crate::StampPlacement| pieces.iter().all(|p| p.stamps.contains(s));
+    let mut all: Vec<_> = before.iter().filter(there).cloned().collect();
+    for s in pieces.iter().flat_map(|p| &p.stamps) {
+        if !before.contains(s) && !all.contains(s) {
+            all.push(s.clone());
+        }
+    }
+    all
+}
+
 /// The most times that [`Design::settle_links`] goes through the records:
 /// a record made again can change the objects that a later record reads.
 const SETTLE_PASSES: usize = 8;
@@ -204,6 +247,9 @@ impl Design {
                 if current.take_from(&piece.kind) {
                     current.apply_to(&mut original.kind);
                 }
+                let pieces = cut.pieces.iter().filter_map(|id| self.object(*id));
+                let pieces: Vec<&ObjectKind> = pieces.map(|o| &o.kind).collect();
+                keep_places(&mut original.kind, &pieces);
                 original.thread = piece.thread;
                 original.functions = piece.functions;
                 // The functions at stitches of all its pieces.
@@ -236,6 +282,40 @@ impl Design {
         }
         deleted.reverse();
         (old, deleted)
+    }
+
+    /// The settings of the fills that a cut made of satin columns, by the
+    /// column: the column cannot keep them for the next cut.
+    pub(crate) fn fills_of_columns(&self, cuts: &[TraceCut]) -> BTreeMap<ObjectId, crate::FillParams> {
+        let mut all = BTreeMap::new();
+        for c in cuts {
+            if !matches!(c.original.kind, ObjectKind::Satin { .. }) {
+                continue;
+            }
+            let of = |id: &ObjectId| match &self.object(*id)?.kind {
+                ObjectKind::Fill { params, .. } => Some(params.clone()),
+                _ => None,
+            };
+            let pieces: Vec<crate::FillParams> = c.pieces.iter().filter_map(of).collect();
+            if let Some(first) = pieces.first() {
+                let mut p = first.clone();
+                p.stamps = stamps_of(&[], &pieces);
+                all.insert(c.original.id, p);
+            }
+        }
+        all
+    }
+
+    /// Gives the pieces of `cuts` the settings of [`Design::fills_of_columns`].
+    pub(crate) fn set_fills_of_columns(&mut self, cuts: &[TraceCut], fills: &BTreeMap<ObjectId, crate::FillParams>) {
+        for c in cuts {
+            let Some(p) = fills.get(&c.original.id) else { continue };
+            for id in &c.pieces {
+                if let Some(ObjectKind::Fill { params, .. }) = self.object_mut(*id).map(|o| &mut o.kind) {
+                    *params = p.clone();
+                }
+            }
+        }
     }
 
     /// The object of `ids` that sews first.
@@ -425,10 +505,12 @@ impl Design {
         // its ids stay kept (see `update_border_trace`).
         let mut link = self.shape_links[i].clone();
         let anchor = self.first_of(&link.cutters);
+        let fills = self.fills_of_columns(&link.cuts);
         let (reuse, deleted) = self.restore_cuts(std::mem::take(&mut link.cuts), anchor);
         let originals: Vec<DesignObject> = reuse.keys().filter_map(|id| self.object(*id).cloned()).collect();
         if let Ok(cuts) = self.cut_link(&link, originals, &reuse) {
             link.cuts = cuts;
+            self.set_fills_of_columns(&link.cuts, &fills);
             link.cuts.extend(deleted);
             let key = self.link_key(&link);
             self.links_seen.insert(Record::Shape(link.id), key);
@@ -540,10 +622,14 @@ impl Design {
         if self.shape_links.is_empty() && self.border_traces.is_empty() {
             return;
         }
-        let moved = |cuts: &mut Vec<TraceCut>| {
+        // (The other pieces of the original follow it: the places in their
+        // settings go back to it.)
+        let mut follow: Vec<ObjectId> = Vec::new();
+        let mut moved = |cuts: &mut Vec<TraceCut>| {
             for c in cuts.iter_mut() {
                 if c.pieces.iter().any(|p| ids.contains(p)) {
                     Arc::make_mut(&mut c.original).transform(delta);
+                    follow.extend(c.pieces.iter().filter(|p| !ids.contains(p)));
                 }
             }
         };
@@ -559,6 +645,11 @@ impl Design {
             if ids.iter().any(|id| t.has(*id)) {
                 moved(&mut t.cuts);
                 traces.push((t.id, t.spec));
+            }
+        }
+        for id in follow {
+            if let Some(o) = self.object_mut(id) {
+                o.transform(delta);
             }
         }
         for id in links {

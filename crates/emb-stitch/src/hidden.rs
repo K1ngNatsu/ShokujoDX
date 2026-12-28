@@ -459,4 +459,27 @@ mod tests {
         assert!(cover.way(Point::new(-0.4, 2.0), q, 3).is_some());
         assert!(cover.way(Point::new(1.0, 6.0), q, 3).is_none());
     }
+
+    /// As above, for a satin column.
+    #[test]
+    fn a_satin_layer_of_a_blend_covers_nothing() {
+        let trims_with = |share: Option<emb_model::RowShare>| {
+            let (mut d, a, b) = design(TrimMode::Hidden, 30.0, rect(-1.0, -1.0, 41.0, 11.0), Vec::new());
+            let top = d.objects()[2].id;
+            let middle = Path::new()
+                .move_to(Point::new(-1.0, 5.0))
+                .line_to(Point::new(41.0, 5.0));
+            let kind = &mut d.object_mut(top).unwrap().kind;
+            *kind = ObjectKind::Satin {
+                geometry: emb_model::SatinGeometry::from_centerline(&middle, 12.0),
+                params: Default::default(),
+            };
+            kind.set_share(share);
+            let plan = build_plan(&d, &PlanOptions::default(), &mut Default::default());
+            trims(&between(&plan, a, b))
+        };
+        assert_eq!(trims_with(None), 0, "a whole column hides the travel");
+        let share = emb_model::RowShare::of_layers(&[[0.0, 25.0, 50.0, 75.0, 100.0]])[0];
+        assert_eq!(trims_with(Some(share)), 1);
+    }
 }

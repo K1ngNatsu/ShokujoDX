@@ -232,6 +232,30 @@ each type with each new setting.
   cross, and it went on top of what was on the lines.
 - A tatami fill with a density profile got file version 2 with no need.
 - A motif of the user with more than 4,000 points did not show.
+- The knife cut one layer only, and another blend for one piece deleted the
+  other piece. The gradient started again in each piece.
+- **My Patterns** and **Motifs** kept the place in the list, not the file: after
+  Rename, Delete took another item, with no question. They keep the file, and
+  Delete asks with a second click.
+- Copy Properties copied stamps and the rows of a blend from column to column.
+- A linked piece lost its stamps, its center and its rows when the object that
+  cuts it moved (stamps and centers: a fault of before P31).
+- Another stitch type, Convert, Weld and Flatten made two full layers, or a
+  half open one, of a blend.
+- Another blend lost the stops, the trims, the notes and the objects inside the
+  other layers.
+- A new column type lost the stamps, the jagged edge and the hand look.
+- A drag that ends where it began left an undo step (also with Select, before
+  P31).
+- An agent could give a cord 1e300 mm wide, and it could not set the cord, the
+  pattern layout and the hand look of an object that had their standard
+  values.
+- One straight line that is longer than the hoop was not cut by Auto Layout (a
+  fault of before P31).
+- The cord was not in the hoop template, the views of the hoopings and the
+  second design; the flat picture drew the first line on the cord; the
+  worksheet did not count the pieces of each hooping.
+- A quote with no prices had the total -0.00.
 
 ## Audit of P30 (2026-12-27)
 

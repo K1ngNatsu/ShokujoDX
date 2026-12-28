@@ -362,6 +362,11 @@ each row has one color and the blend is not thicker than one color.
   densities so that no row stays open and no row has two colors.
 - The layers stay one blend in a group with other objects, in a copy, and
   when one cut divides all of them.
+- **Knife** and **Split at Needle** cut all layers. Each piece is a blend of
+  its own, and the colors go on over the cut.
+- A stitch type or a command that cannot share rows (**Maze**, **To Outline**
+  or **Weld**, for example) makes one object of the blend, in the
+  color of its first layer. A message says so.
 - **Save as My Blend** keeps the blend for other designs. **File > My
   Assets** exports your blends, to share them.
 

@@ -176,6 +176,10 @@ pub struct Design {
     /// objects that it reads, when it was made last (ADR 0234). Not saved.
     #[serde(skip)]
     pub(crate) links_seen: crate::link::Seen,
+    /// What the change that is made now did to the blends. Not saved;
+    /// `Document` takes it after the change.
+    #[serde(skip)]
+    pub(crate) blend_news: crate::blend::BlendNews,
 }
 
 /// A guide line across the canvas. `vertical` guides are at `x = pos`,
@@ -446,6 +450,7 @@ impl Design {
             frame_out: None,
             knockout_seen: Default::default(),
             links_seen: Default::default(),
+            blend_news: Default::default(),
         }
     }
 
@@ -536,8 +541,16 @@ impl Design {
         let refs: Vec<&ObjectKind> = kinds.iter().collect();
         let shares = crate::function::share_functions_of(&old.stitch_functions, &own, &refs);
         let blends = crate::blend::blends_of_parts(old.blend, &refs);
+        let cut = n > 1;
         let new: Vec<ObjectId> = kinds
             .into_iter()
+            .map(|mut k| {
+                // The density of a blend goes on over the cut.
+                if cut {
+                    crate::blend::share_of_part(&old.kind, &mut k);
+                }
+                k
+            })
             .zip(shares)
             .enumerate()
             .map(|(k, (kind, (thread, stitch_functions)))| {

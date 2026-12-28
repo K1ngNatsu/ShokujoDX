@@ -2575,11 +2575,11 @@ pub struct FillParams {
     /// not over each part that sews by itself (ADR 0329).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub curve_profile: bool,
-    /// For a part of a fill (cut for a hooping): the outline of the whole
+    /// For a part of a fill (cut for a hooping or with the knife): the outline of the whole
     /// fill. The rows of a curved fill whose density changes are the rows of
-    /// the whole, so the density goes on over the cut (ADR 0329). It is not
-    /// in the file: the parts are made for each output.
-    #[serde(skip)]
+    /// the whole, so the density goes on over the cut (ADR 0329). A part
+    /// that goes out of it sews its own rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub whole: Option<std::sync::Arc<(Path, Vec<Path>)>>,
 }
 
@@ -2774,6 +2774,21 @@ impl Default for FillParams {
 }
 
 impl RunningParams {
+    /// These settings for another line, whose settings are `own`: its stamps
+    /// and the target of its ripple are places in the design, so they stay.
+    #[must_use]
+    pub fn for_another(&self, own: &RunningParams) -> RunningParams {
+        let mut p = self.clone();
+        if let Some(b) = &mut p.border {
+            let own = own.border.as_ref().map(|b| b.column.clone()).unwrap_or_default();
+            b.column = b.column.for_another(&own);
+        }
+        if let Some(r) = &mut p.ripple {
+            r.target = own.ripple.as_ref().and_then(|r| r.target);
+        }
+        p
+    }
+
     /// The line has stitches that [`RunningParams::curve_gap_mm`] makes
     /// shorter on curves: the plain runs, the networks and the ripples. The
     /// needle points of a manual line are its own points (ADR 0257).
@@ -2899,6 +2914,7 @@ impl FillParams {
             stamps: own.stamps.clone(),
             direction: own.direction.clone(),
             share: own.share.clone(),
+            whole: own.whole.clone(),
             ..self.clone()
         };
         p.layout.center = None;
@@ -4125,5 +4141,37 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Copy Properties and styles leave the center of the pattern of the
+    /// other fill, and a type that sews as satin keeps the stamps.
+    #[test]
+    fn a_center_and_stamps_stay_with_their_fill() {
+        let spiral = |x: f64| {
+            let mut p = FillParams::default().with_pattern(FillPattern::Spiral);
+            p.set_center(Some(Point::new(x, 0.0)));
+            p.spacing_mm = x;
+            p
+        };
+        let p = spiral(1.0).for_another(&spiral(9.0));
+        assert_eq!((p.center(), p.spacing_mm), (Some(Point::new(9.0, 0.0)), 1.0));
+        let none = FillParams::default();
+        assert_eq!(spiral(1.0).for_another(&none).center(), None);
+
+        let stamp = crate::StampPlacement {
+            stamp: crate::Stamp::builtin("Heart").unwrap(),
+            center: Point::ZERO,
+            size_mm: 10.0,
+            angle_deg: 0.0,
+        };
+        let stamped = FillParams {
+            stamps: vec![stamp],
+            ..FillParams::default()
+        };
+        let satin = stamped.with_pattern(FillPattern::Columns {
+            column: ColumnPattern::Satin,
+        });
+        assert_eq!((satin.stamps.len(), satin.stamps_on_satin), (1, true));
+        assert!(stamped.with_pattern(FillPattern::Spiral).stamps.is_empty());
     }
 }

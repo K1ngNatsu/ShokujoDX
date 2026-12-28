@@ -107,6 +107,8 @@ mod p29_probe;
 #[cfg(test)]
 mod p30_probe;
 #[cfg(test)]
+mod p31_probe;
+#[cfg(test)]
 mod packaging;
 mod palette;
 mod panels;

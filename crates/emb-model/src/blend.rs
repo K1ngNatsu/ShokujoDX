@@ -10,7 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::object::{Accordion, ColumnPattern, FillParams, FillPattern, ObjectKind};
+use crate::object::{Accordion, ColumnPattern, FillParams, FillPattern, ObjectKind, SatinParams};
 use crate::{Design, ObjectId, Rgb, ThreadId, Underlay};
 
 /// The densities of a layer at the start, at a quarter, in the middle, at
@@ -101,6 +101,18 @@ impl RowShare {
         }
     }
 
+    /// The share of a part of the object whose start, quarters and end are
+    /// at the places `p` (0 to 1) of the object.
+    pub fn at_places(&self, p: [f64; 5]) -> RowShare {
+        // (The densities of a share that is turned round are from its end.)
+        let cut = |v: &Densities| std::array::from_fn(|i| at(v, if self.flip { 1.0 - p[4 - i] } else { p[i] }));
+        RowShare {
+            from: cut(&self.from),
+            to: cut(&self.to),
+            flip: self.flip,
+        }
+    }
+
     /// The share of the part `span` (0 to 1) of the object.
     pub fn part(&self, span: (f64, f64)) -> RowShare {
         // (The densities of a share that is turned round are from its end.)
@@ -163,6 +175,21 @@ pub(crate) fn share_of_part(whole: &ObjectKind, part: &mut ObjectKind) {
         own.whole = Some(params.whole.clone().unwrap_or_else(all));
         return;
     }
+    if let (
+        ObjectKind::Satin { geometry: all, .. },
+        ObjectKind::Satin {
+            geometry: g,
+            params: SatinParams { share: Some(s), .. },
+        },
+    ) = (whole, &mut *part)
+    {
+        let on = [(&all.rail_a, &g.rail_a), (&all.rail_b, &g.rail_b)];
+        let on = on.map(|(w, p)| places_along(w, p));
+        if let [Some(a), Some(b)] = on {
+            **s = s.at_places(std::array::from_fn(|i| (a[i] + b[i]) / 2.0));
+        }
+        return;
+    }
     let across = |k: &ObjectKind| {
         let ObjectKind::Fill { outer, params, .. } = k else {
             return None;
@@ -184,6 +211,56 @@ pub(crate) fn share_of_part(whole: &ObjectKind, part: &mut ObjectKind) {
         let at = |v: f64| ((v - w.0) / (w.1 - w.0)).clamp(0.0, 1.0);
         **s = s.part((at(p.0), at(p.1)));
     }
+}
+
+/// Where five places of `part`, from its start to its end, are along `whole`
+/// (0 to 1).
+fn places_along(whole: &emb_geom::Path, part: &emb_geom::Path) -> Option<[f64; 5]> {
+    let line = |p: &emb_geom::Path| -> Vec<emb_geom::Point> {
+        let mut pts = Vec::new();
+        for l in p.flatten(0.05) {
+            let start = l.points.first().copied().filter(|_| l.closed);
+            pts.extend(l.points);
+            pts.extend(start);
+        }
+        pts
+    };
+    let (w, p) = (line(whole), line(part));
+    let length = |l: &[emb_geom::Point]| l.windows(2).map(|s| s[0].distance(s[1])).sum::<f64>();
+    let (all, own) = (length(&w), length(&p));
+    if all <= 0.0 || own <= 0.0 {
+        return None;
+    }
+    let place = |q: emb_geom::Point| {
+        let (mut best, mut at, mut done) = (f64::INFINITY, 0.0, 0.0);
+        for s in w.windows(2) {
+            let len = s[0].distance(s[1]);
+            let v = s[1] - s[0];
+            let t = if len > 0.0 {
+                ((q - s[0]).dot(v) / (len * len)).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let far = q.distance(s[0] + v * t);
+            if far < best {
+                (best, at) = (far, (done + len * t) / all);
+            }
+            done += len;
+        }
+        at
+    };
+    let point = |t: f64| {
+        let mut left = own * t;
+        for s in p.windows(2) {
+            let len = s[0].distance(s[1]);
+            if left <= len && len > 0.0 {
+                return s[0] + (s[1] - s[0]) * (left / len);
+            }
+            left -= len;
+        }
+        p[p.len() - 1]
+    };
+    Some(std::array::from_fn(|i| place(point(i as f64 / 4.0))))
 }
 
 /// The densities `layers`, changed so that they are 100 % together at each
@@ -366,8 +443,36 @@ impl ObjectKind {
             ObjectKind::Fill { params, .. } => {
                 params.accordion = None;
                 params.share = share;
+                if params.share.is_none() {
+                    params.whole = None;
+                }
             }
             _ => {}
+        }
+    }
+
+    fn share(&self) -> Option<&RowShare> {
+        match self {
+            ObjectKind::Satin { params, .. } => params.share.as_deref(),
+            ObjectKind::Fill { params, .. } => params.share.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// Gives the object, which is made of `old` (Convert to Satin, a column
+    /// that is cut), the rows of `old` if it can share them.
+    pub fn take_share(&mut self, old: &ObjectKind) {
+        if let Some(share) = old.share().filter(|_| self.takes_blend()) {
+            self.set_share(Some(*share));
+            // The upper layers have no underlay.
+            let none = match old {
+                ObjectKind::Satin { params, .. } => params.underlay == Underlay::None,
+                ObjectKind::Fill { params, .. } => params.underlay == Underlay::None,
+                _ => false,
+            };
+            if let (true, Some(u)) = (none, self.fill_underlay()) {
+                *u = Underlay::None;
+            }
         }
     }
 
@@ -455,6 +560,9 @@ impl FillParams {
     /// Gives the fill the density profile `a` (`None`: no profile).
     pub fn set_accordion(&mut self, a: Option<Accordion>) {
         self.accordion = a;
+        if self.share.is_none() {
+            self.whole = None;
+        }
         self.curve_profile = self.accordion.is_some() && self.needs_curve_profile();
     }
 
@@ -464,7 +572,161 @@ impl FillParams {
     }
 }
 
+/// What a change did to blends, for the message to the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BlendNews {
+    /// So many blends became one object, because the new stitch type or the
+    /// command cannot share rows.
+    pub joined: usize,
+    /// So many color changes at a stitch went with a layer.
+    pub lost_colors: usize,
+}
+
+impl BlendNews {
+    pub(crate) fn add(&mut self, o: BlendNews) {
+        self.joined += o.joined;
+        self.lost_colors += o.lost_colors;
+    }
+}
+
 impl Design {
+    /// The blends whose layers are all in `ids`, each with its layers in sew
+    /// order.
+    fn blends_in(&self, ids: &[ObjectId]) -> Vec<Vec<ObjectId>> {
+        let blends: std::collections::BTreeSet<u32> = ids.iter().filter_map(|id| self.object(*id)?.blend).collect();
+        let layers = |b: &u32| -> Vec<ObjectId> {
+            let all = self.objects().iter().filter(|o| o.blend == Some(*b));
+            all.map(|o| o.id).collect()
+        };
+        let mut all: Vec<Vec<ObjectId>> = blends.iter().map(layers).collect();
+        all.retain(|l| l.len() > 1 && l.iter().all(|id| ids.contains(id)));
+        all
+    }
+
+    /// Makes one object of each blend whose layers are all in `ids`: the
+    /// first layer, with all rows. It gets the functions at stitches of the
+    /// other layers. Returns the layers that went.
+    pub fn join_blends(&mut self, ids: &[ObjectId]) -> Vec<ObjectId> {
+        let mut gone = Vec::new();
+        for layers in self.blends_in(ids) {
+            self.join_layers(layers[0], &layers[1..]);
+            self.leave_blend(layers[0]);
+            self.blend_news.joined += 1;
+            gone.extend_from_slice(&layers[1..]);
+        }
+        gone
+    }
+
+    /// The layers `gone` go, and the layer `kept` gets their functions.
+    fn join_layers(&mut self, kept: ObjectId, gone: &[ObjectId]) {
+        self.blend_news.lost_colors += self.join_functions(kept, gone);
+        let last = gone.last().and_then(|id| self.object(*id)).map(|o| o.functions);
+        let stop = gone.iter().any(|id| self.object(*id).is_some_and(|o| o.functions.stop));
+        if let (Some(f), Some(o)) = (last, self.object_mut(kept)) {
+            // What the machine does after the last layer.
+            o.functions.stop |= stop;
+            o.functions.trim = f.trim;
+        }
+        let mut all = vec![kept];
+        all.extend_from_slice(gone);
+        self.replace_inserted(&all, &[kept]);
+        for id in gone {
+            self.remove_object(*id);
+        }
+    }
+
+    /// Joins the objects `ids`, if they are layers of one blend that sew one
+    /// after the other (two layers of one color): the first one gets the rows
+    /// of all, and the others go. `None`: they are something else.
+    pub fn join_next_layers(&mut self, ids: &[ObjectId]) -> Option<ObjectId> {
+        let blend = self.blend_of_object(*ids.first()?)?;
+        let layers = self.blend_layers(blend);
+        let at = layers.iter().position(|l| *l == ids[0])?;
+        if ids.len() < 2 || layers.get(at..at + ids.len()) != Some(ids) {
+            return None;
+        }
+        let shares: Vec<RowShare> = (ids.iter())
+            .map(|id| self.object(*id)?.kind.share().copied())
+            .collect::<Option<_>>()?;
+        if (shares.windows(2)).any(|s| s[0].to != s[1].from || s[0].flip != s[1].flip) {
+            return None;
+        }
+        let all = RowShare {
+            to: shares[shares.len() - 1].to,
+            ..shares[0]
+        };
+        self.join_layers(ids[0], &ids[1..]);
+        if let Some(o) = self.object_mut(ids[0]) {
+            o.kind.set_share(Some(all));
+        }
+        Some(ids[0])
+    }
+
+    /// The object `id` is a layer of no blend any more: it has all rows.
+    pub(crate) fn leave_blend(&mut self, id: ObjectId) {
+        if self
+            .object(id)
+            .is_some_and(|o| o.blend.is_some() || o.kind.share().is_some())
+            && let Some(o) = self.object_mut(id)
+        {
+            o.blend = None;
+            o.kind.set_share(None);
+        }
+    }
+
+    /// `ids` with one object for each blend whose layers are all in it. With
+    /// `join`, the blends become this object; else (a command that keeps the
+    /// objects) they stay.
+    pub(crate) fn without_upper_layers(&mut self, ids: &[ObjectId], join: bool) -> Vec<ObjectId> {
+        let gone = if join {
+            self.join_blends(ids)
+        } else {
+            let all = self.blends_in(ids);
+            all.into_iter().flat_map(|l| l.into_iter().skip(1)).collect()
+        };
+        ids.iter().copied().filter(|id| !gone.contains(id)).collect()
+    }
+
+    /// After a change: a blend whose layers all have a kind that cannot share
+    /// rows is one object, so no layers with all rows sew on top of each
+    /// other. (One layer of such a kind sews all its rows, and the blend
+    /// waits for it: the next change can give it its type back, or give the
+    /// type to the other layers.)
+    pub(crate) fn settle_blend_types(&mut self) {
+        let full: Vec<ObjectId> = (self.objects().iter())
+            .filter(|o| (o.blend.is_some() || o.kind.share().is_some()) && !o.kind.takes_blend())
+            .map(|o| o.id)
+            .collect();
+        if full.is_empty() {
+            return;
+        }
+        self.join_blends(&full);
+    }
+
+    /// The pieces `new` of layers that were cut: where all the objects of a
+    /// group are layers of blends, each blend gets a group of its own.
+    pub fn group_blends(&mut self, new: &[ObjectId]) {
+        let groups: std::collections::BTreeSet<u32> = new.iter().filter_map(|id| self.object(*id)?.group).collect();
+        for g in groups {
+            let all: Vec<(ObjectId, Option<u32>)> = (self.objects().iter())
+                .filter(|o| o.group == Some(g))
+                .map(|o| (o.id, self.blend_of_object(o.id)))
+                .collect();
+            let blends: std::collections::BTreeSet<Option<u32>> = all.iter().map(|a| a.1).collect();
+            if blends.len() < 2 || blends.contains(&None) || all.iter().any(|a| !new.contains(&a.0)) {
+                continue;
+            }
+            for b in blends.into_iter().skip(1) {
+                let own = self.new_group_id();
+                for (id, _) in all.iter().filter(|a| a.1 == b) {
+                    if let Some(o) = self.object_mut(*id) {
+                        o.group = Some(own);
+                    }
+                }
+            }
+        }
+    }
+
     /// The layers of the blend `blend`, in sew order.
     pub fn blend_layers(&self, blend: u32) -> Vec<ObjectId> {
         let layers = self.objects().iter().filter(|o| o.blend == Some(blend));
@@ -620,36 +882,46 @@ impl Design {
         if colors.len() > MAX_LAYERS || colors.iter().any(|t| self.thread(*t).is_none()) {
             return None;
         }
-        let base = o.kind.clone();
-        let old = o.group;
-        for other in self.other_layers(id).ok()? {
-            self.remove_object(other);
+        // The layers that are there stay, with their functions; the ones
+        // that are too many go into the last one.
+        let mut ids = self.other_layers(id).ok()?;
+        ids.push(id);
+        ids.sort_by_key(|x| self.index_of(*x));
+        let first = self.object(ids[0])?;
+        let (mut base, old) = (first.kind.clone(), first.group);
+        if let ObjectKind::Fill { params, .. } = &mut base {
+            // The new blend goes over this shape.
+            params.whole = None;
+        }
+        let gone = ids.split_off(ids.len().min(colors.len()));
+        if !gone.is_empty() {
+            self.join_layers(ids[ids.len() - 1], &gone);
         }
         // The shape stays in its group: the other objects of it are no
         // layers.
         let group = old.unwrap_or_else(|| self.new_group_id());
         let blend = self.new_blend_id();
-        let at = self.index_of(id)?;
-        let mut ids = vec![id];
-        for (k, thread) in colors.iter().enumerate().skip(1) {
-            let mut kind = base.clone();
-            // The first layer has the underlay.
-            if let Some(u) = kind.fill_underlay() {
-                *u = Underlay::None;
-            }
-            ids.push(self.insert_object(at + k, *thread, kind));
+        let mut upper = base.clone();
+        // The first layer has the underlay.
+        if let Some(u) = upper.fill_underlay() {
+            *u = Underlay::None;
         }
-        for x in &ids {
+        let last = ids[ids.len() - 1];
+        let there = ids.len();
+        for thread in &colors[there..] {
+            let at = self.index_of(ids[ids.len() - 1])? + 1;
+            ids.push(self.insert_object(at, *thread, upper.clone()));
+        }
+        for (k, x) in ids.iter().enumerate() {
             if let Some(o) = self.object_mut(*x) {
                 o.group = Some(group);
                 o.blend = Some(blend);
+                o.thread = colors[k];
+                o.kind = if k == 0 { base.clone() } else { upper.clone() };
             }
         }
-        if let Some(o) = self.object_mut(id) {
-            o.thread = colors[0];
-        }
         self.set_blend(&ids, densities);
-        self.replace_inserted(&[id], &ids);
+        self.replace_inserted(&[last], &ids[there - 1..]);
         Some(ids)
     }
 

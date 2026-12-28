@@ -159,7 +159,16 @@ fn set_params(kind: &mut ObjectKind, v: Value) -> bool {
 /// coordinates). They stay the places of each object. Not "points": the
 /// points of an accordion profile and of a motif are settings (the points
 /// of a direction line are in "direction"; the audit of 2026-12-17).
-const PLACES: [&str; 7] = ["center", "target", "guide", "guides", "stamps", "direction", "rungs"];
+const PLACES: [&str; 8] = [
+    "center",
+    "target",
+    "guide",
+    "guides",
+    "stamps",
+    "direction",
+    "rungs",
+    "whole",
+];
 
 /// A change of the stitch settings: the keys to the value, and the new
 /// value (`None`: the key is not there any more).

@@ -605,9 +605,10 @@ the roadmap.
 
 ### Decorative stitching (the audit of P31)
 
-- The handles of Pattern Layout are for one object. The layers of a blend
-  get another center, size or turn with the fields of Object Properties
-  (ADR 0320, ADR 0327).
+- The handles of Pattern Layout are for one object, or for all layers of one
+  blend (ADR 0320, ADR 0329).
+- The density of a blend starts again in each piece of a linked cut
+  (ADR 0329).
 - With another shape for one layer of a blend (Reshape), the rows of the
   layers do not fit together any more (ADR 0327).
 - A blend of a contour fill comes together in points: the thread is thick

@@ -69,7 +69,7 @@ impl AppState {
 
     /// The stitches of design tab `i` (not the active one), in canvas
     /// coordinates, and its plan, made once for each state of the design.
-    fn other_stitches(&mut self, i: usize) -> Option<(Segments, Arc<emb_stitch::StitchPlan>)> {
+    pub(crate) fn other_stitches(&mut self, i: usize) -> Option<(Segments, Arc<emb_stitch::StitchPlan>)> {
         let slot = self.tabs.get(i)?.as_ref()?;
         let key = (slot.doc_id, slot.doc.state_id());
         if let Some(o) = &self.other_design
@@ -87,14 +87,9 @@ impl AppState {
             .unwrap_or_default()
             .with_hoop(d, &self.hoops);
         let plan = emb_stitch::build_plan(d, &opts, &mut emb_stitch::StitchCache::default());
-        let back = d.from_hoop_transform();
-        let segs: Vec<(Segment, Color32)> = emb_render::segments(&plan.stitches)
+        let segs: Vec<(Segment, Color32)> = crate::product::segments_of(d, &plan)
             .into_iter()
-            .map(|mut s| {
-                s.a = back.apply(s.a);
-                s.b = back.apply(s.b);
-                (s, color32(s.color))
-            })
+            .map(|s| (s, color32(s.color)))
             .collect();
         let segs = Arc::new(segs);
         let plan = Arc::new(plan);

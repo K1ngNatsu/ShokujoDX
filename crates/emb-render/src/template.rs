@@ -102,11 +102,17 @@ pub fn hoop_template(spec: &TemplateSpec) -> Vec<Page> {
                 }
             };
 
+            // The cords, light gray at their width, under the stitches.
+            for s in &spec.segments {
+                if let Some(c) = s.cord {
+                    line(&mut page, s.a, s.b, c.width_mm, Rgb(225, 225, 225));
+                }
+            }
             // The stitches, gray.
             let segments: Vec<Segment> = spec
                 .segments
                 .iter()
-                .filter(|s| s.kind == SegmentKind::Stitch)
+                .filter(|s| s.kind == SegmentKind::Stitch && s.cord.is_none())
                 .filter_map(|s| {
                     clip(s.a, s.b, &tile).map(|(a, b)| Segment {
                         a: a + on_page,

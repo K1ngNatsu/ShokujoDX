@@ -52,7 +52,7 @@ const WARP_STEP_MM: f64 = 0.5;
 pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
     let spacing = p.spacing_mm.max(MIN_SPACING_MM);
     let len = p.stitch_length_mm.max(running::MIN_SETTING_MM);
-    if let Some(whole) = rows_of_whole(p) {
+    if let Some(whole) = rows_of_whole(p).filter(|w| covers(w, shape)) {
         return sew_part(shape, &whole, p, entry, sewer);
     }
     let layout = p.active_layout();
@@ -130,6 +130,14 @@ fn rows_of_whole(p: &FillParams) -> Option<Shape> {
     let whole = Shape::new(&flat(outer), &holes);
     let cut = with_hole(&whole, p);
     Some(cut.unwrap_or(whole)).filter(|s| !s.is_empty())
+}
+
+/// `false` if `shape` goes out of `whole` (a part that the user made larger):
+/// the rows of the whole do not cover it.
+fn covers(whole: &Shape, shape: &Shape) -> bool {
+    let area = |r: &[Region]| r.iter().map(Region::area).sum::<f64>();
+    let out = emb_geom::region::difference(&shape.regions, &whole.regions);
+    area(&out) <= (area(&shape.regions) * 0.002).max(0.5)
 }
 
 /// Sews the rows of the whole fill that are in its part `shape`.
@@ -946,5 +954,27 @@ mod tests {
         assert!(sloped > 100, "{sloped}");
         let flat = sewn(&shape, FillPattern::Florentine { guide: Vec::new() });
         assert!(!flat.is_empty());
+    }
+
+    /// A center very far away (a damaged file) gives rows over the shape, at
+    /// the density of the others.
+    #[test]
+    fn own_rings_with_a_center_very_far_away_cover_the_shape() {
+        let shape = square(20.0);
+        let mm = |x: f64| -> f64 {
+            let mut p = FillParams::default().with_pattern(FillPattern::Spiral);
+            p.set_center(Some(Point::new(x, 10.0)));
+            let travel = Travel::new(&shape);
+            let mut sewer = Sewer::new(&travel, 3.0);
+            sew(&shape, &p, Point::ZERO, &mut sewer);
+            let runs = sewer.finish();
+            assert!(inside(&shape, &runs));
+            let long = |l: &Vec<Point>| l.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
+            runs.iter().map(long).sum()
+        };
+        let near = mm(9.0);
+        for x in [1e5, 1e9, 1e12] {
+            assert!((mm(x) / near - 1.0).abs() < 0.25, "{x}: {} {near}", mm(x));
+        }
     }
 }

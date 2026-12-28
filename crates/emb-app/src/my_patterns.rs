@@ -2,6 +2,8 @@
 //! split patterns and the carving stamps of the user, made from the selected
 //! artwork, and the settings of the tiles.
 
+use std::path::PathBuf;
+
 use eframe::egui;
 use emb_geom::Point;
 use emb_model::split::Tiling;
@@ -17,7 +19,11 @@ use crate::user_items::{self, UserItem};
 #[derive(Debug, Clone)]
 pub struct MyPatternsWindow {
     pub open: bool,
-    selected: usize,
+    /// The file of the selected item. (Not its place in the list: the list
+    /// is read again and sorted by name.) `None`: the first one.
+    selected: Option<PathBuf>,
+    /// The file that the first click on Delete named.
+    asked: Option<PathBuf>,
     name: String,
     /// The width of the tile of a new pattern, mm (0: as drawn).
     size_mm: f64,
@@ -32,14 +38,14 @@ impl MyPatternsWindow {
     pub fn show_stamps(&mut self) {
         self.open = true;
         self.stamps = true;
-        self.selected = 0;
+        self.selected = None;
     }
 
     /// Opens the window with the split patterns.
     pub fn show_patterns(&mut self) {
         self.open = true;
         self.stamps = false;
-        self.selected = 0;
+        self.selected = None;
     }
 }
 
@@ -47,7 +53,8 @@ impl Default for MyPatternsWindow {
     fn default() -> Self {
         MyPatternsWindow {
             open: false,
-            selected: 0,
+            selected: None,
+            asked: None,
             name: String::new(),
             size_mm: 0.0,
             satin: true,
@@ -261,6 +268,11 @@ struct Clicks {
     delete: bool,
 }
 
+/// The selected item.
+fn item_of<'a, T>(mine: &'a user_items::Items<T>, w: &MyPatternsWindow) -> Option<&'a (T, PathBuf)> {
+    mine.iter().find(|(_, p)| w.selected.as_ref() == Some(p))
+}
+
 /// The list of the items of the user, and the button that uses one.
 fn list<T: UserItem>(
     ui: &mut egui::Ui,
@@ -270,14 +282,21 @@ fn list<T: UserItem>(
     draw: impl Fn(&egui::Painter, egui::Rect, &T, egui::Color32),
 ) -> Clicks {
     let mut c = Clicks::default();
+    if w.selected.is_none() {
+        w.selected = mine.first().map(|(_, p)| p.clone());
+    }
+    let any = item_of(mine, w).is_some();
     egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
         egui::Grid::new(T::FOLDER).spacing([6.0, 6.0]).show(ui, |ui| {
-            for (i, (item, _)) in mine.iter().enumerate() {
-                let r = item_pictures::cell(ui, i == w.selected, item.name(), |painter, rect, ink| {
-                    draw(painter, rect, item, ink)
-                });
+            for (i, (item, path)) in mine.iter().enumerate() {
+                let r = item_pictures::cell(
+                    ui,
+                    w.selected.as_ref() == Some(path),
+                    item.name(),
+                    |painter, rect, ink| draw(painter, rect, item, ink),
+                );
                 if r.clicked() {
-                    w.selected = i;
+                    w.selected = Some(path.clone());
                     w.name = item.name().to_string();
                 }
                 c.use_it |= r.double_clicked();
@@ -287,7 +306,7 @@ fn list<T: UserItem>(
             }
         });
     });
-    c.use_it |= crate::kit::main_button(ui, can_use && !mine.is_empty(), tr("Use for the Selection"))
+    c.use_it |= crate::kit::main_button(ui, can_use && any, tr("Use for the Selection"))
         .on_hover_text(tr(
             "The selected fills and satin columns get it. The design keeps a copy of it.",
         ))
@@ -301,17 +320,16 @@ fn list<T: UserItem>(
 }
 
 /// The buttons that make, rename and delete an item.
-fn buttons(ui: &mut egui::Ui, c: &mut Clicks, can_make: bool, any: bool, help: &str) {
+fn buttons(ui: &mut egui::Ui, w: &mut MyPatternsWindow, c: &mut Clicks, can_make: bool, any: bool, help: &str) {
     ui.horizontal(|ui| {
         c.create = ui
             .add_enabled(can_make, egui::Button::new(tr("Make from Selection")))
             .on_hover_text(help)
             .clicked();
         c.rename = ui.add_enabled(any, egui::Button::new(tr("Rename"))).clicked();
-        c.delete = ui
-            .add_enabled(any, egui::Button::new(tr("Delete")))
-            .on_hover_text(tr("Delete the selected one from your folder. Designs keep their copy."))
-            .clicked();
+        let file = w.selected.clone().filter(|_| any);
+        let help = tr("Delete the selected one from your folder. Designs keep their copy.");
+        c.delete = user_items::delete_button(ui, &mut w.asked, file.as_deref(), help);
     });
 }
 
@@ -320,20 +338,28 @@ fn files<T: UserItem>(
     ctx: &egui::Context,
     c: &Clicks,
     name: &str,
-    selected: Option<&(T, std::path::PathBuf)>,
+    selected: Option<&(T, PathBuf)>,
+    now: &mut Option<PathBuf>,
     make: impl FnOnce() -> Result<T, String>,
 ) -> Option<String> {
+    // The item that was made or renamed is the selected one.
+    let mut select = |p: PathBuf| *now = Some(p);
     let done = if c.create {
         let made = make().and_then(|item| {
             let dir = user_items::dir::<T>().ok_or(tr("There is no folder for your files."))?;
             user_items::save_in(&dir, item, name)
         });
-        made.map(|_| crate::i18n::fill("{} is in My Assets.", &[&name.trim()]))
+        made.map(&mut select)
+            .map(|()| crate::i18n::fill("{} is in My Assets.", &[&name.trim()]))
     } else if c.rename {
-        user_items::rename::<T>(&selected?.1, name).map(|_| crate::i18n::fill("Renamed to {}.", &[&name.trim()]))
+        let new = user_items::rename::<T>(&selected?.1, name).map(&mut select);
+        new.map(|()| crate::i18n::fill("Renamed to {}.", &[&name.trim()]))
     } else if c.delete {
         let (item, path) = selected?;
         let gone = std::fs::remove_file(path).map_err(|e| e.to_string());
+        if gone.is_ok() {
+            *now = None;
+        }
         gone.map(|()| crate::i18n::fill("{} deleted.", &[&item.name()]))
     } else {
         return None;
@@ -367,13 +393,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             for (stamps, name) in [(false, tr("Split patterns")), (true, tr("Carving stamps"))] {
                 if ui.selectable_label(w.stamps == stamps, name).clicked() && w.stamps != stamps {
                     w.stamps = stamps;
-                    w.selected = 0;
+                    w.selected = None;
                     w.name.clear();
                 }
             }
         });
         let n = if w.stamps { stamps.len() } else { patterns.len() };
-        w.selected = w.selected.min(n.saturating_sub(1));
         if n == 0 {
             ui.label(if w.stamps {
                 tr("No stamps yet. Draw one (lines, fills or vector shapes), select it, type a name and use Make from Selection.")
@@ -386,7 +411,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 item_pictures::stamp(painter, rect, s, ink)
             });
             let help = tr("The lines of the selected objects, and the outlines of their areas, become a stamp.");
-            buttons(ui, &mut c, has_selection, n > 0, help);
+            let any = item_of(&stamps, &w).is_some();
+            buttons(ui, &mut w, &mut c, has_selection, any, help);
             carve = ui
                 .add_enabled(has_selection, egui::Button::new(tr("Carve into the Fill")))
                 .on_hover_text(tr(
@@ -413,15 +439,17 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .on_hover_text(tr("The rows get needle points on the outlines of the areas."));
         });
         let help = tr("The selected artwork becomes one tile. Lines become lines of needle points in the fill.");
-        buttons(ui, &mut c, has_selection, n > 0, help);
+        let any = item_of(&patterns, &w).is_some();
+        buttons(ui, &mut w, &mut c, has_selection, any, help);
         ui.weak(tr("My Assets exports them as files, to share them."));
         c
     });
     w.open = open;
     let c = shown.and_then(|r| r.inner).unwrap_or_default();
     let ids = st.sel();
+    let mut now = w.selected.clone();
     let (used, message) = if w.stamps {
-        let item = stamps.get(w.selected);
+        let item = item_of(&stamps, &w);
         let n = match item {
             Some((s, _)) if c.use_it => st.apply_stamp(&ids, s),
             _ => 0,
@@ -429,10 +457,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         let made = || st.stamp_from_selection(&w.name);
         (
             item.filter(|_| n > 0).map(|(s, _)| (s.name.clone(), n)),
-            files(ctx, &c, &w.name, item, made),
+            files(ctx, &c, &w.name, item, &mut now, made),
         )
     } else {
-        let item = patterns.get(w.selected);
+        let item = item_of(&patterns, &w);
         let n = match item {
             Some((p, _)) if c.use_it => st.apply_split_pattern(&ids, p),
             _ => 0,
@@ -440,7 +468,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         let made = || st.pattern_from_selection(&w.name, w.size_mm, w.satin);
         (
             item.filter(|_| n > 0).map(|(p, _)| (p.name.clone(), n)),
-            files(ctx, &c, &w.name, item, made),
+            files(ctx, &c, &w.name, item, &mut now, made),
         )
     };
     if let Some((name, n)) = used {
@@ -452,6 +480,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if carve && let Err(e) = st.carve_selection() {
         st.message = e;
     }
+    w.selected = now;
     st.my_patterns = w;
 }
 
@@ -521,5 +550,84 @@ mod tests {
             panic!()
         };
         assert!(matches!(&params.pattern, FillPattern::ProgramSplit { pattern, .. } if *pattern == there[0].0));
+    }
+
+    /// The names and places of the widgets of the window after `events`.
+    fn draw(h: &mut Harness, events: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
+        h.ctx.enable_accesskit();
+        let input = egui::RawInput {
+            screen_rect: Some(crate::test_util::screen_rect()),
+            events,
+            ..Default::default()
+        };
+        let st = &mut h.st;
+        let mut out = h.ctx.run_ui(input, |ui| window(ui.ctx(), st));
+        out.textures_delta.clear();
+        crate::test_util::reader_nodes(&out)
+    }
+
+    /// Rename changes the order of the list: Delete is for the same item,
+    /// and it asks first (the review of P31: it deleted the item that came
+    /// to the old place, with no question).
+    #[test]
+    fn delete_after_a_rename_is_for_the_same_pattern() {
+        let dir = std::env::temp_dir().join(format!("emb-pattern-names-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        for n in ["Alpha", "Beta", "Gamma"] {
+            user_items::save_in(&dir, SplitPattern::builtin("Diamond").unwrap(), n).unwrap();
+        }
+        let names = || -> Vec<String> {
+            let all = user_items::list_in::<SplitPattern>(&dir);
+            all.into_iter().map(|(p, _)| p.name).collect()
+        };
+        let mut h = Harness::empty();
+        h.st.my_patterns.open = true;
+        // (The tests do not read the folder of the user.)
+        let put = |h: &mut Harness| {
+            let list = std::sync::Arc::new(user_items::list_in::<SplitPattern>(&dir));
+            let now = h.ctx.input(|i| i.time);
+            let id = egui::Id::new(("user items", <SplitPattern as UserItem>::FOLDER));
+            h.ctx.data_mut(|d| d.insert_temp(id, (now, list)));
+        };
+        let click = |h: &mut Harness, name: &str| {
+            let mut nodes = Vec::new();
+            for _ in 0..2 {
+                put(h);
+                nodes = draw(h, vec![]);
+            }
+            let at = nodes.iter().find(|(n, _)| n == name);
+            let at = at.unwrap_or_else(|| panic!("no {name} in {nodes:?}")).1.center();
+            for (pressed, moved) in [(true, true), (true, false), (false, false)] {
+                let e = if moved {
+                    egui::Event::PointerMoved(at)
+                } else {
+                    egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Default::default(),
+                    }
+                };
+                put(h);
+                draw(h, vec![e]);
+            }
+        };
+        click(&mut h, "Alpha");
+        h.st.my_patterns.name = "Zulu".into();
+        click(&mut h, "Rename");
+        assert_eq!(names(), ["Beta", "Gamma", "Zulu"], "{}", h.st.message);
+        click(&mut h, "Delete");
+        assert_eq!(names().len(), 3, "it asks first");
+        // Another item: the question is over.
+        click(&mut h, "Beta");
+        click(&mut h, "Zulu");
+        click(&mut h, "Delete");
+        assert_eq!(names().len(), 3);
+        click(&mut h, "Click again to delete");
+        assert_eq!(names(), ["Beta", "Gamma"], "{}", h.st.message);
+        // Nothing of the others goes with one more click.
+        click(&mut h, "Delete");
+        assert_eq!(names().len(), 2);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

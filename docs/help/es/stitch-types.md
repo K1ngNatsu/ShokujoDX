@@ -389,6 +389,11 @@ solo color.
   colores.
 - Las capas siguen siendo una mezcla en un grupo con otros objetos, en una
   copia y cuando un corte las divide a todas.
+- **Cuchilla** y **Dividir en la aguja** cortan todas las capas. Cada parte es
+  una mezcla propia, y los colores siguen a través del corte.
+- Un tipo de puntada o un comando que no puede repartir filas (por ejemplo
+  **Laberinto**, **A contorno** o **Soldar**) hace de la mezcla un
+  solo objeto, en el color de su primera capa. Un mensaje lo dice.
 - **Guardar como mezcla propia** guarda la mezcla para otros diseños.
   **Archivo > Mis recursos** exporta sus mezclas, para compartirlas.
 

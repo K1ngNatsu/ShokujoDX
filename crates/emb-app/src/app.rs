@@ -2324,6 +2324,7 @@ impl EmbApp {
         }
         self.state.poll_fabric_fill(&ctx);
         self.state.show_refused_change();
+        self.state.show_blend_news();
         // Ctrl+Plus, Ctrl+Minus and Ctrl+0: the text size of the settings
         // (egui's own keyboard zoom is off, so the setting keeps it).
         ctx.options_mut(|o| o.zoom_with_keyboard = false);

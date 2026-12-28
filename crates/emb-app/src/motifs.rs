@@ -16,8 +16,10 @@ use crate::i18n::tr;
 #[derive(Debug, Clone, Default)]
 pub struct MotifsWindow {
     pub open: bool,
-    /// The index of the motif in the library.
-    pub selected: usize,
+    /// The selected motif (`None`: the first one).
+    selected: Option<MotifKey>,
+    /// The file that the first click on Delete named.
+    asked: Option<PathBuf>,
     /// The name of a new motif, or the new name of the selected one.
     pub name: String,
     /// The motifs, and when their files were read (egui time): not read in
@@ -27,6 +29,15 @@ pub struct MotifsWindow {
     unread: Vec<String>,
     /// The tool that places one motif.
     pub place: crate::motif_ui::PlaceMotif,
+}
+
+/// A motif of the list: its file, or its name for one of the program. (Not
+/// its place: the list is read again, and it is sorted.)
+type MotifKey = (Option<PathBuf>, String);
+
+fn key_of((m, path): &(Motif, Option<PathBuf>)) -> MotifKey {
+    let name = if path.is_some() { String::new() } else { m.name.clone() };
+    (path.clone(), name)
 }
 
 /// Motifs, each with its file (a built-in motif has none).
@@ -326,7 +337,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         }
     };
     let mut w = st.motifs_window.clone();
-    w.selected = w.selected.min(all.len().saturating_sub(1));
+    if w.selected.is_none() {
+        w.selected = all.first().map(key_of);
+    }
     let mut open = true;
     let (mut use_it, mut create, mut do_rename, mut delete) = (false, false, false, false);
     let mut families = false;
@@ -356,18 +369,20 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         let ink = ui.visuals().text_color();
         egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
             egui::Grid::new("motif_grid").spacing([6.0, 6.0]).show(ui, |ui| {
-                for (i, (m, path)) in all.iter().enumerate() {
+                for (i, item) in all.iter().enumerate() {
+                    let (m, path) = item;
+                    let is_selected = w.selected == Some(key_of(item));
                     ui.vertical(|ui| {
-                        let color = if i == w.selected { accent } else { ink };
+                        let color = if is_selected { accent } else { ink };
                         let r = preview(ui, m, Vec2::new(90.0, 36.0), color);
                         let label = if path.is_some() {
                             crate::i18n::fill("{} (yours)", &[&m.name])
                         } else {
                             tr(&m.name).to_string()
                         };
-                        let l = ui.selectable_label(i == w.selected, label);
+                        let l = ui.selectable_label(is_selected, label);
                         if r.clicked() || l.clicked() {
-                            w.selected = i;
+                            w.selected = Some(key_of(item));
                             w.name = m.name.clone();
                         }
                         if r.double_clicked() || l.double_clicked() {
@@ -413,20 +428,16 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ))
                 .clicked();
         });
-        let user = all.get(w.selected).and_then(|(_, p)| p.clone());
+        let user = (w.selected.clone().and_then(|k| k.0)).filter(|p| all.iter().any(|(_, f)| f.as_ref() == Some(p)));
         ui.horizontal(|ui| {
             do_rename |= ui
                 .add_enabled(user.is_some(), egui::Button::new(tr("Rename")))
                 .clicked();
-            delete |= ui
-                .add_enabled(user.is_some(), egui::Button::new(tr("Delete")))
-                .on_hover_text(tr(
-                    "Delete the selected motif of yours from the library. Designs keep their copy.",
-                ))
-                .clicked();
+            let help = tr("Delete the selected motif of yours from the library. Designs keep their copy.");
+            delete |= crate::user_items::delete_button(ui, &mut w.asked, user.as_deref(), help);
         });
     });
-    let selected = all.get(w.selected).cloned();
+    let selected = all.iter().find(|i| w.selected == Some(key_of(i))).cloned();
     st.motifs_window = MotifsWindow { open, ..w.clone() };
     if families {
         st.families_window.show(emb_model::family::Kind::Motif);
@@ -443,25 +454,33 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
     if create {
         match st.create_motif(&w.name) {
-            Ok(_) => {
+            Ok(path) => {
                 st.message = crate::i18n::fill("Motif {} added to the library.", &[&(w.name.trim())]);
-                if let Some(i) = library().iter().position(|(m, _)| m.name == w.name.trim()) {
-                    st.motifs_window.selected = i;
-                }
+                st.motifs_window.selected = Some((Some(path), String::new()));
+                st.motifs_window.list = None;
             }
             Err(e) => st.message = e,
         }
     }
     if let Some((_, Some(path))) = &selected {
+        if do_rename || delete {
+            st.motifs_window.list = None;
+        }
         if do_rename {
             st.message = match rename(path, &w.name) {
-                Ok(_) => crate::i18n::fill("Renamed to {}.", &[&w.name.trim()]),
+                Ok(new) => {
+                    st.motifs_window.selected = Some((Some(new), String::new()));
+                    crate::i18n::fill("Renamed to {}.", &[&w.name.trim()])
+                }
                 Err(e) => e,
             };
         }
         if delete {
             st.message = match std::fs::remove_file(path) {
-                Ok(()) => tr("Motif deleted.").into(),
+                Ok(()) => {
+                    st.motifs_window.selected = None;
+                    tr("Motif deleted.").into()
+                }
                 Err(e) => e.to_string(),
             };
         }
@@ -596,6 +615,62 @@ mod tests {
         let s = make("star", 2.0);
         let new = rename(&s, "Star").unwrap();
         assert!(new.exists()); // now, on Windows: the file is gone
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The list is read again and sorted: the selected motif is its file,
+    /// not its place.
+    #[test]
+    fn delete_is_for_the_selected_motif() {
+        let dir = std::env::temp_dir().join(format!("emb-motif-names-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let wave = Motif::builtin("Wave").unwrap();
+        for n in ["Alpha", "Beta"] {
+            crate::user_items::save_in(&dir, wave.clone(), n).unwrap();
+        }
+        let files = || crate::user_items::list_in::<Motif>(&dir);
+        let mut h = Harness::empty();
+        h.ctx.enable_accesskit();
+        h.st.motifs_window.open = true;
+        let frame = |h: &mut Harness, events: Vec<egui::Event>| {
+            // (Not the folder of the user.)
+            let list: MotifList = files().into_iter().map(|(m, p)| (m, Some(p))).collect();
+            let now = h.ctx.input(|i| i.time);
+            h.st.motifs_window.list = Some((now, std::sync::Arc::new(list)));
+            let input = egui::RawInput {
+                screen_rect: Some(crate::test_util::screen_rect()),
+                events,
+                ..Default::default()
+            };
+            let st = &mut h.st;
+            let mut out = h.ctx.run_ui(input, |ui| window(ui.ctx(), st));
+            out.textures_delta.clear();
+            crate::test_util::reader_nodes(&out)
+        };
+        let click = |h: &mut Harness, name: &str| {
+            frame(h, vec![]);
+            let nodes = frame(h, vec![]);
+            let at = nodes.iter().find(|(n, _)| n == name);
+            let at = at.unwrap_or_else(|| panic!("no {name} in {nodes:?}")).1.center();
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            frame(h, vec![egui::Event::PointerMoved(at)]);
+            frame(h, vec![button(true)]);
+            frame(h, vec![button(false)]);
+        };
+        click(&mut h, "Alpha (yours)");
+        h.st.motifs_window.name = "Zulu".into();
+        click(&mut h, "Rename");
+        let names = || -> Vec<String> { files().into_iter().map(|(m, _)| m.name).collect() };
+        assert_eq!(names(), ["Beta", "Zulu"], "{}", h.st.message);
+        click(&mut h, "Delete");
+        assert_eq!(names().len(), 2, "it asks first");
+        click(&mut h, "Click again to delete");
+        assert_eq!(names(), ["Beta"], "{}", h.st.message);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

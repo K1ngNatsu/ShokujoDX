@@ -53,9 +53,41 @@ pub fn column_params(k: &mut ObjectKind) -> Option<&mut SatinParams> {
     }
 }
 
+/// The settings of the column `c` with the type `pattern`: the default
+/// settings of the type. The pull compensation, the split length, the jagged
+/// edge and the hand-stitch look stay, and also the stamps, the density
+/// profile and the rows of a blend if the type can have them.
+fn column_with(c: &SatinParams, pattern: ColumnPattern) -> SatinParams {
+    let rows = pattern.has_shared_rows();
+    let new = SatinParams::with_pattern(pattern);
+    SatinParams {
+        pull_compensation_mm: c.pull_compensation_mm,
+        split_mm: c.split_mm,
+        jagged_mm: c.jagged_mm,
+        jagged_b_mm: c.jagged_b_mm,
+        hand_mm: c.hand_mm,
+        hand_look: c.hand_look.clone(),
+        accordion: c.accordion.clone().filter(|_| rows),
+        // (A type that cannot share rows makes one object of the blend:
+        // `Design::settle_blend_types`.)
+        share: c.share.clone(),
+        // The upper layers of a blend have no underlay.
+        underlay: if c.share.is_some() && c.underlay == emb_model::Underlay::None {
+            emb_model::Underlay::None
+        } else {
+            new.underlay.clone()
+        },
+        stamps: if pattern.takes_stamps() {
+            c.stamps.clone()
+        } else {
+            Vec::new()
+        },
+        ..new
+    }
+}
+
 /// Sets the column type of the satin columns and bordered lines in `ids`,
-/// with the default settings of the type (pull compensation and split
-/// length stay). One undo step; returns the number of objects changed.
+/// with the settings of [`column_with`]. One undo step; returns the number of objects changed.
 pub fn set_column(st: &mut AppState, ids: &[ObjectId], pattern: ColumnPattern) -> usize {
     let targets: Vec<ObjectId> = ids
         .iter()
@@ -74,11 +106,7 @@ pub fn set_column(st: &mut AppState, ids: &[ObjectId], pattern: ColumnPattern) -
         .edit(crate::i18n::fill("Column type {}", &[&tr(pattern.name())]), |d| {
             for id in &targets {
                 if let Some(c) = d.object_mut(*id).and_then(|o| column_params(&mut o.kind)) {
-                    *c = SatinParams {
-                        pull_compensation_mm: c.pull_compensation_mm,
-                        split_mm: c.split_mm,
-                        ..SatinParams::with_pattern(pattern)
-                    };
+                    *c = column_with(c, pattern);
                 }
             }
         });

@@ -267,6 +267,7 @@ impl Design {
         });
         let kept = kept.as_ref();
         let anchor = self.first_of(&trace.objects);
+        let fills = self.fills_of_columns(&trace.cuts);
         let (reuse, deleted) = self.restore_cuts(std::mem::take(&mut trace.cuts), anchor);
         trace.spec = spec;
         if let Err(e) = self.apply_trace(&mut trace, &reuse, border, kept, place) {
@@ -279,6 +280,7 @@ impl Design {
             self.border_traces[i] = back;
             return Err(e);
         }
+        self.set_fills_of_columns(&trace.cuts, &fills);
         trace.cuts.extend(deleted);
         if let Some(o) = trace.border.and_then(|b| self.object_mut(b)) {
             o.group = group;

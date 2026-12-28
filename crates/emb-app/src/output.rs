@@ -591,6 +591,10 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
         d.topping = f.topping_for(design).map(str::to_string);
     }
     d.set_not_thread(design);
+    // A cord over the cut of two hoopings is a piece in each of them.
+    if design.hooping.is_some() && !d.cords.is_empty() {
+        d.set_cords_of_hoopings(&design.hoopings_of(hoops).unwrap_or_default());
+    }
     d.notes = design.notes.clone();
     d.order = design.order.clone();
     d.status = design.status;

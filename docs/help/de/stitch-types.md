@@ -393,6 +393,11 @@ nicht dicker als eine Farbe.
   Farben hat.
 - Die Lagen bleiben ein Farbverlauf: in einer Gruppe mit anderen Objekten,
   in einer Kopie und wenn ein Schnitt sie alle teilt.
+- **Messer** und **An Nadel teilen** schneiden alle Lagen. Jedes Teil ist ein
+  eigener Farbverlauf, und die Farben gehen über den Schnitt weiter.
+- Eine Stichart oder ein Befehl, der keine Reihen teilen kann (zum Beispiel
+  **Labyrinth**, **Zu Umriss** oder **Verschmelzen**), macht aus dem
+  Farbverlauf ein Objekt in der Farbe seiner ersten Lage. Eine Meldung sagt es.
 - **Als eigenen Verlauf speichern** behält den Farbverlauf für andere
   Designs. **Datei > Meine Ressourcen** exportiert Ihre Farbverläufe zum Teilen.
 

@@ -788,4 +788,27 @@ mod tests {
         }
         assert_eq!(h.st.doc.undo_len(), before);
     }
+
+    /// A density profile that the user chooses sews also on a curved fill.
+    #[test]
+    fn a_profile_on_a_curved_fill_is_on() {
+        let (_, fade) = Accordion::presets().swap_remove(0);
+        for (pattern, on) in [
+            (FillPattern::Contour, true),
+            (FillPattern::Spiral, true),
+            (FillPattern::Tatami, false),
+        ] {
+            let mut kind = ObjectKind::Fill {
+                outer: Path::rect(emb_geom::BBox::new(Point::ZERO, Point::new(30.0, 20.0))),
+                holes: Vec::new(),
+                params: FillParams::default().with_pattern(pattern.clone()),
+            };
+            set_accordion(&mut kind, Some(fade.clone()));
+            let ObjectKind::Fill { params, .. } = &kind else {
+                unreachable!()
+            };
+            assert_eq!(params.curve_profile, on, "{pattern:?}");
+            assert_eq!(params.active_accordion(), Some(&fade), "{pattern:?}");
+        }
+    }
 }

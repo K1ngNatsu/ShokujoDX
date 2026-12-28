@@ -361,6 +361,14 @@ pub(crate) fn rebuild(owner: &ObjectKind, regions: &[Region], fill: &crate::Fill
                 params: params.clone(),
             }]
         }
+        // A layer of a blend: the fill has its part of the rows.
+        ObjectKind::Satin { params, .. } if params.share.is_some() => {
+            let mut new = fills(fill);
+            for k in &mut new {
+                k.take_share(owner);
+            }
+            new
+        }
         _ => fills(fill),
     }
 }
@@ -417,6 +425,12 @@ impl Design {
     /// and returns the new objects in sew order. The objects that do not
     /// take part (lines, lettering) stay as they are.
     pub fn shape(&mut self, ids: &[ObjectId], op: ShapeOp, opts: ShapeOptions) -> Result<Vec<ObjectId>, ShapeError> {
+        // The layers of a blend have one shape: a command would cut them
+        // with each other. So the blend becomes one object (ADR 0329).
+        if ids.iter().any(|id| self.is_linked(*id)) {
+            return Err(ShapeError::AlreadyLinked);
+        }
+        let ids = &self.without_upper_layers(ids, !opts.keep_originals);
         let mut letterings: Vec<ObjectId> = ids
             .iter()
             .copied()
@@ -476,12 +490,15 @@ impl Design {
             .into_iter()
             .map(|(o, r)| (o, rebuild(&parts[o].kind, &r, &fill)))
             .collect();
-        Ok(self.place(
-            &parts,
-            kinds,
-            opts.keep_originals,
-            matches!(op, ShapeOp::Weld | ShapeOp::Exclude),
-        ))
+        let join = matches!(op, ShapeOp::Weld | ShapeOp::Exclude);
+        let new = self.place(&parts, kinds, opts.keep_originals, join);
+        if join {
+            // One object of all: it has all rows of its new shape.
+            for id in &new {
+                self.leave_blend(*id);
+            }
+        }
+        Ok(new)
     }
 
     /// Remove overlaps: cuts the selected objects (with an area) out of the
@@ -524,6 +541,14 @@ impl Design {
         let mut targets = Vec::new();
         let mut results = Vec::new();
         for (i, o) in self.objects[..last].iter().enumerate() {
+            // (A layer of a blend does not cut the other layers.)
+            let sister = |b: u32| {
+                ids.iter()
+                    .any(|id| self.object(*id).is_some_and(|c| c.blend == Some(b)))
+            };
+            if o.blend.is_some_and(sister) {
+                continue;
+            }
             if ids.contains(&o.id) || o.locked || self.is_linked(o.id) || matches!(o.kind, ObjectKind::Lettering(_)) {
                 continue;
             }

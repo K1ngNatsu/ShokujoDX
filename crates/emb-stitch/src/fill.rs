@@ -1130,4 +1130,41 @@ mod tests {
                 .all(|p| (p.x - 10.0).abs() < 1e-9 || (p.x - 10.0).abs() > CROSS_GAP_MM)
         );
     }
+
+    /// The rows of a blend are counted from the first row of the shape: the
+    /// same shape at another place has the same rows.
+    #[test]
+    fn the_rows_of_a_layer_do_not_depend_on_the_place() {
+        use emb_model::{Design, FillParams, ObjectKind, Rgb, RowShare, Underlay};
+        let rows = |y: f64| -> Vec<i64> {
+            let mut d = Design::new("blend");
+            let t = d.add_thread("a", Rgb(0, 0, 0));
+            let outer = emb_geom::Path::rect(emb_geom::BBox::new(Point::new(0.0, y), Point::new(30.0, y + 20.0)));
+            let mut kind = ObjectKind::Fill {
+                outer,
+                holes: Vec::new(),
+                params: FillParams {
+                    angle_deg: 0.0,
+                    spacing_mm: 0.5,
+                    underlay: Underlay::None,
+                    ..Default::default()
+                },
+            };
+            kind.set_share(Some(RowShare::of_layers(&[[50.0; 5]])[0]));
+            let id = d.add_object(t, kind);
+            let runs = crate::stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap().runs;
+            // The rows with needle points in the middle of the shape.
+            let inside = |q: &&Point| (5.0..25.0).contains(&q.x);
+            let all = runs.iter().flat_map(|r| &r.points).filter(inside);
+            let mut k: Vec<i64> = all.map(|q| ((q.y - y) / 0.5).floor() as i64).collect();
+            k.sort_unstable();
+            k.dedup();
+            k
+        };
+        let first = rows(0.0);
+        assert!((15..=25).contains(&first.len()), "{first:?}");
+        for y in [0.5, 1.0, 1.5, 40.0] {
+            assert_eq!(rows(y), first, "{y}");
+        }
+    }
 }

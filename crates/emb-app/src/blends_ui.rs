@@ -39,6 +39,8 @@ pub struct BlendsWindow {
     /// Use the nearest threads of the design.
     of_design: bool,
     name: String,
+    /// The file that the first click on Delete named.
+    asked: Option<std::path::PathBuf>,
 }
 
 impl BlendsWindow {
@@ -155,7 +157,7 @@ impl AppState {
         }
     }
 
-    fn locked_blend(&self, layers: &[ObjectId]) -> bool {
+    pub(crate) fn locked_blend(&self, layers: &[ObjectId]) -> bool {
         let d = self.doc.design();
         layers.iter().any(|id| d.object(*id).is_none_or(|o| o.locked))
     }
@@ -243,6 +245,24 @@ impl AppState {
             }
         }
         None
+    }
+
+    /// Adds what the last changes did to blends to the message.
+    pub fn show_blend_news(&mut self) {
+        let news = self.doc.take_blend_news();
+        let mut lines = Vec::new();
+        if news.joined > 0 {
+            lines.push(tr("The blend is one object now, in the color of its first layer: its layers cannot share rows any more.").to_string());
+        }
+        if news.lost_colors > 0 {
+            lines.push(fill(
+                "Color changes at a stitch that went with a layer: {}.",
+                &[&news.lost_colors],
+            ));
+        }
+        for l in lines {
+            self.message = format!("{} {l}", self.message).trim().to_string();
+        }
     }
 
     fn counts_line(&mut self, ui: &mut egui::Ui, pick: Option<&Blend>) {
@@ -555,7 +575,8 @@ fn files(ui: &mut egui::Ui, st: &mut AppState, layers: Option<&[ObjectId]>) {
                 }
                 done = Some(r.map(|_| fill("Renamed to {}.", &[&name.trim()])));
             }
-            if ui.button(tr("Delete")).clicked() {
+            let help = tr("Delete the selected one from your folder. Designs keep their copy.");
+            if user_items::delete_button(ui, &mut st.blends.asked, Some(&file), help) {
                 let gone = std::fs::remove_file(&file).map_err(|e| e.to_string());
                 let of = st.blends.pick.take().map_or(String::new(), |b| b.name);
                 st.blends.file = None;

@@ -787,4 +787,37 @@ mod tests {
         assert!(middle(&ball) < middle(&flat), "{} {}", middle(&ball), middle(&flat));
         assert!(edge(&ball) > edge(&flat), "{} {}", edge(&ball), edge(&flat));
     }
+
+    /// Only Whole Motifs: a motif that the edge of the shape cuts does not
+    /// sew.
+    #[test]
+    fn only_whole_motifs_sew() {
+        let runs = |whole| {
+            let FillPattern::Motif { motif, more, .. } = motif_fill(1.0, false) else {
+                unreachable!()
+            };
+            fill_runs(FillPattern::Motif {
+                motif,
+                length_mm: 7.0,
+                height_mm: 5.0,
+                stagger: 0.5,
+                gradient: 1.0,
+                globe: false,
+                more: emb_model::MotifMore { whole, ..more },
+            })
+        };
+        // The tops of the motifs: with parts, more needle points at the two
+        // edges that cut them.
+        let at_edge = |v: &[Vec<Point>]| v.iter().flatten().filter(|q| q.x < 0.1 || q.x > 39.9).count();
+        let (all, whole) = (runs(false), runs(true));
+        assert!(at_edge(&all) > 4, "{}", at_edge(&all));
+        assert!(
+            at_edge(&whole) < at_edge(&all) / 2,
+            "{} {}",
+            at_edge(&whole),
+            at_edge(&all)
+        );
+        let n = |v: &[Vec<Point>]| v.iter().flatten().count();
+        assert!(n(&whole) > n(&all) / 2);
+    }
 }
