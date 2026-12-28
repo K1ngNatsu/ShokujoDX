@@ -22,8 +22,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use emb_geom::Transform;
 use emb_geom::region::{self, Region};
+use emb_geom::{BBox, Transform};
 use serde::{Deserialize, Serialize};
 
 use crate::shaping::{Part, ShapeError, area_of, clean, cut_area_of, rebuild, shrink};
@@ -89,6 +89,10 @@ pub(crate) fn hash_area(area: &[Region], h: &mut impl Hasher) {
         r.holes.len().hash(h);
     }
 }
+
+/// The settings and the place of the fills that a cut made of each satin
+/// column.
+pub(crate) type FillsOfColumns = BTreeMap<ObjectId, Vec<(crate::FillParams, BBox)>>;
 
 /// Gives `original` the settings that belong to a place in the design, and
 /// that the user changed on its `pieces` after the cut: the stamps, the
@@ -284,34 +288,55 @@ impl Design {
         (old, deleted)
     }
 
-    /// The settings of the fills that a cut made of satin columns, by the
-    /// column: the column cannot keep them for the next cut.
-    pub(crate) fn fills_of_columns(&self, cuts: &[TraceCut]) -> BTreeMap<ObjectId, crate::FillParams> {
+    /// The settings of the fills that a cut made of satin columns, with the
+    /// place of each fill, by the column: the column cannot keep them for the
+    /// next cut. Each fill has the stamps of all of them.
+    pub(crate) fn fills_of_columns(&self, cuts: &[TraceCut]) -> FillsOfColumns {
         let mut all = BTreeMap::new();
         for c in cuts {
             if !matches!(c.original.kind, ObjectKind::Satin { .. }) {
                 continue;
             }
-            let of = |id: &ObjectId| match &self.object(*id)?.kind {
-                ObjectKind::Fill { params, .. } => Some(params.clone()),
-                _ => None,
+            let of = |id: &ObjectId| {
+                let o = self.object(*id)?;
+                match &o.kind {
+                    ObjectKind::Fill { params, .. } => Some((params.clone(), o.control_bbox()?)),
+                    _ => None,
+                }
             };
-            let pieces: Vec<crate::FillParams> = c.pieces.iter().filter_map(of).collect();
-            if let Some(first) = pieces.first() {
-                let mut p = first.clone();
-                p.stamps = stamps_of(&[], &pieces);
-                all.insert(c.original.id, p);
+            let (mut fills, boxes): (Vec<crate::FillParams>, Vec<BBox>) = c.pieces.iter().filter_map(of).unzip();
+            let stamps = stamps_of(&[], &fills);
+            for p in &mut fills {
+                p.stamps = stamps.clone();
             }
+            all.insert(c.original.id, fills.into_iter().zip(boxes).collect());
         }
         all
     }
 
-    /// Gives the pieces of `cuts` the settings of [`Design::fills_of_columns`].
-    pub(crate) fn set_fills_of_columns(&mut self, cuts: &[TraceCut], fills: &BTreeMap<ObjectId, crate::FillParams>) {
+    /// Gives each piece of `cuts` the settings of the piece of
+    /// [`Design::fills_of_columns`] that was at its place.
+    pub(crate) fn set_fills_of_columns(&mut self, cuts: &[TraceCut], fills: &FillsOfColumns) {
         for c in cuts {
-            let Some(p) = fills.get(&c.original.id) else { continue };
+            let Some(old) = fills.get(&c.original.id) else { continue };
             for id in &c.pieces {
-                if let Some(ObjectKind::Fill { params, .. }) = self.object_mut(*id).map(|o| &mut o.kind) {
+                let Some(b) = self.object(*id).and_then(|o| o.control_bbox()) else {
+                    continue;
+                };
+                // The most common area; with none, the nearest one.
+                let over = |a: &BBox| {
+                    let w = a.max.x.min(b.max.x) - a.min.x.max(b.min.x);
+                    let h = a.max.y.min(b.max.y) - a.min.y.max(b.min.y);
+                    if w > 0.0 && h > 0.0 {
+                        w * h
+                    } else {
+                        -a.center().distance(b.center())
+                    }
+                };
+                let best = old.iter().max_by(|x, y| over(&x.1).total_cmp(&over(&y.1)));
+                if let (Some((p, _)), Some(ObjectKind::Fill { params, .. })) =
+                    (best, self.object_mut(*id).map(|o| &mut o.kind))
+                {
                     *params = p.clone();
                 }
             }

@@ -30,6 +30,9 @@ could write over the file of each other.
   message names it.
 - The same item again writes no file, also when it has a number. The message
   says **There already**, or the name that the new item got.
+- Two names that differ only in the case of their letters are one name, on all
+  systems the same way, as in the file system of Windows. The same item with
+  such a name is **There already** too, and another item gets a number.
 - `emb_geom::file::write_new` never writes over a file: the full temporary
   file gets the name as a hard link, which the system refuses if the name is
   in use. A disk with no hard links uses `create_new`. The file `.import.lock`

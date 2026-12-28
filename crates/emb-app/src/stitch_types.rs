@@ -110,7 +110,7 @@ pub fn set_column(st: &mut AppState, ids: &[ObjectId], pattern: ColumnPattern) -
                 }
             }
         });
-    targets.len()
+    st.doc.blend_news().now(&targets).len()
 }
 
 /// Sets the fill type of the fills in `ids`, with the default settings of
@@ -138,7 +138,7 @@ pub fn set_fill(st: &mut AppState, ids: &[ObjectId], pattern: FillPattern) -> us
                 }
             }
         });
-    fills.len()
+    st.doc.blend_news().now(&fills).len()
 }
 
 /// The fills of `ids`.

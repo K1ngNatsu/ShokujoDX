@@ -200,7 +200,7 @@ impl AppState {
                     }
                 }
             });
-        targets.len()
+        self.doc.blend_news().now(&targets).len()
     }
 
     /// The needle points of the selected objects in sew order.

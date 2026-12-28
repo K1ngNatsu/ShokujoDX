@@ -49,8 +49,20 @@ Convert commands, scripts and agents):
   Convert to Satin, and the fill that a cut makes of a column).
 - It cannot, for all layers: the blend becomes one object, the first layer
   with all rows, in the same undo step, and a message says so
-  (`Design::join_blends`, `settle_blend_types` after each change). One layer
-  alone with such a type sews all rows; the blend waits for the others.
+  (`Design::join_blends`, `settle_blend_types` after each change).
+- A new type for **one** layer is for the whole blend, with the same two rules.
+  The other layers take the type and its settings. Each layer keeps its
+  shape, its rows, its stamps and its underlay. Before, this layer sewed all
+  rows on top of the others with no message. A layer that is alone with its
+  type has no good result: the rows of the others stay open under it.
+- If a layer that must change or go is locked, the program does not make the
+  change and says why. An agent gets the reason as an error.
+- A layer that the user moved to another place is a shape of its own: it does
+  not change with the others.
+- Each object with the number of a blend is a layer of it, also in a file with
+  a layer of another type: a new blend, a cut, a lock and **Remove** take all of
+  them. Such a file opens as it is. The next change of the stitches of a layer
+  gives all layers one type.
 - Weld, Flatten, Divide and the other shape commands cut objects with each
   other. The layers of a blend have one shape, so the blend is one object
   first. A layer never cuts its other layers in Remove Overlaps.
@@ -61,6 +73,8 @@ line, the target of a ripple and the rows of a blend belong to the object.
 Copy Properties and styles do not copy them (`for_another`). What the user
 sets on a piece of a linked cut goes back to the original, so it stays when
 the object that cuts it moves (`link::keep_places`).
+A column that is cut becomes fills, and each fill keeps its own settings by
+its place.
 
 **The place of the density.**
 
@@ -96,6 +110,8 @@ across the whole shape for it.
   border trace) keeps the density of the whole layer in each piece, because
   the settings of a piece go back to its original.
 - An accordion spacing starts again in each piece of the knife, as before.
+- The pieces of a **fill** in a linked Divide get the settings of the first piece
+  when the link makes them again, as before P31 (`open-work.md`).
 
 - With **Reshape** on one layer, the layers stay a blend, but their rows do
   not fit together (`open-work.md`).

@@ -231,7 +231,9 @@ impl AppState {
             }
             changes.push((o.id, kind, moved));
         }
-        let settings = changes.iter().filter(|(_, k, _)| k.is_some()).count();
+        let with = changes.iter().filter(|(_, k, _)| k.is_some());
+        let settings: Vec<ObjectId> = with.map(|c| c.0).collect();
+        let targets: Vec<ObjectId> = targets.iter().map(|o| o.id).collect();
         let thread = from.thread;
         self.doc.edit(tr("Copy Properties"), |dd| {
             for (id, kind, moved) in changes {
@@ -246,7 +248,10 @@ impl AppState {
         });
         self.message = crate::i18n::fill(
             "Copied: the color to {} objects, the stitch settings to {} of them.",
-            &[&targets.len(), &settings],
+            &[
+                &self.doc.blend_news().now(&targets).len(),
+                &self.doc.blend_news().now(&settings).len(),
+            ],
         );
     }
 }
