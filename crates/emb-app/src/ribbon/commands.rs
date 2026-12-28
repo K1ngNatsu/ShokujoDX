@@ -2447,8 +2447,8 @@ impl Cmd {
                 g(ph::BROWSERS),
                 tr("Other Design"),
                 tr(
-                    "Show another open design next to this one, with its own zoom. Edit this design makes it the \
-                 active one.",
+                    "Show another open design next to this one, and work on both. Click in a view to make its \
+                 design the active one. Again: one view.",
                 ),
             ),
             Cmd::Assets => (

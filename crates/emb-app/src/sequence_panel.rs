@@ -45,6 +45,18 @@ pub struct PlaceEdit {
     fresh: bool,
 }
 
+#[cfg(test)]
+impl PlaceEdit {
+    /// The field of the row of `id`, as after a double-click on its number.
+    pub fn of(id: ObjectId) -> Self {
+        PlaceEdit {
+            id,
+            text: String::new(),
+            fresh: true,
+        }
+    }
+}
+
 /// The id of the field of [`PlaceEdit`] (one at a time).
 fn place_field_id() -> egui::Id {
     egui::Id::new("seq_place_edit")
@@ -120,7 +132,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     }
     let index: std::collections::HashMap<ObjectId, usize> =
         design.objects().iter().enumerate().map(|(i, o)| (o.id, i)).collect();
-    let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    // With two designs side by side, the list of each keeps its scroll place.
+    let salt = st.beside.pair.as_ref().map(|_| st.doc_id);
+    let list = egui::ScrollArea::vertical().id_salt(("sequence", salt));
+    let scroll = list.auto_shrink([false, false]).show(ui, |ui| {
         edge_scroll(ui);
         ui.spacing_mut().item_spacing.y = 2.0;
         let width = ui.available_width();

@@ -338,8 +338,8 @@ pub struct AppState {
     pub assets_window: crate::assets::AssetsWindow,
     /// The views of View > New view (`None`: closed).
     pub views: Vec<Option<crate::tabs::SplitView>>,
-    /// The other design view (View > Other design).
-    pub other_design: Option<crate::views::OtherDesign>,
+    /// Two designs side by side (View > Views > Other Design, ADR 0318).
+    pub beside: crate::beside::Beside,
     /// The Clipart tab.
     pub clipart: crate::clipart::ClipartUi,
     /// The measured widths of the ribbon panels (open and folded), so the
@@ -1167,7 +1167,7 @@ impl AppState {
             file_watch: Default::default(),
             assets_window: Default::default(),
             views: Vec::new(),
-            other_design: None,
+            beside: Default::default(),
             clipart: Default::default(),
             ribbon_widths: Default::default(),
             library_drawn: None,
@@ -1298,7 +1298,7 @@ impl AppState {
     pub fn undo(&mut self) {
         let letter = self.reshape_letter_key();
         if let Some(label) = self.doc.undo() {
-            self.message = crate::i18n::fill("Undo: {}", &[&label]);
+            self.message = self.with_design_name(crate::i18n::fill("Undo: {}", &[&label]));
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
@@ -1320,7 +1320,7 @@ impl AppState {
     pub fn redo(&mut self) {
         let letter = self.reshape_letter_key();
         if let Some(label) = self.doc.redo() {
-            self.message = crate::i18n::fill("Redo: {}", &[&label]);
+            self.message = self.with_design_name(crate::i18n::fill("Redo: {}", &[&label]));
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
@@ -1964,6 +1964,11 @@ impl AppState {
         let mut open_info = false;
         self.help_line(ui);
         ui.horizontal(|ui| {
+            // With two designs side by side, the one of this line.
+            if self.beside.pair.is_some() {
+                ui.strong(self.tab_title(self.active_tab).0);
+                ui.separator();
+            }
             let d = self.doc.design();
             // The size of the stitches, as Export and Design Info show it.
             let size = info.size.or_else(|| d.extents().map(|b| (b.width(), b.height())));
@@ -2058,12 +2063,7 @@ impl AppState {
             Tab::Clipart => tr("Clipart"),
             Tab::Start => tr("Start"),
             Tab::View(i) => return crate::i18n::fill("View {}", &[&(i + 3)]).into(),
-            Tab::Other => {
-                return match &self.other_design {
-                    Some(o) => crate::i18n::fill("Other: {}", &[&self.tab_title(o.tab).0]).into(),
-                    None => tr("Other Design").into(),
-                };
-            }
+            Tab::Other => tr("Other Design"),
             Tab::Exports => {
                 return match self.jobs.active() {
                     0 => tr("Exports").into(),
@@ -2099,14 +2099,17 @@ impl TabViewer for AppState {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
+        // With two designs side by side, the panels say which one they show.
+        if matches!(
+            tab,
+            Tab::Properties | Tab::Sequence | Tab::StitchList | Tab::DesignInfo | Tab::Styles
+        ) {
+            crate::beside::name_line(ui, self);
+        }
         match tab {
             Tab::Canvas => {
                 self.library_drawn = Some(false);
-                if self.tilt.on_canvas {
-                    crate::tilt::canvas(ui, self)
-                } else {
-                    canvas::show(ui, self)
-                }
+                crate::beside::pane(ui, self, false)
             }
             Tab::Properties => panels::properties(ui, self),
             Tab::Sequence => sequence_panel::show(ui, self),
@@ -2123,7 +2126,7 @@ impl TabViewer for AppState {
             Tab::Clipart => crate::clipart::panel(ui, self),
             Tab::Start => crate::start::page(ui, self),
             Tab::View(i) => crate::views::view_canvas(ui, self, *i as usize),
-            Tab::Other => crate::views::other_design(ui, self),
+            Tab::Other => crate::beside::pane(ui, self, true),
         }
     }
 
@@ -2144,7 +2147,7 @@ impl TabViewer for AppState {
                     *v = None;
                 }
             }
-            Tab::Other => self.other_design = None,
+            Tab::Other => self.close_view(true),
             Tab::Split => self.close_split(),
             // The × of a side panel puts it back on its icon bar (ADR 0246).
             t if is_side_panel(*t) && !self.panels_below => {
@@ -2315,6 +2318,7 @@ impl EmbApp {
             self.draw_locked_kiosk(ui);
             return;
         }
+        self.state.beside_tick(&ctx);
         self.state.poll_fabric_fill(&ctx);
         self.state.show_refused_change();
         // Ctrl+Plus, Ctrl+Minus and Ctrl+0: the text size of the settings
@@ -2541,6 +2545,7 @@ impl EmbApp {
         }
         crate::viewtools::sync_panels(&mut self.dock, st, st.side_hidden);
         crate::views::sync_views(&mut self.dock, st);
+        crate::beside::sync(&mut self.dock, st);
         // The start page is a tab before the design.
         match (st.show_start, self.dock.find_tab(&Tab::Start)) {
             (true, None) => {

@@ -106,7 +106,7 @@ impl AppState {
             Cmd::PictureTools | Cmd::EditPictureOutside => d.backdrop.is_some(),
             Cmd::SendByEmail => !d.objects().is_empty(),
             Cmd::NewView => self.views.iter().filter(|v| v.is_some()).count() < crate::views::MAX_VIEWS,
-            Cmd::OtherDesign => self.tab_count() > 1,
+            Cmd::OtherDesign => self.tab_count() > 1 && self.lesson.is_none(),
             Cmd::PictureWizard => true,
             Cmd::TracePicture | Cmd::ClickAs(_) => d.backdrop.as_ref().is_some_and(|b| b.visible),
             Cmd::Unlink => {
@@ -287,6 +287,7 @@ impl AppState {
             Cmd::RemoveOverlaps | Cmd::ConvertToCross | Cmd::ToStonesFill | Cmd::ToStonesCenter => {
                 tr("Select a shape first.")
             }
+            Cmd::OtherDesign if self.lesson.is_some() => tr("A lesson has one view. Close the lesson first."),
             Cmd::OtherDesign => tr("Open a second design first."),
             Cmd::NewView => tr("Close a view first: no more views can open."),
             Cmd::Unlink => tr("Select a linked object first."),
