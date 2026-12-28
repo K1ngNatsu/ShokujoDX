@@ -94,16 +94,23 @@ FONTS_IN_PROGRAM = ("block-sans", "soft-round", "varsity")
 def font_files():
     """The embroidery fonts that come when they are needed (ADR 0392):
     fonts/<name>.embfont.z, the text of the font compressed as in the desktop
-    program. Gives the bytes of all of them."""
-    source = os.path.join(ROOT, "data", "fonts", "embroidery")
+    program, and the font of the windows for Japanese (ADR 0394). Gives the
+    bytes of all of them."""
+    fonts = os.path.join(ROOT, "data", "fonts")
     out = os.path.join(OUT, "fonts")
     os.makedirs(out, exist_ok=True)
-    names = [n for n in sorted(os.listdir(source)) if n.endswith(".embfont") and n[:-8] not in FONTS_IN_PROGRAM]
+    source = os.path.join(fonts, "embroidery")
+    names = {
+        n: os.path.join(source, n)
+        for n in sorted(os.listdir(source))
+        if n.endswith(".embfont") and n[:-8] not in FONTS_IN_PROGRAM
+    }
+    names["noto-sans-jp-1.ttf"] = os.path.join(fonts, "ui", "noto-sans-jp-1.ttf")
     for old in set(os.listdir(out)) - {n + ".z" for n in names}:
         os.remove(os.path.join(out, old))
     total = 0
-    for n in names:
-        src, dst = os.path.join(source, n), os.path.join(out, n + ".z")
+    for n, src in names.items():
+        dst = os.path.join(out, n + ".z")
         if not os.path.isfile(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
             packer = zlib.compressobj(9, zlib.DEFLATED, -15)
             with open(src, "rb") as f:

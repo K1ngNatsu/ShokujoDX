@@ -678,7 +678,14 @@ fn list(ui: &mut egui::Ui, st: &mut AppState) {
             let sample = st.fonts.sample(&f.family, f.kind, &mut budget);
             pending |= sample.is_none();
             // The font is open now: the sample has it.
-            let small = sample.is_some() && is_small_text(st, f);
+            // (A page reads one font in a frame.)
+            let read = !crate::web::ON || st.fonts.is_loaded(f);
+            let wait = !read && budget == 0;
+            let small = sample.is_some() && !wait && is_small_text(st, f);
+            if !read && st.fonts.is_loaded(f) {
+                budget = 0;
+            }
+            pending |= wait;
             let about = about_font(e, small);
             let label = f.label();
             let r = crate::lettering::font_card(ui, &label, sample.flatten().as_deref(), on, Some(&about));

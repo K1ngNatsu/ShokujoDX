@@ -153,8 +153,9 @@ pub struct NameSample {
     pub bbox: BBox,
 }
 
-/// New samples that one frame of a font list makes, at most.
-pub const SAMPLES_PER_FRAME: usize = 6;
+/// New samples that one frame of a font list makes, at most. (A page reads
+/// a font in the frame, and slower.)
+pub const SAMPLES_PER_FRAME: usize = if crate::web::ON { 1 } else { 6 };
 
 /// The height of a row of the font list, in points.
 const FONT_ROW: f32 = 26.0;
@@ -724,6 +725,11 @@ impl FontLibrary {
         }
         self.loaded.insert(e.font, font.clone());
         Some(font)
+    }
+
+    /// `true` if the font is read already.
+    pub fn is_loaded(&self, r: &FontRef) -> bool {
+        self.loaded.iter().any(|(k, _)| k.same(r))
     }
 
     /// `true` if the font must come first: only in a page (ADR 0392). It is

@@ -37,7 +37,7 @@ pub use files::{
     save_as, saved,
 };
 pub use native_text::native_text;
-pub use parts::font_buttons;
+pub use parts::{cjk_font, font_buttons};
 pub use pen::pen_filter;
 pub use update::check_for_update;
 pub use work::{ask, start_task};
@@ -128,6 +128,10 @@ pub fn start() {
         else {
             return;
         };
+        // The first picture of the program has its characters.
+        if crate::workspace::Settings::load().language == "ja" {
+            parts::japanese().await;
+        }
         let runner = eframe::WebRunner::new();
         RUNNER.with(|r| *r.borrow_mut() = Some(runner.clone()));
         let started = runner
@@ -347,6 +351,7 @@ pub fn poll(st: &mut AppState, ctx: &eframe::egui::Context) {
     work::window(ctx);
     data::window(st, ctx);
     parts::poll(st);
+    parts::poll_japanese(st, ctx);
     files::name_window(st, ctx);
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !STARTED.swap(true, std::sync::atomic::Ordering::Relaxed) {

@@ -151,6 +151,10 @@ const CJK_FONTS: &[(&str, u32, f32)] = &[
 /// The first font of [`CJK_FONTS`] that the computer has, read one time.
 fn cjk_font() -> Option<(&'static [u8], u32, f32)> {
     static FONT: std::sync::OnceLock<Option<(&'static [u8], u32, f32)>> = std::sync::OnceLock::new();
+    if crate::web::ON {
+        // It comes when it is needed (ADR 0394).
+        return crate::web::cjk_font().map(|b| (b, 0, 0.0));
+    }
     *FONT.get_or_init(|| {
         let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:/Windows".into());
         CJK_FONTS.iter().find_map(|(path, index, lower)| {

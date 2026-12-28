@@ -1684,7 +1684,9 @@ mod tests {
         let mut errors = Vec::new();
         for lang in LANGUAGES {
             let mut r = Runner::new(lang, false);
-            let file = r.file_menu().unwrap_or_else(|e| panic!("{lang}: {e}"));
+            let mut file = r.file_menu().unwrap_or_else(|e| panic!("{lang}: {e}"));
+            // Only the web version has this item (ADR 0390).
+            file.push(tr("Data in This Browser…").into());
             assert!(file.iter().any(|f| f == tr("Save")), "{lang}: {file:?}");
             assert!(file.iter().any(|f| f == tr("Export Machine File…")), "{lang}: {file:?}");
             for t in help::file_topics(lang).iter().filter(|t| t.id != "whats-new") {

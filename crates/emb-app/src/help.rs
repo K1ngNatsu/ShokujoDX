@@ -901,7 +901,7 @@ pub fn stem(word: &str) -> String {
 
 /// A character of Japanese (kana or kanji): such text has no spaces
 /// between its words.
-fn cjk(c: char) -> bool {
+pub fn cjk(c: char) -> bool {
     matches!(c as u32, 0x3040..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0xFF66..=0xFF9F)
 }
 

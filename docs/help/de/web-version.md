@@ -27,9 +27,9 @@ oder ein anderes Gerät hat sie nicht.
 - Wenn Sie die Seite schließen, kommen Ihre offenen Designs beim nächsten
   Besuch wieder.
 
-## Daten in diesem Browser
+## Daten im Browser
 
-**Datei > Daten in diesem Browser** zeigt, wie viel Platz Ihre Daten brauchen,
+**Datei > Daten im Browser** zeigt, wie viel Platz Ihre Daten brauchen,
 und die Designs, die der Browser behält. Klicken Sie auf ein Design, um es zu
 öffnen.
 

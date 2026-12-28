@@ -174,6 +174,66 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of P15 (2026-12-28)
+
+After the eight milestones of step 2 (`p15-plan.md`, ADR 0390 to 0394): the
+change read again, each command run in the browser (`p15-commands.md`), and the
+tests in Chromium, Edge, Firefox and WebKit.
+
+**Fixed.**
+
+- Picture to Design still stopped the page: its previews made their own
+  threads, which a page does not have. They are tasks for the worker now, and
+  the preview of the worker is the same as that of the desktop.
+- Finish of Picture to Design took the picture while a cut-out went on: a page
+  would have stopped for good. Finish waits.
+- The check of a large stitch file stopped each change for 0.4 s. It is a task
+  of the worker for files with more than 20,000 stitches.
+- The Fonts window read three fonts in one frame (0.5 s). A page reads one.
+- The program in Japanese showed a box for each character: a page has no font
+  of the computer. A Japanese font comes when it is needed (ADR 0394).
+- The browser took Ctrl+D, Ctrl+F, Ctrl+K, Ctrl+U and the keys of the zoom.
+- Delete All left the fonts that came, and an open second tab kept the files.
+- Buttons that show a folder of the computer did nothing: they do not show in
+  a page, and Scripts has **Add a Script** there.
+- A message showed the inner folders of the page ("/Downloads/...").
+
+**Measured** (Chromium, a design of 120,000 stitches, with other work on the
+computer; the longest time with no answer of the page, ms).
+
+| Work | Trial | Now |
+| --- | --- | --- |
+| Open, 3D look | 691 | 547 |
+| Move all objects | 1654 | 330 |
+| Move one object | 504 | 233 |
+| Tilt View | 2421 | 130 to 348 |
+| Fabric Shows Through | 2900 | 238 |
+| Fewer Color Changes | 540 | 157 |
+| Quicker to Sew | 516 | 149 |
+| Recognize Objects (large stitch file) | 1978 | 446 |
+| Lettering from Shapes (usual design) | 8919 | 70 |
+| Fonts window | 537 | 135 |
+| First download (gzip) | 60 MB | 30 MB |
+
+The goal of 200 ms is reached for the long work. What stays is the picture of
+the 3D look: its tiles are made on the page in steps, and in the first frames
+of a page, or on a computer with much other work, a step takes longer.
+
+**For the owner, on real devices** (WebKit on Windows is not Safari).
+
+- iPhone and iPad (Safari, and from the Home Screen): a design is there after
+  the page was closed; Save gives a file in Files; File > Open takes a file of
+  Files and a photo; text input with the keyboard of the device, also Japanese;
+  the Apple Pencil draws and the palm does not; an iPad with a keyboard; no
+  internet after Download for Offline Use; a design of 50,000 stitches or more
+  does not make the page load again.
+- Mac (Safari): save, open, copy and paste with Cmd, and the zoom of the
+  trackpad.
+- Android phone or tablet (Chrome): the same list, and Fonts of This Computer
+  does not show.
+- After 8 days with no visit in Safari: are the designs still there, with the
+  page on the Home Screen?
+
 ## Audit of P31 (2026-12-27)
 
 After the seven milestones (ADR 0320 to 0327): the change read again with
@@ -3825,7 +3885,7 @@ Code signing (ADR 0062) does not wait for this phase.
    tools, larger controls, "Add to Home Screen" and offline use; owner,
    2026-11-21). See the report.*
 2. **Web version for computers (M).** *Done in software (2026-12-28), also
-   for tablets and phones: `docs/design/p15-plan.md`, ADR 0390 to 0393.*
+   for tablets and phones: `docs/design/p15-plan.md`, ADR 0390 to 0394.*
    - One storage layer for all file access: files of the user in and out
      through upload and download; settings, backups, My Hoops and My
      Machines in the storage of the browser.

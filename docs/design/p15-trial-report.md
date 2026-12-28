@@ -60,7 +60,7 @@ desktop, each new part is the part of before.
   the desktop (ADR 0003).
 - WebGPU and WebGL2 (`?gl=1`, as in a browser with no WebGPU) both draw.
 - **The test page** (owner, 2026-11-21): the workflow
-  `.github/workflows/web-trial.yml` builds the page from the branch
+  `.github/workflows/web.yml` (was `web-trial.yml`) builds the page from the branch
   `trial/browser` and publishes it on GitHub Pages. The page says what the
   trial is, the program says it once in its status line (four languages),
   and the settings stay in the storage of the browser (the machine, the

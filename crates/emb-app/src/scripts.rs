@@ -220,13 +220,14 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .open(&mut open)
     .resizable(false)
     .show(ctx, |ui| {
-        ui.set_max_width(crate::kit::picture_width(ui, 420.0));
+        // (On a phone the window starts a little right of the edge.)
+        ui.set_max_width(crate::kit::picture_width(ui, 420.0).min(ctx.content_rect().width() - 76.0));
         crate::kit::row(ui, |ui| {
             ui.label(tr("Script"));
             let shown = w.list.get(w.selected).map(|s| s.info.title.clone()).unwrap_or_default();
             egui::ComboBox::from_id_salt("script_pick")
                 .selected_text(shown)
-                .width(220.0)
+                .width(220.0_f32.min(ui.available_width() - 24.0))
                 .show_ui(ui, |ui| {
                     for (i, s) in w.list.iter().enumerate() {
                         let text = if s.is_sample() {

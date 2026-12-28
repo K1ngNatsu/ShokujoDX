@@ -7,7 +7,7 @@
 //       [--shots <folder>] [--only <part of a name>]
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, Page, args, browser, serve, sleep, tests } from "./web-harness.mjs";
+import { ROOT, Page, SETTINGS, args, browser, serve, sleep, tests } from "./web-harness.mjs";
 
 const { folder, name, shots } = args(join(ROOT, "target", "web"));
 if (shots) mkdirSync(shots, { recursive: true });
@@ -183,6 +183,18 @@ if (chromium) {
     await c.close();
   });
 }
+
+await test("the program in Japanese has its characters", async (t) => {
+  const c = await b.newContext({ viewport: size });
+  const got = [];
+  c.on("request", (r) => got.push(r.url()));
+  const p = await Page.open(c, server.base, "?open=two-color-patch.embproj", { settings: { ...SETTINGS, language: "ja" } });
+  t.ok(got.some((u) => u.includes("noto-sans-jp")), "the Japanese font came");
+  await sleep(500);
+  await shot(p, "japanese");
+  t.clean(p);
+  await c.close();
+});
 
 await test("a font comes when it is needed, and is there offline", async (t) => {
   const c = await b.newContext({ viewport: size });

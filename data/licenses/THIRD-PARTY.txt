@@ -15295,6 +15295,9 @@ Outline fonts (data/fonts)
 --------------------------
 Anton, Graduate, Lato, Pacifico, Poppins and Tajawal (SIL Open Font License 1.1),
 with the license text next to each font as <name>-OFL.txt.
+The web version also has Noto Sans JP for its windows (data/fonts/ui, SIL
+Open Font License 1.1): the weight 400 with the characters of JIS X 0208,
+from https://github.com/google/fonts, ofl/notosansjp.
 
 Thread color charts (data/threads)
 ----------------------------------

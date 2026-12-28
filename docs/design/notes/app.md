@@ -4,6 +4,7 @@ This file has the notes of one area of the project. The program window: the star
 
 ## Start, settings and view
 
+- The program also runs in a browser: its page, files, worker, fonts and tests are in `web.md`. No `std::fs`, no clock of `std` and no thread of your own in a window: `emb_geom::fs`, `crate::clock` and `crate::background`.
 - The start of the program (ADR 0094) is `emb-app/src/startup.rs`: renderer fallbacks in new processes, `start.log`, `--diagnose`; the app reads its arguments with `startup::args` (not `std::env::args`).
 - View options that stay are `Settings::view` (`viewtools::ViewOptions`, kept by `AppState::keep_view_options`); the user's machine and hoop are `Settings::machine` and `Settings::hoop`, applied by `AppState::start_on_machine`, and the first start asks for them (`first_start.rs`, ADR 0095).
 - `AppState::new` is on the Generic machine; a test about the reference machine calls `start_on_machine("husqvarna_topaz20", None)` (the test harness does).

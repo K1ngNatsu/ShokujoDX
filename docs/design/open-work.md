@@ -197,6 +197,8 @@ the roadmap.
   download.
 - A browser keeps some keys for itself (Ctrl+N, Ctrl+T, Ctrl+W); a page cannot
   take them, but an app on the Home Screen or in its own window can.
+- Chinese and Korean characters that JIS X 0208 does not have show as boxes in
+  the windows of a page (ADR 0394).
 - A print goes out as a PDF file, which the user prints.
 - The library shows the designs of the browser, not the folders of the
   computer.

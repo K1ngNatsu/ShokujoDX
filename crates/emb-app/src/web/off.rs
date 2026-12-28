@@ -26,6 +26,11 @@ pub fn pen_filter(_: &egui::Context, _: &mut egui::RawInput) {}
 
 pub fn poll(_: &mut AppState, _: &egui::Context) {}
 
+/// The computer has a font for Japanese characters.
+pub fn cjk_font() -> Option<&'static [u8]> {
+    None
+}
+
 /// The files that the user dropped on the window.
 pub fn dropped(ctx: &egui::Context) -> Vec<PathBuf> {
     ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect())

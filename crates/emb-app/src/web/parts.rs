@@ -66,17 +66,93 @@ pub(super) fn poll(st: &mut AppState) {
     }
 }
 
+/// The bytes of the part `name`.
+async fn part(name: &str) -> Result<Vec<u8>, String> {
+    let page = page_object("shokujodxParts").and_then(|p| call(&p, "get", &[name.into()]));
+    let got = wait(page.ok_or("the page is older than the program")?).await?;
+    let bytes = got.dyn_into::<js_sys::Uint8Array>().map_err(|_| "no bytes")?;
+    Ok(bytes.to_vec())
+}
+
+/// The font of the windows for Japanese characters (ADR 0394,
+/// `tools/make-ui-font-ja.py`).
+const JAPANESE: &str = "noto-sans-jp-1.ttf.z";
+
+/// The Japanese font, if it is here.
+static JAPANESE_FONT: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+
+/// The font of the windows for the characters that the fonts of the program
+/// do not have: a page has no font of the computer.
+pub fn cjk_font() -> Option<&'static [u8]> {
+    JAPANESE_FONT.get().map(Vec::as_slice)
+}
+
+/// Gets the Japanese font, if it is not here. `true`: it came now.
+pub(super) async fn japanese() -> bool {
+    use std::io::Read;
+    thread_local! {
+        static ASKED: Cell<bool> = const { Cell::new(false) };
+    }
+    if ASKED.replace(true) {
+        return false;
+    }
+    let mut font = Vec::new();
+    let good = match part(JAPANESE).await {
+        Ok(b) => flate2::read::DeflateDecoder::new(b.as_slice())
+            .read_to_end(&mut font)
+            .is_ok(),
+        Err(_) => false,
+    };
+    if !good {
+        // With no internet: the next text asks again.
+        ASKED.set(false);
+    }
+    good && JAPANESE_FONT.set(font).is_ok()
+}
+
+/// Gets the Japanese font when the program shows or gets Japanese text: its
+/// language, the open design, or what the user types.
+pub(super) fn poll_japanese(st: &AppState, ctx: &eframe::egui::Context) {
+    use eframe::egui::{Event, ImeEvent};
+    thread_local! {
+        static SEEN: Cell<Option<(u64, u64)>> = const { Cell::new(None) };
+        static NEXT: Cell<Option<crate::clock::Instant>> = const { Cell::new(None) };
+    }
+    if cjk_font().is_some() {
+        return;
+    }
+    let cjk = |t: &str| t.chars().any(crate::help::cjk);
+    let typed = ctx.input(|i| {
+        i.events.iter().any(|e| match e {
+            Event::Text(t) | Event::Paste(t) | Event::Ime(ImeEvent::Commit(t)) => cjk(t),
+            Event::Ime(ImeEvent::Preedit { text, .. }) => cjk(text),
+            _ => false,
+        })
+    });
+    let state = (st.doc_id, st.doc.state_id());
+    let d = st.doc.design();
+    let shown = SEEN.replace(Some(state)) != Some(state)
+        && (cjk(&d.name)
+            || d.objects().iter().any(|o| {
+                o.name.as_deref().is_some_and(cjk) || matches!(&o.kind, ObjectKind::Lettering(l) if cjk(&l.text))
+            }));
+    let now = crate::clock::Instant::now();
+    if !(typed || shown || crate::i18n::current() == "ja") || NEXT.get().is_some_and(|t| now < t) {
+        return;
+    }
+    NEXT.set(Some(now + crate::clock::Duration::from_secs(10)));
+    let ctx = ctx.clone();
+    wasm_bindgen_futures::spawn_local(async move {
+        if japanese().await {
+            crate::icons::install(&ctx);
+            wake();
+        }
+    });
+}
+
 async fn get(i: usize) {
     let Some(name) = bundled::file_of(i) else { return };
-    let got = match page_object("shokujodxParts").and_then(|p| call(&p, "get", &[name.into()])) {
-        Some(p) => wait(p).await,
-        None => Err("the page is older than the program".into()),
-    };
-    let bytes = got.map(|b| {
-        b.dyn_into::<js_sys::Uint8Array>()
-            .map(|b| b.to_vec())
-            .unwrap_or_default()
-    });
+    let bytes = part(name).await;
     later(move |st| {
         COMING.with(|c| c.borrow_mut().remove(&i));
         match bytes {
@@ -193,7 +269,8 @@ pub fn font_buttons(ui: &mut eframe::egui::Ui) {
 
 /// The names of the files of all fonts that come when they are needed.
 fn names() -> Vec<&'static str> {
-    (0..bundled::EMBROIDERY.len()).filter_map(bundled::file_of).collect()
+    let fonts = (0..bundled::EMBROIDERY.len()).filter_map(bundled::file_of);
+    fonts.chain([JAPANESE]).collect()
 }
 
 fn js_names() -> JsValue {

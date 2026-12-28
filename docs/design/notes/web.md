@@ -15,6 +15,7 @@ This file has the notes of one area of the project. The web version (P15): the p
 - A long job is a `background::Task` (ADR 0391): a struct that serde can write and read, in the list of `background::run_packed`. A field with `serde(skip)` does not come to the worker. `background::spawn` runs at once in a page: only for short work.
 - The answer of a job must ask for a frame (`web::wake`): egui draws only after an input. A hidden page draws nothing.
 - A bundled embroidery font can be on its way (ADR 0392): `FontLibrary::get` gives `None`, and `FontLibrary::want` says if it comes. Do not show "not on this computer" yourself; use `lettering::no_font`.
+- A page has no fonts of the computer for its windows: Japanese characters come from `data/fonts/ui` (ADR 0394). `web::parts::poll_japanese` says when; look at a new place that shows Japanese text of the user.
 - A command that only the desktop can do goes in `Cmd::here` (its button does not show) and starts with `if web::desktop_only() { return; }`.
 - Keys: the browser does its own work for Ctrl+D or Ctrl+K too, unless a command of the program has the key (`web/keys.rs`).
 - The memory of a page does not get smaller. `web/memory.rs` puts the 3D look off before it gets too large (ADR 0393).
