@@ -63,6 +63,8 @@ use crate::fabric::{Fabric, Ground, PILE_HIDE, PILE_PRESS, PILE_PRESS_FROM, PILE
 use crate::strand::Strand;
 use crate::thread3d::Lighting;
 
+pub mod card;
+
 /// The cell of the grid on which the stitches are laid, mm.
 pub const CELL_MM: f64 = 0.1;
 /// The most cells of that grid: a larger design gets larger cells.

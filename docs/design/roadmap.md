@@ -174,6 +174,30 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of P35, Milestone 1 (2026-12-28)
+
+The trial of the 3D view on the graphics card (ADR 0370,
+`p35-trial-report.md`): the look against the view of today on four adapters
+(NVIDIA with Vulkan and with OpenGL in the limits of WebGL2, an integrated AMD
+adapter, and the software adapter), an empty design and a design of 1 km, the
+window with each renderer, and a read of the changes.
+
+**Fixed.**
+
+- **OpenGL.** The program read a depth texture, and OpenGL does not permit it.
+  The height is also a color now.
+- **Tilt view.** The fabric had a thick edge, and the foot of high parts was
+  gray.
+- **Quilting.** The loft at 4 pixels for each mm made lines. It has 8 now.
+- **The window.** The light of the fabric did not change with the height of the
+  light. A slow adapter made seconds of work for each turn: it has less
+  detail while the view moves. A design with no fabric color showed no fabric.
+  After a design that is too large for the card, no other design was drawn.
+
+**Known limits** are in `open-work.md` (section 5).
+
+**The standard view** has no change: the snapshots of `view_bench` are the same.
+
 ## Audit of P31 (2026-12-27)
 
 After the seven milestones (ADR 0320 to 0327): the change read again with

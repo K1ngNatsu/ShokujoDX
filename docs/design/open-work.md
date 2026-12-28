@@ -264,6 +264,23 @@ the roadmap.
 - A PES, PEC, JEF or SEW machine trims at the jumps: "No trims" is not possible
   there (ADR 0333).
 
+### The trial of the 3D view on the graphics card (P35)
+
+The trial is not in the program for users (`--card-view`, ADR 0370).
+
+- A thread that crosses a cord lies at the height of the lay and not on the
+  cord.
+- In quilting, the card has less shadow next to the lines: the loft of the
+  batting is made at 8 pixels for each mm. Areas differ by up to 5 %.
+- In the tilt view, the picture of a cloth (a product or a photo) is not
+  under the stitches, and the foot of high foam has a thin pale line. An
+  open hole of cutwork is dark; the view of today shows the background. A dark
+  fill on a light fabric has pale points.
+- The view filter and the stitch player do not have an effect in the window.
+- The stitches of one design must fit in one texture of the card. A design
+  that is too large gets a message, not a picture.
+- A computer with the software adapter needs up to seconds for a picture.
+
 ### Hoopings (P33, first part)
 
 - The join overlap of a cut satin column has two layers of the column and

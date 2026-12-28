@@ -87,6 +87,13 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - The product, its picture and the turntable put the surface of the stitches on the product with the 3D look (`product::stitch_surface`, `surface_onto`).
 - The bench has `<design>-close-low` and `<design>-tilt` pictures; `tilt::tests::tilt_budget` (release, ignored) is the speed of the tilt view.
 
+## The trial on the graphics card (P35)
+
+- `--card-view[=<file>]` opens the trial window (ADR 0370, `emb-app/src/card_view.rs`): today on the left, the card on the right. It is not in `--help`, its texts are in English only, and no other part of the program uses it. `docs/design/p35-trial-report.md` has the numbers.
+- The engine gives the data in `emb_render::surface::card` (`Laid::card_threads`, `pieces_surface`, `loft_in`, `card_constants`), with no graphics library. A new number of the look that the card needs goes in `card_constants` (or in `sheen::card_constants`), so it has one place.
+- `card.wgsl` has only what WebGL2 has: no compute, no storage buffer, no first instance, no read of a depth texture (the height is also a color).
+- A change of the light in `sheen.rs` or of the surface needs the same change in `card.wgsl` while the trial exists. Then run (it needs a graphics card): `cargo test --release -p emb-app card_has_the_look_of_today -- --ignored --nocapture`. `EMB_CARD=integrated`, `software` or `gl` takes another adapter; `gl` runs with the limits of WebGL2. `card_pictures` makes the pictures old and new in `out/p35-trial`, `card_measures` the times.
+
 ## Pictures from the surface
 
 - All pictures from the surface (ADR 0130): a picture of stitches with the 3D look goes through `emb_render::picture` (`Embroidery::of_design` with the plan spans, `of_stitches`, `of_segments`; `Embroidery::picture` in blocks, `FULL_DETAIL` or `FAST_DETAIL`; `picture::design_picture` for the design picture, `sewout_gif` for the animation); `raster::picture_look` is the flat look and the look of before.

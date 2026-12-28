@@ -31,7 +31,7 @@ pub const MAX_TILT_DEG: f64 = 75.0;
 pub const MAX_LIFT: f64 = 10.0;
 /// The light of the front face of a point (the rows under its top), as a
 /// part of the light of its top.
-const FACE: f64 = 0.72;
+pub(crate) const FACE: f64 = 0.72;
 
 /// The picture of a surface in a light and the heights of its pixels.
 #[derive(Debug, Clone, PartialEq)]

@@ -212,6 +212,56 @@ fn mean_lobe(l: [f64; 3], p: f64) -> f64 {
         / N as f64
 }
 
+/// The numbers of the light for the graphics card
+/// ([`crate::surface::card::card_constants`]).
+pub(crate) fn card_constants() -> [(&'static str, f64); 24] {
+    [
+        ("TWIST", math::to_radians(TWIST_DEG)),
+        ("SHADOW_DARK", SHADOW_DARK),
+        ("AMBIENT", AMBIENT),
+        ("DIFFUSE", DIFFUSE),
+        ("FLAT_AMBIENT", FLAT_AMBIENT),
+        ("FLAT_DIFFUSE", FLAT_DIFFUSE),
+        ("GLOSS_SHARP", GLOSS_SHARP),
+        ("GLOSS_GAIN", GLOSS_GAIN),
+        ("PLY_LIGHT", PLY_LIGHT),
+        ("LIGHTS_OFF", LIGHTS_OFF),
+        ("GLOW_LIGHT", GLOW_LIGHT),
+        ("BEHIND_R", to_linear(BEHIND.0)),
+        ("BEHIND_G", to_linear(BEHIND.1)),
+        ("BEHIND_B", to_linear(BEHIND.2)),
+        ("STONE_SHINE", STONE_SHINE),
+        ("STONE_SHARP", STONE_SHARP),
+        ("STONE_DIFFUSE", STONE_DIFFUSE),
+        ("FOIL", FOIL),
+        ("FOIL_SHINE", FOIL_SHINE),
+        ("GLINT_POWER", f64::from(GLINT_POWER)),
+        ("GLINT_MEAN", GLINT_MEAN),
+        ("GLINT_FROM_PX", GLINT_FROM_PX),
+        ("GLINT_SHARP", GLINT_SHARP),
+        ("GLINT", GLINT),
+    ]
+}
+
+/// For each kind of thread ([`ThreadKind::ALL`]): the strength and the
+/// sharpness of its highlight, and the mean highlight over all directions in
+/// each light of `lighting` (for the graphics card).
+pub fn card_kinds(lighting: &Lighting) -> Vec<[f64; 4]> {
+    let lights = lighting.lights();
+    ThreadKind::ALL
+        .iter()
+        .map(|&kind| {
+            let (strength, sharp) = sheen_of(kind);
+            [
+                strength,
+                sharp,
+                mean_lobe(lights[0].0, sharp),
+                mean_lobe(lights[1].0, sharp),
+            ]
+        })
+        .collect()
+}
+
 /// The relative luminance of a color in linear light.
 fn luminance(c: [f64; 3]) -> f64 {
     0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]

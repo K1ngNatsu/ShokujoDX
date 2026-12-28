@@ -25,6 +25,7 @@ mod branching;
 mod buttonholes;
 mod canvas;
 mod canvas_options;
+mod card_view;
 mod carry;
 mod characters;
 mod checks;
@@ -271,6 +272,11 @@ fn main() -> eframe::Result {
     // The speed of the canvas with the renderer of the arguments (ADR 0122).
     if let Some(out) = view_bench::wanted(&args) {
         return view_bench::run(startup::Start::from_args(&args).renderer, out);
+    }
+    // The trial of the 3D view on the graphics card (P35, ADR 0370). It is
+    // not in the text of `--help`: it is for the owner.
+    if let Some(file) = card_view::wanted(&args) {
+        return card_view::run(startup::Start::from_args(&args).renderer, file);
     }
     // One program (P22 Milestone 8, ADR 0175): a file for a program that
     // runs goes to it, and this process stops before it opens a window.

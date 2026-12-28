@@ -425,6 +425,11 @@ fill a gap when a phase waits for a tester.
 Find out if the graphics card makes the 3D view better. Late, because
 the view of today works on each computer and in the browser.
 
+State: the trial (Milestone 1) is built behind `--card-view` (ADR 0370,
+2026-12-28). `p35-trial-report.md` has the numbers and the recommendation:
+only the tilt view and the turntable on the graphics card. The owner
+decides about Milestone 2.
+
 1. **Trial.** Draw the thread look of one large design on the graphics
    card, and compare the speed and the look.
    *Done when:* the owner sees both next to each other and decides.
@@ -495,7 +500,7 @@ milestone, but CSD files.
 | Workspace and viewing | Two designs side by side | Done | P30 M6 |
 | Workspace and viewing | Custom keyboard shortcuts | Done | P30 M1 |
 | Workspace and viewing | Snapping | Done | P30 M2 |
-| Workspace and viewing | 3D view drawn by the graphics card | Missing | P35 M2 |
+| Workspace and viewing | 3D view drawn by the graphics card | Missing (a trial is built, P35 M1) | P35 M2 |
 | Workspace and viewing | Program options | Done | P30 M2 |
 | Threads, colors and previews | Your own thread charts | Done | P28 M6 |
 | Threads, colors and previews | Names for color blocks | Done | P28 M1 |
