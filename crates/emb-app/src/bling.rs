@@ -102,9 +102,8 @@ impl AppState {
         if self.refuse_linked(&ids) {
             return;
         }
-        let n = ids.len();
         self.doc.edit(tr("Convert to rhinestones"), |d| {
-            for id in ids {
+            for id in ids.iter().copied() {
                 if let Some(o) = d.object_mut(id)
                     && let Some(k) = make(&o.kind)
                 {
@@ -112,6 +111,7 @@ impl AppState {
                 }
             }
         });
+        let n = self.doc.blend_news().now(&ids).len();
         self.message = crate::i18n::fill(
             "{} objects are rhinestones now. Set the stone in Object Properties.",
             &[&n],

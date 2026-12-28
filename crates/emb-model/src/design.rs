@@ -570,6 +570,28 @@ impl Design {
         new
     }
 
+    /// Makes the parts that follow the objects again, after a change of the
+    /// design `before`. Returns what it did to blends. `None`: a locked layer
+    /// of a blend would change, so the change cannot be made.
+    pub(crate) fn settle_parts(&mut self, before: &Design) -> Option<crate::blend::BlendNews> {
+        if !self.settle_blend_types(before) {
+            return None;
+        }
+        self.settle_links(before);
+        // A cut that is made again has the type of its first piece.
+        let joined = self.blend_news.joined;
+        if !self.settle_blend_types(before) {
+            return None;
+        }
+        if self.blend_news.joined != joined {
+            self.settle_links(before);
+        }
+        self.settle_knockouts();
+        self.settle_hoop();
+        self.settle_inserted();
+        Some(std::mem::take(&mut self.blend_news))
+    }
+
     /// Returns the object for a change, and gives it a new revision.
     ///
     /// If an undo snapshot shares the object, this clones it first (copy on write),

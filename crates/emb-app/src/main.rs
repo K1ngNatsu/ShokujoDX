@@ -17,6 +17,8 @@ mod assets;
 mod backdrop;
 mod backup;
 mod beside;
+#[cfg(test)]
+mod blend_seq;
 mod blends_ui;
 mod bling;
 mod branching;

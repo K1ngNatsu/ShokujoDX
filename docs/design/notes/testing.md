@@ -11,6 +11,7 @@ This file has the notes of one area of the project. The probes of the audits and
 - The audit of P26: `crates/emb-cli/tests/p26_probe.rs` tries random designs with objects in objects, branches and functions at stitches (12 of them in each test run; `P26_PROBE=1500 cargo test --release -p emb-cli --test p26_probe` tries more). A new `FunctionKind` goes in its `change`.
 - The audit of P33, second part: `crates/emb-cli/tests/p33b_probe.rs` (`cargo test --release -p emb-cli --test p33b_probe -- --ignored --nocapture probe_p33b_settings`; `P33B_N` is the number of random designs). A new file setting goes in its `settings`. `probe_p33b_hashes` compares the bytes of two commits (`machine-files.md`).
 - The audit of P29: `crates/emb-cli/tests/p29_probe.rs` tries random appliqués with random and wrong settings (`P29_PROBE=<number>`), and its ignored test `old_designs` writes random old designs to compare two versions of `emb-cli`; `p29_files.rs` reads the frame-out back from each format. `crates/emb-app/src/p29_probe.rs` tries many large pictures (`P29_PICTURES=<number>`).
+- The review of P31: `crates/emb-app/src/blend_seq.rs` tries random commands on blends in the program (60 rows of commands in each test run; `cargo test --release -p emb-app -- blend_seq --ignored --nocapture` tries 3,000). A new command that cuts, copies or changes objects goes in its list.
 
 ## Sew-out kits
 

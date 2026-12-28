@@ -394,6 +394,7 @@ solo color.
 - Un tipo de puntada o un comando que no puede repartir filas (por ejemplo
   **Laberinto**, **A contorno** o **Soldar**) hace de la mezcla un
   solo objeto, en el color de su primera capa. Un mensaje lo dice.
+- Un nuevo tipo de puntada para una capa vale para todas las capas de la mezcla.
 - **Guardar como mezcla propia** guarda la mezcla para otros diseños.
   **Archivo > Mis recursos** exporta sus mezclas, para compartirlas.
 

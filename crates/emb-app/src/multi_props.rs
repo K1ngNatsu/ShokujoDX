@@ -368,6 +368,16 @@ pub fn stitch_type_row(ui: &mut egui::Ui, st: &mut AppState) {
     }
 }
 
+/// Gives the change of `lead`, which was `before`, to the objects `others`. The
+/// change can have made one object of a blend: that one is in the place of its
+/// layers.
+fn copy_to_others(st: &mut AppState, before: &ObjectKind, lead: ObjectId, others: &[ObjectId]) {
+    let lead = st.doc.blend_news().now(&[lead])[0];
+    let mut others = st.doc.blend_news().now(others);
+    others.retain(|id| *id != lead);
+    st.doc.amend(|d| copy_changes(d, before, lead, &others));
+}
+
 /// The stitch settings of several selected objects `ids` (in sew order).
 pub fn section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     stitch_type_row(ui, st);
@@ -426,7 +436,7 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
         if matches!(obj.kind, ObjectKind::Lettering(_)) {
             copy_lettering(st, &obj.kind, lead, others);
         } else {
-            st.doc.amend(|d| copy_changes(d, &obj.kind, lead, others));
+            copy_to_others(st, &obj.kind, lead, others);
         }
     }
 }
@@ -758,5 +768,37 @@ mod tests {
         h.st.doc.undo();
         assert_eq!(of(&h.st, b), other);
         assert_eq!(of(&h.st, a).text, "Anna");
+    }
+
+    /// The first selected object is a layer of a blend that goes with the new
+    /// type (the blend is one object): the other objects get the type too.
+    #[test]
+    fn a_joined_blend_gives_its_type_to_the_others() {
+        let mut h = crate::test_util::Harness::empty();
+        let rect = |x: f64| ObjectKind::Fill {
+            outer: Path::rect(BBox::from_center_size(Point::new(x, 0.0), 20.0, 20.0)),
+            holes: vec![],
+            params: FillParams::default(),
+        };
+        let (a, b) = h.st.doc.edit("Add", |d| {
+            let t = d.add_thread("a", emb_model::Rgb(200, 0, 0));
+            (d.add_object(t, rect(0.0)), d.add_object(t, rect(50.0)))
+        });
+        h.st.selection.set(a);
+        assert!(h.st.use_blend(&emb_model::blend::blends()[0], emb_model::BlendThreads::OfTheBlend));
+        let layer = h.st.selected_blend().unwrap().1[1];
+        let before = h.st.doc.design().object(layer).unwrap().kind.clone();
+        h.st.doc.take_blend_news();
+        crate::stitch_types::set_fill(&mut h.st, &[layer], FillPattern::Maze);
+        assert!(h.st.doc.design().object(layer).is_none());
+        copy_to_others(&mut h.st, &before, layer, &[b]);
+        let all = h.st.doc.design().objects();
+        assert_eq!(all.len(), 2);
+        for o in all {
+            let ObjectKind::Fill { params, .. } = &o.kind else {
+                panic!("{}", o.kind.type_name());
+            };
+            assert_eq!(params.pattern, FillPattern::Maze);
+        }
     }
 }

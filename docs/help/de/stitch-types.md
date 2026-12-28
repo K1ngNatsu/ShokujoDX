@@ -398,6 +398,7 @@ nicht dicker als eine Farbe.
 - Eine Stichart oder ein Befehl, der keine Reihen teilen kann (zum Beispiel
   **Labyrinth**, **Zu Umriss** oder **Verschmelzen**), macht aus dem
   Farbverlauf ein Objekt in der Farbe seiner ersten Lage. Eine Meldung sagt es.
+- Eine neue Stichart für eine Lage gilt für alle Lagen des Farbverlaufs.
 - **Als eigenen Verlauf speichern** behält den Farbverlauf für andere
   Designs. **Datei > Meine Ressourcen** exportiert Ihre Farbverläufe zum Teilen.
 

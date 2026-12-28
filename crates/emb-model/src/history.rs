@@ -57,6 +57,8 @@ pub struct Document {
     saved_state: Option<u64>,
     /// The reason is in the pictures of the design.
     refused_pictures: bool,
+    /// The reason is a locked layer of a blend.
+    refused_blend: bool,
     /// Why the last change was not made (`take_refused`).
     refused: Option<String>,
     /// What the changes did to blends (`take_blend_news`).
@@ -84,6 +86,7 @@ impl Document {
             saved_state: Some(state),
             refused: None,
             refused_pictures: false,
+            refused_blend: false,
             blend_news: Default::default(),
         }
     }
@@ -123,6 +126,7 @@ impl Document {
     /// number. The design did not change, and the history has no new step.
     pub fn take_refused(&mut self) -> Option<String> {
         self.refused_pictures = false;
+        self.refused_blend = false;
         self.refused.take()
     }
 
@@ -137,17 +141,33 @@ impl Document {
         self.is_refused() && self.refused_pictures
     }
 
+    /// `true` if the last change was not made because a layer of a blend is
+    /// locked: the layers of a blend change together.
+    pub fn is_refused_for_blend(&self) -> bool {
+        self.is_refused() && self.refused_blend
+    }
+
+    fn refuse_for_blend(&mut self) {
+        self.refused_blend = true;
+        self.refused = Some("a layer of the blend is locked, and all layers of a blend have one stitch type".into());
+    }
+
+    /// What the changes since the last [`Document::take_blend_news`] did to
+    /// blends.
+    pub fn blend_news(&self) -> &crate::blend::BlendNews {
+        &self.blend_news
+    }
+
     /// Ends a change of the design: makes the parts that follow the objects
     /// again. Returns the design of before, for the history. If the change
     /// put the design out of range, the design of before comes back, and
     /// the result is `None`.
     fn settle(&mut self, before: Design) -> Option<Design> {
-        self.design.settle_blend_types();
-        let news = std::mem::take(&mut self.design.blend_news);
-        self.design.settle_links(&before);
-        self.design.settle_knockouts();
-        self.design.settle_hoop();
-        self.design.settle_inserted();
+        let Some(news) = self.design.settle_parts(&before) else {
+            self.design = before;
+            self.refuse_for_blend();
+            return None;
+        };
         match crate::project::out_of_range(&self.design, Some(&before)) {
             None => {
                 self.blend_news.add(news);
@@ -155,6 +175,7 @@ impl Document {
             }
             Some(why) => {
                 self.refused_pictures = self.design.wrong_pictures() == Some(why.as_str());
+                self.refused_blend = false;
                 self.design = before;
                 self.refused = Some(why);
                 None
@@ -171,14 +192,13 @@ impl Document {
     ) -> Result<R, E> {
         let mut work = self.design.clone();
         let r = f(&mut work)?;
-        work.settle_blend_types();
-        let news = std::mem::take(&mut work.blend_news);
-        work.settle_links(&self.design);
-        work.settle_knockouts();
-        work.settle_hoop();
-        work.settle_inserted();
+        let Some(news) = work.settle_parts(&self.design) else {
+            self.refuse_for_blend();
+            return Ok(r);
+        };
         if let Some(why) = crate::project::out_of_range(&work, Some(&self.design)) {
             self.refused_pictures = work.wrong_pictures() == Some(why.as_str());
+            self.refused_blend = false;
             self.refused = Some(why);
             return Ok(r);
         }

@@ -437,22 +437,17 @@ impl Shelf {
                 None => (Taken::Other, None),
             });
         }
-        // The item as this import would write it.
-        let mine = match name_in(self.kind, file, bytes) {
-            Some(n) if n.name == name.name => bytes.to_vec(),
-            _ => with_name(self.kind, file, bytes, &name.name)?,
-        };
         for p in all {
             match p {
                 Some(p) => {
-                    let len = std::fs::metadata(p).map(|m| m.len()).ok();
-                    if len == Some(mine.len() as u64) && std::fs::read(p).is_ok_and(|old| old == mine) {
+                    if std::fs::read(p).is_ok_and(|old| self.is_same(p, &old, file, bytes)) {
                         return Some((Taken::Same, Some(p.clone())));
                     }
                 }
                 None if self.kind == AssetKind::Fonts && name.style.is_empty() => {
                     let own = emb_letter::bundled::embroidery(&name.name);
-                    if own.is_some_and(|f| f.to_json().into_bytes() == mine) {
+                    let mine = with_name(self.kind, file, bytes, &name.name);
+                    if own.is_some_and(|f| Some(f.to_json().into_bytes()) == mine) {
                         return Some((Taken::Same, None));
                     }
                 }
@@ -460,6 +455,27 @@ impl Shelf {
             }
         }
         Some((Taken::Other, None))
+    }
+
+    /// The item in `bytes` is the one in the file `path` of the folder, whose
+    /// bytes are `old`: only its number, or the case of its name, can differ.
+    /// (Two names that differ only in their case are one name on all systems,
+    /// so a folder has the same items on each of them.)
+    fn is_same(&self, path: &Path, old: &[u8], file: &str, bytes: &[u8]) -> bool {
+        if old == bytes {
+            return true;
+        }
+        let its_file = path.file_name().unwrap_or_default().to_string_lossy();
+        let Some(name) = name_in(self.kind, &its_file, old).map(|n| n.name) else {
+            return false;
+        };
+        let new = with_name(self.kind, file, bytes, &name);
+        match self.kind {
+            // The name in a template is not the name in the list: two
+            // templates that differ in it are two templates.
+            AssetKind::Templates => new.as_deref() == Some(old),
+            _ => new.is_some() && new == with_name(self.kind, &its_file, old, &name),
+        }
     }
 
     /// Adds the item in `bytes` (a file with the name `file`) to the folder.
@@ -494,6 +510,13 @@ impl Shelf {
         };
         if same {
             done.path = self.state(&got, &file, bytes).and_then(|(_, p)| p);
+            // The name as the lists show it.
+            if let Some(p) = &done.path
+                && let Ok(b) = std::fs::read(p)
+                && let Some(n) = name_in(self.kind, &p.file_name().unwrap_or_default().to_string_lossy(), &b)
+            {
+                done.name = n.label(self.kind);
+            }
             return Ok(done);
         }
         let ext = Path::new(&file).extension().unwrap_or_default().to_string_lossy();
@@ -928,5 +951,53 @@ mod tests {
         let long = "é".repeat(60);
         let (n, _) = free_name(&long, 1, |n| (n == long).then_some(Taken::Other));
         assert!(n.ends_with(" 2") && n.chars().count() <= emb_model::split::MAX_NAME);
+    }
+
+    /// Two names that differ only in their case are one name on each system:
+    /// the same item is **There already**, and another item gets a number.
+    #[test]
+    fn the_case_of_a_name_makes_no_second_item() {
+        for kind in AssetKind::ALL {
+            let Some((file, [mine, other])) = items(kind) else {
+                continue;
+            };
+            let dir = folder("case");
+            std::fs::write(dir.join(file), &mine).unwrap();
+            let charts = match kind {
+                AssetKind::Charts => crate::threads::load_charts_of(Some(&dir)).0,
+                _ => Vec::new(),
+            };
+            let mut shelf = Shelf::open(kind, &dir, &charts).unwrap();
+            let upper = file.replace("ine.", "INE.").replace('m', "M");
+            // The same item, with its name in capitals.
+            let same = match kind {
+                AssetKind::Templates => mine.clone(),
+                _ => with_name(kind, file, &mine, "MINE").unwrap(),
+            };
+            let ext = if kind == AssetKind::Charts {
+                "csv"
+            } else {
+                kind.extensions()[0]
+            };
+            let its_file = if kind == AssetKind::Templates { "MINE" } else { "q" };
+            let a = shelf.add(&format!("{its_file}.{ext}"), &same, false).unwrap();
+            assert_eq!((a.outcome, a.name.as_str()), (Outcome::There, "Mine"), "{kind:?}");
+            // Another item with the name in capitals, two times.
+            let new = match kind {
+                AssetKind::Templates => other.clone(),
+                _ => with_name(kind, file, &other, "MINE").unwrap(),
+            };
+            let upper = match kind {
+                AssetKind::Charts => "MINE.csv".to_string(),
+                _ => upper,
+            };
+            for outcome in [Outcome::New, Outcome::There] {
+                let a = shelf.add(&upper, &new, false).unwrap();
+                assert_eq!((a.outcome, a.name.as_str()), (outcome, "MINE 2"), "{kind:?}");
+            }
+            assert_eq!(files(&dir), 2, "{kind:?}");
+            assert_eq!(std::fs::read(dir.join(file)).unwrap(), mine, "{kind:?}");
+            std::fs::remove_dir_all(&dir).ok();
+        }
     }
 }

@@ -840,8 +840,9 @@ impl AppState {
                     d.styles.len() - 1
                 }
             };
-            d.apply_style(k, &ids).len()
+            d.apply_style(k, &ids)
         });
+        let n = self.doc.blend_news().now(&n).len();
         self.message = crate::i18n::fill("Style \"{}\" applied to {} objects", &[&name, &n]);
     }
 }

@@ -909,3 +909,353 @@ fn the_tools_end_with_their_design() {
         }
     }
 }
+
+/// The names of the types and the blends of the objects.
+fn types(h: &Harness) -> Vec<(&'static str, bool)> {
+    let of = |o: &DesignObject| match &o.kind {
+        ObjectKind::Fill { params, .. } => params.pattern.name(),
+        ObjectKind::Satin { params, .. } => params.pattern.name(),
+        k => k.type_name(),
+    };
+    let d = h.st.doc.design();
+    d.objects().iter().map(|o| (of(o), o.blend.is_some())).collect()
+}
+
+/// A command on **one** layer of a blend is for all layers: they share the
+/// rows of the new type, or the blend is one object, and the message has the
+/// real number. (Before, the layer sewed all rows on top of the others.)
+#[test]
+fn a_new_type_of_one_layer_is_for_the_whole_blend() {
+    type Command = (&'static str, bool, fn(&mut Harness));
+    let fills: [Command; 9] = [
+        ("spiral", true, |h| {
+            let ids = h.st.selection.ids().to_vec();
+            assert_eq!(crate::stitch_types::set_fill(&mut h.st, &ids, FillPattern::Spiral), 1);
+        }),
+        ("maze", false, |h| {
+            let ids = h.st.selection.ids().to_vec();
+            assert_eq!(crate::stitch_types::set_fill(&mut h.st, &ids, FillPattern::Maze), 1);
+        }),
+        ("motif", true, |h| {
+            let ids = h.st.selection.ids().to_vec();
+            assert_eq!(h.st.apply_motif(&ids, &Motif::builtin("Wave").unwrap()), 1);
+        }),
+        ("to satin", true, |h| {
+            h.st.convert_vectors(ConvertTo::Satin);
+            h.st.poll_convert_job(true);
+        }),
+        ("to outline", false, |h| h.st.convert_vectors(ConvertTo::Outline)),
+        ("to applique", false, |h| {
+            h.st.convert_to_applique();
+            assert!(h.st.message.starts_with("1 objects"), "{}", h.st.message);
+        }),
+        ("to stones", false, |h| {
+            h.st.convert_to_stones(crate::bling::ToStones::Fill);
+            assert!(h.st.message.starts_with("1 objects"), "{}", h.st.message);
+        }),
+        ("to vectors", false, |h| h.st.convert_to_vectors()),
+        ("a script", true, |h| {
+            let id = h.st.selection.ids()[0];
+            h.st.doc.edit("script", |d| {
+                let ObjectKind::Fill { outer, .. } = &d.object(id).unwrap().kind else {
+                    unreachable!()
+                };
+                let new = ObjectKind::Fill {
+                    outer: outer.clone(),
+                    holes: vec![],
+                    params: FillParams::default().with_pattern(FillPattern::Contour),
+                };
+                d.object_mut(id).unwrap().kind = new;
+            });
+        }),
+    ];
+    let columns: [Command; 4] = [
+        ("tatami", true, |h| {
+            let ids = h.st.selection.ids().to_vec();
+            let c = ColumnPattern::Tatami { stitch_mm: 3.0 };
+            assert_eq!(crate::stitch_types::set_column(&mut h.st, &ids, c), 1);
+        }),
+        ("e stitch", false, |h| {
+            let ids = h.st.selection.ids().to_vec();
+            assert_eq!(
+                crate::stitch_types::set_column(&mut h.st, &ids, ColumnPattern::EStitch),
+                1
+            );
+        }),
+        ("to fill", true, |h| h.st.convert_vectors(ConvertTo::Fill)),
+        ("to center line", false, |h| {
+            h.st.convert_to_center_lines();
+            assert!(h.st.message.contains(" 1 "), "{}", h.st.message);
+        }),
+    ];
+    let fills = fills.map(|c| (fill(0.0, Default::default()), c));
+    let columns = columns.map(|c| (column(0.0, Default::default()), c));
+    for (kind, (name, shares, f)) in fills.into_iter().chain(columns) {
+        // (Blend 0 has two layers, blend 12 has three.)
+        for (n, layer) in [(0, 0), (0, 1), (12, 0), (12, 1), (12, 2)] {
+            let name = format!("{name}, blend {n}, layer {layer}");
+            let (mut one, _) = start(vec![kind.clone()]);
+            f(&mut one);
+            let (mut h, layers) = blended(kind.clone(), n);
+            let before = h.st.doc.design().clone();
+            let steps = h.st.doc.undo_len();
+            h.st.doc.take_blend_news();
+            h.st.selection.set(layers[layer]);
+            f(&mut h);
+            h.st.show_refused_change();
+            h.st.show_blend_news();
+            assert!(!h.st.doc.design().same_content(&before), "{name}");
+            let (want, got) = (thread_mm(&one), thread_mm(&h));
+            assert!(
+                near(got, want, 0.12) || (got - want).abs() < 1.0,
+                "{name}: {got} mm, one object {want} mm"
+            );
+            let now = types(&h);
+            let count = if shares { layers.len() } else { 1 };
+            assert_eq!(
+                now,
+                vec![(types(&one)[0].0, shares); count * types(&one).len()],
+                "{name}"
+            );
+            assert_eq!(h.st.message.contains("one object now"), !shares, "{name}");
+            // The selection has objects that are there.
+            let d = h.st.doc.design();
+            assert!(h.st.selection.ids().iter().all(|id| d.object(*id).is_some()), "{name}");
+            assert!(!h.st.selection.is_empty(), "{name}");
+            if !shares {
+                let first = before.object(layers[0]).unwrap().thread;
+                assert_eq!(d.objects()[0].thread, first, "{name}: the first color");
+            }
+            assert_eq!(h.st.doc.undo_len(), steps + 1, "{name}");
+            h.st.undo();
+            assert!(h.st.doc.design().same_content(&before), "{name}: one undo");
+        }
+    }
+}
+
+/// A locked layer does not change with the others: the program makes no
+/// change, and says why.
+#[test]
+fn a_locked_layer_stops_a_new_type_of_the_blend() {
+    for pattern in [FillPattern::Maze, FillPattern::Spiral] {
+        for (chosen, locked) in [(0, 1), (1, 0)] {
+            let (mut h, l) = blended(fill(0.0, bare_fill()), 0);
+            h.st.doc
+                .edit("lock", |d| d.object_mut(l[locked]).unwrap().locked = true);
+            let before = h.st.doc.design().clone();
+            let steps = h.st.doc.undo_len();
+            crate::stitch_types::set_fill(&mut h.st, &[l[chosen]], pattern.clone());
+            h.st.show_refused_change();
+            assert!(h.st.message.contains("locked"), "{}", h.st.message);
+            assert!(h.st.notice.is_none());
+            assert!(h.st.doc.design().same_content(&before));
+            assert_eq!(h.st.doc.undo_len(), steps);
+            // Unlocked, it goes on.
+            h.st.doc
+                .edit("unlock", |d| d.object_mut(l[locked]).unwrap().locked = false);
+            crate::stitch_types::set_fill(&mut h.st, &[l[chosen]], pattern.clone());
+            assert!(!h.st.doc.is_refused());
+            assert!(!h.st.doc.design().same_content(&before));
+        }
+    }
+}
+
+/// A file with one Maze layer in a blend (a version before this rule made
+/// it): it opens as it is, the window shows all layers, and each command on the
+/// blend takes all of them.
+#[test]
+fn a_file_with_a_blend_of_two_types_behaves() {
+    for (n, odd) in [(0, 0), (0, 1), (12, 1)] {
+        let (one, _) = start(vec![fill(0.0, bare_fill())]);
+        let one = thread_mm(&one);
+        let (h, l) = blended(fill(0.0, bare_fill()), n);
+        let mut d = h.st.doc.design().clone();
+        let ObjectKind::Fill { params, .. } = &mut d.object_mut(l[odd]).unwrap().kind else {
+            unreachable!()
+        };
+        *params = params.with_pattern(FillPattern::Maze);
+        let d = project::from_str(&project::to_string(&d)).unwrap();
+        for pick in 0..l.len() {
+            let name = format!("blend {n}, maze {odd}, selected {pick}");
+            let open = || {
+                let mut h = Harness::empty();
+                h.st.stitch_tiles.sync = true;
+                h.st.doc = Document::new(d.clone());
+                h.st.selection.set(l[pick]);
+                h
+            };
+            // A change of another thing leaves it as it is.
+            let mut h = open();
+            assert_eq!(h.st.selected_blend().unwrap().1, l, "{name}");
+            h.st.doc.edit("name", |d| d.notes = "x".into());
+            assert_eq!(types(&h), types(&open()), "{name}");
+            // Another blend.
+            assert!(h.st.use_blend(&blend::blends()[1], BlendThreads::OfTheBlend), "{name}");
+            assert_eq!(
+                h.st.doc.design().objects().len(),
+                blend::blends()[1].layers.len(),
+                "{name}"
+            );
+            let mm = thread_mm(&h);
+            assert!(near(mm, one, 0.05), "{name}: {mm} {one}");
+            // The knife: two pieces, with no other object below.
+            let mut h = open();
+            h.st.knife(p(0.5, -50.0), p(0.0, 50.0));
+            let mm = thread_mm(&h);
+            assert!(mm < one * 1.1, "{name}: knife {mm} {one}");
+            let d = h.st.doc.design();
+            let half = |o: &std::sync::Arc<DesignObject>| o.control_bbox().unwrap().width() < 25.0;
+            assert!(d.objects().iter().all(half), "{name}: knife {:?}", types(&h));
+            // A layer that is locked stops both.
+            let mut h = open();
+            h.st.doc.edit("lock", |d| d.object_mut(l[odd]).unwrap().locked = true);
+            let before = h.st.doc.design().clone();
+            assert!(!h.st.use_blend(&blend::blends()[1], BlendThreads::OfTheBlend), "{name}");
+            h.st.knife(p(0.5, -50.0), p(0.0, 50.0));
+            assert!(h.st.doc.design().same_content(&before), "{name}: locked");
+            // A layer goes.
+            if l.len() > 2 {
+                let mut h = open();
+                h.st.doc.edit("remove", |d| d.remove_blend_layer(&l, pick));
+                let mm = thread_mm(&h);
+                assert!(mm < one * 1.1, "{name}: remove {mm} {one}");
+            }
+        }
+    }
+}
+
+/// A new type for one piece of one layer of a linked blend, then the object
+/// that cuts it moves: no layer comes back as a second full object.
+#[test]
+fn a_joined_blend_stays_joined_when_its_cutter_moves() {
+    for pattern in [FillPattern::Maze, FillPattern::Spiral] {
+        let (mut h, _) = blended(fill(0.0, bare_fill()), 0);
+        let cutter = h.st.doc.edit("cutter", |d| {
+            let t = d.threads[0].id;
+            let kind = ObjectKind::Fill {
+                outer: Path::rect(BBox::from_center_size(p(0.0, 0.0), 60.0, 6.0)),
+                holes: vec![],
+                params: bare_fill(),
+            };
+            let id = d.add_object(t, kind);
+            d.remove_overlaps(&[id], 0.0, true).unwrap();
+            id
+        });
+        let piece = h.st.doc.design().objects()[0].id;
+        assert_ne!(piece, cutter);
+        crate::stitch_types::set_fill(&mut h.st, &[piece], pattern.clone());
+        for v in [p(0.0, 3.0), p(0.0, -2.0), p(300.0, 0.0)] {
+            h.st.doc.edit("move", |d| {
+                d.transform_objects(&[cutter], &Transform::translate(v.x, v.y))
+            });
+            let d = h.st.doc.design();
+            let under = |at: Point| {
+                let on = d
+                    .objects()
+                    .iter()
+                    .filter(|o| o.id != cutter && o.control_bbox().is_some_and(|b| b.contains(at)));
+                let on: Vec<_> = on.collect();
+                let alone = on.iter().filter(|o| o.blend.is_none()).count();
+                let blends: std::collections::BTreeSet<_> = on.iter().filter_map(|o| o.blend).collect();
+                alone + blends.len()
+            };
+            assert_eq!(
+                (under(p(0.0, 13.0)), under(p(0.0, -13.0))),
+                (1, 1),
+                "{pattern:?} {v:?}: {:?}",
+                types(&h)
+            );
+        }
+    }
+}
+
+/// Each piece of a column in a linked Divide keeps its own settings when the
+/// link makes the pieces again.
+#[test]
+fn each_piece_of_a_linked_column_keeps_its_settings() {
+    let bar = ObjectKind::Fill {
+        outer: Path::rect(BBox::from_center_size(p(2.0, 0.0), 6.0, 20.0)),
+        holes: vec![],
+        params: bare_fill(),
+    };
+    let (mut h, ids) = start(vec![column(0.0, bare_column()), bar]);
+    let options = ShapeOptions {
+        linked: true,
+        ..Default::default()
+    };
+    h.st.doc
+        .edit("Divide", |d| d.shape(&ids, ShapeOp::Divide, options))
+        .unwrap();
+    let link = h.st.doc.design().shape_links[0].clone();
+    let cut = link.cuts.iter().find(|c| c.original.id == ids[0]).unwrap();
+    let pieces = cut.pieces.clone();
+    assert!(pieces.len() >= 2, "{pieces:?}");
+    // The angle says the place.
+    h.st.doc.edit("Angles", |d| {
+        for id in &pieces {
+            let o = d.object_mut(*id).unwrap();
+            let x = o.control_bbox().unwrap().center().x;
+            if let ObjectKind::Fill { params, .. } = &mut o.kind {
+                params.angle_deg = 60.0 + x.round();
+                params.spacing_mm = if x < 0.0 { 0.5 } else { 0.9 };
+            }
+        }
+    });
+    let settings = |h: &Harness| -> Vec<(f64, f64)> {
+        let of = |id: &ObjectId| match &h.st.doc.design().object(*id).unwrap().kind {
+            ObjectKind::Fill { params, .. } => (params.angle_deg, params.spacing_mm),
+            k => panic!("{}", k.type_name()),
+        };
+        pieces.iter().map(of).collect()
+    };
+    let want = settings(&h);
+    assert_ne!(want[0], want[1]);
+    h.st.doc.edit("Again", |d| d.refresh_link(link.id));
+    assert_eq!(settings(&h), want);
+}
+
+/// All layers of a blend are selected, and the command makes one object of
+/// them: the message counts this one object, and not the layers that went.
+#[test]
+fn the_messages_count_the_objects_that_are_there() {
+    type Command = (&'static str, fn(&mut Harness));
+    let maze = || fill(80.0, bare_fill().with_pattern(FillPattern::Maze));
+    let commands: [Command; 7] = [
+        ("1 objects are appliqué", |h| h.st.convert_to_applique()),
+        ("1 objects are rhinestones", |h| {
+            h.st.convert_to_stones(crate::bling::ToStones::Fill)
+        }),
+        ("1 of", |h| {
+            let ids = h.st.selection.ids().to_vec();
+            let n = crate::stitch_types::set_fill(&mut h.st, &ids, FillPattern::Maze);
+            h.st.message = format!("{n} of {}", ids.len());
+        }),
+        ("the color to 1 objects, the stitch settings to 1", |h| {
+            let last = h.st.doc.design().objects().last().unwrap().id;
+            h.st.copy_properties_from(last);
+        }),
+        ("applied to 1 objects", |h| h.st.apply_style(0)),
+        ("properties applied to 1 objects", |h| h.st.apply_current_properties()),
+        ("1 embroidery objects", |h| h.st.convert_vectors(ConvertTo::Outline)),
+    ];
+    let mut wrong = Vec::new();
+    for (want, f) in commands {
+        for n in [0, 12] {
+            let (mut h, layers) = blended(fill(0.0, bare_fill()), n);
+            h.st.doc.edit("Maze", |d| {
+                let t = d.threads[0].id;
+                let id = d.add_object(t, maze());
+                let style = Style::from_objects("s", d.object(id)).unwrap();
+                d.styles = vec![style];
+                d.current.fill = d.current.fill.with_pattern(FillPattern::Maze);
+            });
+            h.st.doc.take_blend_news();
+            f(&mut h);
+            assert_eq!(h.st.doc.design().objects().len(), 2, "{want}");
+            if !h.st.message.contains(want) {
+                wrong.push(format!("{want}, {} layers: {}", layers.len(), h.st.message));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

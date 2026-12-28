@@ -500,8 +500,9 @@ mod tests {
             lines: vec![],
             satin: vec![vec![p(0.1, 0.1), p(0.9, 0.1), p(0.9, 0.9), p(0.1, 0.9)]],
         };
-        let r = row(&SplitPattern::from_art("Wide", 25.0, art), 10);
+        let r = row(&SplitPattern::from_art("Wide", 29.0, art), 10);
         assert!(r.len() > 2);
-        assert!(r.windows(2).all(|w| w[1] - w[0] <= MAX_SATIN_MM + NEAR_MM), "{r:?}");
+        // (The area is 23.2 mm wide: three stitches would be too long.)
+        assert!(r.windows(2).all(|w| w[1] - w[0] <= 7.0 + NEAR_MM), "{r:?}");
     }
 }

@@ -367,6 +367,7 @@ each row has one color and the blend is not thicker than one color.
 - A stitch type or a command that cannot share rows (**Maze**, **To Outline**
   or **Weld**, for example) makes one object of the blend, in the
   color of its first layer. A message says so.
+- A new stitch type for one layer is for all layers of the blend.
 - **Save as My Blend** keeps the blend for other designs. **File > My
   Assets** exports your blends, to share them.
 

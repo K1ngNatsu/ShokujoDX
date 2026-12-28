@@ -615,7 +615,10 @@ the roadmap.
   blend (ADR 0320, ADR 0329).
 - The density of a blend starts again in each piece of a linked cut
   (ADR 0329).
-- With another shape for one layer of a blend (Reshape), the rows of the
+- The pieces of a fill in a linked Divide get the settings of the first piece
+  when the link makes them again (from before P31; the pieces of a column keep
+  their own, ADR 0329).
+- With another angle, spacing or shape for one layer of a blend, the rows of the
   layers do not fit together any more (ADR 0327).
 - A blend of a contour fill comes together in points: the thread is thick
   there, as in a contour fill of one color (ADR 0327).

@@ -132,6 +132,9 @@ pub fn densities_of(a: Option<&Accordion>) -> Densities {
     std::array::from_fn(|i| a.map_or(100.0, |a| 100.0 / a.factor(i as f64 / 4.0)))
 }
 
+/// Two layers whose boxes differ by less than this lie on each other.
+const SAME_PLACE_MM: f64 = 1.0;
+
 /// The numbers of the blends of pieces start here ([`blends_of_parts`]).
 const OF_PIECES: u32 = 1 << 31;
 
@@ -476,6 +479,64 @@ impl ObjectKind {
         }
     }
 
+    /// The stitches are of the same type, so the layers of a blend can share
+    /// their rows.
+    fn same_rows(&self, o: &ObjectKind) -> bool {
+        match (self, o) {
+            (ObjectKind::Fill { params: a, .. }, ObjectKind::Fill { params: b, .. }) => {
+                a.pattern.same_type(&b.pattern) && a.has_density_profile() == b.has_density_profile()
+            }
+            (ObjectKind::Satin { params: a, .. }, ObjectKind::Satin { params: b, .. }) => {
+                a.pattern.same_type(&b.pattern)
+            }
+            _ => std::mem::discriminant(self) == std::mem::discriminant(o),
+        }
+    }
+
+    /// The layer `self` of a blend with the stitches of the layer `lead`. It
+    /// keeps its shape, its rows, its stamps and its underlay.
+    fn with_type_of(&self, lead: &ObjectKind) -> ObjectKind {
+        let mut new = lead.clone();
+        match (&mut new, self) {
+            (ObjectKind::Fill { outer, holes, .. }, ObjectKind::Fill { outer: o, holes: h, .. }) => {
+                (*outer, *holes) = (o.clone(), h.clone());
+            }
+            (ObjectKind::Satin { geometry, .. }, ObjectKind::Satin { geometry: g, .. }) => *geometry = g.clone(),
+            _ => {}
+        }
+        new.set_share(self.share().copied());
+        // (An open type takes the underlay away, and not all types can have
+        // stamps.)
+        let own = match (self, lead) {
+            (ObjectKind::Fill { params: a, .. }, ObjectKind::Fill { params: b, .. }) => {
+                let own = a.with_pattern(b.pattern.clone());
+                if let ObjectKind::Fill { params, .. } = &mut new {
+                    params.stamps = own.stamps;
+                    params.whole = own.whole;
+                }
+                Some(own.underlay)
+            }
+            (ObjectKind::Satin { params: a, .. }, ObjectKind::Satin { params: b, .. }) => {
+                if let ObjectKind::Satin { params, .. } = &mut new {
+                    params.stamps = a.stamps.clone();
+                    params.stamps.retain(|_| b.pattern.takes_stamps());
+                }
+                Some(if b.pattern.is_open() {
+                    Underlay::None
+                } else {
+                    a.underlay.clone()
+                })
+            }
+            _ => self.clone().fill_underlay().map(|u| u.clone()),
+        };
+        if let (Some(u), Some(own)) = (new.fill_underlay(), own)
+            && (own == Underlay::None || *u == Underlay::None)
+        {
+            *u = own;
+        }
+        new
+    }
+
     fn fill_underlay(&mut self) -> Option<&mut Underlay> {
         match self {
             ObjectKind::Satin { params, .. } => Some(&mut params.underlay),
@@ -573,19 +634,40 @@ impl FillParams {
 }
 
 /// What a change did to blends, for the message to the user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BlendNews {
     /// So many blends became one object, because the new stitch type or the
     /// command cannot share rows.
     pub joined: usize,
     /// So many color changes at a stitch went with a layer.
     pub lost_colors: usize,
+    /// The layers that went, each with the object that has its rows now.
+    pub places: Vec<(ObjectId, ObjectId)>,
 }
 
 impl BlendNews {
     pub(crate) fn add(&mut self, o: BlendNews) {
         self.joined += o.joined;
         self.lost_colors += o.lost_colors;
+        self.places.extend(o.places);
+    }
+
+    /// The objects `ids` as they are after the change: the object of the
+    /// blend in the place of a layer that went.
+    pub fn now(&self, ids: &[ObjectId]) -> Vec<ObjectId> {
+        let mut now: Vec<ObjectId> = Vec::new();
+        for id in ids {
+            let mut id = *id;
+            for (gone, kept) in &self.places {
+                if *gone == id {
+                    id = *kept;
+                }
+            }
+            if !now.contains(&id) {
+                now.push(id);
+            }
+        }
+        now
     }
 }
 
@@ -609,12 +691,20 @@ impl Design {
     pub fn join_blends(&mut self, ids: &[ObjectId]) -> Vec<ObjectId> {
         let mut gone = Vec::new();
         for layers in self.blends_in(ids) {
-            self.join_layers(layers[0], &layers[1..]);
-            self.leave_blend(layers[0]);
-            self.blend_news.joined += 1;
+            self.join_blend(&layers);
             gone.extend_from_slice(&layers[1..]);
         }
         gone
+    }
+
+    /// The blend with the layers `layers` becomes its first layer, with all
+    /// rows.
+    fn join_blend(&mut self, layers: &[ObjectId]) {
+        self.join_layers(layers[0], &layers[1..]);
+        self.leave_blend(layers[0]);
+        self.blend_news.joined += 1;
+        let gone = layers[1..].iter().map(|id| (*id, layers[0]));
+        self.blend_news.places.extend(gone);
     }
 
     /// The layers `gone` go, and the layer `kept` gets their functions.
@@ -687,20 +777,101 @@ impl Design {
         ids.iter().copied().filter(|id| !gone.contains(id)).collect()
     }
 
-    /// After a change: a blend whose layers all have a kind that cannot share
-    /// rows is one object, so no layers with all rows sew on top of each
-    /// other. (One layer of such a kind sews all its rows, and the blend
-    /// waits for it: the next change can give it its type back, or give the
-    /// type to the other layers.)
-    pub(crate) fn settle_blend_types(&mut self) {
-        let full: Vec<ObjectId> = (self.objects().iter())
-            .filter(|o| (o.blend.is_some() || o.kind.share().is_some()) && !o.kind.takes_blend())
-            .map(|o| o.id)
-            .collect();
-        if full.is_empty() {
-            return;
+    /// After a change of the design `before`: all layers of a blend have one
+    /// type of stitches. A layer that got another type gives it to the other
+    /// layers. If the type cannot share rows, the blend is one object: the
+    /// first layer, with all rows. So no full layers sew on top of each other.
+    /// A blend that was in this state before the change and that the change
+    /// did not touch stays as it is. `false`: a locked layer would change.
+    pub(crate) fn settle_blend_types(&mut self, before: &Design) -> bool {
+        let mut blends: std::collections::BTreeMap<u32, Vec<std::sync::Arc<crate::DesignObject>>> = Default::default();
+        for o in self.objects() {
+            if let Some(b) = o.blend {
+                blends.entry(b).or_default().push(o.clone());
+            }
         }
-        self.join_blends(&full);
+        blends
+            .values()
+            .filter(|l| l.len() > 1)
+            .all(|l| self.settle_blend_type(l, before))
+    }
+
+    /// Settles the blend with the layers `now`.
+    fn settle_blend_type(&mut self, now: &[std::sync::Arc<crate::DesignObject>], before: &Design) -> bool {
+        let Some(first) = now.first() else { return true };
+        if now
+            .iter()
+            .all(|o| o.kind.takes_blend() && o.kind.same_rows(&first.kind))
+        {
+            return true;
+        }
+        let old: Vec<Option<&crate::DesignObject>> = now.iter().map(|o| before.object(o.id)).collect();
+        let other = |i: &usize| old[*i].is_some_and(|b| !b.kind.same_rows(&now[*i].kind));
+        let new = |i: &usize| old[*i].is_none();
+        let touched = |i: &usize| old[*i].is_none_or(|b| b.kind != now[*i].kind);
+        let all = 0..now.len();
+        let lead = (all.clone().find(other))
+            .or_else(|| all.clone().find(new))
+            .or_else(|| all.clone().find(|i| !now[*i].kind.takes_blend()));
+        let Some(lead) = lead.filter(|_| all.clone().any(|i| touched(&i))) else {
+            return true;
+        };
+        // A layer that the user moved or reshaped is a shape of its own: it
+        // does not change with the others, and it does not go.
+        // (A line in the place of a column has another box, so the boxes of
+        // before count too.)
+        let boxes = |i: usize| {
+            let now = now[i].control_bbox();
+            [now, old[i].map_or(now, |b| b.control_bbox())]
+        };
+        let near = |i: &usize| {
+            let close = |a: &Option<emb_geom::BBox>, b: &Option<emb_geom::BBox>| match (a, b) {
+                (Some(a), Some(b)) => a.min.distance(b.min) < SAME_PLACE_MM && a.max.distance(b.max) < SAME_PLACE_MM,
+                _ => false,
+            };
+            *i == lead || boxes(*i).iter().zip(&boxes(lead)).any(|(a, b)| close(a, b))
+        };
+        let same: Vec<usize> = all.filter(near).collect();
+        let kind = &now[lead].kind;
+        let join = !kind.takes_blend();
+        if same.len() < 2 {
+            if join {
+                self.leave_blend(now[lead].id);
+            }
+            return true;
+        }
+        let differs = |i: &usize| !now[*i].kind.same_rows(kind);
+        if same
+            .iter()
+            .any(|i| now[*i].locked && !other(i) && !new(i) && (join || differs(i)))
+        {
+            return false;
+        }
+        // (Of a blend that becomes one object, only the first layer stays.)
+        let stay = if join { &same[..1] } else { &same[..] };
+        for i in stay.iter().filter(|i| differs(i)) {
+            if let Some(o) = self.object_mut(now[*i].id) {
+                o.kind = now[*i].kind.with_type_of(kind);
+            }
+        }
+        // A script can give a layer a new kind with no rows: it keeps the
+        // rows that it had, and an upper layer has no underlay.
+        for i in same.iter().filter(|i| !join && other(i)) {
+            if now[*i].kind.share().is_none()
+                && let Some(share) = old[*i].and_then(|b| b.kind.share()).copied()
+                && let Some(o) = self.object_mut(now[*i].id)
+            {
+                o.kind.set_share(Some(share));
+                if let Some(u) = o.kind.fill_underlay().filter(|_| *i != 0) {
+                    *u = Underlay::None;
+                }
+            }
+        }
+        if join {
+            let ids: Vec<ObjectId> = same.iter().map(|i| now[*i].id).collect();
+            self.join_blend(&ids);
+        }
+        true
     }
 
     /// The pieces `new` of layers that were cut: where all the objects of a
@@ -730,14 +901,13 @@ impl Design {
     /// The layers of the blend `blend`, in sew order.
     pub fn blend_layers(&self, blend: u32) -> Vec<ObjectId> {
         let layers = self.objects().iter().filter(|o| o.blend == Some(blend));
-        layers.filter(|o| o.kind.takes_blend()).map(|o| o.id).collect()
+        layers.map(|o| o.id).collect()
     }
 
     /// The blends of the design: the numbers that two or more layers have.
     pub fn blend_ids(&self) -> std::collections::BTreeSet<u32> {
         let mut one = std::collections::BTreeSet::new();
         (self.objects().iter())
-            .filter(|o| o.kind.takes_blend())
             .filter_map(|o| o.blend)
             .filter(|b| !one.insert(*b))
             .collect()
@@ -745,7 +915,7 @@ impl Design {
 
     /// The object `id` is a layer of this blend.
     pub fn blend_of_object(&self, id: ObjectId) -> Option<u32> {
-        let blend = self.object(id).filter(|o| o.kind.takes_blend())?.blend?;
+        let blend = self.object(id)?.blend?;
         (self.blend_layers(blend).len() > 1).then_some(blend)
     }
 
@@ -887,7 +1057,10 @@ impl Design {
         let mut ids = self.other_layers(id).ok()?;
         ids.push(id);
         ids.sort_by_key(|x| self.index_of(*x));
-        let first = self.object(ids[0])?;
+        // (In a file, a layer can have a type that cannot share rows.)
+        let first = (ids.iter())
+            .filter_map(|x| self.object(*x))
+            .find(|o| o.kind.takes_blend())?;
         let (mut base, old) = (first.kind.clone(), first.group);
         if let ObjectKind::Fill { params, .. } = &mut base {
             // The new blend goes over this shape.

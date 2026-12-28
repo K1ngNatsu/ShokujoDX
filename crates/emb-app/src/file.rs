@@ -512,6 +512,11 @@ impl AppState {
     /// Shows a notice if the document did not make the last change: the
     /// change put an object out of the range of a project file (ADR 0139).
     pub fn show_refused_change(&mut self) {
+        if self.doc.is_refused_for_blend() {
+            self.doc.take_refused();
+            self.message = tr("The object, or a layer of its blend, is locked. Unlock it first.").into();
+            return;
+        }
         let pictures = self.doc.is_refused_for_pictures();
         if let Some(why) = self.doc.take_refused() {
             use emb_model::fabric_picture::{MAX_BACKDROPS, MAX_PICTURE_BYTES};

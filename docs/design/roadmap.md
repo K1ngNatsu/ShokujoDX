@@ -256,6 +256,14 @@ each type with each new setting.
   second design; the flat picture drew the first line on the cord; the
   worksheet did not count the pieces of each hooping.
 - A quote with no prices had the total -0.00.
+- A new stitch type for one layer of a blend that cannot share rows sewed two
+  full layers, and the other commands did not see this layer any more.
+- **Convert to Appliqué** and other commands counted the layers of a blend that
+  is one object now.
+- An import of the same item, with other upper and lower case letters in its
+  name, made a second item.
+- The pieces of a linked column got the settings of the first piece when the
+  link made them again.
 
 ## Audit of P30 (2026-12-27)
 

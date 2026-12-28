@@ -184,14 +184,15 @@ impl AppState {
         let ids = self.selection.in_sew_order(self.doc.design());
         let Ok(n) = self
             .doc
-            .try_edit(tr("Apply current properties"), |d| match d.apply_current(&ids).len() {
-                0 => Err(()),
-                n => Ok(n),
+            .try_edit(tr("Apply current properties"), |d| match d.apply_current(&ids) {
+                v if v.is_empty() => Err(()),
+                v => Ok(v),
             })
         else {
             self.message = tr("The selection has the current properties already").into();
             return;
         };
+        let n = self.doc.blend_news().now(&n).len();
         self.message = crate::i18n::fill("Current properties applied to {} objects", &[&n]);
     }
 
@@ -224,9 +225,9 @@ impl AppState {
             return;
         };
         let Ok(n) = self.doc.try_edit(crate::i18n::fill("Apply style {}", &[&name]), |d| {
-            match d.apply_style(i, &ids).len() {
-                0 => Err(()),
-                n => Ok(n),
+            match d.apply_style(i, &ids) {
+                v if v.is_empty() => Err(()),
+                v => Ok(v),
             }
         }) else {
             self.message = crate::i18n::fill(
@@ -235,6 +236,7 @@ impl AppState {
             );
             return;
         };
+        let n = self.doc.blend_news().now(&n).len();
         self.message = crate::i18n::fill("Style \"{}\" applied to {} objects", &[&name, &n]);
     }
 

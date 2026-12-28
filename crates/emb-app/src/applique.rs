@@ -55,9 +55,8 @@ impl AppState {
             self.message = tr("Select a fill or a closed vector to change into appliqué.").into();
             return;
         }
-        let n = ids.len();
         self.doc.edit(tr("Convert to appliqué"), |d| {
-            for id in ids {
+            for id in ids.iter().copied() {
                 if d.is_linked(id) {
                     let _ = d.convert_linked(id, None, &to_applique);
                 } else if let Some(o) = d.object_mut(id)
@@ -67,6 +66,7 @@ impl AppState {
                 }
             }
         });
+        let n = self.doc.blend_news().now(&ids).len();
         self.message = crate::i18n::fill(
             "{} objects are appliqué now. Set the fabric color in Object Properties.",
             &[&n],

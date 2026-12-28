@@ -79,7 +79,12 @@ impl AppState {
     /// blend, or the one selected object.
     fn blend_target(&self) -> Option<ObjectId> {
         let id = match self.selected_blend() {
-            Some((_, layers)) => layers[0],
+            // (In a file, a layer can have a type that cannot share rows.)
+            Some((_, layers)) => {
+                let d = self.doc.design();
+                let takes = |id: &&ObjectId| d.object(**id).is_some_and(|o| o.kind.takes_blend());
+                *layers.iter().find(takes)?
+            }
             None => self.selection.single()?,
         };
         if self.selected_blend().is_some_and(|(_, l)| self.locked_blend(&l)) {
@@ -255,6 +260,13 @@ impl AppState {
     /// Adds what the last changes did to blends to the message.
     pub fn show_blend_news(&mut self) {
         let news = self.doc.take_blend_news();
+        // The object of the blend in the place of a layer that went.
+        if !news.places.is_empty() {
+            let ids = news.now(self.selection.ids());
+            if ids != self.selection.ids() {
+                self.selection.set_all(ids);
+            }
+        }
         let mut lines = Vec::new();
         if news.joined > 0 {
             lines.push(tr("The blend is one object now, in the color of its first layer: its layers cannot share rows any more.").to_string());
