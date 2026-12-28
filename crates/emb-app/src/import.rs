@@ -35,6 +35,8 @@ pub enum Way {
     Lines,
     /// Artwork: vectors with no stitches.
     Vectors,
+    /// A DXF drawing: a sketch with constraints (ADR 0079).
+    Sketch,
     /// A machine file: its stitches go into this design.
     Insert,
     /// A machine file or an Ink/Stitch file: a design of its own.
@@ -68,6 +70,11 @@ impl Way {
                 ph::PEN_NIB,
                 tr("Artwork without stitches"),
                 tr("The shapes stay artwork. You convert them to stitches later."),
+            ),
+            Way::Sketch => (
+                ph::COMPASS_TOOL,
+                tr("A sketch"),
+                tr("The lines and arcs become a sketch with dimensions, which you change in Sketch mode."),
             ),
             Way::Insert => (
                 ph::PLUS_CIRCLE,
@@ -103,6 +110,9 @@ fn ways(path: &Path) -> Vec<Way> {
         if inkstitch {
             ways.insert(0, Way::Open);
         }
+        if ext == "dxf" {
+            ways.push(Way::Sketch);
+        }
         ways
     } else if has(&emb_formats::READ_EXTENSIONS) {
         vec![Way::Insert, Way::Open]
@@ -116,17 +126,15 @@ impl AppState {
     pub fn import_any_dialog(&mut self) {
         let mut all: Vec<&str> = crate::backdrop::FILE_TYPES.to_vec();
         all.extend(emb_formats::artwork::ARTWORK_EXTENSIONS);
-        all.push("dxf");
         all.extend(emb_formats::READ_EXTENSIONS);
         let picked = rfd::FileDialog::new()
             .set_title(tr("Import a file"))
             .add_filter(tr("All files that the program reads"), &all)
             .add_filter(tr("Pictures (PNG, JPEG, BMP, TIFF, GIF)"), &crate::backdrop::FILE_TYPES)
             .add_filter(
-                tr("Vector artwork (SVG, PDF, AI, EPS, EMF, WMF)"),
+                tr("Vector artwork (SVG, PDF, AI, EPS, DXF, EMF, WMF, PLT, CGM)"),
                 &emb_formats::artwork::ARTWORK_EXTENSIONS,
             )
-            .add_filter(tr("DXF drawing (opens as a sketch)"), &["dxf"])
             .add_filter(tr("Machine files"), &emb_formats::READ_EXTENSIONS)
             .set_directory(self.dialog_dir())
             .pick_file();
@@ -135,8 +143,8 @@ impl AppState {
         }
     }
 
-    /// Asks what to make of the file `path`. A file with one way (a DXF
-    /// drawing, a project) comes in at once.
+    /// Asks what to make of the file `path`. A file with one way (a
+    /// project) comes in at once.
     pub fn import_file(&mut self, path: &Path) {
         let ways = ways(path);
         if ways.is_empty() {
@@ -185,6 +193,7 @@ impl AppState {
             Way::Objects => self.import_svg_as(&bytes, &name, ArtworkImport::Objects),
             Way::Lines => self.import_svg_as(&bytes, &name, ArtworkImport::Lines),
             Way::Vectors => self.import_svg_as(&bytes, &name, ArtworkImport::Vectors),
+            Way::Sketch => self.import_dxf_bytes(&bytes, &name),
             Way::Insert | Way::Open => {}
         }
     }
@@ -230,7 +239,9 @@ mod tests {
         assert_eq!(w("Dog.JPG"), [Way::Design, Way::Backdrop]);
         assert_eq!(w("logo.pdf"), [Way::Objects, Way::Vectors, Way::Lines]);
         assert_eq!(w("patch.DST"), [Way::Insert, Way::Open]);
-        assert!(w("part.dxf").is_empty() && w("a.embproj").is_empty());
+        assert_eq!(w("part.dxf"), [Way::Objects, Way::Vectors, Way::Lines, Way::Sketch]);
+        assert_eq!(w("cut.PLT"), [Way::Objects, Way::Vectors, Way::Lines]);
+        assert!(w("a.embproj").is_empty());
     }
 
     #[test]

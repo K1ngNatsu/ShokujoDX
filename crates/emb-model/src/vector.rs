@@ -27,6 +27,7 @@ use emb_geom::path::simplify;
 use emb_geom::{Path, Point, region, spine};
 use serde::{Deserialize, Serialize};
 
+use crate::gradient::Gradient;
 use crate::{ColumnPattern, CurrentProperties, FillPattern, ObjectKind, Rgb, RunningParams, SatinGeometry};
 
 /// The stroke width of a new vector, in mm.
@@ -48,11 +49,15 @@ const MAX_WIDTH_RATIO: f64 = 3.0;
 const MIN_COVER: f64 = 0.9;
 
 /// The look of a vector object. Its colors are not threads.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct VectorStyle {
     /// The fill of the closed subpaths (even-odd), if any.
     pub fill: Option<Rgb>,
+    /// The gradient of the fill (ADR 0360). `fill` is then its mean color,
+    /// for all things that have one color, and for older programs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gradient: Option<Gradient>,
     /// The color of the lines, if any.
     pub stroke: Option<Rgb>,
     /// The width of the lines, in mm.
@@ -63,6 +68,7 @@ impl Default for VectorStyle {
     fn default() -> Self {
         VectorStyle {
             fill: None,
+            gradient: None,
             stroke: None,
             stroke_mm: DEFAULT_STROKE_MM,
         }
@@ -84,6 +90,43 @@ impl VectorStyle {
             stroke: Some(color),
             ..VectorStyle::default()
         }
+    }
+}
+
+impl VectorStyle {
+    /// The gradient that the fill shows: none for a shape with no fill, and
+    /// none if the numbers of the gradient are wrong (a damaged file).
+    pub fn shown_gradient(&self) -> Option<&Gradient> {
+        self.gradient.as_ref().filter(|g| self.fill.is_some() && g.is_sound())
+    }
+
+    /// The style for another shape: a gradient of the shape `from` goes over
+    /// the box of the shape `to` in the same way.
+    pub fn for_another(&self, from: &Path, to: &Path) -> VectorStyle {
+        let mut s = self.clone();
+        if let Some(g) = &mut s.gradient
+            && let (Some(a), Some(b)) = (from.control_bbox(), to.control_bbox())
+        {
+            let k = |a: f64, b: f64| if a > 1e-9 && b > 1e-9 { b / a } else { 1.0 };
+            let (ca, cb) = (a.center(), b.center());
+            g.transform(
+                &emb_geom::Transform::translate(-ca.x, -ca.y)
+                    .then(emb_geom::Transform::scale(
+                        k(a.width(), b.width()),
+                        k(a.height(), b.height()),
+                    ))
+                    .then(emb_geom::Transform::translate(cb.x, cb.y)),
+            );
+        }
+        s
+    }
+
+    /// Gives the fill a gradient (with its mean color) or takes it away.
+    pub fn set_gradient(&mut self, g: Option<Gradient>) {
+        if let Some(g) = &g {
+            self.fill = Some(g.mean_color());
+        }
+        self.gradient = g;
     }
 }
 

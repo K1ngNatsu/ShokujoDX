@@ -41,6 +41,7 @@ pub mod family;
 pub mod file_settings;
 pub mod function;
 pub mod garment_size;
+pub mod gradient;
 pub mod history;
 pub mod hoop;
 pub mod hooping;

@@ -4,19 +4,23 @@
 //!   inside an outer shape become its holes (even-odd nesting).
 //! - A path with a stroke becomes one running-stitch object per subpath.
 //!   A path with both gets both, the fill first.
-//! - The fill or stroke color becomes the thread color. Gradients and
-//!   patterns use a gray placeholder and give a warning.
+//! - The fill or stroke color becomes the thread color. A straight gradient
+//!   becomes a group of gradient fills, one for each color; a round one is a
+//!   fill of its mean color (ADR 0360). Patterns use a gray placeholder and
+//!   give a warning.
 //! - Text and embedded images are not imported (warning). Convert text to
 //!   paths in the vector editor first.
 //! - [`SvgImport::as_lines`] makes every shape a running-stitch line: the
 //!   outline (and the holes) of a fill, and each stroke.
 //! - [`import_svg_vectors`] keeps each path as one vector object with no
-//!   stitches (ADR 0024), with its fill, stroke and stroke width.
+//!   stitches (ADR 0024), with its fill (also a gradient), stroke and stroke
+//!   width.
 //!
 //! SVG user units are CSS pixels (96 per inch); `usvg` resolves physical
 //! units such as `mm`. The result is in mm with the SVG origin at (0, 0).
 
 use emb_geom::{BBox, Path, Point, Transform, region, text};
+use emb_model::gradient::{Gradient, GradientShape, GradientStop};
 use emb_model::{Design, FillParams, Functions, ObjectId, ObjectKind, Rgb, RunningParams, ThreadChart, VectorStyle};
 
 /// mm per CSS pixel.
@@ -251,10 +255,16 @@ fn import(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         out.warnings
             .push(text::fill("{} image(s) not imported.", &[&counts.images]));
     }
-    if counts.gradients > 0 {
+    if counts.patterns > 0 {
         out.warnings.push(text::fill(
             "{} gradient or pattern paint(s) imported as gray.",
-            &[&counts.gradients],
+            &[&counts.patterns],
+        ));
+    }
+    if counts.other > 0 {
+        out.warnings.push(text::fill(
+            "{} gradient(s) look different: the program does not repeat a gradient and does not move its middle.",
+            &[&counts.other],
         ));
     }
     Ok(out)
@@ -266,7 +276,10 @@ struct Counts {
     vectors: bool,
     text: usize,
     images: usize,
-    gradients: usize,
+    /// The paints that are gray now.
+    patterns: usize,
+    /// The gradients that repeat, or with a focus that is not the center.
+    other: usize,
 }
 
 fn walk(group: &usvg::Group, out: &mut SvgImport, counts: &mut Counts) {
@@ -280,13 +293,77 @@ fn walk(group: &usvg::Group, out: &mut SvgImport, counts: &mut Counts) {
     }
 }
 
-fn paint_color(paint: &usvg::Paint, counts: &mut Counts) -> Rgb {
-    match paint {
-        usvg::Paint::Color(c) => Rgb(c.red, c.green, c.blue),
-        _ => {
-            counts.gradients += 1;
-            FALLBACK
+/// The color of a paint and its gradient. `t` brings the coordinates of the
+/// paint to mm.
+fn paint_color(paint: &usvg::Paint, t: &Transform, counts: &mut Counts) -> (Rgb, Option<Gradient>) {
+    let of = |g: &usvg::BaseGradient| -> Vec<GradientStop> {
+        g.stops()
+            .iter()
+            .map(|s| {
+                // A color that lets the light through is mixed with the white
+                // of the paper.
+                let o = f64::from(s.opacity().get());
+                let ch = |c: u8| (f64::from(c) * o + 255.0 * (1.0 - o)).round() as u8;
+                let c = s.color();
+                GradientStop {
+                    at: f64::from(s.offset().get()),
+                    color: Rgb(ch(c.red), ch(c.green), ch(c.blue)),
+                }
+            })
+            .collect()
+    };
+    let p = |x: f32, y: f32| Point::new(f64::from(x), f64::from(y));
+    let (shape, base, focus): (GradientShape, &usvg::BaseGradient, bool) = match paint {
+        usvg::Paint::Color(c) => return (Rgb(c.red, c.green, c.blue), None),
+        usvg::Paint::Pattern(_) => {
+            counts.patterns += 1;
+            return (FALLBACK, None);
         }
+        usvg::Paint::LinearGradient(g) => (
+            GradientShape::Linear {
+                from: p(g.x1(), g.y1()),
+                to: p(g.x2(), g.y2()),
+            },
+            g,
+            false,
+        ),
+        usvg::Paint::RadialGradient(g) => {
+            let center = p(g.cx(), g.cy());
+            let r = f64::from(g.r().get());
+            (
+                GradientShape::Radial {
+                    center,
+                    u: Point::new(r, 0.0),
+                    v: Point::new(0.0, r),
+                },
+                g,
+                center.distance(p(g.fx(), g.fy())) > 1e-3 * r || g.fr().get() > 0.0,
+            )
+        }
+    };
+    let Some(mut g) = Gradient::new(shape, &of(base)) else {
+        counts.patterns += 1;
+        return (FALLBACK, None);
+    };
+    g.transform(&matrix(base.transform()).then(*t));
+    if !g.is_sound() {
+        counts.patterns += 1;
+        return (FALLBACK, None);
+    }
+    if focus || base.spread_method() != usvg::SpreadMethod::Pad {
+        counts.other += 1;
+    }
+    (g.mean_color(), Some(g))
+}
+
+fn matrix(t: usvg::Transform) -> Transform {
+    Transform {
+        a: f64::from(t.sx),
+        b: f64::from(t.ky),
+        c: f64::from(t.kx),
+        d: f64::from(t.sy),
+        e: f64::from(t.tx),
+        f: f64::from(t.ty),
     }
 }
 
@@ -349,19 +426,25 @@ fn import_path(p: &usvg::Path, out: &mut SvgImport, counts: &mut Counts) {
     if subs.is_empty() {
         return;
     }
-    let fill = p.fill().map(|f| paint_color(f.paint(), counts));
+    let to_mm = matrix(p.abs_transform()).then(Transform::scale(MM_PER_PX, MM_PER_PX));
+    let (fill, gradient) = match p.fill().map(|f| paint_color(f.paint(), &to_mm, counts)) {
+        Some((c, g)) => (Some(c), g),
+        None => (None, None),
+    };
     let stroke = p.stroke().map(|s| {
         // The width in mm, with the scale of the transform.
         let t = p.abs_transform();
         let scale = f64::from(t.sx * t.sy - t.kx * t.ky).abs().sqrt();
         (
-            paint_color(s.paint(), counts),
+            // A line has one color.
+            paint_color(s.paint(), &to_mm, counts).0,
             f64::from(s.width().get()) * scale * MM_PER_PX,
         )
     });
     let painted = Painted {
         subs,
         fill,
+        gradient,
         stroke,
         name: (!p.id().is_empty()).then(|| p.id().to_string()),
     };
@@ -372,6 +455,8 @@ fn import_path(p: &usvg::Path, out: &mut SvgImport, counts: &mut Counts) {
 pub(crate) struct Painted {
     pub subs: Vec<Path>,
     pub fill: Option<Rgb>,
+    /// The gradient of the fill, in mm; `fill` is its mean color.
+    pub gradient: Option<Gradient>,
     /// The color and the width of the stroke, in mm.
     pub stroke: Option<(Rgb, f64)>,
     pub name: Option<String>,
@@ -385,8 +470,10 @@ pub(crate) fn add_painted(out: &mut SvgImport, p: Painted, vectors: bool) {
         return;
     }
     if vectors {
+        let color = p.fill.or(p.stroke.map(|s| s.0)).unwrap_or(FALLBACK);
         let style = VectorStyle {
             fill: p.fill,
+            gradient: p.gradient,
             stroke: p.stroke.map(|s| s.0),
             stroke_mm: p.stroke.map_or(emb_model::vector::DEFAULT_STROKE_MM, |s| s.1),
         };
@@ -395,12 +482,30 @@ pub(crate) fn add_painted(out: &mut SvgImport, p: Painted, vectors: bool) {
                 path: Path::joined(&p.subs),
                 style,
             },
-            p.fill.or(style.stroke).unwrap_or(FALLBACK),
+            color,
             p.name,
         ));
         return;
     }
-    if let Some(color) = p.fill {
+    if let (Some(_), Some(g)) = (p.fill, &p.gradient)
+        && let Some(layers) = emb_model::gradient::fills(g, &FillParams::default())
+    {
+        // The threads of a gradient are a group of fills of one shape.
+        for (outer, holes) in region::nest(&p.subs) {
+            let group = out.objects.iter().filter_map(|o| o.group).max().map_or(0, |g| g + 1);
+            let holes: Vec<Path> = holes.into_iter().map(Path::closed).collect();
+            for (color, params) in &layers {
+                let kind = ObjectKind::Fill {
+                    outer: outer.clone().closed(),
+                    holes: holes.clone(),
+                    params: params.clone(),
+                };
+                let mut o = ImportedObject::new(kind, *color, p.name.clone());
+                o.group = Some(group);
+                out.objects.push(o);
+            }
+        }
+    } else if let Some(color) = p.fill {
         for (outer, holes) in region::nest(&p.subs) {
             out.objects.push(ImportedObject::new(
                 ObjectKind::Fill {
@@ -503,7 +608,7 @@ mod tests {
         let body = r##"<g transform="translate(50,0)"><circle cx="10" cy="10" r="10" fill="red"/></g>
             <text x="0" y="0">Hi</text>
             <rect width="5" height="5" fill="url(#g)"/>
-            <defs><linearGradient id="g"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs>"##;
+            <defs><pattern id="g" width="1" height="1" patternUnits="userSpaceOnUse"><rect width="0.5" height="1" fill="blue"/></pattern></defs>"##;
         let r = import_svg(&svg(body)).unwrap();
         let circle = r.objects.iter().find(|o| o.color == Rgb(255, 0, 0)).unwrap();
         let b = circle.kind.paths().next().unwrap().control_bbox().unwrap();
@@ -511,6 +616,41 @@ mod tests {
         assert!(r.warnings.iter().any(|w| w.contains("text")));
         assert!(r.warnings.iter().any(|w| w.contains("gradient")));
         assert!(import_svg(b"not svg").is_err());
+    }
+
+    #[test]
+    fn gradients_come_in_with_their_place_and_become_fills_of_threads() {
+        let body = r##"<defs>
+            <linearGradient id="a"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient>
+            <radialGradient id="b" gradientUnits="userSpaceOnUse" cx="70" cy="70" r="10"
+                gradientTransform="translate(70 70) scale(1 0.5) translate(-70 -70)">
+                <stop offset="0" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient></defs>
+            <g transform="translate(10 0)"><rect x="0" y="0" width="40" height="10" fill="url(#a)"/></g>
+            <rect x="55" y="55" width="30" height="30" fill="url(#b)"/>"##;
+        let r = import_svg_vectors(&svg(body)).unwrap();
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        let style = |k: usize| match &r.objects[k].kind {
+            ObjectKind::Vector { style, .. } => style.shown_gradient().unwrap().clone(),
+            _ => panic!("not a vector"),
+        };
+        // From 10 to 50 mm.
+        let g = style(0);
+        assert_eq!(g.color_at(Point::new(10.0, 5.0)), Rgb(255, 0, 0));
+        assert_eq!(g.color_at(Point::new(50.0, 5.0)), Rgb(0, 0, 255));
+        assert!((g.place(Point::new(20.0, 3.0)) - 0.25).abs() < 1e-4);
+        // An ellipse 10 mm wide and 5 mm high from its center.
+        let g = style(1);
+        assert!((g.place(Point::new(80.0, 70.0)) - 1.0).abs() < 1e-4);
+        assert!((g.place(Point::new(70.0, 72.5)) - 0.5).abs() < 1e-4);
+        // As objects: two fills in a group, and one fill of the mean color.
+        let r = import_svg(&svg(body)).unwrap();
+        let fills: Vec<(Rgb, Option<u32>)> = r.objects.iter().map(|o| (o.color, o.group)).collect();
+        assert_eq!(fills[..2], [(Rgb(255, 0, 0), Some(0)), (Rgb(0, 0, 255), Some(0))]);
+        assert_eq!(fills.len(), 3);
+        assert_eq!(fills[2].1, None);
+        let d = r.to_design("g");
+        let plan: Vec<_> = d.objects().iter().map(|o| o.group.is_some()).collect();
+        assert_eq!(plan, [true, true, false]);
     }
 
     #[test]

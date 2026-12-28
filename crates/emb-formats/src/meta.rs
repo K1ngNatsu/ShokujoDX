@@ -212,6 +212,7 @@ impl Painter {
         let painted = Painted {
             subs,
             fill,
+            gradient: None,
             stroke: stroke.map(|(c, w)| (c, w.max(0.1))),
             name: Some(format!("shape {}", self.count)),
         };

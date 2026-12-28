@@ -1046,17 +1046,17 @@ impl Cmd {
             Cmd::ImportSvg => (
                 g(ph::FILE_SVG),
                 tr("Import Artwork"),
-                tr("Make objects from vector artwork: SVG, PDF, AI, EPS, EMF or WMF."),
+                tr("Make objects from vector artwork: SVG, PDF, AI, EPS, DXF, EMF, WMF, PLT or CGM."),
             ),
             Cmd::ImportSvgLines => (
                 g(ph::PATH),
                 tr("Import as Lines"),
-                tr("Make running-stitch lines from an SVG file: the outline of each shape and each stroke."),
+                tr("Make running-stitch lines from an artwork file: the outline of each shape and each stroke."),
             ),
             Cmd::ImportSvgVectors => (
                 g(ph::FILE_ARROW_DOWN),
                 tr("Import as Vectors"),
-                tr("Add the paths of an SVG file as vector artwork with no stitches. Convert them later."),
+                tr("Add the paths of an artwork file as vector artwork with no stitches. Convert them later."),
             ),
             Cmd::Convert(to) => (
                 match to {
@@ -1274,7 +1274,7 @@ impl Cmd {
             Cmd::ExportOutlines => (
                 g(ph::FILE_ARROW_UP),
                 tr("Export Outlines"),
-                tr("Write the shapes of the objects as SVG or EMF paths, for vector programs and cutters."),
+                tr("Write the shapes of the objects as SVG, PDF, EPS, DXF or EMF, for vector programs and cutters."),
             ),
             Cmd::LoadPicture => (
                 g(ph::IMAGE),

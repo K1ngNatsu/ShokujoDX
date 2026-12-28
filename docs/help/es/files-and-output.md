@@ -198,7 +198,8 @@ diseños también puede producir los diseños seleccionados.
   vista actual o de un área que arrastra en el lienzo.
 - **Producción > Exportar SVG**: la imagen del diseño como SVG, las puntadas
   como líneas en los colores de hilo, a tamaño real.
-- **Producción > Exportar contornos**: las formas como trazados SVG o EMF.
+- **Producción > Exportar contornos**: las formas como SVG, PDF,
+  EPS, DXF o EMF.
 - **Digitalizar > Archivo de plóter**: las líneas de corte de las piezas
   de aplique (SVG, DXF): la línea de corte con su distancia, o el contorno.
 - **Digitalizar > Hoja de patrones**: las piezas de aplique a tamaño real en

@@ -896,7 +896,7 @@ mod tests {
         };
         let new = d.add_offsets(&[fill, line], &spec).unwrap();
         assert!(
-            matches!(d.object(new[0]).unwrap().kind, ObjectKind::Vector { style, .. } if style.stroke == Some(Rgb(200, 0, 0)))
+            matches!(d.object(new[0]).unwrap().kind, ObjectKind::Vector { ref style, .. } if style.stroke == Some(Rgb(200, 0, 0)))
         );
     }
 

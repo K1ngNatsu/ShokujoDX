@@ -205,6 +205,7 @@ fn import_with(data: &[u8], vectors: bool, limits: Limits) -> Result<SvgImport, 
         let painted = Painted {
             subs: paths(&d.subs).iter().map(|p| p.transformed(&to_mm)).collect(),
             fill: d.fill.map(rgb),
+            gradient: None,
             stroke: d.stroke.map(|(p, w)| (rgb(p), (w * MM_PER_PT).max(0.1))),
             name: Some(format!("path {}", i + 1)),
         };

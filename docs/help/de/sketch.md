@@ -274,7 +274,7 @@ dann die Skizze und ihre Objekte in dieser Größe.
   (**Grafik > Importieren**) als **Grafik ohne Stiche**, dann benutzen Sie
   Vektor zu Skizze.
 - Eine **DXF**-Zeichnung (Grafik > Importieren, oder die Datei auf das
-  Fenster ziehen) öffnet sich als neue Skizze in der Mitte des Rahmens, in
+  Fenster ziehen, dann **Eine Skizze**) öffnet sich als neue Skizze in der Mitte des Rahmens, in
   den Einheiten der Zeichnung. Das Programm liest Linien, Bögen, Kreise,
   Polylinien und Punkte. Wenn die Zeichnung andere Teile hat (Splines,
   Ellipsen, Blöcke), nennt eine Meldung sie.

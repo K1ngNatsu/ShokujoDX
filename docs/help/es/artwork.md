@@ -2,7 +2,7 @@
 id: artwork
 title: Gráficos vectoriales y formas
 group: design
-keywords: líneas paralelas, posición del borde, dentro, fuera, centrado, vector, arte, gráfico, svg, pdf, ai, emf, wmf, importar, dibujar arte, convertir, a relleno, a satén, a contorno, a vector, reconocer contornos, formas, soldar, intersecar, excluir, combinar, frente menos fondo, fondo menos frente, aplanar, dividir, quitar superposiciones, desvincular, vinculado, conservar originales, superposición, trazado de borde, desplazamientos, contornos, añadir borde, exportar contornos, plóter, línea central
+keywords: líneas paralelas, posición del borde, dentro, fuera, centrado, vector, arte, gráfico, svg, pdf, ai, emf, wmf, eps, dxf, plt, hpgl, cgm, svgz, degradado, degradado recto, degradado redondo, importar, dibujar arte, convertir, a relleno, a satén, a contorno, a vector, reconocer contornos, formas, soldar, intersecar, excluir, combinar, frente menos fondo, fondo menos frente, aplanar, dividir, quitar superposiciones, desvincular, vinculado, conservar originales, superposición, trazado de borde, desplazamientos, contornos, añadir borde, exportar contornos, plóter, línea central
 ---
 # Gráficos vectoriales y formas
 
@@ -12,9 +12,8 @@ como guía, o los convierte en bordado.
 
 ## Importar arte
 
-Haga clic en **Arte > Importar > Importar** y elija un archivo: SVG, PDF,
-AI, EPS, PostScript, EMF o WMF (un dibujo DXF se abre como un
-[boceto](sketch)). El programa pregunta qué quiere hacer con él:
+Haga clic en **Arte > Importar > Importar** y elija un archivo: SVG, SVGZ,
+PDF, AI, EPS, PostScript, DXF, PLT (HPGL), CGM, EMF o WMF. El programa pregunta qué quiere hacer con él:
 
 - **Objetos de bordado**: los trazados pasan a ser rellenos y líneas con
   puntadas al momento.
@@ -22,6 +21,7 @@ AI, EPS, PostScript, EMF o WMF (un dibujo DXF se abre como un
   Conviértalos después.
 - **Solo líneas**: el contorno de cada forma y cada trazo pasa a ser una
   línea de puntada recta.
+- Con un dibujo DXF, **Un boceto** crea un [boceto](sketch) con cotas.
 - Con un archivo de máquina, **Añadirlo a este diseño** añade sus puntadas
   como objetos de puntadas, y **Abrirlo como diseño** lo abre en su propia
   pestaña.
@@ -34,6 +34,11 @@ el archivo. Un archivo CDR no tiene una descripción pública, por eso el
 programa no puede leerlo: en el programa que creó el archivo, guárdelo
 como SVG, PDF o EPS.
 
+Un archivo DXF y un archivo PLT tienen líneas y no áreas. Las líneas que se
+tocan en sus extremos pasan a ser una forma. El tamaño viene de la unidad del
+dibujo; si el archivo no dice su unidad, un mensaje le dice qué tamaño usó el
+programa. El texto de estos archivos no se importa.
+
 También puede arrastrar un archivo SVG o PDF a la ventana. Un archivo
 SVG de Ink/Stitch se abre como un diseño nuevo con sus ajustes (vea
 [Formatos de archivo](file-formats)).
@@ -44,6 +49,18 @@ Active **Arte > Dibujar arte**. Las herramientas de dibujo (Forma rellena,
 Línea, A mano alzada, Rectángulo, Elipse, Estrella) crean entonces
 gráficos vectoriales en lugar de objetos de bordado. Desactívelo para
 dibujar bordado de nuevo.
+
+En las propiedades del objeto, un vector tiene un **Relleno** y un
+**Contorno**. El relleno puede ser **Sólido**, **Recto** (un degradado a lo
+largo de una línea) o **Redondo** (un degradado del centro al borde). En un
+degradado:
+
+- Cada color tiene un lugar del 0 % al 100 %. **Añadir un color** pone uno
+  más en el hueco más ancho, y × quita uno. Un degradado tiene 16 colores
+  como máximo.
+- **Ángulo** es la dirección de un degradado recto. **Invertir** da la vuelta
+  a los colores. **Ajustar a la forma** pone el degradado otra vez sobre toda
+  la forma.
 
 **Vectores** muestra u oculta el arte. **Atenuar vectores** lo muestra
 pálido, para que las puntadas destaquen.
@@ -65,6 +82,12 @@ Seleccione vectores, y después:
   con un botón **Parada** que deja los objetos como están.
 - **A contorno**: todos los trazados pasan a ser una línea de puntada
   recta.
+
+**A relleno** con un degradado recto crea un relleno para cada color, en un
+grupo. Las filas de cada relleno están más juntas donde su color es fuerte y
+más abiertas donde pasa al color siguiente, así los hilos se mezclan. Un
+degradado redondo pasa a ser un relleno de su color medio, y también con A
+satén y A contorno; un mensaje se lo dice.
 
 Los tres comandos también crean de nuevo un relleno, una columna de satén
 o una línea a partir de su forma, como otro tipo. El objeto nuevo recibe
@@ -234,6 +257,9 @@ antes de añadirlas.
 
 ## Exportar contornos
 
-**Producción > Exportar contornos** escribe las formas de los objetos como
-trazados SVG o EMF, para programas vectoriales y cortadoras. Para las
+**Producción > Exportar contornos** escribe las formas de los objetos a tamaño
+real, para programas vectoriales y cortadoras. Usted elige el tipo de archivo:
+SVG, PDF, EPS, DXF o EMF. SVG, PDF y EPS conservan los degradados. EMF tiene el
+color medio de un degradado. DXF tiene solo las líneas, con una capa para cada
+color. Para las
 piezas de aplique, use **Digitalizar > Archivo de plóter**.

@@ -12,6 +12,7 @@ mod alphabets;
 mod app;
 mod applique;
 mod arrangements;
+mod art_gradient;
 mod artwork;
 mod assets;
 mod backdrop;

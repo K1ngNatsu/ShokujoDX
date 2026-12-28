@@ -184,7 +184,7 @@ selected designs too.
   current view, or of an area that you drag on the canvas.
 - **Output > Export SVG**: the design picture as SVG, the stitches as
   lines in the thread colors, at real size.
-- **Output > Export Outlines**: the shapes as SVG or EMF paths.
+- **Output > Export Outlines**: the shapes as SVG, PDF, EPS, DXF or EMF.
 - **Digitize > Cutter File**: the cut lines of the appliqué pieces (SVG,
   DXF): the cutting line with its distance, or the outline.
 - **Digitize > Pattern Sheet**: the appliqué pieces at full size on paper,

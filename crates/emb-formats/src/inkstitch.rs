@@ -735,6 +735,17 @@ enum Paint {
 }
 
 impl Paint {
+    /// The gradient, for a shape that stays artwork.
+    fn gradient(&self) -> Option<emb_model::gradient::Gradient> {
+        use emb_model::gradient::{Gradient, GradientShape, GradientStop};
+        let Paint::Linear { stops, line } = self else {
+            return None;
+        };
+        let stops: Vec<GradientStop> = stops.iter().map(|&(at, color)| GradientStop { at, color }).collect();
+        let (from, to) = *line;
+        Gradient::new(GradientShape::Linear { from, to }, &stops)
+    }
+
     /// The thread color: the color, or the first color of a gradient.
     fn color(&self) -> Rgb {
         match self {
@@ -1070,18 +1081,20 @@ fn build(file: &File, found: &Found) -> (SvgImport, Vec<String>) {
         if ignored {
             let style = VectorStyle {
                 fill: shape.fill.as_ref().map(Paint::color),
+                gradient: shape.fill.as_ref().and_then(Paint::gradient),
                 stroke: shape.stroke.as_ref().map(|s| s.paint.color()),
                 stroke_mm: shape
                     .stroke
                     .as_ref()
                     .map_or(emb_model::vector::DEFAULT_STROKE_MM, |s| s.width_mm),
             };
+            let color = style.fill.or(style.stroke).unwrap_or(FALLBACK);
             out.objects.push(ImportedObject::new(
                 ObjectKind::Vector {
                     path: Path::joined(&shape.subs),
                     style,
                 },
-                style.fill.or(style.stroke).unwrap_or(FALLBACK),
+                color,
                 name,
             ));
             ids.push(shape.id.clone());

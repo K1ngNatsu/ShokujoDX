@@ -366,7 +366,7 @@ fn keep_settings(k: &mut ObjectKind, old: &ObjectKind) {
         c.apply_to(k);
     }
     match (k, old) {
-        (ObjectKind::Vector { style, .. }, ObjectKind::Vector { style: s, .. }) => *style = *s,
+        (ObjectKind::Vector { style, .. }, ObjectKind::Vector { style: s, .. }) => *style = s.clone(),
         (ObjectKind::Applique { pieces, .. }, ObjectKind::Applique { pieces: p, .. }) if pieces.len() == p.len() => {
             for (n, o) in pieces.iter_mut().zip(p) {
                 n.layer = o.layer;

@@ -23,7 +23,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use emb_geom::{BBox, Path, PathCmd, Point, math, region, text};
+use emb_geom::{BBox, Path, PathCmd, Point, Transform, math, region, text};
 use emb_model::{
     AppliqueParams, AppliquePiece, ColumnPattern, CrossStyle, Design, DesignObject, FillParams, FillPattern, Functions,
     ObjectKind, Rgb, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, TackDown,
@@ -468,7 +468,16 @@ impl Writer<'_> {
                 ids
             }
             ObjectKind::Vector { path, style } => {
-                let fill = style.fill.map_or("none".to_string(), hex);
+                let fill = match style.shown_gradient() {
+                    Some(g) => {
+                        let id = self.id("gradient");
+                        let mut g = g.clone();
+                        g.transform(&Transform::translate(self.shift.x, self.shift.y));
+                        self.gradients.push_str(&format!("  {}\n", g.svg_element(&id)));
+                        format!("url(#{id})")
+                    }
+                    None => style.fill.map_or("none".to_string(), hex),
+                };
                 let stroke = style.stroke.map_or("none".to_string(), hex);
                 let st = format!(
                     "fill:{fill};fill-rule:evenodd;stroke:{stroke};stroke-width:{}",

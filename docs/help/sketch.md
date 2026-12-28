@@ -243,7 +243,7 @@ sketch and its objects at that size.
   you can add dimensions and change the shape.
 - To use an SVG, PDF or EMF file, import it (**Artwork > Import**) as
   **Artwork without stitches**, then use Vector to Sketch.
-- A **DXF** drawing (Artwork > Import, or drop the file on the window)
+- A **DXF** drawing (Artwork > Import, or drop the file on the window, then **A sketch**)
   opens as a new sketch in the middle of the hoop, in the units of the
   drawing. The program reads lines, arcs, circles, polylines and points.
   If the drawing has other parts (splines, ellipses, blocks), a message

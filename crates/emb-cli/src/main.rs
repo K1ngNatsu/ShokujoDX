@@ -51,6 +51,10 @@ Usage:
       --index the numbers are kept in that file (thumbnails next to it), so
       the next run reads only the changed files. --list writes the design
       list as CSV, --catalog the catalog (PDF, 20 designs on a page).
+  emb-cli artwork <design.embproj|artwork> <out.svg|out.pdf|out.eps|out.dxf|out.emf>
+      Write the shapes of the objects at real size, for vector programs and
+      cutters. The input is a project or an artwork file (svg, svgz, pdf, ai,
+      eps, dxf, plt, cgm, emf, wmf).
   emb-cli cutter <design.embproj> <out.svg|out.dxf>
       Write the cut lines of the appliqué pieces at real size, for a fabric
       cutting machine.
@@ -873,6 +877,16 @@ fn run(args: &[String]) -> Result<(), String> {
                 paper: out.paper,
             };
             library(folders, &search, sort_key, desc, &files)
+        }
+        ["artwork", input, output] => {
+            let ext = Path::new(output)
+                .extension()
+                .map(|e| e.to_string_lossy().to_lowercase());
+            let bytes = emb_cli::write_artwork(Path::new(input), ext.as_deref().unwrap_or(""))
+                .map_err(|e| format!("{input}: {e}"))?;
+            emb_geom::file::write(Path::new(output), bytes).map_err(|e| format!("{output}: {e}"))?;
+            println!("wrote {output}");
+            Ok(())
         }
         ["cutter", input, output] => {
             let design = emb_model::project::load(Path::new(input)).map_err(|e| format!("{input}: {e}"))?;

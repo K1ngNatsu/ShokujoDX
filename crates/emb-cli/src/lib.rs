@@ -46,7 +46,32 @@ pub(crate) fn stem(path: &Path) -> String {
         .unwrap_or_else(|| "design".into())
 }
 
-/// Reads a project file (`.embproj`), artwork (`.svg`) or a machine file
+/// The outlines of the objects of `path` (a project, or artwork that stays
+/// artwork) as SVG, PDF, EPS, DXF or EMF, by the type `ext`.
+pub fn write_artwork(path: &Path, ext: &str) -> Result<Vec<u8>, String> {
+    let from = extension(path);
+    let design = if from == project::FILE_EXTENSION {
+        project::load(path).map_err(|e| e.to_string())?
+    } else {
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let import = emb_formats::artwork::import_artwork(&from, &bytes, true).map_err(|e| e.to_string())?;
+        for w in &import.warnings {
+            eprintln!("warning: {w}");
+        }
+        import.to_design(&stem(path))
+    };
+    match ext {
+        "svg" => emb_render::svg::outlines(&design).map(String::into_bytes),
+        "pdf" | "eps" | "dxf" | "emf" => {
+            emb_formats::artwork_out::write(ext, &emb_render::svg::outline_shapes(&design))
+        }
+        other => return Err(format!("unknown artwork type .{other} (use svg, pdf, eps, dxf or emf)")),
+    }
+    .ok_or_else(|| "the design has no shapes to write".to_string())
+}
+
+/// Reads a project file (`.embproj`), artwork (`.svg`, `.pdf`, `.dxf` and
+/// others: `emb_formats::artwork::ARTWORK_EXTENSIONS`) or a machine file
 /// (`emb_formats::READ_EXTENSIONS`).
 pub fn read_input(path: &Path) -> Result<Input, String> {
     let ext = extension(path);
@@ -57,8 +82,8 @@ pub fn read_input(path: &Path) -> Result<Input, String> {
     }
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     match ext.as_str() {
-        "svg" => {
-            let import = emb_formats::svg::import_svg(&bytes).map_err(|e| e.to_string())?;
+        e if emb_formats::artwork::ARTWORK_EXTENSIONS.contains(&e) => {
+            let import = emb_formats::artwork::import_artwork(e, &bytes, false).map_err(|e| e.to_string())?;
             for w in &import.warnings {
                 eprintln!("warning: {w}");
             }
@@ -68,7 +93,7 @@ pub fn read_input(path: &Path) -> Result<Input, String> {
             .map(|s| Input::Stitches(s, emb_formats::read_needles(e, &bytes)))
             .map_err(|e| format!("{}: {e}", path.display())),
         _ => Err(format!(
-            "{}: unknown input type (use .embproj, .svg or .{})",
+            "{}: unknown input type (use .embproj, .svg or other artwork, or .{})",
             path.display(),
             emb_formats::READ_EXTENSIONS.join(", .")
         )),

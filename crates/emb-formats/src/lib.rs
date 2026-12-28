@@ -15,16 +15,21 @@
 #![forbid(unsafe_code)]
 
 pub mod artwork;
+pub mod artwork_out;
 pub mod barudan;
+pub mod cgm;
 pub mod colors;
 mod common;
 pub mod cutter;
+mod drawing;
 pub mod dsb;
 pub mod dst;
 pub mod dsz;
+pub mod dxf;
 pub mod emf;
 pub mod eps;
 pub mod exp;
+pub mod hpgl;
 pub mod hus;
 pub mod inkstitch;
 pub mod jef;

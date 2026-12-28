@@ -232,14 +232,11 @@ impl AppState {
     pub fn open_any(&mut self, p: &Path) {
         let ext = p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase());
         match ext.as_deref() {
-            Some("svg" | "pdf" | "ai" | "eps" | "ps" | "emf" | "wmf" | "cdr") => match std::fs::read(p) {
+            // A DXF drawing can become artwork or a sketch: ask.
+            Some("dxf") if p.is_file() => self.import_file(p),
+            Some(e) if emb_formats::artwork::ARTWORK_EXTENSIONS.contains(&e) => match std::fs::read(p) {
                 Ok(b) if emb_formats::inkstitch::is_inkstitch(&b) => self.open_path(p),
                 Ok(b) => self.import_svg_bytes(&b, &p.display().to_string()),
-                Err(e) => self.message = crate::i18n::fill("Cannot read {}: {}", &[&(p.display()), &e]),
-            },
-            // A DXF drawing becomes a sketch (ADR 0079).
-            Some("dxf") => match std::fs::read(p) {
-                Ok(b) => self.import_dxf_bytes(&b, &p.display().to_string()),
                 Err(e) => self.message = crate::i18n::fill("Cannot read {}: {}", &[&(p.display()), &e]),
             },
             // A picture becomes the backdrop.
@@ -589,7 +586,7 @@ impl AppState {
         }
     }
 
-    /// Asks for an SVG file and imports it: as fills and lines, or (`lines`)
+    /// Asks for a file with artwork and imports it: as fills and lines, or (`lines`)
     /// every shape as a running-stitch line.
     pub fn import_artwork_dialog(&mut self, mode: ArtworkImport) {
         let Some(p) = rfd::FileDialog::new()
@@ -599,18 +596,15 @@ impl AppState {
                 ArtworkImport::Vectors => tr("Import artwork as vectors"),
             })
             .add_filter(
-                tr("Vector artwork (SVG, PDF, AI, EPS, EMF, WMF)"),
+                tr("Vector artwork (SVG, PDF, AI, EPS, DXF, EMF, WMF, PLT, CGM)"),
                 &emb_formats::artwork::ARTWORK_EXTENSIONS,
             )
-            .add_filter(tr("DXF drawing (opens as a sketch)"), &["dxf"])
             .set_directory(self.dialog_dir())
             .pick_file()
         else {
             return;
         };
-        let dxf = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dxf"));
         match std::fs::read(&p) {
-            Ok(bytes) if dxf => self.import_dxf_bytes(&bytes, &p.display().to_string()),
             Ok(bytes) => self.import_svg_as(&bytes, &p.display().to_string(), mode),
             Err(e) => {
                 self.notice = Some(Notice {

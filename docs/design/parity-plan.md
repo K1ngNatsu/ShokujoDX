@@ -550,9 +550,9 @@ milestone, but CSD files.
 | Selecting, arranging and reshaping | Mirror, array, wreath and kaleidoscope | Done | P30 M4 |
 | Selecting, arranging and reshaping | Change one object type into another | Done (2026-12-27) | P26 M6 |
 | Artwork and automatic digitizing | Pictures as a backdrop | Done | P29 M1 |
-| Artwork and automatic digitizing | Draw artwork | Partly | P34 M1 |
-| Artwork and automatic digitizing | Open artwork files | Partly | P34 M1 |
-| Artwork and automatic digitizing | Save artwork files | Partly | P34 M1 |
+| Artwork and automatic digitizing | Draw artwork | Done (2026-12-28) | P34 M1 |
+| Artwork and automatic digitizing | Open artwork files | Done (2026-12-28) | P34 M1 |
+| Artwork and automatic digitizing | Save artwork files | Done (2026-12-28) | P34 M1 |
 | Lettering | Picker for symbols and special characters | Done | P27 M7 |
 | Lettering | Flourishes at the ends of script words | Done | P27 M7 |
 | Lettering | Letter spacing by number of letters | Done | P27 M1 |

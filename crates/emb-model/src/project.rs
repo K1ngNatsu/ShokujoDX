@@ -260,6 +260,8 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
             .iter()
             .filter_map(|p| p.picture)
             .all(|f| in_range(f.offset) && size(f.angle_deg)),
+        ObjectKind::Vector { style, .. } => (style.gradient.as_ref())
+            .is_none_or(|g| g.stops.len() <= crate::gradient::MAX_STOPS && g.points().into_iter().all(in_range)),
         ObjectKind::CrossStitch(_) => o.control_bbox().is_none_or(|b| in_range(b.min) && in_range(b.max)),
         ObjectKind::Bling(b) => match &b.layout {
             crate::BlingLayout::Stones { points } => points.iter().all(|p| in_range(*p)),

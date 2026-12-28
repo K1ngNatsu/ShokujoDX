@@ -335,6 +335,7 @@ batch work. Build it with `cargo build --release -p emb-cli`.
 | `stitch <in>` | Print the stitch summary, thread use and density warnings |
 | `output <in>... --dir <dir>` | Batch output: machine files, worksheets, pictures |
 | `library <folder>...` | Search design folders; write a design list or a catalog |
+| `artwork` | Artwork files from one type to another (SVG, PDF, EPS, DXF, EMF) |
 | `cutter`, `bling`, `chart` | Appliqué cutter files, rhinestone templates, cross-stitch charts |
 | `font <font.ttf> <out.embfont>` | Make an embroidery font from a TrueType font |
 | `quote <in>` | The price and the run time of an order |

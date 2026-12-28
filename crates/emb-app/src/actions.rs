@@ -653,7 +653,10 @@ impl AppState {
                         };
                         pieces
                             .into_iter()
-                            .map(|path| ObjectKind::Vector { path, style: *style })
+                            .map(|path| ObjectKind::Vector {
+                                path,
+                                style: style.clone(),
+                            })
                             .collect()
                     }
                     // One object for each group of cells that touch, and

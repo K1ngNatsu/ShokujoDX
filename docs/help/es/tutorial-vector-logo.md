@@ -16,9 +16,9 @@ Un archivo vectorial tiene formas, no píxeles: SVG, PDF, AI, EPS, EMF o
 WMF. Hay tres maneras de traer uno:
 
 - **Archivo > Abrir** abre un archivo SVG como un diseño nuevo.
-- **Archivo > Importar arte (SVG)** crea objetos con puntadas al
+- **Archivo > Importar arte (SVG, PDF, DXF)** crea objetos con puntadas al
   momento: rellenos, satenes y contornos.
-- **Archivo > Importar arte como vectores (SVG)** añade las formas como
+- **Archivo > Importar arte como vectores** añade las formas como
   gráficos vectoriales sin puntadas. Limpie primero las formas, y después
   conviértalas. Este tutorial hace esto.
 
