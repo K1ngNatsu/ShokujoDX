@@ -605,6 +605,39 @@ fn deco_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
         ),
         ("pattern satin", fill(with(split("Satin Flowers")))),
         (
+            "motif fill",
+            fill(emb_model::FillParams {
+                spacing_mm: 9.0,
+                ..with(FillPattern::Motif {
+                    motif: emb_model::Motif::builtin("Wave").expect("built-in"),
+                    length_mm: 8.0,
+                    height_mm: 6.0,
+                    stagger: 0.0,
+                    gradient: 1.0,
+                    globe: false,
+                    more: emb_model::MotifMore {
+                        second: emb_model::Motif::builtin("Peak"),
+                        warp: Some(emb_model::Warp::new(emb_model::WarpKind::Perspective)),
+                        ..Default::default()
+                    },
+                })
+            }),
+        ),
+        (
+            "motif run",
+            ObjectKind::Running {
+                path: emb_geom::Path::rect(emb_geom::BBox::new(p(-40.0, -30.0), p(40.0, 30.0))),
+                params: emb_model::RunningParams {
+                    motif: Some(emb_model::MotifRun {
+                        fit_curves: true,
+                        end_percent: 180.0,
+                        ..emb_model::MotifRun::new(emb_model::Motif::builtin("Scallop").expect("built-in"))
+                    }),
+                    ..Default::default()
+                },
+            },
+        ),
+        (
             "stamp on satin",
             ObjectKind::Satin {
                 geometry: emb_model::SatinGeometry::from_centerline(

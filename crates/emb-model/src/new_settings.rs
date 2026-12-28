@@ -59,7 +59,10 @@ fn in_kind(k: &ObjectKind) -> bool {
 
 /// The curve gap and the pattern of a sculpture run (P25, ADR 0257).
 fn in_running(p: &RunningParams) -> bool {
-    p.curve_gap_mm != 0.0 || p.sculpt.is_some() || p.border.as_ref().is_some_and(in_border)
+    (p.motif.as_ref()).is_some_and(|m| m.fit_curves || m.end_percent != 100.0)
+        || p.curve_gap_mm != 0.0
+        || p.sculpt.is_some()
+        || p.border.as_ref().is_some_and(in_border)
 }
 
 /// The limits of the corners (P25, ADR 0261).
@@ -114,6 +117,7 @@ fn in_fill(p: &FillParams) -> bool {
         || (!p.pattern.takes_stamps() && !p.sewn_stamps().is_empty())
         || matches!(&p.pattern, crate::FillPattern::ProgramSplit { pattern, .. } | crate::FillPattern::FlexiSplit { pattern, .. }
             if pattern.has_plain_fill())
+        || matches!(&p.pattern, crate::FillPattern::Motif { more, .. } if !more.is_standard())
 }
 
 /// The layout of the pattern (P31, ADR 0320). The center of a radial and of

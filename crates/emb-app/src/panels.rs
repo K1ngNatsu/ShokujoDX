@@ -627,6 +627,7 @@ fn motif_run_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb
         r.gap_mm,
         |k, v| set(k, &|r| r.gap_mm = v),
     );
+    crate::motif_ui::run_section(ui, st, id, r);
     param_slider(
         ui,
         st,
@@ -1663,7 +1664,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
             height_mm,
             stagger,
             gradient,
-            globe,
+            ..
         } => {
             motif_row(ui, st, motif);
             fill_slider(
@@ -1730,20 +1731,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                     }
                 },
             );
-            let mut ball = *globe;
-            if ui
-                .checkbox(&mut ball, tr("3D warp (ball)"))
-                .on_hover_text(tr("The rows bend like a ball: large in the middle, small at the edge."))
-                .changed()
-            {
-                st.doc.edit(tr("Change 3D warp"), |d| {
-                    if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind)
-                        && let FillPattern::Motif { globe, .. } = &mut params.pattern
-                    {
-                        *globe = ball;
-                    }
-                });
-            }
+            crate::motif_ui::fill_section(ui, st, id, pattern);
         }
         FillPattern::Stipple { style } => {
             let mut new_style = *style;

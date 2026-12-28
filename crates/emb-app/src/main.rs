@@ -81,6 +81,7 @@ mod machine_list;
 mod manipulate;
 mod menus;
 mod monogram;
+mod motif_ui;
 mod motifs;
 mod multi_props;
 mod my_machines;

@@ -18,25 +18,26 @@
 //!   second row moves on by the stagger. A gradient changes the size of the
 //!   motifs (and the row spacing) evenly from the first row to the last.
 //!   The parts of motifs outside the shape are cut off.
-//! - 3D warp ("globe"): the rows are laid over the circle round the shape,
-//!   then each point moves along its radius as on a ball seen from the
-//!   front (`r' = R · sin(π/2 · r/R)`), so the middle grows and the edge
-//!   gets smaller.
+//! - Warps ("globe" and perspective, `emb_model::motif_fill`): the rows are
+//!   laid over the circle round the shape, then each point moves along its
+//!   radius as on a ball seen from the front (`r' = R · sin(π/2 · r/R)`), so
+//!   the middle grows and the edge gets smaller. In a perspective, the sides
+//!   of the motifs go to one point behind the far side of the shape.
+//! - Motifs that fit the curves of a run (P31 Milestone 4, ADR 0323): two
+//!   motifs share one line between them, the bisector of their directions
+//!   (a rib). Each motif bends between its two ribs, and it is less high on
+//!   the side where they come together. So it stays on its side of the line.
 //!
 //! Only `sqrt`, `sin` and `cos` from `emb_geom::math` are used (ADR 0003).
 
-use emb_geom::math::sin;
 use emb_geom::{Point, Polyline};
-use emb_model::{FillParams, Motif, MotifRun};
+use emb_model::motif_fill::{MAX_REPEATS, MIN_REPEAT_MM};
+use emb_model::{FillParams, Motif, MotifGrid, MotifRun};
 
 use crate::curves::{clip, sew_line};
 use crate::running;
 use crate::travel::{Sewer, Shape};
 
-/// Shortest motif repeat that the generator accepts, in mm.
-const MIN_REPEAT_MM: f64 = 0.5;
-/// Most motifs in one row, column or run.
-const MAX_REPEATS: usize = 20_000;
 /// Longest stitch in a motif column, in mm.
 const COLUMN_STITCH_MM: f64 = 2.5;
 
@@ -133,6 +134,9 @@ pub fn run(line: &Polyline, r: &MotifRun, len: f64) -> Vec<Point> {
     if w.pts.len() < 2 || total <= 0.0 {
         return w.pts;
     }
+    if r.fit_curves || r.end_percent != 100.0 {
+        return run_sized(&w, r, len);
+    }
     let repeat = r.length_mm.max(MIN_REPEAT_MM) + r.gap_mm.max(0.0);
     let n = ((total / repeat).round() as usize).clamp(1, MAX_REPEATS);
     // Scale the motif and the gap so that `n` repeats fill the line.
@@ -155,6 +159,213 @@ pub fn run(line: &Polyline, r: &MotifRun, len: f64) -> Vec<Point> {
     }
     out.dedup();
     out
+}
+
+/// A motif of a run: its place on the line (from, to, and to the end of the
+/// gap after it).
+#[derive(Clone, Copy)]
+struct Cut {
+    from: f64,
+    to: f64,
+    next: f64,
+}
+
+/// A chord shorter than this part of its line is cut in two.
+const MIN_CHORD: f64 = 0.7;
+/// The turn of the line that is a corner (its cosine).
+const CORNER_COS: f64 = 0.7;
+
+/// The places of the line where the motifs start again: its ends, and its
+/// corners that are far enough from each other.
+fn corners(w: &Walk, repeat: f64) -> Vec<f64> {
+    let total = w.len();
+    let mut at = vec![0.0];
+    let room = 0.6 * repeat;
+    for i in 1..w.pts.len() - 1 {
+        let (Some(a), Some(b)) = (
+            (w.pts[i] - w.pts[i - 1]).normalized(),
+            (w.pts[i + 1] - w.pts[i]).normalized(),
+        ) else {
+            continue;
+        };
+        let s = w.at[i];
+        if a.dot(b) < CORNER_COS && s - at[at.len() - 1] >= room && total - s >= room {
+            at.push(s);
+        }
+    }
+    at.push(total);
+    at
+}
+
+/// The two ends of a motif lean along these (across its line, 1 mm high).
+type Ribs = (Point, Point);
+
+/// The line that two motifs with the directions `u` and `v` share.
+fn rib(u: Point, v: Point) -> Point {
+    let m = Point::new(-u.y - v.y, u.x + v.x);
+    match m.normalized() {
+        // As long as the height needs at the angle, at most half more.
+        Some(m) => m * (1.0 / m.dot(Point::new(-u.y, u.x)).max(1.0 / 1.5)),
+        None => u,
+    }
+}
+
+/// A motif from `a` to `b` between two ribs, in needle points.
+fn place_between(m: &Motif, a: Point, b: Point, (ra, rb): Ribs, h: f64, len: f64) -> Vec<Point> {
+    let d = b - a;
+    if d.normalized().is_none() {
+        return vec![a];
+    }
+    let scale = h / m.height();
+    let (mut lo, mut hi, mut up, mut down) = (0.0_f64, 1.0_f64, 0.0_f64, 0.0_f64);
+    for p in &m.points {
+        lo = lo.min(p.x);
+        hi = hi.max(p.x);
+        up = up.max(p.y * scale);
+        down = down.max(-p.y * scale);
+    }
+    // The ribs can meet on one side of the motif. There is no room behind
+    // that place, so the motif keeps away from it.
+    let room = |high: f64, side: f64| {
+        let (ra, rb) = (ra * side, rb * side);
+        let turn = ra.cross(rb);
+        if turn.abs() < 1e-9 || high <= 0.0 {
+            return 1.0;
+        }
+        // a + ra * t = b + rb * s
+        let (t, s) = (d.cross(rb) / turn, d.cross(ra) / turn);
+        if t.min(s) < -1e-9 {
+            1.0
+        } else {
+            (0.75 * t.min(s).max(0.0) / high).min(1.0)
+        }
+    };
+    let (up, down) = (room(up, 1.0), room(down, -1.0));
+    let mut pts = vec![a];
+    pts.extend(m.points.iter().map(|p| {
+        // A motif that is longer than its repeat (a loop) is made to fit.
+        let x = (p.x - lo) / (hi - lo);
+        let y = p.y * scale * if p.y > 0.0 { up } else { down };
+        a + d * x + ra.lerp(rb, x) * y
+    }));
+    pts.push(b);
+    pts.dedup_by(|p, q| p.distance(*q) < 1e-9);
+    running::running_points(
+        &Polyline {
+            points: pts,
+            closed: false,
+        },
+        len,
+    )
+}
+
+/// A motif run whose motifs grow or shrink, or fit the curves of the line.
+fn run_sized(w: &Walk, r: &MotifRun, len: f64) -> Vec<Point> {
+    let (cuts, motifs) = pieces(w, r, len);
+    let mut out = vec![w.point(0.0)];
+    for (c, m) in cuts.iter().zip(motifs) {
+        out.extend(m.into_iter().skip(1));
+        if c.next > c.to {
+            let part = Polyline {
+                points: w.part(c.to, c.next),
+                closed: false,
+            };
+            out.extend(running::running_points(&part, len).into_iter().skip(1));
+        }
+    }
+    out.dedup();
+    out
+}
+
+/// The motifs of a run that grow, shrink or fit, each with its place.
+fn pieces(w: &Walk, r: &MotifRun, len: f64) -> (Vec<Cut>, Vec<Vec<Point>>) {
+    let total = w.len();
+    let length = r.length_mm.max(MIN_REPEAT_MM);
+    let gap = r.gap_mm.max(0.0);
+    let repeat = length + gap;
+    let size = |s: f64| 1.0 + (r.end_size() - 1.0) * s / total;
+    let parts = if r.fit_curves {
+        corners(w, repeat)
+    } else {
+        vec![0.0, total]
+    };
+    let mut cuts: Vec<Cut> = Vec::new();
+    for part in parts.windows(2) {
+        let (s0, s1) = (part[0], part[1]);
+        let mut ends = vec![s0];
+        while ends[ends.len() - 1] < s1 && ends.len() <= MAX_REPEATS {
+            let last = ends[ends.len() - 1];
+            ends.push(last + (repeat * size(last)).max(MIN_REPEAT_MM));
+        }
+        if let [.., a, b] = ends[..]
+            && ends.len() > 2
+            && s1 - a < b - s1
+        {
+            ends.pop();
+        }
+        let f = (s1 - s0) / (ends[ends.len() - 1] - s0);
+        cuts.extend(ends.windows(2).map(|e| {
+            let (from, next) = (s0 + (e[0] - s0) * f, s0 + (e[1] - s0) * f);
+            let to = if gap > 0.0 {
+                from + (next - from) * length / repeat
+            } else {
+                next
+            };
+            Cut { from, to, next }
+        }));
+    }
+    if r.fit_curves {
+        // Round a tight curve, one motif would go straight across.
+        for _ in 0..3 {
+            cuts = (cuts.into_iter())
+                .flat_map(|c| {
+                    let arc = c.to - c.from;
+                    if arc < MIN_REPEAT_MM || w.point(c.from).distance(w.point(c.to)) >= MIN_CHORD * arc {
+                        return vec![c];
+                    }
+                    let mid = (c.from + c.to) / 2.0;
+                    let first = Cut {
+                        to: mid,
+                        next: mid,
+                        ..c
+                    };
+                    vec![first, Cut { from: mid, ..c }]
+                })
+                .collect();
+        }
+    }
+    let ends: Vec<(Point, Point)> = cuts.iter().map(|c| (w.point(c.from), w.point(c.to))).collect();
+    // The direction of each motif; one with no length has that of the one
+    // before it.
+    let mut dirs: Vec<Point> = Vec::with_capacity(ends.len());
+    for (a, b) in &ends {
+        let before = dirs.last().copied().unwrap_or(Point::new(1.0, 0.0));
+        dirs.push((*b - *a).normalized().unwrap_or(before));
+    }
+    let closed = w.pts[0].distance(w.pts[w.pts.len() - 1]) < 1e-6 && cuts.len() > 1;
+    let n = cuts.len();
+    let mut out = Vec::with_capacity(n);
+    for (i, c) in cuts.iter().enumerate() {
+        let (a, b) = ends[i];
+        let g = size((c.from + c.to) / 2.0);
+        let mut h = r.height_mm * g;
+        let straight = Point::new(-dirs[i].y, dirs[i].x);
+        let mut ribs = (straight, straight);
+        if r.fit_curves {
+            if i > 0 || closed {
+                ribs.0 = rib(dirs[(i + n - 1) % n], dirs[i]);
+            }
+            if i + 1 < n || closed {
+                ribs.1 = rib(dirs[i], dirs[(i + 1) % n]);
+            }
+            // A motif that is much shorter than its setting is less high.
+            h *= (1.25 * a.distance(b) / (length * g)).min(1.0);
+            out.push(place_between(&r.motif, a, b, ribs, h, len));
+        } else {
+            out.push(place(&r.motif, a, b, h, len));
+        }
+    }
+    (cuts, out)
 }
 
 /// Needle points of a motif column through `pairs` (point pairs across the
@@ -205,89 +416,37 @@ pub fn column(pairs: &[(Point, Point)], m: &Motif, aspect: f64) -> Vec<Point> {
     out
 }
 
-/// Moves `p` as on a ball of radius `r` round `c` (3D warp).
-fn globe(p: Point, c: Point, r: f64) -> Point {
-    let d = p - c;
-    let dist = d.length();
-    if dist <= 0.0 || r <= 0.0 {
-        return p;
-    }
-    let t = (dist / r).min(1.0);
-    c + d * (r * sin(std::f64::consts::FRAC_PI_2 * t) / dist)
-}
-
-/// The settings of a motif fill.
-pub struct MotifFill<'a> {
-    pub motif: &'a Motif,
-    pub length_mm: f64,
-    pub height_mm: f64,
-    pub stagger: f64,
-    pub gradient: f64,
-    pub globe: bool,
-}
-
-/// Sews a motif fill.
-pub fn fill(shape: &Shape, p: &FillParams, f: &MotifFill, sewer: &mut Sewer) {
+/// Sews a motif fill: the rows of [`MotifGrid`], the return rows with the
+/// motif `second`. With `whole`, a motif that the edge of the shape cuts is
+/// left out.
+pub fn fill(shape: &Shape, p: &FillParams, motif: &Motif, second: Option<&Motif>, whole: bool, sewer: &mut Sewer) {
     let pts: Vec<Point> = shape.rings().flatten().copied().collect();
-    let Some(bbox) = emb_geom::BBox::from_points(pts.iter().copied()) else {
+    let Some(grid) = p.motif_sizes().and_then(|s| MotifGrid::new(&pts, &s)) else {
         return;
     };
-    let center = bbox.center();
-    let reach = pts.iter().map(|q| q.distance(center)).fold(0.0, f64::max);
-    let (s, c) = emb_geom::math::sin_cos_deg(p.angle_deg);
-    let (dir, n) = (Point::new(c, s), Point::new(-s, c));
-    // The area to lay rows over, in row coordinates (u along, v across).
-    let corners: Vec<Point> = if f.globe {
-        vec![
-            center + Point::new(-reach, -reach),
-            center + Point::new(reach, -reach),
-            center + Point::new(reach, reach),
-            center + Point::new(-reach, reach),
-        ]
-    } else {
-        pts
-    };
-    let (mut u0, mut u1, mut v0, mut v1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
-    for q in &corners {
-        u0 = u0.min(q.dot(dir));
-        u1 = u1.max(q.dot(dir));
-        v0 = v0.min(q.dot(n));
-        v1 = v1.max(q.dot(n));
-    }
-    let spacing = p.spacing_mm.max(MIN_REPEAT_MM);
-    let size_at = |v: f64| {
-        let t = if v1 > v0 {
-            ((v - v0) / (v1 - v0)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        // The panel gives 0.25 to 4; a wrong value in a file stays in a range that sews.
-        1.0 + (f.gradient.clamp(0.05, 20.0) - 1.0) * t
-    };
     let len = p.stitch_length_mm.max(running::MIN_SETTING_MM);
-    let mut v = v0 + spacing * size_at(v0) / 2.0;
-    let mut row = 0;
-    while v < v1 + spacing && row < MAX_REPEATS {
-        let g = size_at(v);
-        let l = (f.length_mm * g).max(MIN_REPEAT_MM);
-        let h = f.height_mm * g;
-        let shift = if row % 2 == 1 { f.stagger * l } else { 0.0 };
+    for row in &grid.rows {
+        let m = if row.odd { second.unwrap_or(motif) } else { motif };
+        let l = row.length;
         let mut pieces: Vec<Vec<Point>> = Vec::new();
-        let mut u = u0 - l + shift.rem_euclid(l);
+        let mut u = row.start;
         let mut k = 0;
-        while u < u1 && k < MAX_REPEATS {
-            let a = dir * u + n * v;
-            let mut motif = place_at(f.motif, a, a + dir * l, h, len, true);
-            if f.globe {
-                for q in &mut motif {
-                    *q = globe(*q, center, reach);
+        while u < row.end && k < MAX_REPEATS {
+            let a = grid.dir * u + grid.across * row.v;
+            let mut placed = place_at(m, a, a + grid.dir * l, row.height, len, true);
+            if grid.is_warped() {
+                for q in &mut placed {
+                    *q = grid.warped(*q);
                 }
             }
-            pieces.extend(clip(&motif, shape));
+            let parts = clip(&placed, shape);
+            if !whole || is_whole(&placed, &parts) {
+                pieces.extend(parts);
+            }
             u += l;
             k += 1;
         }
-        if row % 2 == 1 {
+        if row.odd {
             pieces.reverse();
             for piece in &mut pieces {
                 piece.reverse();
@@ -296,9 +455,13 @@ pub fn fill(shape: &Shape, p: &FillParams, f: &MotifFill, sewer: &mut Sewer) {
         for piece in pieces {
             sew_line(sewer, &piece);
         }
-        v += spacing * g;
-        row += 1;
     }
+}
+
+/// The shape cut nothing off the line.
+fn is_whole(line: &[Point], parts: &[Vec<Point>]) -> bool {
+    let long = |l: &[Point]| l.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
+    (long(line) - parts.iter().map(|p| long(p)).sum::<f64>()).abs() < 0.05
 }
 
 #[cfg(test)]
@@ -360,6 +523,193 @@ mod tests {
         assert!((pts[pts.len() - 1].x - 30.0).abs() < 1e-6, "it ends at the end");
     }
 
+    /// The test curves: a square, a star, a hairpin, circles from large to
+    /// tiny, waves, a spiral and short lines; open, closed and backwards.
+    fn curves() -> Vec<(String, Polyline)> {
+        let p = Point::new;
+        let line = |name: &str, points: Vec<Point>, closed| (name.to_string(), Polyline { points, closed });
+        let ring = |r: f64| -> Vec<Point> {
+            (0..60)
+                .map(|i| {
+                    let (s, c) = emb_geom::math::sin_cos_deg(f64::from(i) * 6.0);
+                    p(r * c, r * s)
+                })
+                .collect()
+        };
+        let mut v = vec![
+            line(
+                "square",
+                vec![p(0.0, 0.0), p(33.0, 0.0), p(33.0, 33.0), p(0.0, 33.0)],
+                true,
+            ),
+            line("hairpin", vec![p(0.0, 0.0), p(30.0, 0.0), p(0.0, 0.0)], false),
+            line(
+                "narrow hairpin",
+                vec![p(0.0, 0.0), p(30.0, 0.0), p(30.5, 0.5), p(0.0, 9.0)],
+                false,
+            ),
+            line(
+                "zigzag",
+                (0..20).map(|i| p(f64::from(i) * 1.3, f64::from(i % 2) * 4.0)).collect(),
+                false,
+            ),
+            line(
+                "spiral",
+                (0..200)
+                    .map(|i| {
+                        let (s, c) = emb_geom::math::sin_cos_deg(f64::from(i) * 9.0);
+                        p(c, s) * (2.0 + f64::from(i) * 0.2)
+                    })
+                    .collect(),
+                false,
+            ),
+            line(
+                "star",
+                (0..10)
+                    .map(|i| {
+                        let (s, c) = emb_geom::math::sin_cos_deg(f64::from(i) * 36.0);
+                        p(c, s) * if i % 2 == 0 { 20.0 } else { 8.0 }
+                    })
+                    .collect(),
+                true,
+            ),
+        ];
+        for r in [30.0, 8.0, 4.0, 2.0, 1.0, 0.4] {
+            v.push(line(&format!("circle {r}"), ring(r), true));
+        }
+        for a in [1.0, 4.0, 10.0] {
+            let wave = (0..300).map(|i| {
+                let x = f64::from(i) * 0.2;
+                p(x, a * emb_geom::math::sin(x * 0.6))
+            });
+            v.push(line(&format!("wave {a}"), wave.collect(), false));
+        }
+        for l in [0.01, 0.3, 1.0, 3.0] {
+            v.push(line(&format!("short {l}"), vec![p(0.0, 0.0), p(l, 0.0)], false));
+        }
+        for (name, l) in v.clone() {
+            let mut points = l.points;
+            points.reverse();
+            v.push((
+                format!("{name} backwards"),
+                Polyline {
+                    points,
+                    closed: l.closed,
+                },
+            ));
+        }
+        v
+    }
+
+    /// The parts of a run between the places where a motif starts.
+    fn split(pts: &[Point], ends: &[Point]) -> Vec<Vec<Point>> {
+        let mut out = vec![Vec::new()];
+        let mut k = 0;
+        for q in pts {
+            out.last_mut().unwrap().push(*q);
+            if ends.get(k).is_some_and(|e| e.distance(*q) < 1e-6) {
+                out.push(vec![*q]);
+                k += 1;
+            }
+        }
+        out
+    }
+
+    /// How far the lines `a` and `b` go through each other (0: they only
+    /// touch).
+    fn overlap(a: &[Point], b: &[Point]) -> f64 {
+        let mut most = 0.0_f64;
+        for s in a.windows(2) {
+            for t in b.windows(2) {
+                let Some((u, v)) = Point::crossing(s[0], s[1], t[0], t[1]) else {
+                    continue;
+                };
+                if (0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v) {
+                    let past = |t: f64, l: f64| t.min(1.0 - t) * l;
+                    most = most.max(past(u, s[0].distance(s[1])).min(past(v, t[0].distance(t[1]))));
+                }
+            }
+        }
+        most
+    }
+
+    /// The exit test of the milestone: no motif overlaps the next one, for
+    /// each built-in motif on each test curve, also growing and with gaps.
+    #[test]
+    fn no_motif_overlaps_the_next_one_on_the_test_curves() {
+        let all = emb_model::motif::builtin();
+        let mut without = 0;
+        for (name, line) in curves() {
+            let w = Walk::new(&line);
+            for (i, m) in all.iter().enumerate() {
+                for (end, gap) in [(100.0, 0.0), (250.0, 0.0), (30.0, 1.5)] {
+                    let r = MotifRun {
+                        fit_curves: true,
+                        end_percent: end,
+                        gap_mm: gap,
+                        height_mm: 3.0 + (i % 4) as f64,
+                        ..MotifRun::new(m.clone())
+                    };
+                    let (cuts, motifs) = pieces(&w, &r, 50.0);
+                    let closed = line.closed && cuts.len() > 2;
+                    for k in 0..motifs.len() {
+                        if k + 1 == motifs.len() && !closed {
+                            continue;
+                        }
+                        let by = overlap(&motifs[k], &motifs[(k + 1) % motifs.len()]);
+                        assert!(
+                            by < 0.02,
+                            "{} on {name}, {end} %, gap {gap}: motif {k}, {by} mm",
+                            m.name
+                        );
+                    }
+                    let run = run(&line, &r, 4.0);
+                    assert!(run.iter().all(|q| q.is_finite()));
+                    assert!(run[0].distance(w.pts[0]) < 1e-6);
+                    assert!(run[run.len() - 1].distance(w.point(w.len())) < 1e-6, "{name}");
+                }
+                // The setting is what does it.
+                let plain = run(&line, &MotifRun::new(m.clone()), 50.0);
+                let n = (w.len() / 5.0).round().max(1.0);
+                let ends: Vec<Point> = (1..n as usize).map(|k| w.point(w.len() * k as f64 / n)).collect();
+                let parts = split(&plain, &ends);
+                without += usize::from(parts.windows(2).any(|p| overlap(&p[0], &p[1]) > 0.02));
+            }
+        }
+        assert!(without > 100, "{without}");
+    }
+
+    #[test]
+    fn motifs_grow_along_the_line_and_end_at_its_end() {
+        let line = Polyline {
+            points: vec![Point::ZERO, Point::new(60.0, 0.0)],
+            closed: false,
+        };
+        let r = MotifRun {
+            end_percent: 300.0,
+            ..MotifRun::new(peak())
+        };
+        let pts = run(&line, &r, 100.0);
+        let tops: Vec<f64> = pts.iter().filter(|q| q.y < -0.1).map(|q| -q.y).collect();
+        assert!(tops.len() > 3 && tops.windows(2).all(|t| t[1] > t[0]), "{tops:?}");
+        assert!(tops[0] < 4.5 && tops[tops.len() - 1] > 6.5, "{tops:?}");
+        assert!(pts[pts.len() - 1].distance(Point::new(60.0, 0.0)) < 1e-9);
+    }
+
+    /// The motifs of a frame start at its corners.
+    #[test]
+    fn motifs_that_fit_start_at_the_corners() {
+        let (_, square) = curves().swap_remove(0);
+        let r = MotifRun {
+            fit_curves: true,
+            ..MotifRun::new(peak())
+        };
+        let pts = run(&square, &r, 100.0);
+        for c in &square.points {
+            assert!(pts.iter().any(|q| q.distance(*c) < 1e-9), "{c:?}");
+        }
+    }
+
     fn fill_runs(pattern: FillPattern) -> Vec<Vec<Point>> {
         let shape = Shape::new(
             &[Polyline {
@@ -391,6 +741,7 @@ mod tests {
             stagger: 0.5,
             gradient,
             globe,
+            more: Default::default(),
         }
     }
 

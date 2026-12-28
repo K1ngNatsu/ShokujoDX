@@ -2422,6 +2422,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 }
                 selection_fields(ui, st);
             }
+            Tool::PlaceMotif => crate::motif_ui::bar(ui, &mut st.motifs_window.place),
             Tool::Zoom => {
                 ui.label(tr("Drag a box to zoom to it. Click: zoom in. Shift+click: zoom out."));
             }

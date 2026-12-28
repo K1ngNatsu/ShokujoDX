@@ -9,6 +9,7 @@ use crate::ThreadId;
 use crate::applique::{AppliqueParams, AppliquePiece};
 use crate::layout::PatternLayout;
 use crate::motif::{Motif, MotifRun};
+use crate::motif_fill::{MotifMore, MotifSizes};
 use crate::split::{SplitPattern, StampPlacement};
 
 /// Stable identifier of an object in a design. It does not change when the
@@ -2696,6 +2697,33 @@ impl FillParams {
     /// long row does not pull more than this.
     pub const MAX_PERCENT_PULL_MM: f64 = 2.0;
 
+    /// The sizes of a motif fill, for [`crate::MotifGrid`].
+    pub fn motif_sizes(&self) -> Option<MotifSizes<'_>> {
+        let FillPattern::Motif {
+            length_mm,
+            height_mm,
+            stagger,
+            gradient,
+            globe,
+            more,
+            ..
+        } = &self.pattern
+        else {
+            return None;
+        };
+        Some(MotifSizes {
+            length_mm: *length_mm,
+            height_mm: *height_mm,
+            spacing_mm: self.spacing_mm,
+            angle_deg: self.angle_deg,
+            stagger: *stagger,
+            gradient: *gradient,
+            globe: *globe,
+            more,
+            center: self.layout.center,
+        })
+    }
+
     /// The stamps that sew.
     pub fn sewn_stamps(&self) -> &[StampPlacement] {
         if self.pattern.takes_stamps() || (self.stamps_on_satin && self.pattern.is_satin_for_stamps()) {
@@ -2895,6 +2923,9 @@ pub enum FillPattern {
         gradient: f64,
         #[serde(default)]
         globe: bool,
+        /// More settings (P31 Milestone 4).
+        #[serde(default, skip_serializing_if = "MotifMore::is_standard")]
+        more: MotifMore,
     },
     /// Tatami rows with the needle points where the program-split pattern
     /// puts them, so they make a picture. `scale` sizes the pattern tile.
@@ -3069,6 +3100,7 @@ impl FillPattern {
                 stagger: 0.5,
                 gradient: 1.0,
                 globe: false,
+                more: MotifMore::default(),
             },
             FillPattern::ProgramSplit {
                 pattern: SplitPattern::default(),

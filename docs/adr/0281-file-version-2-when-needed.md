@@ -65,6 +65,8 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | The layout of a pattern: own center, size, turn and hole (`FillParams::layout`, P31, ADR 0320) | sews the pattern in the middle, with no hole | 2, not a setting that the fill type does not use |
 | A split pattern with artwork or distances of the tiles (`SplitPattern`, P31, ADR 0321) | sews the sample rows, with no distances | 2 |
 | Carving stamps on satin (`SatinParams::stamps`, `FillParams::stamps_on_satin`, P31, ADR 0322) | sews the satin with no stamps | 2 |
+| More settings of a motif fill (`MotifMore`, P31, ADR 0323) | sews the motif fill with no such settings | 2 |
+| Motifs of a run that grow or fit the curves (`MotifRun::end_percent`, `fit_curves`, P31, ADR 0323) | sews motifs of one size | 2 |
 
 - A new setting in **Current Properties** or in a style does not give version
   2: no object sews with it yet. Each of them can be read by 0.9.0.

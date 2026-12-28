@@ -360,6 +360,54 @@ fn cases() -> Vec<Case> {
     )
     .stamps
     .push(stamp()));
+    fn motif(more: emb_model::MotifMore) -> emb_model::FillPattern {
+        emb_model::FillPattern::Motif {
+            motif: emb_model::Motif::default(),
+            length_mm: 6.0,
+            height_mm: 4.0,
+            stagger: 0.5,
+            gradient: 1.0,
+            globe: true,
+            more,
+        }
+    }
+    fn motifs(d: &mut Design, more: emb_model::MotifMore) {
+        set(d, motif(more));
+    }
+    case!("motif fill of before", 1, |d| motifs(d, Default::default()));
+    case!("return rows", 2, |d| motifs(
+        d,
+        emb_model::MotifMore {
+            second: emb_model::Motif::builtin("Wave"),
+            ..Default::default()
+        }
+    ));
+    case!("motifs that fit", 2, |d| motifs(
+        d,
+        emb_model::MotifMore {
+            fit: true,
+            ..Default::default()
+        }
+    ));
+    case!("perspective", 2, |d| motifs(
+        d,
+        emb_model::MotifMore {
+            warp: Some(emb_model::Warp::new(emb_model::WarpKind::Perspective)),
+            ..Default::default()
+        }
+    ));
+    case!("motif run of before", 1, |d| run(d, RUN).motif =
+        Some(emb_model::MotifRun::new(emb_model::Motif::default())));
+    case!("motifs that grow", 2, |d| run(d, RUN).motif =
+        Some(emb_model::MotifRun {
+            end_percent: 200.0,
+            ..emb_model::MotifRun::new(emb_model::Motif::default())
+        }));
+    case!("motifs that fit curves", 2, |d| run(d, RUN).motif =
+        Some(emb_model::MotifRun {
+            fit_curves: true,
+            ..emb_model::MotifRun::new(emb_model::Motif::default())
+        }));
     // P28 and P33: nothing that changes the stitches.
     case!("status and words", 1, |d| {
         d.status = Some(emb_model::order::DesignStatus::Approved);

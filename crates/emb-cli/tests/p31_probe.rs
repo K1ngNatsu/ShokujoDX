@@ -118,6 +118,7 @@ fn old_fill(r: &mut Random) -> FillParams {
             stagger,
             gradient,
             globe,
+            ..
         } => {
             let all = emb_model::motif::builtin();
             *motif = all[r.below(all.len())].clone();

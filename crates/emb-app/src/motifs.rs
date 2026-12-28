@@ -23,6 +23,8 @@ pub struct MotifsWindow {
     /// The motifs, and when their files were read (egui time): not read in
     /// each frame.
     list: Option<(f64, std::sync::Arc<MotifList>)>,
+    /// The tool that places one motif.
+    pub place: crate::motif_ui::PlaceMotif,
 }
 
 /// Motifs, each with its file (a built-in motif has none).
@@ -39,20 +41,26 @@ pub fn motifs_dir() -> Option<PathBuf> {
 /// The built-in motifs and the user's (with their files).
 pub fn library() -> Vec<(Motif, Option<PathBuf>)> {
     let mut all: Vec<(Motif, Option<PathBuf>)> = emb_model::motif::builtin().into_iter().map(|m| (m, None)).collect();
-    if let Some(Ok(rd)) = motifs_dir().map(std::fs::read_dir) {
-        let mut user: Vec<(Motif, Option<PathBuf>)> = rd
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(FILE_EXTENSION))
-            .filter_map(|p| {
-                let m: Motif = serde_json::from_str(&std::fs::read_to_string(&p).ok()?).ok()?;
-                Some((m, Some(p)))
-            })
-            .collect();
-        user.sort_by_key(|(m, _)| m.name.to_lowercase());
-        all.extend(user);
+    if let Some(dir) = motifs_dir() {
+        // A file from another person must be in the limits (P31).
+        let user = crate::user_items::list_in::<Motif>(&dir);
+        all.extend(user.into_iter().map(|(m, p)| (m, Some(p))));
     }
     all
+}
+
+/// The motifs for a list: the files are not read in each frame.
+pub fn cached(ctx: &egui::Context) -> std::sync::Arc<MotifList> {
+    let now = ctx.input(|i| i.time);
+    let id = egui::Id::new("motif library");
+    if let Some((at, l)) = ctx.data(|d| d.get_temp::<(f64, std::sync::Arc<MotifList>)>(id))
+        && (0.0..REREAD_S).contains(&(now - at))
+    {
+        return l;
+    }
+    let l = std::sync::Arc::new(library());
+    ctx.data_mut(|d| d.insert_temp(id, (now, l.clone())));
+    l
 }
 
 /// A file name from a motif name.
@@ -114,6 +122,7 @@ fn motif_fill(p: &mut FillParams, m: &Motif) {
         stagger: 0.5,
         gradient: 1.0,
         globe: false,
+        more: Default::default(),
     });
 }
 
@@ -163,7 +172,10 @@ impl AppState {
                     let Some(o) = d.object_mut(*id) else { continue };
                     match &mut o.kind {
                         ObjectKind::Running { params, .. } => {
-                            let mut r = params.motif.take().unwrap_or_else(|| MotifRun::new(m.clone()));
+                            let mut r = params.motif.take().unwrap_or_else(|| MotifRun {
+                                fit_curves: true,
+                                ..MotifRun::new(m.clone())
+                            });
                             r.motif = m.clone();
                             params.motif = Some(r);
                             params.ripple = None;
@@ -213,6 +225,9 @@ impl AppState {
         }
         let m =
             Motif::from_points(name, &self.selection_points()).ok_or(tr("Select the objects of the motif first."))?;
+        if !m.is_sound() {
+            return Err(tr("This is too much for a motif. Select less, or a simpler object.").into());
+        }
         let dir = motifs_dir().ok_or(tr("No folder for motifs."))?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join(file_name(name));
@@ -253,8 +268,7 @@ fn rename(path: &std::path::Path, name: &str) -> Result<PathBuf, String> {
     if name.is_empty() {
         return Err(tr("Type the new name.").into());
     }
-    let mut m: Motif =
-        serde_json::from_str(&std::fs::read_to_string(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let mut m: Motif = crate::user_items::read(path).ok_or(tr("The file cannot be read."))?;
     m.name = name.to_string();
     let new = path.with_file_name(file_name(name));
     let text = serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?;
@@ -312,6 +326,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let (mut use_it, mut create, mut do_rename, mut delete) = (false, false, false, false);
     let mut families = false;
+    let mut place = false;
     let has_selection = !st.selection.is_empty();
     // The motif that the selected object uses, if it has one.
     let in_use: Option<String> = st
@@ -375,6 +390,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ))
                 .clicked();
         });
+        place = ui
+            .button(tr("Place with a Click"))
+            .on_hover_text(crate::draw::Tool::PlaceMotif.tooltip())
+            .clicked();
         ui.horizontal(|ui| {
             ui.label(tr("Name"));
             ui.add(egui::TextEdit::singleline(&mut w.name).desired_width(160.0));
@@ -403,6 +422,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     st.motifs_window = MotifsWindow { open, ..w.clone() };
     if families {
         st.families_window.show(emb_model::family::Kind::Motif);
+    }
+    if place && let Some((m, _)) = &selected {
+        st.place_motif(m);
     }
     if use_it && let Some((m, _)) = &selected {
         let ids = st.sel();

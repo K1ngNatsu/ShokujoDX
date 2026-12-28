@@ -96,23 +96,8 @@ pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
         | FillPattern::Mesh { .. } => crate::textures::sew(shape, p, entry, sewer),
         // Sewn as tatami rows (`object::fill_runs`).
         FillPattern::ProgramSplit { .. } | FillPattern::UserSplit { .. } | FillPattern::Gradient { .. } => {}
-        FillPattern::Motif {
-            motif,
-            length_mm,
-            height_mm,
-            stagger,
-            gradient,
-            globe,
-        } => {
-            let f = crate::motifs::MotifFill {
-                motif,
-                length_mm: *length_mm,
-                height_mm: *height_mm,
-                stagger: *stagger,
-                gradient: *gradient,
-                globe: *globe,
-            };
-            crate::motifs::fill(shape, p, &f, sewer);
+        FillPattern::Motif { motif, more, .. } => {
+            crate::motifs::fill(shape, p, motif, more.second.as_ref(), more.whole, sewer);
         }
     }
 }

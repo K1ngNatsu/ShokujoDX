@@ -47,7 +47,10 @@ ripples, redwork and branching.
 The outline types of a line are also:
 
 - **Motif run**: a motif repeated along the line. Set the **Motif
-  length**, **Motif height** and **Gap**.
+  length**, **Motif height** and **Gap**. In **Size and Curves**, **Size at
+  the end** makes the motifs grow or shrink along the line, and **Fit
+  corners and curves** keeps each motif off the next one: they start at the
+  corners, lean with the curve and get smaller where it is tight.
 - **Ripple**: copies of the line that get smaller round a point, or move
   along a guide line. Set the number of **Lines**, the **Size of the last
   line** and the **Point**. To add a guide, select the line and a guide
@@ -109,7 +112,7 @@ no needle point goes out of the column.
 | Lace mesh | The net of free-standing lace: open rows in two directions, each sewn there and back. |
 
 Some fill types have more settings in Object Properties: the **Pattern**
-and **Pattern size** of the split types, the **Tiles** of a meander, **3D warp (ball)** of a motif
+and **Pattern size** of the split types, the **Tiles** of a meander, **3D warp** of a motif
 fill, and **Carving stamps** (shapes pressed into a tatami: the rows get
 needle points along their lines).
 
@@ -126,7 +129,8 @@ Direction > Pattern Layout** (or **Drag on Canvas** in Object Properties):
 - The **round handle** turns the ring (Shift: steps of 15°).
 
 The stitches change while you drag, and a drag is one undo step. The same
-handles move, size and turn carving stamps, and the center of a ripple. Esc
+handles move, size and turn carving stamps, the tiles of a split pattern and
+the rows of a motif fill, and the center of a ripple. Esc
 goes back to Select.
 
 In Object Properties, **Center**, **Ring size**, **Turn** and **Center
@@ -279,6 +283,21 @@ thread again.
   points.
 - **Rename** and **Delete** change your own motifs. Designs keep their
   copy of a motif.
+- **Place with a Click** (also **Place Motif** on the ribbon) puts one motif
+  on the design: click where its middle goes, or drag from its start to its
+  end. The property bar has the motif, its length and its turn.
+
+A motif fill has more settings in Object Properties:
+
+- **Return rows**: another motif for each second row.
+- **Fit the shape** makes the motifs and the rows a little larger or
+  smaller, so that whole ones go from side to side. **Whole motifs only**
+  leaves out each motif that the edge would cut.
+- **3D warp**: **Globe** bends the rows as on a ball. **Perspective** makes
+  the motifs smaller to the far side, as on a floor; **Other side** changes
+  the far side.
+- **Pattern Layout** moves the rows (or the middle of a warp), sizes the
+  motifs and turns the rows on the canvas.
 
 ## Families
 

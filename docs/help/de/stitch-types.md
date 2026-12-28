@@ -49,7 +49,11 @@ eingestellte Länge. Es gilt für Linien, Wellen, Redwork und Verzweigung.
 Die Umrissarten einer Linie sind außerdem:
 
 - **Motivlinie**: ein Motiv, das sich entlang der Linie wiederholt. Legen
-  Sie **Motivlänge**, **Motivhöhe** und **Lücke** fest.
+  Sie **Motivlänge**, **Motivhöhe** und **Lücke** fest. In **Größe und
+  Kurven** lässt **Größe am Ende** die Motive entlang der Linie wachsen oder
+  schrumpfen, und **An Ecken und Kurven anpassen** hält jedes Motiv vom
+  nächsten frei: Sie beginnen an den Ecken, neigen sich mit der Kurve und
+  werden kleiner, wo sie eng ist.
 - **Welle**: Kopien der Linie, die um einen Punkt kleiner werden oder
   sich entlang einer Führungslinie bewegen. Legen Sie die Zahl der
   **Linien**, die **Größe der letzten Linie** und den **Punkt** fest. Um
@@ -114,7 +118,7 @@ außerhalb der Säule liegt.
 
 Manche Füllarten haben weitere Einstellungen in den Objekteigenschaften:
 das **Muster** und die **Mustergröße** der Split-Arten, die **Kacheln** eines Mäanders, die
-**3D-Verzerrung (Kugel)** einer Motivfüllung und die **Prägestempel**
+**3D-Verzerrung** einer Motivfüllung und die **Prägestempel**
 (Formen, die in ein Tatami gedrückt werden: Die Reihen bekommen
 Einstichpunkte entlang ihrer Linien).
 
@@ -299,6 +303,23 @@ macht die Säule wieder zu einer Säule mit einem Garn.
   Bezugspunkte.
 - **Umbenennen** und **Löschen** ändern Ihre eigenen Motive. Designs
   behalten ihre Kopie eines Motivs.
+- **Mit einem Klick platzieren** (auch **Motiv platzieren** im Menüband)
+  setzt ein Motiv in das Design: Klicken Sie dort, wo seine Mitte sein soll,
+  oder ziehen Sie von seinem Anfang zu seinem Ende. Die Eigenschaftsleiste
+  hat das Motiv, seine Länge und seine Drehung.
+
+Eine Motivfüllung hat weitere Einstellungen in den Objekteigenschaften:
+
+- **Rückreihen**: ein anderes Motiv für jede zweite Reihe.
+- **An die Form anpassen** macht die Motive und die Reihen etwas größer oder
+  kleiner, sodass ganze von Seite zu Seite gehen. **Nur ganze Motive** lässt
+  jedes Motiv weg, das der Rand schneiden würde.
+- **3D-Verzerrung**: **Kugel** biegt die Reihen wie auf einer Kugel.
+  **Perspektive** macht die Motive zur fernen Seite hin kleiner, wie auf
+  einem Boden; **Andere Seite** wechselt die ferne Seite.
+- **Musteranordnung** verschiebt die Reihen (oder die Mitte einer
+  Verzerrung), ändert die Größe der Motive und dreht die Reihen auf der
+  Arbeitsfläche.
 
 ## Familien
 

@@ -96,13 +96,22 @@ fn transform_rows(p: &mut FillParams, t: &Transform) {
         p.pull_b_mm = Some(p.pull_compensation_mm);
         p.pull_compensation_mm = b;
     }
+    // The rows are counted at a right angle to the angle.
+    let (x, y) = (
+        t.apply_vector(Point::new(1.0, 0.0)),
+        t.apply_vector(Point::new(0.0, 1.0)),
+    );
+    let across = along != (x.cross(y) < 0.0);
     if let Some(o) = &mut p.row_offsets {
-        // The rows are counted at a right angle to the angle.
-        let (x, y) = (
-            t.apply_vector(Point::new(1.0, 0.0)),
-            t.apply_vector(Point::new(0.0, 1.0)),
-        );
-        o.mirror(along != (x.cross(y) < 0.0), along);
+        o.mirror(across, along);
+    }
+    if across
+        && let FillPattern::Motif { more, .. } = &mut p.pattern
+        && let Some(w) = &mut more.warp
+        && w.kind == crate::WarpKind::Perspective
+    {
+        // The far side goes with the shape.
+        w.flip = !w.flip;
     }
 }
 

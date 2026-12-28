@@ -59,6 +59,7 @@ pub mod machine;
 pub mod mitre;
 pub mod monogram;
 pub mod motif;
+pub mod motif_fill;
 pub mod needles;
 mod new_settings;
 pub mod object;
@@ -132,6 +133,7 @@ pub use monogram::{
     MoreBorder, Ornament, OrnamentPart, OrnamentPlace, OrnamentShape, OrnamentSpot, OrnamentStitch, Ornaments,
 };
 pub use motif::{Motif, MotifRun};
+pub use motif_fill::{MotifGrid, MotifMore, MotifSizes, Warp, WarpKind};
 pub use needles::{NeedlePin, NeedlePlan, NeedleSetup};
 pub use object::{
     Accordion, ColumnBand, ColumnPattern, Corner, CornerLimits, CrossStyle, DensityStep, DesignObject, DirectionLine,

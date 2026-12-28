@@ -135,12 +135,14 @@ pub enum Tool {
     LibraryShape,
     /// The handles of the pattern of the selected object (P31, ADR 0320).
     PatternLayout,
+    /// A click places one motif (P31 Milestone 4).
+    PlaceMotif,
 }
 
 impl Tool {
     /// All tools. The ribbon test checks that each one has a button.
     #[cfg(test)]
-    pub const ALL: [Tool; 50] = [
+    pub const ALL: [Tool; 51] = [
         Tool::Select,
         Tool::Reshape,
         Tool::Lasso,
@@ -191,6 +193,7 @@ impl Tool {
         Tool::Sections,
         Tool::LibraryShape,
         Tool::PatternLayout,
+        Tool::PlaceMotif,
     ];
 
     pub fn label(self) -> &'static str {
@@ -245,6 +248,7 @@ impl Tool {
             Tool::StoneRun => tr("Stone Run"),
             Tool::StoneFill => tr("Stone Fill"),
             Tool::PatternLayout => tr("Pattern Layout"),
+            Tool::PlaceMotif => tr("Place Motif"),
         }
     }
 
@@ -374,7 +378,11 @@ impl Tool {
             ),
             Tool::PatternLayout => tr(
                 "Handles for the pattern of the selected object: drag its center, its size (or its hole) and its \
-                 angle. For offset, spiral, maze, radial and circular fills, the tiles of a split pattern, carving stamps and ripples.",
+                 angle. For offset, spiral, maze, radial and circular fills, the tiles of a split pattern, motif fills, carving stamps and ripples.",
+            ),
+            Tool::PlaceMotif => tr(
+                "Put one motif on the design. Click: its middle goes there. Drag: from its start to its end. \
+                 Choose the motif, its length and its turn in the property bar.",
             ),
         }
     }
@@ -442,6 +450,7 @@ impl Tool {
             (Tool::PatternLayout, ..) => {
                 tr("Drag the center, the square (size) or the round handle (angle, Shift: steps of 15°). Esc: done.")
             }
+            (Tool::PlaceMotif, ..) => tr("Click to place the motif, or drag from its start to its end."),
             (Tool::Zoom, ..) => tr("Drag a box, or click to zoom in (Shift: out)."),
             (_, 0, _) => tr("Click the first point (left: corner, right: curve)."),
             (Tool::Shape | Tool::AddHole | Tool::PolySelect, 1 | 2, _) | (_, 1, _) => tr("Click the next point."),
@@ -570,7 +579,11 @@ impl Tool {
     /// to Select (the owner, 2026-11-25). The other tools go back to Select
     /// after each object there.
     pub fn stays_on_touch(self) -> bool {
-        self.makes_running() || matches!(self, Tool::SmartDraw | Tool::Sections | Tool::LibraryShape)
+        self.makes_running()
+            || matches!(
+                self,
+                Tool::SmartDraw | Tool::Sections | Tool::LibraryShape | Tool::PlaceMotif
+            )
     }
 
     /// The tools whose objects are fills: the property bar shows the fill
@@ -1441,6 +1454,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
             return crate::cross::tool_input(ui, response, st, map);
         }
         Tool::Stone => return crate::bling::tool_input(response, st, map),
+        Tool::PlaceMotif => return crate::motif_ui::tool_input(ui, response, st, map),
         _ => {}
     }
     if st.tool.uses_points() {
@@ -1601,6 +1615,9 @@ fn finish_freehand(st: &mut AppState, pts: &[Point]) {
 pub fn draw_preview(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: &ViewMap, color: Color32) {
     if matches!(st.tool, Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch) {
         return crate::cross::draw_overlay(painter, ui, st, map, color);
+    }
+    if st.tool == Tool::PlaceMotif {
+        return crate::motif_ui::draw_overlay(painter, ui, st, map, color);
     }
     let hover = ui.input(|i| i.pointer.hover_pos()).filter(|p| map.rect.contains(*p));
     let mods = ui.input(|i| i.modifiers);

@@ -434,6 +434,7 @@ fn view_motif_fill() -> Design {
                     stagger: 0.5,
                     gradient: 1.0,
                     globe: false,
+                    more: Default::default(),
                 })
             },
         },
@@ -1873,6 +1874,7 @@ fn motifs() -> Design {
                         stagger: 0.5,
                         gradient,
                         globe,
+                        more: Default::default(),
                     })
                 },
             },

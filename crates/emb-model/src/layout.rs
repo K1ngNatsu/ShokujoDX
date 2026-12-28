@@ -91,7 +91,7 @@ impl FillPattern {
         match self {
             FillPattern::Offset | FillPattern::Spiral | FillPattern::Maze => all(true, true, true),
             FillPattern::Radial { .. } | FillPattern::Circular { .. } => all(true, false, true),
-            FillPattern::ProgramSplit { .. } => LayoutKind {
+            FillPattern::ProgramSplit { .. } | FillPattern::Motif { .. } => LayoutKind {
                 center: true,
                 tile: true,
                 ..LayoutKind::default()
@@ -131,7 +131,17 @@ impl FillParams {
     pub fn set_center(&mut self, to: Option<Point>) {
         match &mut self.pattern {
             FillPattern::Radial { center } | FillPattern::Circular { center } => *center = to,
-            p if p.layout_kind().center => self.layout.center = to,
+            p if p.layout_kind().center => {
+                // Motifs that fit the shape have no place of their own.
+                if let FillPattern::Motif { more, globe, .. } = p
+                    && to.is_some()
+                    && more.warp.is_none()
+                    && !*globe
+                {
+                    more.fit = false;
+                }
+                self.layout.center = to;
+            }
             _ => {}
         }
     }
@@ -292,21 +302,8 @@ impl ObjectKind {
                     (None, _) => middle_of(&rings)?,
                 };
                 if kind.tile {
-                    let (tile_mm, step) = tile_of(params)?;
-                    // With no place of its own, the grid of tiles starts at
-                    // the origin of the design: the tile nearest to the
-                    // middle has the handles.
-                    let center = l.center.unwrap_or_else(|| {
-                        let (to, from) = (
-                            Transform::rotate_deg(-params.angle_deg),
-                            Transform::rotate_deg(params.angle_deg),
-                        );
-                        let m = to.apply(center);
-                        from.apply(Point::new(
-                            (m.x / step.0).round() * step.0,
-                            (m.y / step.1).round() * step.1,
-                        ))
-                    });
+                    let (tile_mm, near) = tile_of(params, &rings, center)?;
+                    let center = l.center.unwrap_or(near);
                     return Some(Handles {
                         size_mm: Some(tile_mm),
                         angle_deg: Some(params.angle_deg),
@@ -409,24 +406,44 @@ impl ObjectKind {
     }
 }
 
-/// The width of a tile of the pattern, and the way from one tile to the next
-/// along and across the rows, mm.
-fn tile_of(p: &FillParams) -> Option<(f64, (f64, f64))> {
+/// The width of a tile of the pattern (or the length of a motif), and the
+/// middle of the one that is nearest to `middle`, in a pattern with no place
+/// of its own.
+fn tile_of(p: &FillParams, rings: &[Vec<Point>], middle: Point) -> Option<(f64, Point)> {
     match &p.pattern {
         FillPattern::ProgramSplit { pattern, scale } => {
             let step = crate::split::Tiles::new(pattern, *scale).pitch(p.spacing_mm.max(0.1));
-            Some((pattern.width_mm * scale, (step.0, 2.0 * step.1)))
+            // The grid of tiles starts at the origin of the design.
+            let m = Transform::rotate_deg(-p.angle_deg).apply(middle);
+            let (x, y) = (step.0, 2.0 * step.1);
+            let near = Point::new((m.x / x).round() * x, (m.y / y).round() * y);
+            Some((pattern.width_mm * scale, Transform::rotate_deg(p.angle_deg).apply(near)))
+        }
+        FillPattern::Motif { length_mm, .. } => {
+            let pts: Vec<Point> = rings.iter().flatten().copied().collect();
+            let grid = crate::MotifGrid::new(&pts, &p.motif_sizes()?)?;
+            Some((*length_mm, grid.motif_near(middle)?))
         }
         _ => None,
     }
 }
 
-/// Gives the tiles the width `mm`.
+/// Gives the tiles the width `mm`, or the motifs this length. The height and
+/// the rows of motifs change with it.
 fn set_tile(p: &mut FillParams, mm: f64) {
-    if let FillPattern::ProgramSplit { pattern, scale } = &mut p.pattern
-        && pattern.width_mm > 0.0
-    {
-        *scale = (mm / pattern.width_mm).clamp(0.1, 20.0);
+    match &mut p.pattern {
+        FillPattern::ProgramSplit { pattern, scale } if pattern.width_mm > 0.0 => {
+            *scale = (mm / pattern.width_mm).clamp(0.1, 20.0);
+        }
+        FillPattern::Motif {
+            length_mm, height_mm, ..
+        } if *length_mm > 0.0 => {
+            let f = mm.clamp(1.0, 200.0) / *length_mm;
+            *length_mm *= f;
+            *height_mm *= f;
+            p.spacing_mm *= f;
+        }
+        _ => {}
     }
 }
 

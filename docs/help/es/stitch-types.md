@@ -48,7 +48,11 @@ ajustado. Funciona en líneas, ondas, redwork y ramificación.
 Los tipos de contorno de una línea son también:
 
 - **Hilera de motivos**: un motivo repetido a lo largo de la línea. Defina
-  la **Longitud del motivo**, la **Altura del motivo** y el **Hueco**.
+  la **Longitud del motivo**, la **Altura del motivo** y el **Hueco**. En
+  **Tamaño y curvas**, **Tamaño al final** hace que los motivos crezcan o
+  disminuyan a lo largo de la línea, y **Ajustar a esquinas y curvas** separa
+  cada motivo del siguiente: empiezan en las esquinas, se inclinan con la
+  curva y son más pequeños donde es cerrada.
 - **Onda**: copias de la línea que se hacen más pequeñas alrededor de un
   punto, o que se mueven a lo largo de una línea guía. Defina el número
   de **Líneas**, el **Tamaño de la última línea** y el **Punto**. Para
@@ -114,7 +118,7 @@ así ningún punto de aguja queda fuera de la columna.
 Algunos tipos de relleno tienen más ajustes en Propiedades del objeto: el
 **Patrón** y el **Tamaño del patrón** de los tipos de división, los
 **Mosaicos** de un
-meandro, la **Deformación 3D (esfera)** de un relleno de motivos, y los
+meandro, la **Deformación 3D** de un relleno de motivos, y los
 **Sellos de tallado** (formas grabadas en un tatami: las filas reciben
 puntos de aguja a lo largo de sus líneas).
 
@@ -300,6 +304,21 @@ las bandas** vuelve a hacer la columna de un solo hilo.
   su cuadro son sus puntos de referencia.
 - **Renombrar** y **Eliminar** cambian sus propios motivos. Los diseños
   conservan su copia de un motivo.
+- **Colocar con un clic** (también **Colocar motivo** en la cinta) pone un
+  motivo en el diseño: haga clic donde va su centro, o arrastre de su inicio
+  a su final. La barra de propiedades tiene el motivo, su longitud y su giro.
+
+Un relleno de motivos tiene más ajustes en Propiedades del objeto:
+
+- **Filas de vuelta**: otro motivo para una fila de cada dos.
+- **Ajustar a la forma** agranda o reduce un poco los motivos y las filas,
+  para que quepan enteros de lado a lado. **Solo motivos enteros** omite cada
+  motivo que el borde cortaría.
+- **Deformación 3D**: **Esfera** curva las filas como en una bola.
+  **Perspectiva** hace los motivos más pequeños hacia el lado lejano, como en
+  un suelo; **Otro lado** cambia el lado lejano.
+- **Disposición del patrón** mueve las filas (o el centro de una
+  deformación), cambia el tamaño de los motivos y gira las filas en el lienzo.
 
 ## Familias
 

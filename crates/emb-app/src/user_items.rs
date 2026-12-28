@@ -69,6 +69,27 @@ impl UserItem for emb_model::Stamp {
     }
 }
 
+impl UserItem for emb_model::Motif {
+    const FOLDER: &'static str = "motifs";
+    const EXTENSION: &'static str = emb_model::motif::FILE_EXTENSION;
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn set_name(&mut self, name: &str) {
+        self.name = name.into();
+    }
+
+    fn is_sound(&self) -> bool {
+        emb_model::Motif::is_sound(self)
+    }
+
+    fn builtin_names() -> Vec<String> {
+        emb_model::motif::builtin().into_iter().map(|p| p.name).collect()
+    }
+}
+
 /// The items of the user, each with its file.
 pub type Items<T> = Vec<(T, PathBuf)>;
 

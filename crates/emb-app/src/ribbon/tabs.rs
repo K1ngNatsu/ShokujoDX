@@ -466,6 +466,7 @@ pub(super) const STITCHES: &[Panel] = &[
             Large(Cmd::Tartan),
             Large(Cmd::Gradient),
             Small(&[Cmd::ColumnBands, Cmd::Families, Cmd::MyPatterns]),
+            Small(&[t(Tool::PlaceMotif)]),
         ],
     },
     Panel {

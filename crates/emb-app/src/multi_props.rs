@@ -489,6 +489,7 @@ mod tests {
             stagger: 0.5,
             gradient: 1.0,
             globe: false,
+            more: Default::default(),
         };
         let before = d.object(a).unwrap().kind.clone();
         if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(a).map(|o| &mut o.kind) {

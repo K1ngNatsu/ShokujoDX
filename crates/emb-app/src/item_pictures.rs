@@ -81,6 +81,23 @@ pub fn stamp(painter: &egui::Painter, rect: Rect, s: &Stamp, ink: Color32) {
     }
 }
 
+/// Draws a motif two times, one after the other.
+pub fn motif(painter: &egui::Painter, rect: Rect, m: &emb_model::Motif, ink: Color32) {
+    let ys = || m.points.iter().map(|p| p.y);
+    let (lo, hi) = (ys().fold(0.0, f64::min), ys().fold(0.0, f64::max));
+    let across = f64::from(rect.width()) / 2.2;
+    let scale = across.min(f64::from(rect.height()) / (hi - lo).max(0.05));
+    let start = f64::from(rect.center().x) - across;
+    let line = (0..2)
+        .flat_map(|k| m.points.iter().map(move |p| (p.x + f64::from(k), p.y)))
+        .map(|(x, y)| {
+            let y = f64::from(rect.center().y) + (y - (lo + hi) / 2.0) * scale;
+            egui::pos2((start + x * across) as f32, y as f32)
+        })
+        .collect();
+    painter.add(egui::Shape::line(line, Stroke::new(1.2, ink)));
+}
+
 /// The stitches of a border as lines (one for each run of stitches), in mm.
 pub type Lines = Arc<Vec<Vec<Point>>>;
 

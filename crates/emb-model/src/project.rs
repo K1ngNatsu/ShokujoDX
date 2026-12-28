@@ -158,11 +158,16 @@ fn stamps_are_right(stamps: &[crate::StampPlacement]) -> bool {
         .all(|s| in_range(s.center) && s.size_mm.is_finite() && s.size_mm.abs() <= MAX_COORD_MM)
 }
 
-/// The tile of a pattern from artwork has numbers in their limits.
+/// The tile of a pattern from artwork, and the second motif and the warp of
+/// a motif fill, have numbers in their limits.
 fn split_is_right(p: &crate::FillPattern) -> bool {
     match p {
         crate::FillPattern::ProgramSplit { pattern, .. } | crate::FillPattern::FlexiSplit { pattern, .. } => {
             !pattern.has_plain_fill() || pattern.is_sound()
+        }
+        crate::FillPattern::Motif { more, .. } => {
+            more.second.as_ref().is_none_or(crate::Motif::is_sound)
+                && more.warp.is_none_or(|w| w.percent.abs() <= MAX_COORD_MM)
         }
         _ => true,
     }
