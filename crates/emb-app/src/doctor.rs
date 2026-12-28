@@ -520,30 +520,16 @@ fn far_outlines(d: &Design, stitches: &HashMap<ObjectId, usize>) -> Vec<Finding>
     out
 }
 
-/// The needle goes from one place of a color to another one, farther than
-/// `near` mm, with no trim, and the trim distance can change that (it does not
-/// change the stitches of a machine file).
-fn has_open_gap(d: &Design, plan: &emb_stitch::StitchPlan, near: f64) -> bool {
-    let own = |i: usize| {
-        let span = plan.spans.iter().find(|s| s.records.contains(&i));
-        let kind = span.and_then(|s| d.object(s.object)).map(|o| &o.kind);
-        kind.is_some_and(|k| !matches!(k, ObjectKind::Stitches { .. }))
-    };
-    let mut from: Option<Point> = None;
-    let mut jumps = false;
-    for (i, r) in plan.stitches.records.iter().enumerate() {
-        match r.kind {
-            StitchKind::Stitch => {
-                if jumps && from.is_some_and(|p| p.distance(r.pos) > near) && own(i) {
-                    return true;
-                }
-                (from, jumps) = (Some(r.pos), false);
-            }
-            StitchKind::Jump => jumps = true,
-            _ => (from, jumps) = (None, false),
-        }
-    }
-    false
+/// With trims at gaps over `near` mm, the design has more trims than it has
+/// now: a thread goes across such a gap. (The plan is made again: only it knows
+/// which ways a trim can take. The trim distance does not change the stitches
+/// of a machine file.)
+fn has_open_gap(d: &Design, plan: &emb_stitch::StitchPlan, options: &emb_stitch::PlanOptions, near: f64) -> bool {
+    let trims = |p: &emb_stitch::StitchPlan| p.stitches.records.iter().filter(|r| r.kind == StitchKind::Trim).count();
+    let mut closer = d.clone();
+    closer.trim_gap_mm = Some(near);
+    let made = emb_stitch::build_plan(&closer, options, &mut Default::default());
+    trims(&made) > trims(plan)
 }
 
 /// The causes of `problem` in the open design.
@@ -551,8 +537,10 @@ pub fn findings(st: &mut AppState, problem: Problem) -> Vec<Finding> {
     let info = st.design_info();
     let plan = st.shown_plan().plan.clone();
     let n = Normal::of(st.fabrics.of(st.doc.design()));
-    let trim_mm = st.plan_options().trim_mm;
     let d = st.doc.design();
+    // (The trim distance of the design, if it has one.)
+    let options = st.plan_options().for_design(d);
+    let trim_mm = options.trim_mm;
     let mut stitches: HashMap<ObjectId, usize> = HashMap::new();
     let mut loose: Vec<ObjectId> = Vec::new();
     for s in &plan.spans {
@@ -660,7 +648,7 @@ pub fn findings(st: &mut AppState, problem: Problem) -> Vec<Finding> {
         }
         Problem::Threads => {
             const NEAR_MM: f64 = 2.0;
-            if trim_mm > NEAR_MM + 0.1 && has_open_gap(d, &plan, NEAR_MM) {
+            if trim_mm > NEAR_MM + 0.1 && has_open_gap(d, &plan, &options, NEAR_MM) {
                 let text = fill(
                     "Gaps up to {} have no trim: a thread goes across them.",
                     &[&units().fmt_dec(trim_mm, 1)],
@@ -1320,6 +1308,31 @@ mod tests {
         let f = with_fix(&mut h, Problem::Stiff, Fix::Spacing).unwrap();
         h.st.doctor_fix(&f);
         assert_eq!(spacing(&h), (0.2, 0.4));
+    }
+
+    /// The advice to trim shorter gaps is only for a design with such a gap.
+    #[test]
+    fn a_design_with_no_open_gap_needs_no_trim() {
+        for (gap, open) in [(0.8, false), (4.0, true)] {
+            let mut d = Design::new("t");
+            d.trim_gap_mm = Some(6.0);
+            let t = d.add_thread("Red", emb_model::Rgb(200, 30, 30));
+            for x in [0.0, 10.0 + gap] {
+                let path = Path::new()
+                    .move_to(Point::new(x, 0.0))
+                    .line_to(Point::new(x + 10.0, 0.0));
+                let params = emb_model::RunningParams::default();
+                d.add_object(t, ObjectKind::Running { path, params });
+            }
+            let mut h = harness(d);
+            let found = findings(&mut h.st, Problem::Threads);
+            let trims = found.iter().any(|f| matches!(f.fix, Some(Fix::TrimGap(_))));
+            assert_eq!(trims, open, "a gap of {gap} mm: {found:?}");
+            if let Some(f) = found.iter().find(|_| open) {
+                h.st.doctor_fix(f);
+                assert_eq!(with_fix(&mut h, Problem::Threads, Fix::TrimGap(2.0)), None, "corrected");
+            }
+        }
     }
 
     /// A raised column over foam stays whole: a split presses the foam down.
