@@ -147,6 +147,7 @@ mod simplify;
 mod sketch;
 #[cfg(test)]
 mod smoke;
+mod stamps_ui;
 mod start;
 mod startup;
 mod steps;

@@ -282,6 +282,43 @@ impl Stamp {
     pub fn builtin(name: &str) -> Option<Stamp> {
         stamps().into_iter().find(|s| s.name == name)
     }
+
+    /// A stamp from lines in mm, and its place where they are drawn (P31
+    /// Milestone 3, ADR 0322). `None`: nothing to draw, or too much.
+    pub fn from_drawing(name: &str, lines: &[Vec<Point>]) -> Option<StampPlacement> {
+        let b = emb_geom::BBox::from_points(lines.iter().flatten().copied())?;
+        let (center, size) = (b.center(), b.width().max(b.height()));
+        if !size.is_finite() || size < 1e-3 {
+            return None;
+        }
+        let stamp = Stamp {
+            name: name.to_string(),
+            lines: (lines.iter().filter(|l| l.len() >= 2))
+                .map(|l| l.iter().map(|p| (*p - center) * (1.0 / size)).collect())
+                .collect(),
+        };
+        stamp.is_sound().then_some(StampPlacement {
+            stamp,
+            center,
+            size_mm: size,
+            angle_deg: 0.0,
+        })
+    }
+
+    /// The numbers and the counts of the stamp are in their limits. A stamp
+    /// of a file from another person must be.
+    pub fn is_sound(&self) -> bool {
+        !self.name.trim().is_empty()
+            && self.name.chars().count() <= MAX_NAME
+            && (1..=MAX_LINES).contains(&self.lines.len())
+            && self.lines.iter().map(Vec::len).sum::<usize>() <= MAX_POINTS
+            && self.lines.iter().any(|l| l.len() >= 2)
+            && self
+                .lines
+                .iter()
+                .flatten()
+                .all(|p| p.x.abs() <= 2.0 && p.y.abs() <= 2.0)
+    }
 }
 
 /// `n` points of a closed curve `f(t)` for t from 0 to 1, the first again at the end.

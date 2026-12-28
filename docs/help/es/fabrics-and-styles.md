@@ -109,7 +109,7 @@ propiedades actuales, los estilos, los hilos y las notas.
 ## Mis recursos
 
 **Archivo > Mis recursos** muestra sus propias plantillas, fuentes de
-bordado y alfabetos, motivos, patrones de división, cartas de hilos, cliparts y bastidores, para
+bordado y alfabetos, motivos, patrones de división, sellos, cartas de hilos, cliparts y bastidores, para
 todos los diseños.
 
 - **Importar** y **Exportar** cada tipo, o **Abrir carpeta**.

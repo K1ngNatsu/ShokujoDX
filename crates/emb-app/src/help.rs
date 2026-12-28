@@ -248,7 +248,7 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("Save as Clipart", "library"),
     ("Motifs", "stitch-types"),
     ("Families", "stitch-types"),
-    ("MyPatterns", "stitch-types"),
+    ("My Patterns", "stitch-types"),
     ("Borders", "stitch-types"),
     ("Buttonholes", "buttonholes"),
     ("Blends", "stitch-types"),

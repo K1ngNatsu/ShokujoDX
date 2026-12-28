@@ -333,6 +333,33 @@ fn cases() -> Vec<Case> {
     case!("distance of the tiles", 2, |d| split(d).tiling.gap_x_mm = 3.0);
     case!("a pattern with satin", 2, |d| *split(d) =
         emb_model::SplitPattern::builtin("Satin Dots").unwrap());
+    fn stamp() -> emb_model::StampPlacement {
+        emb_model::StampPlacement {
+            stamp: emb_model::Stamp::builtin("Circle").unwrap(),
+            center: Point::new(-15.0, 0.0),
+            size_mm: 6.0,
+            angle_deg: 0.0,
+        }
+    }
+    case!("stamp on a tatami", 1, |d| fill(d, FILL).stamps.push(stamp()));
+    case!("stamp on a satin fill", 2, |d| {
+        let f = set(
+            d,
+            emb_model::FillPattern::Columns {
+                column: ColumnPattern::Satin,
+            },
+        );
+        f.stamps.push(stamp());
+        f.stamps_on_satin = true;
+    });
+    case!("stamp of before on a satin fill", 1, |d| set(
+        d,
+        emb_model::FillPattern::Columns {
+            column: ColumnPattern::Satin
+        }
+    )
+    .stamps
+    .push(stamp()));
     // P28 and P33: nothing that changes the stitches.
     case!("status and words", 1, |d| {
         d.status = Some(emb_model::order::DesignStatus::Approved);

@@ -48,6 +48,27 @@ impl UserItem for emb_model::SplitPattern {
     }
 }
 
+impl UserItem for emb_model::Stamp {
+    const FOLDER: &'static str = "stamps";
+    const EXTENSION: &'static str = "embstamp";
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn set_name(&mut self, name: &str) {
+        self.name = name.into();
+    }
+
+    fn is_sound(&self) -> bool {
+        emb_model::Stamp::is_sound(self)
+    }
+
+    fn builtin_names() -> Vec<String> {
+        emb_model::split::stamps().into_iter().map(|p| p.name).collect()
+    }
+}
+
 /// The items of the user, each with its file.
 pub type Items<T> = Vec<(T, PathBuf)>;
 

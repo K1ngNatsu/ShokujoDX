@@ -205,11 +205,7 @@ impl ObjectKind {
         match self {
             ObjectKind::Fill { params, .. } => {
                 let pattern = params.pattern.layout_kind() != LayoutKind::default();
-                let stamps = if params.pattern.takes_stamps() {
-                    params.stamps.len()
-                } else {
-                    0
-                };
+                let stamps = params.sewn_stamps().len();
                 (pattern.then_some(LayoutPart::Pattern).into_iter())
                     .chain((0..stamps).map(LayoutPart::Stamp))
                     .collect()
@@ -217,7 +213,56 @@ impl ObjectKind {
             ObjectKind::Running { params, .. } if params.ripple.as_ref().is_some_and(|r| r.guide.is_empty()) => {
                 vec![LayoutPart::Pattern]
             }
-            _ => Vec::new(),
+            kind => (0..kind.stamps().len()).map(LayoutPart::Stamp).collect(),
+        }
+    }
+
+    /// The carving stamps that sew: of a fill, a column or a line with a
+    /// width.
+    pub fn stamps(&self) -> &[crate::StampPlacement] {
+        let column = |c: &crate::SatinParams| c.pattern.takes_stamps();
+        match self {
+            ObjectKind::Fill { params, .. } => params.sewn_stamps(),
+            ObjectKind::Satin { params, .. } if column(params) => &params.stamps,
+            ObjectKind::Running { params, .. } => match &params.border {
+                Some(b) if column(&b.column) => &b.column.stamps,
+                _ => &[],
+            },
+            _ => &[],
+        }
+    }
+
+    /// The list of the stamps, if the object can have stamps. A fill of
+    /// satin gets the setting that makes them sew.
+    pub fn stamps_mut(&mut self) -> Option<&mut Vec<crate::StampPlacement>> {
+        match self {
+            ObjectKind::Fill { params, .. } => {
+                let satin = params.pattern.is_satin_for_stamps();
+                if satin && !params.stamps_on_satin {
+                    // Stamps of a file of before never sewed here.
+                    params.stamps.clear();
+                    params.stamps_on_satin = true;
+                }
+                (satin || params.pattern.takes_stamps()).then_some(&mut params.stamps)
+            }
+            ObjectKind::Satin { params, .. } => params.pattern.takes_stamps().then_some(&mut params.stamps),
+            ObjectKind::Running { params, .. } => {
+                let c = &mut params.border.as_mut()?.column;
+                c.pattern.takes_stamps().then_some(&mut c.stamps)
+            }
+            _ => None,
+        }
+    }
+
+    /// Returns `true` if the object can have carving stamps.
+    pub fn takes_stamps(&self) -> bool {
+        match self {
+            ObjectKind::Fill { params, .. } => params.pattern.takes_stamps() || params.pattern.is_satin_for_stamps(),
+            ObjectKind::Satin { params, .. } => params.pattern.takes_stamps(),
+            ObjectKind::Running { params, .. } => {
+                params.border.as_ref().is_some_and(|b| b.column.pattern.takes_stamps())
+            }
+            _ => false,
         }
     }
 
@@ -283,8 +328,8 @@ impl ObjectKind {
                     }
                 })
             }
-            (ObjectKind::Fill { params, .. }, LayoutPart::Stamp(i)) => {
-                let s = params.stamps.get(i)?;
+            (kind, LayoutPart::Stamp(i)) => {
+                let s = kind.stamps().get(i)?;
                 Some(Handles {
                     size_mm: Some(s.size_mm / 2.0),
                     angle_deg: Some(s.angle_deg),
@@ -329,8 +374,8 @@ impl ObjectKind {
                     _ => return false,
                 }
             }
-            (ObjectKind::Fill { params, .. }, LayoutPart::Stamp(i)) => {
-                let Some(s) = params.stamps.get_mut(i) else {
+            (kind, LayoutPart::Stamp(i)) => {
+                let Some(s) = kind.stamps_mut().and_then(|s| s.get_mut(i)) else {
                     return false;
                 };
                 match to {

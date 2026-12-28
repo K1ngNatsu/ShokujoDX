@@ -30,9 +30,16 @@ impl CurrentProperties {
     /// object has no stitch settings (stitches from a machine file).
     pub fn take_from(&mut self, kind: &ObjectKind) -> bool {
         match kind {
-            ObjectKind::Running { params, .. } => self.running = params.clone(),
-            ObjectKind::Satin { params, .. } => self.satin = params.clone(),
-            ObjectKind::Fill { params, .. } => self.fill = params.clone(),
+            ObjectKind::Running { params, .. } => {
+                self.running = params.clone();
+                if let Some(b) = &mut self.running.border {
+                    b.column.stamps.clear();
+                }
+            }
+            // The stamps, the centers and the direction lines are places in
+            // the design: a new object does not get them.
+            ObjectKind::Satin { params, .. } => self.satin = params.for_another(&SatinParams::default()),
+            ObjectKind::Fill { params, .. } => self.fill = params.for_another(&FillParams::default()),
             ObjectKind::Applique { params, .. } => self.applique = params.clone(),
             // Lettering has its own settings (Object Properties).
             ObjectKind::Stitches { .. }
@@ -74,8 +81,26 @@ fn set_params(
         }
     }
     match kind {
-        ObjectKind::Running { params, .. } => set(params, running),
-        ObjectKind::Satin { params, .. } => set(params, satin),
+        ObjectKind::Running { params, .. } => {
+            // The stamps of a line with a width stay, as those of a column.
+            let own = params
+                .border
+                .as_ref()
+                .map(|b| b.column.stamps.clone())
+                .unwrap_or_default();
+            let running = running.map(|r| {
+                let mut r = r.clone();
+                if let Some(b) = &mut r.border {
+                    b.column.stamps = own;
+                }
+                r
+            });
+            set(params, running.as_ref())
+        }
+        ObjectKind::Satin { params, .. } => {
+            let satin = satin.map(|s| s.for_another(params));
+            set(params, satin.as_ref())
+        }
         ObjectKind::Fill { params, .. } => {
             let fill = fill.map(|f| f.for_another(params));
             set(params, fill.as_ref())

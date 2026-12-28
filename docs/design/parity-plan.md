@@ -515,7 +515,7 @@ milestone, but CSD files.
 | Stitch types and stitch control | Pull compensation | Done (2026-12-26) | P25 M3 |
 | Decorative stitching | Pattern fills (program split) | Done (2026-12-27) | P31 M2 |
 | Decorative stitching | Make your own split pattern from artwork | Done (2026-12-27) | P31 M2 |
-| Decorative stitching | Carving stamps | Partly | P31 M3 |
+| Decorative stitching | Carving stamps | Done (2026-12-27) | P31 M3 |
 | Decorative stitching | Motif fills | Partly | P31 M4 |
 | Decorative stitching | Motif runs | Partly | P31 M4 |
 | Decorative stitching | Place a single motif with a click | Missing | P31 M4 |

@@ -192,6 +192,29 @@ mosaico se bordan como satén con un relleno simple alrededor.
 Una puntada sobre satén mide como máximo 7 mm: un satén más ancho recibe
 puntos de aguja.
 
+## Sellos de tallado
+
+Un sello de tallado graba un dibujo en las puntadas: reciben puntos de aguja
+a lo largo de sus líneas. Funciona en rellenos tatami y de división de
+programa, y en satén: rellenos de satén, divisiones flexibles, columnas de
+satén y líneas con ancho.
+
+- **Añadir un sello…** en Propiedades del objeto pone un sello en el centro
+  del objeto. Cambie allí su tamaño, su giro y su lugar, o con **Disposición
+  del patrón** en el lienzo.
+- Para crear un sello, dibújelo con líneas, rellenos o formas vectoriales, o
+  seleccione un objeto. Abra **Puntadas > Patrones y colores > Mis
+  patrones**, elija **Sellos de tallado**, escriba un nombre y use **Crear de
+  la selección**.
+- **Tallar en el relleno** graba un dibujo donde está: seleccione el relleno
+  o la columna de satén y el dibujo que tiene encima. Los objetos del dibujo
+  desaparecen; Deshacer los devuelve.
+- Sus sellos son archivos, que **Archivo > Mis recursos** exporta e importa.
+  Un diseño guarda una copia de cada sello que usa.
+
+Una línea de un sello se ve mejor donde las puntadas la cruzan. En un satén
+de menos de unos 2 mm no hay sitio para puntos de aguja.
+
 ## Las partes de un relleno de satén
 
 Un relleno de satén de una forma con un agujero o una entrada se borda por
@@ -297,8 +320,8 @@ usted puede crear un elemento propio.
   seleccionados. **Añadir a los rellenos seleccionados** pone un sello en
   el centro de cada relleno seleccionado. **Insertar** pone un elemento de
   clipart en el centro de la vista.
-- **Guardar en la biblioteca** añade un motivo a sus motivos, o un elemento
-  de clipart a su clipart, con el **Nombre** que usted escribe.
+- **Guardar en la biblioteca** añade un motivo a sus motivos, un elemento
+  de clipart a su clipart, o un patrón o un sello a **Mis patrones**, con el **Nombre** que usted escribe.
 - La **Descripción** es el nombre de la familia y sus números, por ejemplo
   `Waves: 2, 0.3`. La misma descripción da el mismo elemento.
 

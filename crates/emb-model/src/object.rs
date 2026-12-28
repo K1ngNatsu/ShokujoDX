@@ -2027,6 +2027,23 @@ pub struct SatinParams {
     /// 0: the standard (15 %).
     #[serde(skip_serializing_if = "is_zero")]
     pub short_percent: f64,
+    /// Carving stamps (P31 Milestone 3, ADR 0322): the stitches get needle
+    /// points where they cross the lines of the stamps. For the types of
+    /// [`ColumnPattern::takes_stamps`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stamps: Vec<StampPlacement>,
+}
+
+impl SatinParams {
+    /// These settings for another column, whose settings are `own`: its
+    /// stamps are places in the design, so they stay.
+    #[must_use]
+    pub fn for_another(&self, own: &SatinParams) -> SatinParams {
+        SatinParams {
+            stamps: own.stamps.clone(),
+            ..self.clone()
+        }
+    }
 }
 
 /// One line of the table of **Auto spacing**: at this width of the column,
@@ -2253,6 +2270,15 @@ impl ColumnPattern {
         }
     }
 
+    /// Types whose stitches go from side to side, so that a stamp shows.
+    pub fn takes_stamps(&self) -> bool {
+        self.is_satin()
+            || matches!(
+                self,
+                ColumnPattern::Raised { .. } | ColumnPattern::Tatami { .. } | ColumnPattern::ProgramSplit { .. }
+            )
+    }
+
     /// Open types: no underlay by default (it would show).
     pub fn is_open(&self) -> bool {
         matches!(
@@ -2300,6 +2326,7 @@ impl Default for SatinParams {
             repeats: 1,
             short_distance_mm: 0.0,
             short_percent: 0.0,
+            stamps: Vec::new(),
         }
     }
 }
@@ -2454,6 +2481,10 @@ pub struct FillParams {
     /// ADR 0320).
     #[serde(default, skip_serializing_if = "PatternLayout::is_standard")]
     pub layout: PatternLayout,
+    /// The stamps press into the satin of a column type and of a flexi split
+    /// too (P31 Milestone 3, ADR 0322). Off in a design of before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stamps_on_satin: bool,
 }
 
 /// The offset of the needle points of each row of a fill, in percent of the
@@ -2605,6 +2636,7 @@ impl Default for FillParams {
             section_overlap_mm: 0.0,
             travel_margin_mm: 0.0,
             layout: PatternLayout::default(),
+            stamps_on_satin: false,
         }
     }
 }
@@ -2664,6 +2696,15 @@ impl FillParams {
     /// long row does not pull more than this.
     pub const MAX_PERCENT_PULL_MM: f64 = 2.0;
 
+    /// The stamps that sew.
+    pub fn sewn_stamps(&self) -> &[StampPlacement] {
+        if self.pattern.takes_stamps() || (self.stamps_on_satin && self.pattern.is_satin_for_stamps()) {
+            &self.stamps
+        } else {
+            &[]
+        }
+    }
+
     /// Gives the fill the split pattern `p`: in place of the one that it
     /// has, or as a program split. The stitch length changes with it only if
     /// it is the standard one.
@@ -2717,6 +2758,7 @@ impl FillParams {
                 | FillPattern::Tartan { .. }
                 | FillPattern::Gradient { .. }
         ) || matches!(&pattern, FillPattern::Columns { column } if !column.is_open());
+        let stamps_on_satin = pattern.is_satin_for_stamps() && !self.stamps.is_empty();
         Self {
             spacing_mm,
             stitch_length_mm,
@@ -2729,7 +2771,7 @@ impl FillParams {
             } else {
                 self.underlay.clone()
             },
-            stamps: if pattern.takes_stamps() {
+            stamps: if pattern.takes_stamps() || stamps_on_satin {
                 self.stamps.clone()
             } else {
                 Vec::new()
@@ -2754,6 +2796,7 @@ impl FillParams {
             section_overlap_mm: self.section_overlap_mm,
             travel_margin_mm: self.travel_margin_mm,
             layout: self.layout,
+            stamps_on_satin,
         }
     }
 }
@@ -3060,8 +3103,19 @@ impl FillPattern {
     }
 
     /// Fill types that carving stamps can be pressed into (rows of tatami).
+    /// (See [`FillParams::sewn_stamps`] for the types of satin.)
     pub fn takes_stamps(&self) -> bool {
         matches!(self, FillPattern::Tatami | FillPattern::ProgramSplit { .. })
+    }
+
+    /// Types that sew as satin across the shape, with
+    /// [`FillParams::stamps_on_satin`].
+    pub fn is_satin_for_stamps(&self) -> bool {
+        match self {
+            FillPattern::Columns { column } => column.takes_stamps(),
+            FillPattern::FlexiSplit { .. } => true,
+            _ => false,
+        }
     }
 
     /// Fill types of straight tatami rows in sections: tatami, program

@@ -468,6 +468,7 @@ fn columns(
         split_pattern,
         accordion: p.accordion.clone(),
         jagged_mm: p.jagged_mm,
+        stamps: p.sewn_stamps().to_vec(),
         ..SatinParams::default()
     };
     let spacing = p.spacing_mm.max(MIN_SPACING_MM);

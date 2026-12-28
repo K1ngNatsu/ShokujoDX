@@ -1,10 +1,11 @@
-//! The My Patterns window (P31 Milestone 2, ADR 0321): the split patterns of
-//! the user, made from the selected artwork, and the settings of the tiles.
+//! The My Patterns window (P31 Milestones 2 and 3, ADR 0321 and 0322): the
+//! split patterns and the carving stamps of the user, made from the selected
+//! artwork, and the settings of the tiles.
 
 use eframe::egui;
 use emb_geom::Point;
 use emb_model::split::Tiling;
-use emb_model::{ColumnPattern, FillPattern, ObjectId, ObjectKind, SplitPattern};
+use emb_model::{ColumnPattern, FillPattern, ObjectId, ObjectKind, SplitPattern, Stamp};
 
 use crate::app::AppState;
 use crate::i18n::tr;
@@ -22,6 +23,24 @@ pub struct MyPatternsWindow {
     size_mm: f64,
     /// The areas of the artwork sew as satin, not as lines.
     satin: bool,
+    /// The window shows the stamps, not the patterns.
+    stamps: bool,
+}
+
+impl MyPatternsWindow {
+    /// Opens the window with the stamps.
+    pub fn show_stamps(&mut self) {
+        self.open = true;
+        self.stamps = true;
+        self.selected = 0;
+    }
+
+    /// Opens the window with the split patterns.
+    pub fn show_patterns(&mut self) {
+        self.open = true;
+        self.stamps = false;
+        self.selected = 0;
+    }
 }
 
 impl Default for MyPatternsWindow {
@@ -32,6 +51,7 @@ impl Default for MyPatternsWindow {
             name: String::new(),
             size_mm: 0.0,
             satin: true,
+            stamps: false,
         }
     }
 }
@@ -40,12 +60,12 @@ impl Default for MyPatternsWindow {
 pub type Drawing = (Vec<Vec<Point>>, Vec<Vec<Point>>);
 
 impl AppState {
-    /// The lines and the outlines of the areas of the selected objects.
-    pub fn selected_drawing(&self) -> Drawing {
+    /// The lines and the outlines of the areas of the objects `ids`.
+    pub fn drawing_of(&self, ids: &[ObjectId]) -> Drawing {
         let d = self.doc.design();
         let (mut lines, mut areas) = (Vec::new(), Vec::new());
-        for id in self.sel() {
-            let Some(o) = d.object(id) else { continue };
+        for id in ids {
+            let Some(o) = d.object(*id) else { continue };
             let open_vector = matches!(&o.kind, ObjectKind::Vector { style, .. } if style.fill.is_none());
             if matches!(o.kind, ObjectKind::Running { .. }) || open_vector {
                 for l in o.kind.paths().flat_map(|p| p.flatten(0.05)) {
@@ -68,7 +88,7 @@ impl AppState {
     /// (0: as drawn); `satin`: the areas sew as satin, else their outlines
     /// are lines.
     pub fn pattern_from_selection(&self, name: &str, size_mm: f64, satin: bool) -> Result<SplitPattern, String> {
-        let (mut lines, mut areas) = self.selected_drawing();
+        let (mut lines, mut areas) = self.drawing_of(&self.sel());
         if !satin {
             lines.extend(areas.drain(..).map(|mut a| {
                 a.extend(a.first().copied());
@@ -232,18 +252,108 @@ pub fn tiling_fields(ui: &mut egui::Ui, f: &mut Fields, t: &mut Tiling) {
     });
 }
 
-/// The My Patterns window.
+/// What the user did in the window with the items of one kind.
+#[derive(Default)]
+struct Clicks {
+    use_it: bool,
+    create: bool,
+    rename: bool,
+    delete: bool,
+}
+
+/// The list of the items of the user, and the button that uses one.
+fn list<T: UserItem>(
+    ui: &mut egui::Ui,
+    w: &mut MyPatternsWindow,
+    mine: &user_items::Items<T>,
+    can_use: bool,
+    draw: impl Fn(&egui::Painter, egui::Rect, &T, egui::Color32),
+) -> Clicks {
+    let mut c = Clicks::default();
+    egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+        egui::Grid::new(T::FOLDER).spacing([6.0, 6.0]).show(ui, |ui| {
+            for (i, (item, _)) in mine.iter().enumerate() {
+                let r = item_pictures::cell(ui, i == w.selected, item.name(), |painter, rect, ink| {
+                    draw(painter, rect, item, ink)
+                });
+                if r.clicked() {
+                    w.selected = i;
+                    w.name = item.name().to_string();
+                }
+                c.use_it |= r.double_clicked();
+                if i % COLUMNS == COLUMNS - 1 {
+                    ui.end_row();
+                }
+            }
+        });
+    });
+    c.use_it |= crate::kit::main_button(ui, can_use && !mine.is_empty(), tr("Use for the Selection"))
+        .on_hover_text(tr(
+            "The selected fills and satin columns get it. The design keeps a copy of it.",
+        ))
+        .clicked();
+    ui.separator();
+    ui.horizontal(|ui| {
+        crate::kit::field(ui, tr("Name"));
+        ui.add(egui::TextEdit::singleline(&mut w.name).desired_width(180.0));
+    });
+    c
+}
+
+/// The buttons that make, rename and delete an item.
+fn buttons(ui: &mut egui::Ui, c: &mut Clicks, can_make: bool, any: bool, help: &str) {
+    ui.horizontal(|ui| {
+        c.create = ui
+            .add_enabled(can_make, egui::Button::new(tr("Make from Selection")))
+            .on_hover_text(help)
+            .clicked();
+        c.rename = ui.add_enabled(any, egui::Button::new(tr("Rename"))).clicked();
+        c.delete = ui
+            .add_enabled(any, egui::Button::new(tr("Delete")))
+            .on_hover_text(tr("Delete the selected one from your folder. Designs keep their copy."))
+            .clicked();
+    });
+}
+
+/// Makes, renames or deletes a file. Returns the message.
+fn files<T: UserItem>(
+    ctx: &egui::Context,
+    c: &Clicks,
+    name: &str,
+    selected: Option<&(T, std::path::PathBuf)>,
+    make: impl FnOnce() -> Result<T, String>,
+) -> Option<String> {
+    let done = if c.create {
+        let made = make().and_then(|item| {
+            let dir = user_items::dir::<T>().ok_or(tr("There is no folder for your files."))?;
+            user_items::save_in(&dir, item, name)
+        });
+        made.map(|_| crate::i18n::fill("{} is in My Assets.", &[&name.trim()]))
+    } else if c.rename {
+        user_items::rename::<T>(&selected?.1, name).map(|_| crate::i18n::fill("Renamed to {}.", &[&name.trim()]))
+    } else if c.delete {
+        let (item, path) = selected?;
+        let gone = std::fs::remove_file(path).map_err(|e| e.to_string());
+        gone.map(|()| crate::i18n::fill("{} deleted.", &[&item.name()]))
+    } else {
+        return None;
+    };
+    user_items::forget::<T>(ctx);
+    Some(done.unwrap_or_else(|e| e))
+}
+
+/// The My Patterns window: the split patterns and the stamps of the user.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.my_patterns.open {
         return;
     }
-    let mine = user_items::cached::<SplitPattern>(ctx);
     let mut w = st.my_patterns.clone();
-    w.selected = w.selected.min(mine.len().saturating_sub(1));
     let mut open = true;
-    let (mut use_it, mut create, mut rename, mut delete) = (false, false, false, false);
+    let mut carve = false;
     let has_selection = !st.selection.is_empty();
-    crate::dock::docked(
+    let patterns = user_items::cached::<SplitPattern>(ctx);
+    let stamps = user_items::cached::<Stamp>(ctx);
+    let shown = crate::dock::docked(
         crate::kit::Window::new(tr("My Patterns")).id(egui::Id::new("My Patterns")),
         ctx,
         egui::Id::new("My Patterns"),
@@ -253,35 +363,41 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .default_width(400.0)
     .show(ctx, |ui| {
-        if mine.is_empty() {
-            ui.label(tr(
-                "No patterns yet. Draw one tile (lines, fills or vector shapes), select it, type a name and use Make from Selection.",
-            ));
-        }
-        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-            egui::Grid::new("my_patterns").spacing([6.0, 6.0]).show(ui, |ui| {
-                for (i, (p, _)) in mine.iter().enumerate() {
-                    let r = item_pictures::cell(ui, i == w.selected, &p.name, |painter, rect, ink| {
-                        item_pictures::pattern(painter, rect, p, 4.0, ink)
-                    });
-                    if r.clicked() {
-                        w.selected = i;
-                        w.name = p.name.clone();
-                    }
-                    use_it |= r.double_clicked();
-                    if i % COLUMNS == COLUMNS - 1 {
-                        ui.end_row();
-                    }
-                }
-            });
-        });
-        use_it |= crate::kit::main_button(ui, has_selection && !mine.is_empty(), tr("Use for the Selection"))
-            .on_hover_text(tr("Fills and satin columns get the pattern. The design keeps a copy of it."))
-            .clicked();
-        ui.separator();
         ui.horizontal(|ui| {
-            crate::kit::field(ui, tr("Name"));
-            ui.add(egui::TextEdit::singleline(&mut w.name).desired_width(180.0));
+            for (stamps, name) in [(false, tr("Split patterns")), (true, tr("Carving stamps"))] {
+                if ui.selectable_label(w.stamps == stamps, name).clicked() && w.stamps != stamps {
+                    w.stamps = stamps;
+                    w.selected = 0;
+                    w.name.clear();
+                }
+            }
+        });
+        let n = if w.stamps { stamps.len() } else { patterns.len() };
+        w.selected = w.selected.min(n.saturating_sub(1));
+        if n == 0 {
+            ui.label(if w.stamps {
+                tr("No stamps yet. Draw one (lines, fills or vector shapes), select it, type a name and use Make from Selection.")
+            } else {
+                tr("No patterns yet. Draw one tile (lines, fills or vector shapes), select it, type a name and use Make from Selection.")
+            });
+        }
+        if w.stamps {
+            let mut c = list(ui, &mut w, &stamps, has_selection, |painter, rect, s, ink| {
+                item_pictures::stamp(painter, rect, s, ink)
+            });
+            let help = tr("The lines of the selected objects, and the outlines of their areas, become a stamp.");
+            buttons(ui, &mut c, has_selection, n > 0, help);
+            carve = ui
+                .add_enabled(has_selection, egui::Button::new(tr("Carve into the Fill")))
+                .on_hover_text(tr(
+                    "Select a fill or a satin column and a drawing on it: the drawing presses into the largest object, where it is.",
+                ))
+                .clicked();
+            ui.weak(tr("My Assets exports them as files, to share them."));
+            return c;
+        }
+        let mut c = list(ui, &mut w, &patterns, has_selection, |painter, rect, p, ink| {
+            item_pictures::pattern(painter, rect, p, 4.0, ink)
         });
         ui.horizontal(|ui| {
             crate::kit::field(ui, tr("Width of the tile"))
@@ -296,48 +412,45 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui.selectable_value(&mut w.satin, false, tr("Outline"))
                 .on_hover_text(tr("The rows get needle points on the outlines of the areas."));
         });
-        ui.horizontal(|ui| {
-            create = ui
-                .add_enabled(has_selection, egui::Button::new(tr("Make from Selection")))
-                .on_hover_text(tr(
-                    "The selected artwork becomes one tile. Lines become lines of needle points in the fill.",
-                ))
-                .clicked();
-            rename = ui.add_enabled(!mine.is_empty(), egui::Button::new(tr("Rename"))).clicked();
-            delete = ui
-                .add_enabled(!mine.is_empty(), egui::Button::new(tr("Delete")))
-                .on_hover_text(tr("Delete the selected pattern from your folder. Designs keep their copy."))
-                .clicked();
-        });
-        ui.weak(tr("My Assets exports the patterns as files, to share them."));
+        let help = tr("The selected artwork becomes one tile. Lines become lines of needle points in the fill.");
+        buttons(ui, &mut c, has_selection, n > 0, help);
+        ui.weak(tr("My Assets exports them as files, to share them."));
+        c
     });
     w.open = open;
-    let selected = mine.get(w.selected).cloned();
-    if use_it && let Some((p, _)) = &selected {
-        let ids = st.sel();
-        let n = st.apply_split_pattern(&ids, p);
-        if n > 0 {
-            st.message = crate::i18n::fill("{} used for {} objects.", &[&p.name, &n]);
-        }
-    }
-    let done = if create {
-        let made = st.pattern_from_selection(&w.name, w.size_mm, w.satin).and_then(|p| {
-            let dir = user_items::dir::<SplitPattern>().ok_or(tr("There is no folder for your files."))?;
-            user_items::save_in(&dir, p, &w.name)
-        });
-        Some(made.map(|_| crate::i18n::fill("{} is in My Assets.", &[&w.name.trim()])))
-    } else if rename && let Some((_, path)) = &selected {
-        let done = user_items::rename::<SplitPattern>(path, &w.name);
-        Some(done.map(|_| crate::i18n::fill("Renamed to {}.", &[&w.name.trim()])))
-    } else if delete && let Some((p, path)) = &selected {
-        let gone = std::fs::remove_file(path).map_err(|e| e.to_string());
-        Some(gone.map(|()| crate::i18n::fill("{} deleted.", &[&p.name()])))
+    let c = shown.and_then(|r| r.inner).unwrap_or_default();
+    let ids = st.sel();
+    let (used, message) = if w.stamps {
+        let item = stamps.get(w.selected);
+        let n = match item {
+            Some((s, _)) if c.use_it => st.apply_stamp(&ids, s),
+            _ => 0,
+        };
+        let made = || st.stamp_from_selection(&w.name);
+        (
+            item.filter(|_| n > 0).map(|(s, _)| (s.name.clone(), n)),
+            files(ctx, &c, &w.name, item, made),
+        )
     } else {
-        None
+        let item = patterns.get(w.selected);
+        let n = match item {
+            Some((p, _)) if c.use_it => st.apply_split_pattern(&ids, p),
+            _ => 0,
+        };
+        let made = || st.pattern_from_selection(&w.name, w.size_mm, w.satin);
+        (
+            item.filter(|_| n > 0).map(|(p, _)| (p.name.clone(), n)),
+            files(ctx, &c, &w.name, item, made),
+        )
     };
-    if let Some(done) = done {
-        user_items::forget::<SplitPattern>(ctx);
-        st.message = done.unwrap_or_else(|e| e);
+    if let Some((name, n)) = used {
+        st.message = crate::i18n::fill("{} used for {} objects.", &[&name, &n]);
+    }
+    if let Some(m) = message {
+        st.message = m;
+    }
+    if carve && let Err(e) = st.carve_selection() {
+        st.message = e;
     }
     st.my_patterns = w;
 }

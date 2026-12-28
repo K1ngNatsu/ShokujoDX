@@ -192,6 +192,29 @@ als Satin mit einer einfachen Füllung darum.
 Ein Stich über Satin ist höchstens 7 mm lang: Breiterer Satin bekommt
 Einstichpunkte.
 
+## Prägestempel
+
+Ein Prägestempel drückt eine Zeichnung in die Stiche: Sie bekommen
+Einstichpunkte entlang ihrer Linien. Er wirkt auf Tatami- und
+Programmsplit-Füllungen und auf Satin: Satinfüllungen, Flexi-Splits,
+Satinsäulen und Linien mit einer Breite.
+
+- **Stempel hinzufügen…** in den Objekteigenschaften setzt einen Stempel in
+  die Mitte des Objekts. Ändern Sie dort seine Größe, seine Drehung und
+  seinen Ort, oder mit **Musteranordnung** auf der Arbeitsfläche.
+- Um einen Stempel zu machen, zeichnen Sie ihn mit Linien, Füllungen oder
+  Vektorformen, oder wählen Sie ein Objekt aus. Öffnen Sie **Stiche > Muster
+  und Farben > Meine Muster**, wählen Sie **Prägestempel**, geben Sie einen
+  Namen ein und verwenden Sie **Aus Auswahl erstellen**.
+- **In die Füllung prägen** drückt eine Zeichnung dort ein, wo sie ist:
+  Wählen Sie die Füllung oder die Satinsäule und die Zeichnung darauf aus.
+  Die Objekte der Zeichnung verschwinden; Rückgängig bringt sie zurück.
+- Ihre Stempel sind Dateien, die **Datei > Meine Ressourcen** exportiert und
+  importiert. Ein Design behält eine Kopie jedes Stempels, den es verwendet.
+
+Eine Linie eines Stempels ist am besten zu sehen, wo die Stiche sie kreuzen.
+Auf einem Satin unter etwa 2 mm ist kein Platz für Einstichpunkte.
+
 ## Die Teile einer Satinfüllung
 
 Eine Satinfüllung einer Form mit einem Loch oder einer Bucht wird in Teilen
@@ -295,8 +318,9 @@ Programms kommen aus Familien, und Sie können ein eigenes Element machen.
   ausgewählten Objekte. **Zu den ausgewählten Füllungen hinzufügen** setzt
   einen Stempel in die Mitte jeder ausgewählten Füllung. **Einfügen** setzt
   ein Clipart-Element in die Mitte der Ansicht.
-- **In der Bibliothek behalten** fügt ein Motiv zu Ihren Motiven oder ein
-  Clipart-Element zu Ihrem Clipart hinzu, mit dem **Namen**, den Sie
+- **In der Bibliothek behalten** fügt ein Motiv zu Ihren Motiven, ein
+  Clipart-Element zu Ihrem Clipart oder ein Muster oder einen Stempel zu
+  **Meine Muster** hinzu, mit dem **Namen**, den Sie
   eingeben.
 - Die **Beschreibung** ist der Name der Familie und ihre Zahlen, zum
   Beispiel `Waves: 2, 0.3`. Die gleiche Beschreibung gibt das gleiche

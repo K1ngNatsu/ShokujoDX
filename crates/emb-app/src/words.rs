@@ -215,7 +215,7 @@ pub const SPLIT_PATTERN_HELP: &str =
     "Where the needle goes in along the rows: the pattern that the needle points make.";
 pub const SPLIT_LINES_HELP: &str = "The rows are split where they cross these lines. To add lines, select the fill and lines, then Stitches > Direction > Split Lines.";
 pub const STAMP_HELP: &str =
-    "Shapes pressed into the fill: the rows get needle points along their lines, so they show like a carving.";
+    "Shapes pressed into the stitches: they get needle points along the lines, so the shapes show like a carving.";
 pub const HAND_HELP: &str = "Needle points move a little at random, so the stitches look sewn by hand. 0: off.";
 pub const CORDING_HELP: &str = "A line, then a stop to lay a cord on it, then an open zigzag that holds the cord down.";
 pub const CORNER_HELP: &str = "Mitre: the outer edge comes to a point. Cap: the outer edge is cut off straight. Lap: the column stops and a new one starts over the corner.";

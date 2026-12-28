@@ -604,6 +604,25 @@ fn deco_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
             }),
         ),
         ("pattern satin", fill(with(split("Satin Flowers")))),
+        (
+            "stamp on satin",
+            ObjectKind::Satin {
+                geometry: emb_model::SatinGeometry::from_centerline(
+                    &emb_geom::Path::new().move_to(p(-30.0, 60.0)).line_to(p(30.0, 60.0)),
+                    18.0,
+                ),
+                params: emb_model::SatinParams {
+                    split_mm: 30.0,
+                    stamps: vec![emb_model::StampPlacement {
+                        stamp: emb_model::Stamp::builtin("Heart").expect("built-in"),
+                        center: p(0.0, 60.0),
+                        size_mm: 14.0,
+                        angle_deg: 20.0,
+                    }],
+                    ..Default::default()
+                },
+            },
+        ),
     ]
 }
 
@@ -931,6 +950,10 @@ fn scenes() -> Vec<Scene> {
     v.push(Scene::new("deco window patterns", View::Screen, |st, _| {
         st.select_all();
         st.my_patterns.open = true;
+    }));
+    v.push(Scene::new("deco window stamps", View::Screen, |st, _| {
+        st.select_all();
+        st.my_patterns.show_stamps();
     }));
     // The tools and windows of P30 Milestone 5.
     v.push(Scene::new("shape library", View::Screen, |st, _| {

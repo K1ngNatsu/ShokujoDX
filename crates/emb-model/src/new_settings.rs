@@ -69,6 +69,9 @@ fn in_border(b: &LineBorder) -> bool {
 
 /// The density, the repeats and the short stitches (P25, ADR 0260).
 fn in_satin(p: &SatinParams) -> bool {
+    if p.pattern.takes_stamps() && !p.stamps.is_empty() {
+        return true;
+    }
     let split = matches!(p.pattern, crate::ColumnPattern::ProgramSplit { .. });
     !p.spacing_table.is_empty()
         || (split
@@ -108,6 +111,7 @@ fn in_fill(p: &FillParams) -> bool {
         || p.has_part_settings()
         || in_underlay(&p.underlay)
         || in_layout(p)
+        || (!p.pattern.takes_stamps() && !p.sewn_stamps().is_empty())
         || matches!(&p.pattern, crate::FillPattern::ProgramSplit { pattern, .. } | crate::FillPattern::FlexiSplit { pattern, .. }
             if pattern.has_plain_fill())
 }

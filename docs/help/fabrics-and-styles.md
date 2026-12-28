@@ -102,7 +102,7 @@ properties, styles, threads and notes.
 ## My assets
 
 **File > My Assets** shows your own templates, embroidery fonts and
-alphabets, motifs, split patterns, thread charts, clipart and hoops, for all designs.
+alphabets, motifs, split patterns, stamps, thread charts, clipart and hoops, for all designs.
 
 - **Import** and **Export** each kind, or **Open folder**.
 - **Export all as a package** writes one zip file with all your assets,

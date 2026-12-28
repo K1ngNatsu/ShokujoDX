@@ -1175,6 +1175,11 @@ pub(crate) fn satin_with(
         top_col
     };
     let top = crate::column::top(top_col, p);
+    let top = if p.pattern.takes_stamps() && !p.stamps.is_empty() {
+        crate::stamps::pressed(&top, &p.stamps)
+    } else {
+        top
+    };
     // An underlay with its ends left out (on another part of a letter)
     // ends away from the start of the top stitches: a walk goes there.
     walk_to(&mut out, top.first(), way);

@@ -939,6 +939,7 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
             });
         }
     }
+    crate::stamps_ui::section(ui, st, id);
     crate::effects_ui::column_effects(ui, st, id, params);
     crate::stitch_control::column_ui(ui, st, id, params);
     if params.active_band().is_some_and(|b| !b.sews_underlay()) {
@@ -1870,9 +1871,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         _ => {}
     }
     crate::pattern_layout::fields(ui, st, id, params);
-    if pattern.takes_stamps() {
-        stamps_ui(ui, st, id, params);
-    }
+    crate::stamps_ui::section(ui, st, id);
     crate::effects_ui::fill_effects(ui, st, id, params);
     crate::stitch_control::rows_ui(ui, st, id, params);
     crate::stitch_control::sections_ui(ui, st, id, params);
@@ -1905,7 +1904,7 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
             .on_hover_text(tr("My Patterns: make a pattern from artwork."))
             .clicked()
         {
-            st.my_patterns.open = true;
+            st.my_patterns.show_patterns();
         }
     });
     if let Some(p) = pick {
@@ -1958,129 +1957,6 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
         }
     });
     crate::my_patterns::tiles_ui(ui, st, id);
-}
-
-/// The carving stamps of a fill: add, size, turn, move and remove.
-fn stamps_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillParams) {
-    ui.separator();
-    ui.strong(tr("Carving stamps")).on_hover_text(tr(words::STAMP_HELP));
-    let middle = st
-        .doc
-        .design()
-        .object(id)
-        .and_then(|o| o.control_bbox())
-        .map(|b| b.center())
-        .unwrap_or_default();
-    let mut remove = None;
-    for (i, s) in params.stamps.iter().enumerate() {
-        ui.horizontal(|ui| {
-            crate::kit::field(ui, crate::i18n::tr(&s.stamp.name));
-            if ui.small_button(tr("Remove")).clicked() {
-                remove = Some(i);
-            }
-        });
-        let fields = [
-            (tr("Size"), s.size_mm, 2.0..=150.0, " mm"),
-            (tr("Turn"), s.angle_deg, -180.0..=180.0, "°"),
-            (tr("Right"), s.center.x - middle.x, -150.0..=150.0, " mm"),
-            (tr("Down"), s.center.y - middle.y, -150.0..=150.0, " mm"),
-        ];
-        for (k, (label, value, range, suffix)) in fields.into_iter().enumerate() {
-            let mut v = value;
-            ui.horizontal(|ui| {
-                crate::kit::field(ui, label);
-                let resp = ui.add(
-                    crate::workspace::slider(&mut v, range)
-                        .clamping(egui::SliderClamping::Edits)
-                        .unit_decimals(suffix, 1),
-                );
-                if resp.changed() {
-                    st.doc.edit_merged(
-                        tr("Change stamp"),
-                        MergeKey::new(format!("{}:stamp:{i}:{k}", id.0)),
-                        |d| {
-                            if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind)
-                                && let Some(s) = params.stamps.get_mut(i)
-                            {
-                                match k {
-                                    0 => s.size_mm = v,
-                                    1 => s.angle_deg = v,
-                                    2 => s.center.x = middle.x + v,
-                                    _ => s.center.y = middle.y + v,
-                                }
-                            }
-                        },
-                    );
-                    if !crate::number_field::dragging(&resp) {
-                        st.doc.end_merge();
-                    }
-                }
-                if resp.drag_stopped() {
-                    st.doc.end_merge();
-                }
-            });
-        }
-    }
-    if let Some(i) = remove {
-        st.doc.edit(tr("Remove stamp"), |d| {
-            if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind)
-                && i < params.stamps.len()
-            {
-                params.stamps.remove(i);
-            }
-        });
-    }
-    let mut add = None;
-    ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("add_stamp")
-            .selected_text(tr("Add a stamp…"))
-            .height(360.0)
-            .show_ui(ui, |ui| {
-                // A picture of each stamp: its lines.
-                egui::Grid::new("stamp_grid").spacing([6.0, 6.0]).show(ui, |ui| {
-                    for (i, s) in emb_model::split::stamps().into_iter().enumerate() {
-                        let clicked = crate::item_pictures::cell(ui, false, &s.name, |painter, rect, ink| {
-                            crate::item_pictures::stamp(painter, rect, &s, ink)
-                        })
-                        .clicked();
-                        if clicked {
-                            add = Some(s);
-                        }
-                        if i % crate::item_pictures::COLUMNS == crate::item_pictures::COLUMNS - 1 {
-                            ui.end_row();
-                        }
-                    }
-                });
-            });
-        if ui
-            .small_button(tr("Families…"))
-            .on_hover_text(tr(
-                "Make a stamp of your own from a family: choose the family and change its numbers.",
-            ))
-            .clicked()
-        {
-            st.families_window.show(emb_model::family::Kind::Stamp);
-        }
-    });
-    if let Some(stamp) = add {
-        let size = st
-            .doc
-            .design()
-            .object(id)
-            .and_then(|o| o.control_bbox())
-            .map_or(20.0, |b| (b.width().min(b.height()) * 0.6).max(5.0));
-        st.doc
-            .edit(crate::i18n::fill("Stamp {}", &[&crate::i18n::tr(&stamp.name)]), |d| {
-                if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
-                    params.stamps.push(emb_model::StampPlacement {
-                        stamp,
-                        center: middle,
-                        size_mm: size,
-                        angle_deg: 0.0,
-                    });
-                }
-            });
-    }
 }
 
 /// What the slider of a fill type setting shows: its label, its range and

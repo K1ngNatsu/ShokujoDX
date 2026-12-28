@@ -151,6 +151,13 @@ pub fn place_is_right(p: &crate::StitchPlace) -> bool {
     in_range(p.at) && p.along.is_finite() && p.along.abs() <= MAX_COORD_MM
 }
 
+/// Carving stamps in range.
+fn stamps_are_right(stamps: &[crate::StampPlacement]) -> bool {
+    stamps
+        .iter()
+        .all(|s| in_range(s.center) && s.size_mm.is_finite() && s.size_mm.abs() <= MAX_COORD_MM)
+}
+
 /// The tile of a pattern from artwork has numbers in their limits.
 fn split_is_right(p: &crate::FillPattern) -> bool {
     match p {
@@ -176,6 +183,7 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
     match &o.kind {
         ObjectKind::Satin { geometry, params } => {
             geometry.rungs.iter().all(|r| in_range(r.0) && in_range(r.1))
+                && stamps_are_right(&params.stamps)
                 && (params.split_pattern.as_ref()).is_none_or(|p| !p.has_plain_fill() || p.is_sound())
         }
         ObjectKind::Fill { params, .. } => {
@@ -195,16 +203,17 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                 && size(params.layout.hole_mm)
                 && size(params.layout.size_percent)
                 && size(params.layout.turn_deg)
-                && params.stamps.iter().all(|s| in_range(s.center) && size(s.size_mm))
+                && stamps_are_right(&params.stamps)
                 && params
                     .direction
                     .as_ref()
                     .is_none_or(|l| l.points.iter().all(|p| in_range(*p)))
         }
-        ObjectKind::Running { params, .. } => params
-            .ripple
-            .as_ref()
-            .is_none_or(|r| r.target.is_none_or(in_range) && r.guide.iter().all(|p| in_range(*p))),
+        ObjectKind::Running { params, .. } => {
+            (params.border.as_ref()).is_none_or(|b| stamps_are_right(&b.column.stamps))
+                && (params.ripple.as_ref())
+                    .is_none_or(|r| r.target.is_none_or(in_range) && r.guide.iter().all(|p| in_range(*p)))
+        }
         ObjectKind::Lettering(l) => {
             l.edits.iter().all(|e| {
                 in_range(e.offset)

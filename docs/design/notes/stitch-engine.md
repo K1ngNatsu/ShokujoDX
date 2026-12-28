@@ -70,6 +70,7 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 - Meander, circular, guided and ripple are in `emb_stitch::meander`, `rings` and `ripple`.
 - Layout of a pattern (P31, ADR 0320): `emb_model::layout` has the handles of all patterns (`layout_parts`, `handles`, `set_handle`); `FillPattern::layout_kind` says what a type has. `curves::own_rings` makes offset, spiral and maze with an own center, size or turn; `curves::with_hole` cuts the hole before `fill_runs`. A new pattern with handles gets an arm in `layout.rs`, and the tool (`pattern_layout.rs`) and the fields have it.
 - Split patterns with satin, distances or artwork (P31, ADR 0321): `emb_model::split::Tiles::points` gives the needle points of a row for fills (`RowSplit::tiles`), columns (`column::split_column`) and pictures. A pattern of rows with no distances and no center keeps the old code. The files of the user are `user_items.rs` (one trait for all kinds), the window is `my_patterns.rs`.
+- Carving stamps on satin (P31, ADR 0322): `emb_stitch::stamps::pressed` works on the finished top stitches of a column; `ObjectKind::stamps` and `stamps_mut` are the stamps of any object, and `FillParams::sewn_stamps` those that sew.
 
 ## Lace, quilting, puff and cutwork
 

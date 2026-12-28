@@ -179,6 +179,27 @@ with a plain fill round them.
 
 A stitch over satin is at most 7 mm long: wider satin gets needle points.
 
+## Carving stamps
+
+A carving stamp presses a drawing into the stitches: they get needle points
+along its lines. It works on tatami and program-split fills, and on satin:
+satin fills, flexi splits, satin columns and lines with a width.
+
+- **Add a stamp…** in Object Properties puts a stamp in the middle of the
+  object. Size it, turn it and move it there, or with **Pattern Layout** on
+  the canvas.
+- To make a stamp, draw it with lines, fills or vector shapes, or select an
+  object. Open **Stitches > Patterns and Colors > My Patterns**, choose
+  **Carving stamps**, type a name and use **Make from Selection**.
+- **Carve into the Fill** presses a drawing in where it is: select the fill
+  or the satin column and the drawing on it. The objects of the drawing go
+  away; Undo brings them back.
+- Your stamps are files, which **File > My Assets** exports and imports. A
+  design keeps a copy of each stamp that it uses.
+
+A line of a stamp shows best where the stitches cross it. On a satin of less
+than about 2 mm there is no room for needle points.
+
 ## The parts of a satin fill
 
 A satin fill of a shape with a hole or a bay sews in parts. The part
@@ -277,8 +298,8 @@ the program come from families, and you can make an item of your own.
   objects. **Add to the selected fills** puts a stamp in the middle of
   each selected fill. **Insert** puts a clipart item at the center of the
   view.
-- **Keep in the library** adds a motif to your motifs, or a clipart item
-  to your clipart, with the **Name** that you type.
+- **Keep in the library** adds a motif to your motifs, a clipart item to
+  your clipart, or a pattern or a stamp to **My Patterns**, with the **Name** that you type.
 - The **Description** is the name of the family and its numbers, for
   example `Waves: 2, 0.3`. The same description gives the same item.
 

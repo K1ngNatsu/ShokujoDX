@@ -53,6 +53,31 @@ fn transform_underlay(u: &mut Underlay, from: f64, to: f64, t: &Transform) {
     }
 }
 
+/// Moves, turns, scales and mirrors carving stamps with their object.
+fn transform_stamps(stamps: &mut [crate::StampPlacement], t: &Transform) {
+    if stamps.is_empty() {
+        return;
+    }
+    let (x, y) = (
+        t.apply_vector(Point::new(1.0, 0.0)),
+        t.apply_vector(Point::new(0.0, 1.0)),
+    );
+    for s in stamps {
+        s.center = t.apply(s.center);
+        s.size_mm *= x.length();
+        let (sin, cos) = math::sin_cos_deg(s.angle_deg);
+        let v = t.apply_vector(Point::new(cos, sin));
+        s.angle_deg = math::to_degrees(math::atan2(v.y, v.x));
+        if x.cross(y) < 0.0 {
+            // The drawing is mirrored too (a stamp of the user can be a
+            // letter; the review of P31).
+            for p in s.stamp.lines.iter_mut().flatten() {
+                p.y = -p.y;
+            }
+        }
+    }
+}
+
 /// Turns and mirrors the settings of the rows of a fill that have a
 /// direction: the angle, the row layers of the underlay, the pull of each
 /// end and the offsets of the rows.
@@ -87,6 +112,9 @@ impl ObjectKind {
         match self {
             ObjectKind::Running { path, params } => {
                 *path = path.transformed(t);
+                if let Some(b) = &mut params.border {
+                    transform_stamps(&mut b.column.stamps, t);
+                }
                 if let Some(r) = &mut params.ripple {
                     r.target = r.target.map(|p| t.apply(p));
                     for p in r.guide.iter_mut() {
@@ -94,7 +122,8 @@ impl ObjectKind {
                     }
                 }
             }
-            ObjectKind::Satin { geometry, .. } => {
+            ObjectKind::Satin { geometry, params } => {
+                transform_stamps(&mut params.stamps, t);
                 geometry.rail_a = geometry.rail_a.transformed(t);
                 geometry.rail_b = geometry.rail_b.transformed(t);
                 for (a, b) in &mut geometry.rungs {
@@ -149,14 +178,7 @@ impl ObjectKind {
                     dir.rest_angle_deg = dir.rest_angle_deg.map(|a| transform_angle(a, t));
                 }
                 // Stamps move, turn and scale with the fill.
-                let scale = t.apply_vector(Point::new(1.0, 0.0)).length();
-                for s in &mut params.stamps {
-                    s.center = t.apply(s.center);
-                    s.size_mm *= scale;
-                    let (sin, cos) = math::sin_cos_deg(s.angle_deg);
-                    let v = t.apply_vector(Point::new(cos, sin));
-                    s.angle_deg = math::to_degrees(math::atan2(v.y, v.x));
-                }
+                transform_stamps(&mut params.stamps, t);
             }
             ObjectKind::Stitches { path, .. } => *path = path.transformed(t),
             ObjectKind::Vector { path, style } => {
