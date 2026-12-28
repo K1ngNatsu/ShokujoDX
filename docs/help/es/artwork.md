@@ -84,7 +84,7 @@ Seleccione vectores, y después:
   recta.
 
 **A relleno** con un degradado recto crea un relleno para cada color, en un
-grupo. Las filas de cada relleno están más juntas donde su color es fuerte y
+grupo; de más de 6 colores, toma los 6 que más se notan. Las filas de cada relleno están más juntas donde su color es fuerte y
 más abiertas donde pasa al color siguiente, así los hilos se mezclan. Un
 degradado redondo pasa a ser un relleno de su color medio, y también con A
 satén y A contorno; un mensaje se lo dice.

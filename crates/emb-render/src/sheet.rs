@@ -586,12 +586,16 @@ pub fn process_steps(design: &emb_model::Design, name: &str) -> Vec<String> {
 pub fn stones_of(design: &emb_model::Design) -> (SheetStones, StoneCounts) {
     let to_out = design.output_transform();
     let stones = design.stones();
-    // The distance from the middle to the outline is the same for all stones
-    // of a kind.
-    let half = |o: &[Point], c: Point| {
-        (0..o.len())
-            .map(|i| c.distance_to_segment(o[i], o[(i + 1) % o.len()]))
-            .fold(f64::MAX, f64::min)
+    // The depth of an outline is the same for all stones of a kind.
+    let mut depths: Vec<([u64; 2], emb_model::StoneShape, f64)> = Vec::new();
+    let mut half = |s: &emb_model::Stone, o: &[Point]| {
+        let (size, shape) = ([s.width_mm, s.length_mm].map(f64::to_bits), s.shape);
+        if let Some(d) = depths.iter().find(|d| (d.0, d.1) == (size, shape)) {
+            return d.2;
+        }
+        let d = emb_model::stone_shape::depth(o);
+        depths.push((size, shape, d));
+        d
     };
     let placed = (stones.iter())
         .map(|s| {
@@ -602,7 +606,7 @@ pub fn stones_of(design: &emb_model::Design) -> (SheetStones, StoneCounts) {
                 center,
                 radius: s.radius,
                 color: s.color,
-                half: outline.as_deref().map(|o| half(o, center)),
+                half: outline.as_deref().map(|o| half(&s.stone, o)),
                 outline,
             }
         })

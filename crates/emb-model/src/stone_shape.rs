@@ -219,6 +219,37 @@ pub fn contains(ring: &[Point], p: Point) -> bool {
     inside
 }
 
+/// The most distance from a point in the ring to the ring: the radius of the
+/// largest circle in it.
+pub fn depth(ring: &[Point]) -> f64 {
+    let Some(b) = BBox::from_points(ring.iter().copied()) else {
+        return 0.0;
+    };
+    let at = |p: Point| {
+        if !contains(ring, p) {
+            return 0.0;
+        }
+        (edges(ring).map(|(r, s)| p.distance_to_segment(r, s))).fold(f64::INFINITY, f64::min)
+    };
+    // The best place of a grid, then of finer grids round it.
+    let (mut best, mut depth) = (b.center(), at(b.center()));
+    let (mut w, mut h) = (b.width() / 2.0, b.height() / 2.0);
+    for _ in 0..12 {
+        let c = best;
+        for x in -4..=4 {
+            for y in -4..=4 {
+                let p = Point::new(c.x + w * f64::from(x) / 4.0, c.y + h * f64::from(y) / 4.0);
+                let d = at(p);
+                if d > depth {
+                    (best, depth) = (p, d);
+                }
+            }
+        }
+        (w, h) = (w * 0.4, h * 0.4);
+    }
+    depth
+}
+
 /// The distance from `p` to the area of the ring (0 inside it).
 pub fn distance_to(ring: &[Point], p: Point) -> f64 {
     if contains(ring, p) {
@@ -256,6 +287,22 @@ pub fn distance(a: &[Point], b: &[Point]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_depth_is_the_radius_of_the_largest_circle_inside() {
+        let of = |s: StoneShape, w: f64, l: f64| depth(&s.outline(w, l, 48));
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 0.01, "{a} {b}");
+        near(of(StoneShape::Square, 4.0, 4.0), 2.0);
+        near(of(StoneShape::Rectangle, 4.0, 9.0), 2.0);
+        // The circle of the drop is below the middle of its box.
+        near(of(StoneShape::Drop, 3.0, 9.0), 1.5);
+        near(of(StoneShape::Triangle, 6.0, 0.0), 3.0 / 3f64.sqrt());
+        near(of(StoneShape::Hexagon, 4.0, 0.0), 2.0);
+        for s in StoneShape::ALL {
+            let (w, l) = s.usual_size();
+            assert!((0.2 * w..=0.5 * w + 1e-9).contains(&of(s, w, l)), "{s:?}");
+        }
+    }
 
     #[test]
     fn each_shape_has_its_size() {

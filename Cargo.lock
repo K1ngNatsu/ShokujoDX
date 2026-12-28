@@ -1379,6 +1379,7 @@ dependencies = [
  "insta",
  "rhai",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

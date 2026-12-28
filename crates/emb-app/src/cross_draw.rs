@@ -155,13 +155,20 @@ impl AppState {
         });
     }
 
+    /// The selected box, if it is on the grid that the tools use now. (An
+    /// object of another grid can be selected since: its box does not show.)
+    fn cross_box(&self) -> Option<(CrossStitch, At, At)> {
+        let b = self.cross.chart.block.as_ref();
+        b.filter(|(g, ..)| g.same_grid(&self.cross_grid())).cloned()
+    }
+
     pub fn has_cross_block(&self) -> bool {
-        self.tool == Tool::CrossBlock && self.cross.chart.block.is_some()
+        self.tool == Tool::CrossBlock && self.cross_box().is_some()
     }
 
     /// Takes the open cells of the selected box out.
     pub fn delete_cross_block(&mut self) -> bool {
-        let Some((grid, a, b)) = self.cross.chart.block.clone() else {
+        let Some((grid, a, b)) = self.cross_box() else {
             return false;
         };
         let mut test = self.doc.design().clone();
@@ -174,7 +181,7 @@ impl AppState {
     /// Puts what `change` makes of the open cells of the box in their place, `by`
     /// cells away. The box goes with them.
     fn change_block(&mut self, label: &'static str, by: At, change: impl Fn(&Block) -> Block) {
-        let Some((grid, a, b)) = self.cross.chart.block.clone() else {
+        let Some((grid, a, b)) = self.cross_box() else {
             return;
         };
         let block = change(&self.doc.design().cross_block(&grid, a, b, false));
@@ -204,10 +211,10 @@ impl AppState {
     }
 
     fn copy_block(&mut self) {
-        let Some((grid, a, b)) = &self.cross.chart.block else {
+        let Some((grid, a, b)) = self.cross_box() else {
             return;
         };
-        let block = self.doc.design().cross_block(grid, *a, *b, true);
+        let block = self.doc.design().cross_block(&grid, a, b, true);
         if block.is_empty() {
             self.message = tr("The box has no cross stitch.").into();
             return;
@@ -480,7 +487,7 @@ pub fn bar(ui: &mut egui::Ui, st: &mut AppState) {
             }
         }
         Tool::CrossBlock => {
-            let (on, stamp) = (st.cross.chart.block.is_some(), st.cross.chart.stamp.is_some());
+            let (on, stamp) = (st.has_cross_block(), st.cross.chart.stamp.is_some());
             let button = |ui: &mut egui::Ui, on: bool, icon: &str, name: &str| {
                 let r = ui.add_enabled(on, egui::Button::new(icon));
                 crate::a11y::named(r, name).on_hover_text(name).clicked()
@@ -690,6 +697,113 @@ mod tests {
         h.st.turn_block("t", Block::turned);
         assert_eq!(cells(&h, red).len(), 16);
         assert!(cells(&h, blue).iter().all(|c| !in_box(*c, (0, 0), (3, 3))));
+    }
+
+    /// Two grids at one place, of one cell size and of two: each tool changes
+    /// only the grid of the selected object.
+    #[test]
+    fn each_tool_stays_on_its_grid() {
+        for (cell, origin) in [
+            (2.0, Point::new(0.7, 0.9)),
+            (3.0, Point::ZERO),
+            (2.0, Point::new(1.0, 0.0)),
+        ] {
+            let (mut h, g, [red, blue]) = start(Tool::CrossShape);
+            let mut other = CrossStitch::new(origin, cell);
+            other.set_all(
+                &cross_tools::rect((-9, -9), (9, 9), true)
+                    .iter()
+                    .map(|c| (c.0, c.1, Part::Full))
+                    .collect::<Vec<_>>(),
+            );
+            other.add_line([0, 0], [4, 0]);
+            let mut mine = g.same_grid_empty();
+            mine.set(0, 0, Part::Full);
+            let [id, far] = h.st.doc.edit("t", |d| {
+                [mine, other.clone()].map(|x| d.add_object(red, ObjectKind::CrossStitch(Box::new(x))))
+            });
+            let untouched = |h: &Harness, what: &str| {
+                let o = h.st.doc.design().object(far).unwrap_or_else(|| panic!("{what}"));
+                assert!(
+                    o.kind == ObjectKind::CrossStitch(Box::new(other.clone())),
+                    "{what}, {cell} mm"
+                );
+            };
+            h.st.selection.set(id);
+            h.st.cross.chart.shape = GridShape::Box;
+            drag(&mut h, &g, (-3, -3), (3, 3));
+            untouched(&h, "a box");
+            h.st.current_thread = Some(blue);
+            h.st.set_tool(Tool::CrossFlood);
+            h.st.selection.set(id);
+            click(&mut h, &g, (-2, 0));
+            untouched(&h, "a fill");
+            assert_eq!(
+                cells(&h, blue).len(),
+                24,
+                "the far grid closes nothing and fills nothing"
+            );
+            h.st.cross.chart.around = true;
+            click(&mut h, &g, (-2, 0));
+            untouched(&h, "an outline");
+            h.st.set_tool(Tool::CrossText);
+            h.st.selection.set(id);
+            click(&mut h, &g, (5, 5));
+            untouched(&h, "a text");
+            h.st.set_tool(Tool::CrossBlock);
+            h.st.selection.set(id);
+            drag(&mut h, &g, (-4, -4), (4, 4));
+            drag(&mut h, &g, (0, 0), (2, 1));
+            h.st.turn_block("t", Block::turned);
+            h.st.turn_block("t", Block::mirrored_across);
+            h.st.copy_block();
+            click(&mut h, &g, (-9, 3));
+            h.st.cross.chart.stamp = None;
+            untouched(&h, "a box of cells");
+            // The colors: a lock is for its grid.
+            h.st.doc.edit("t", |d| d.lock_cross_color(&g, red, true));
+            assert!(!h.st.doc.design().object(far).unwrap().locked);
+            h.st.doc.edit("t", |d| d.lock_cross_color(&g, red, false));
+            // The box of a grid does nothing when the other grid is chosen.
+            assert!(h.st.has_cross_block());
+            h.st.selection.set(far);
+            assert!(!h.st.has_cross_block());
+            let undo = h.st.doc.undo_len();
+            h.key(egui::Key::Escape);
+            h.st.set_tool(Tool::CrossBlock);
+            assert!(!h.st.delete_cross_block());
+            h.st.turn_block("t", Block::turned);
+            h.st.copy_block();
+            assert!(h.st.cross.chart.stamp.is_none());
+            assert_eq!(h.st.doc.undo_len(), undo);
+        }
+    }
+
+    /// An eraser that takes the last cell of its grid away does not go on in
+    /// the grid below it.
+    #[test]
+    fn an_eraser_stays_on_its_grid() {
+        let (mut h, g, [red, _]) = start(Tool::CrossErase);
+        let mut other = CrossStitch::new(Point::new(0.7, 0.9), 2.0);
+        other.set_all(
+            &cross_tools::rect((-9, -9), (9, 9), true)
+                .iter()
+                .map(|c| (c.0, c.1, Part::Full))
+                .collect::<Vec<_>>(),
+        );
+        let mut mine = g.same_grid_empty();
+        mine.set(0, 0, Part::Full);
+        let id = h.st.doc.edit("t", |d| {
+            d.add_object(red, ObjectKind::CrossStitch(Box::new(other)));
+            d.add_object(red, ObjectKind::CrossStitch(Box::new(mine)))
+        });
+        h.st.selection.set(id);
+        drag(&mut h, &g, (-3, 0), (6, 0));
+        assert!(h.st.doc.design().object(id).is_none());
+        assert_eq!(cells(&h, red).len(), 19 * 19);
+        // The next drag takes the grid that is there.
+        drag(&mut h, &g, (-3, 0), (6, 0));
+        assert!(cells(&h, red).len() < 19 * 19);
     }
 
     #[test]

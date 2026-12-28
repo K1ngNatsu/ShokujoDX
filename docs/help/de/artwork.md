@@ -87,7 +87,7 @@ Wählen Sie Vektoren aus, dann:
 - **Zu Umriss**: Alle Pfade werden zu einer Steppstichlinie.
 
 **Zu Füllung** macht aus einem geraden Verlauf eine Füllung für jede Farbe,
-in einer Gruppe. Die Reihen jeder Füllung liegen dichter, wo ihre Farbe stark
+in einer Gruppe; bei mehr als 6 Farben nimmt es die 6, die am meisten zeigen. Die Reihen jeder Füllung liegen dichter, wo ihre Farbe stark
 ist, und offener, wo sie in die nächste Farbe übergeht, so mischen sich die
 Fäden. Ein runder Verlauf wird zu einer Füllung in seiner mittleren Farbe,
 ebenso bei Zu Satin und Zu Umriss; eine Meldung sagt es Ihnen.

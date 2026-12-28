@@ -259,7 +259,7 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
     let blocks = if design.objects().iter().any(|o| o.threads().len() > 1) {
         st.sewn_colors()
     } else {
-        design.color_blocks().len()
+        design.sewn_color_blocks().len()
     };
     let avoidable = mergeable(ui, st, design);
     ui.horizontal_wrapped(|ui| {

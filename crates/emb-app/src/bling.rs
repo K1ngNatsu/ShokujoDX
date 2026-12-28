@@ -868,6 +868,213 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// A frame of a panel of its own, and its widgets for a screen reader.
+    fn panel(
+        h: &mut Harness,
+        events: Vec<egui::Event>,
+        mut show: impl FnMut(&mut egui::Ui, &mut AppState),
+    ) -> Vec<(String, Rect)> {
+        h.ctx.enable_accesskit();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 900.0))),
+            events,
+            ..Default::default()
+        };
+        let st = &mut h.st;
+        let mut out = h.ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| show(ui, st));
+        });
+        out.textures_delta.clear();
+        crate::test_util::reader_nodes(&out)
+    }
+
+    /// Another font makes new stones: the changes of single stones go, and a
+    /// message says it.
+    #[test]
+    fn new_stone_letters_say_that_the_changes_went() {
+        for changed in [true, false] {
+            let mut h = Harness::empty();
+            let id = h.st.doc.edit("t", |d| {
+                let t = d.add_thread("Stones", Rgb(0, 0, 0));
+                let text = emb_model::stone_font::StoneText::new("Rose", Point::ZERO);
+                let mut b = Bling::new(Stone::default(), BlingLayout::Text(text));
+                if changed {
+                    let at: Vec<Point> = b.laid().iter().take(2).map(|s| s.laid).collect();
+                    b.edit_stones(&at, &emb_model::bling::StoneChange::Remove);
+                }
+                d.add_object(t, ObjectKind::Bling(Box::new(b)))
+            });
+            let now = |h: &Harness| {
+                let o = h.st.doc.design().object(id).unwrap();
+                bling_of(&o.kind).unwrap().clone()
+            };
+            let before = now(&h);
+            let show = |ui: &mut egui::Ui, st: &mut AppState| {
+                let b = bling_of(&st.doc.design().object(id).unwrap().kind).unwrap().clone();
+                properties(ui, st, id, &b);
+            };
+            panel(&mut h, vec![], show);
+            let nodes = panel(&mut h, vec![], show);
+            let at = (nodes.iter().find(|(n, _)| n == tr("Grid letters")))
+                .unwrap_or_else(|| panic!("{nodes:?}"))
+                .1
+                .center();
+            for pressed in [true, false] {
+                let click = egui::Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                panel(&mut h, vec![egui::Event::PointerMoved(at), click], show);
+            }
+            assert_ne!(now(&h), before, "the click changed the font");
+            assert_eq!(now(&h).changed_stones(), 0);
+            let text = tr("The letters have new stones: the changes of single stones went. Undo brings them back.");
+            assert_eq!(h.st.message == text, changed, "{}", h.st.message);
+            h.st.undo();
+            assert_eq!(now(&h), before);
+        }
+    }
+
+    /// Copy and paste between two designs, with the clipboard of the program
+    /// and with that of the system, a group, and Edit Stones in the copy.
+    #[test]
+    fn changed_stones_go_to_another_design_and_stay_in_a_group() {
+        let mut h = Harness::empty();
+        let area = Path::rect(BBox::from_center_size(Point::new(7.0, 3.0), 40.0, 25.0));
+        let ids = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("Stones", Rgb(9, 9, 9));
+            let line = Path::new()
+                .move_to(Point::new(-30.0, 30.0))
+                .line_to(Point::new(30.0, 30.0));
+            let fill = BlingLayout::Fill {
+                outer: area,
+                holes: vec![],
+                fill: BlingFill::Rows { angle_deg: 0.0 },
+            };
+            [fill, BlingLayout::Run { path: line }].map(|layout| {
+                let mut b = Bling::new(Stone::default(), layout);
+                let at: Vec<Point> = b.laid().iter().map(|s| s.laid).collect();
+                b.edit_stones(&at[2..5], &emb_model::bling::StoneChange::Remove);
+                b.edit_stones(&at[6..7], &emb_model::bling::StoneChange::Move(Point::new(0.0, 0.4)));
+                let id = d.add_object(t, ObjectKind::Bling(Box::new(b)));
+                d.object_mut(id).unwrap().group = Some(1);
+                id
+            })
+        });
+        let n = h.st.placed_stones().len();
+        let shape = |h: &Harness| {
+            let s = h.st.placed_stones();
+            let c = BBox::from_points(s.iter().map(|s| s.at)).unwrap().center();
+            let mut v: Vec<(i64, i64)> = (s.iter())
+                .map(|s| {
+                    (
+                        ((s.at.x - c.x) * 100.0).round() as i64,
+                        ((s.at.y - c.y) * 100.0).round() as i64,
+                    )
+                })
+                .collect();
+            v.sort_unstable();
+            v
+        };
+        let first = shape(&h);
+        h.st.selection.set_all(ids);
+        let ctx = h.ctx.clone();
+        h.st.copy_selection(&ctx);
+        let json = serde_json::to_string(h.st.clipboard.as_ref().unwrap()).unwrap();
+        for system in [false, true] {
+            h.st.open_tab();
+            h.st.new_design();
+            assert!(h.st.placed_stones().is_empty());
+            let clip = system.then(|| crate::commands::Clipboard::from_json(&json).unwrap());
+            h.st.paste(clip);
+            assert_eq!(h.st.placed_stones().len(), n);
+            assert_eq!(shape(&h), first);
+            // The two are a group: they move together, with their changes.
+            let d = h.st.doc.design();
+            let groups: Vec<_> = d.objects().iter().map(|o| o.group).collect();
+            assert!(groups.len() == 2 && groups[0].is_some() && groups[0] == groups[1]);
+            let all: Vec<_> = d.objects().iter().map(|o| o.id).collect();
+            h.st.selection.set_all(all);
+            h.st.transform_selection("Move", |_| emb_geom::Transform::translate(1.3, 0.9));
+            assert_eq!(shape(&h), first);
+            h.st.rotate_selection(180.0);
+            assert_eq!(h.st.placed_stones().len(), n);
+            // One stone of the group in Edit Stones.
+            h.st.set_tool(Tool::EditStones);
+            let s = h.st.placed_stones()[0].clone();
+            h.st.select_stone(&s, false);
+            assert!(h.st.change_stones(emb_model::bling::StoneChange::Remove, None));
+            assert_eq!(h.st.placed_stones().len(), n - 1);
+            h.st.undo();
+            assert_eq!(h.st.placed_stones().len(), n);
+        }
+    }
+
+    /// An object that is linked to a sketch, a trace or other shapes does not
+    /// become stones: the next change of the sketch would take them away.
+    #[test]
+    fn linked_objects_do_not_become_stones() {
+        let mut h = Harness::empty();
+        let rect = |x: f64| ObjectKind::Fill {
+            outer: Path::rect(BBox::from_center_size(Point::new(x, 0.0), 30.0, 30.0)),
+            holes: vec![],
+            params: Default::default(),
+        };
+        let ids = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("Red", Rgb(200, 0, 0));
+            [rect(0.0), rect(20.0)].map(|k| d.add_object(t, k))
+        });
+        let opts = emb_model::ShapeOptions {
+            linked: true,
+            ..Default::default()
+        };
+        h.st.doc
+            .edit("t", |d| d.shape(&ids, emb_model::ShapeOp::Flatten, opts))
+            .unwrap();
+        let d = h.st.doc.design();
+        let linked: Vec<_> = (d.objects().iter().map(|o| o.id))
+            .filter(|id| d.is_linked(*id))
+            .collect();
+        assert!(!linked.is_empty());
+        let before = d.clone();
+        for id in linked {
+            h.st.selection.set(id);
+            for how in [ToStones::Outline, ToStones::CenterLine, ToStones::Fill] {
+                h.st.convert_to_stones(how);
+                assert!(h.st.doc.design().same_content(&before));
+                assert_eq!(h.st.message, emb_model::ShapeError::AlreadyLinked.to_string());
+            }
+        }
+    }
+
+    /// The Sequence panel counts no color change for stones.
+    #[test]
+    fn the_sequence_panel_counts_no_color_for_stones() {
+        let mut h = Harness::empty();
+        h.st.doc.edit("t", |d| {
+            let red = d.add_thread("Red", Rgb(200, 0, 0));
+            let gold = d.add_thread("Gold", Rgb(200, 180, 0));
+            let line = |y: f64| ObjectKind::Running {
+                path: Path::new().move_to(Point::new(0.0, y)).line_to(Point::new(20.0, y)),
+                params: Default::default(),
+            };
+            d.add_object(red, line(0.0));
+            let points = vec![Point::new(0.0, 9.0)];
+            let b = Bling::new(Stone::default(), BlingLayout::Stones { points });
+            d.add_object(gold, ObjectKind::Bling(Box::new(b)));
+            d.add_object(red, line(20.0));
+        });
+        assert_eq!(h.st.doc.design().mergeable_color_changes(), 0);
+        let nodes = panel(&mut h, vec![], crate::sequence_panel::show);
+        let text = nodes
+            .iter()
+            .find(|(n, _)| n.contains("color change"))
+            .map(|n| n.0.as_str());
+        assert_eq!(text, Some("3 objects · 0 color changes"));
+    }
+
     #[test]
     fn the_cache_follows_changes() {
         let mut h = Harness::empty();

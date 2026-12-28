@@ -372,6 +372,53 @@ pub struct Bling {
     /// its stone (ADR 0363).
     #[serde(default, skip_serializing_if = "at_zero")]
     pub rows_at: Point,
+    /// The turn of the rings of a fill since they started, and if they are
+    /// mirrored. The first stone of a ring is at the corner that the outline
+    /// starts with, and that is another one after a turn. So a fill with
+    /// changed stones, or with stones that have a direction, lays its rings as
+    /// before the turn.
+    #[serde(default, skip_serializing_if = "RingsTurn::is_none")]
+    pub rings_turn: RingsTurn,
+}
+
+/// See [`Bling::rings_turn`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct RingsTurn {
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub deg: f64,
+    /// Mirrored left to right, before the turn.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mirrored: bool,
+}
+
+impl RingsTurn {
+    fn is_none(&self) -> bool {
+        *self == RingsTurn::default()
+    }
+
+    fn transform(self) -> Transform {
+        let mirror = if self.mirrored {
+            Transform::scale(-1.0, 1.0)
+        } else {
+            Transform::IDENTITY
+        };
+        mirror.then(Transform::rotate_deg(self.deg))
+    }
+
+    /// The turn after `t` (a scale has no turn).
+    fn then(self, t: &Transform) -> RingsTurn {
+        let x = t.apply_vector(self.transform().apply_vector(Point::new(1.0, 0.0)));
+        let mirrored = self.mirrored != (t.a * t.d - t.b * t.c < 0.0);
+        let x = if mirrored { x * -1.0 } else { x };
+        if x.length_sq() == 0.0 {
+            return self;
+        }
+        let deg = math::to_degrees(math::atan2(x.y, x.x));
+        RingsTurn {
+            deg: (deg * 1e9).round() / 1e9,
+            mirrored,
+        }
+    }
 }
 
 fn default_gap() -> f64 {
@@ -445,6 +492,13 @@ pub fn fill_regions(outer: &Path, holes: &[Path]) -> Vec<Region> {
         .collect()
 }
 
+fn turned_regions(regions: &[Region], t: &Transform) -> Vec<Region> {
+    let ring = |r: &[Point]| r.iter().map(|p| t.apply(*p)).collect::<Vec<_>>();
+    (regions.iter())
+        .map(|r| Region::new(ring(&r.outer), r.holes.iter().map(|h| ring(h)).collect()))
+        .collect()
+}
+
 impl Bling {
     pub fn new(stone: Stone, layout: BlingLayout) -> Bling {
         Bling {
@@ -455,6 +509,7 @@ impl Bling {
             turn_deg: 0.0,
             edits: Vec::new(),
             rows_at: Point::ZERO,
+            rings_turn: RingsTurn::default(),
         }
     }
 
@@ -557,7 +612,13 @@ impl Bling {
                     BlingFill::Rings => {
                         // Rings a step apart, so the stones of two rings do
                         // not touch; a small middle part gets one stone.
-                        let mut ring = inside;
+                        let turn = self.rings_turn.transform();
+                        let mut ring = match turn.inverse() {
+                            Some(back) if !self.rings_turn.is_none() => {
+                                region::offset(&turned_regions(&area, &back), -near, Join::Round)
+                            }
+                            _ => inside,
+                        };
                         let mut k = 0;
                         while !ring.is_empty() && k < 500 {
                             for r in &ring {
@@ -576,6 +637,14 @@ impl Bling {
                             let apart = if round { step } else { across + self.gap_mm.max(0.0) };
                             ring = region::offset(&ring, -apart, Join::Round);
                             k += 1;
+                        }
+                        if !self.rings_turn.is_none() {
+                            for (at, line) in &mut out {
+                                *at = turn.apply(*at);
+                                let (s, c) = math::sin_cos_deg(*line);
+                                let v = turn.apply_vector(Point::new(c, s));
+                                *line = math::to_degrees(math::atan2(v.y, v.x));
+                            }
                         }
                     }
                 }
@@ -831,6 +900,7 @@ impl Bling {
         !self.stone.shape.is_round()
             || !self.edits.is_empty()
             || self.rows_at != Point::ZERO
+            || !self.rings_turn.is_none()
             || matches!(self.layout, BlingLayout::Text(_))
     }
 
@@ -922,6 +992,16 @@ impl Bling {
         }
         if !self.edits.is_empty() || self.rows_at != Point::ZERO {
             self.move_rows(t);
+        }
+        let rings = matches!(
+            self.layout,
+            BlingLayout::Fill {
+                fill: BlingFill::Rings,
+                ..
+            }
+        );
+        if rings && (shaped || !self.edits.is_empty() || !self.rings_turn.is_none()) {
+            self.rings_turn = self.rings_turn.then(t);
         }
     }
 
@@ -1021,6 +1101,12 @@ const MAX_STONES: f64 = 1e6;
 /// smallest stones.
 const MAX_PLACES: f64 = 5e7;
 
+/// The places that [`rows`] looks at. A thin shape of a kilometer has few
+/// stones, but no end of places in its box.
+fn places_in(b: BBox, step: f64, h: f64) -> f64 {
+    (b.width() / step + 1.0) * (b.height() / h + 1.0)
+}
+
 /// Rows of points `step` apart at `angle_deg` inside the regions; each
 /// other row moves half a step, and the rows are `h` apart (for round stones
 /// `step`·√3/2, a honeycomb). `from`: a point of an even row.
@@ -1033,8 +1119,7 @@ fn rows(area: &[Region], angle_deg: f64, step: f64, h: f64, from: Point, out: &m
     ) else {
         return;
     };
-    // A thin shape of a kilometer has few stones, but no end of places.
-    if b.width() / step * (b.height() / h) > MAX_PLACES {
+    if places_in(b, step, h) > MAX_PLACES {
         return;
     }
     let (j0, j1) = ((b.min.y / h).floor() as i64, (b.max.y / h).ceil() as i64);
@@ -1585,17 +1670,32 @@ mod tests {
     #[test]
     fn a_thin_shape_of_a_kilometer_ends() {
         let far = 9e5;
-        let outer = Path::polygon(&[p(0.0, 0.0), p(far, far), p(far, far + 3.0), p(0.0, 3.0)]);
+        let outer = Path::polygon(&[p(0.0, 0.0), p(far, far), p(far, far + 8.0), p(0.0, 8.0)]);
         let fill = BlingFill::Rows { angle_deg: 0.0 };
-        let b = Bling::new(
-            Stone::default(),
-            BlingLayout::Fill {
-                outer,
-                holes: Vec::new(),
-                fill,
-            },
-        );
-        assert!(b.centers().is_empty());
+        let thin = |outer| {
+            Bling::new(
+                Stone::default(),
+                BlingLayout::Fill {
+                    outer,
+                    holes: Vec::new(),
+                    fill,
+                },
+            )
+        };
+        let b = thin(outer);
+        // The number of its stones is no reason to stop: only its places are.
+        let b_step = (b.step(), b.row_step());
+        assert!(far * 8.0 / (b_step.0 * b_step.1) < MAX_STONES);
+        let places = places_in(BBox::new(p(0.0, 0.0), p(far, far)), b_step.0, b_step.1);
+        assert!(places > 500.0 * MAX_PLACES, "{places:e}");
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tx.send(b.centers().len()));
+        let n = rx.recv_timeout(std::time::Duration::from_secs(20));
+        assert_eq!(n, Ok(0), "the fill does not end");
+        // A thin shape of 10 m has its stones.
+        let m = 7e3;
+        let b = thin(Path::polygon(&[p(0.0, 0.0), p(m, m), p(m, m + 8.0), p(0.0, 8.0)]));
+        assert!(b.centers().len() > 1000);
     }
 
     #[test]

@@ -484,6 +484,12 @@ impl SewUnit {
         let first = self.threads.first().copied().unwrap_or(ThreadId(0));
         (first, self.threads.last().copied().unwrap_or(first))
     }
+
+    /// `false` for rhinestones, artwork and sketches: they have no stitches,
+    /// so their thread is no color change.
+    pub fn sews(&self) -> bool {
+        self.objects.iter().any(|o| o.kind.sews())
+    }
 }
 
 impl Design {

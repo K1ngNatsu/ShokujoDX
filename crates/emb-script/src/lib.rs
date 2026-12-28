@@ -372,24 +372,33 @@ fn coerce(new: Dynamic, like: &Dynamic) -> Dynamic {
     new
 }
 
+/// `new` as settings. A setting at its default is not in the map, so `coerce`
+/// does not know that `p.turn_deg = 30` is a decimal number: JSON takes a whole
+/// number for one.
+fn from_map<T: serde::de::DeserializeOwned>(new: &Dynamic) -> Res<T> {
+    rhai::serde::from_dynamic(new).or_else(|e| {
+        let json = serde_json::to_value(new);
+        json.and_then(serde_json::from_value).map_err(|_| e)
+    })
+}
+
 /// Sets the settings of an object kind from a map.
 fn set_settings_of(k: &mut ObjectKind, new: Dynamic) -> Res<()> {
-    use rhai::serde::from_dynamic;
     let new = coerce(new, &settings_of(k)?);
     let kind = kind_name(k);
     let bad = |e: Box<EvalAltResult>| -> Box<EvalAltResult> {
         text::fill("these settings do not fit a {}: {}", &[&kind, &e]).into()
     };
     match k {
-        ObjectKind::Running { params, .. } => *params = from_dynamic(&new).map_err(bad)?,
-        ObjectKind::Satin { params, .. } => *params = from_dynamic(&new).map_err(bad)?,
-        ObjectKind::Fill { params, .. } => *params = from_dynamic(&new).map_err(bad)?,
-        ObjectKind::Applique { params, .. } => *params = from_dynamic(&new).map_err(bad)?,
-        ObjectKind::Lettering(l) => **l = from_dynamic(&new).map_err(bad)?,
-        ObjectKind::Vector { style, .. } => *style = from_dynamic(&new).map_err(bad)?,
-        ObjectKind::CrossStitch(x) => **x = from_dynamic(&new).map_err(bad)?,
-        ObjectKind::Bling(b) => **b = from_dynamic(&new).map_err(bad)?,
-        ObjectKind::Sketch(s) => **s = from_dynamic(&new).map_err(bad)?,
+        ObjectKind::Running { params, .. } => *params = from_map(&new).map_err(bad)?,
+        ObjectKind::Satin { params, .. } => *params = from_map(&new).map_err(bad)?,
+        ObjectKind::Fill { params, .. } => *params = from_map(&new).map_err(bad)?,
+        ObjectKind::Applique { params, .. } => *params = from_map(&new).map_err(bad)?,
+        ObjectKind::Lettering(l) => **l = from_map(&new).map_err(bad)?,
+        ObjectKind::Vector { style, .. } => *style = from_map(&new).map_err(bad)?,
+        ObjectKind::CrossStitch(x) => **x = from_map(&new).map_err(bad)?,
+        ObjectKind::Bling(b) => **b = from_map(&new).map_err(bad)?,
+        ObjectKind::Sketch(s) => **s = from_map(&new).map_err(bad)?,
         ObjectKind::Stitches { .. } => return Err(text::tr("stitch objects have no settings").into()),
     }
     Ok(())

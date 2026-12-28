@@ -231,13 +231,34 @@ pub struct CrossStitch {
     /// One cell down a column (to the next row).
     pub v: Point,
     /// Sorted by row and column; one entry for each cell.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "sorted_cells")]
     pub cells: Vec<Cell>,
     /// Backstitch lines, each with its first point before its second.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "sound_lines")]
     pub lines: Vec<Line>,
     #[serde(default)]
     pub params: CrossParams,
+}
+
+/// The cells of a file or a script in their order. Of two with one place, the
+/// last one stays.
+fn sorted_cells<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Cell>, D::Error> {
+    let mut cells = Vec::<Cell>::deserialize(d)?;
+    let place = |c: &Cell| (c.row, c.col);
+    if !cells.is_sorted_by(|a, b| place(a) < place(b)) {
+        cells.reverse();
+        cells.sort_by_key(place);
+        cells.dedup_by_key(|c| place(c));
+    }
+    Ok(cells)
+}
+
+/// The lines of a file or a script, each with its first point before its second.
+fn sound_lines<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Line>, D::Error> {
+    let mut lines = Vec::<Line>::deserialize(d)?;
+    lines.retain(|l| l[0] != l[1]);
+    lines.iter_mut().for_each(|l| l.sort_unstable());
+    Ok(lines)
 }
 
 impl CrossStitch {

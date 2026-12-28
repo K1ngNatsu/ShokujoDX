@@ -78,7 +78,7 @@ Select vectors, then:
 - **To Outline**: all paths become one running-stitch line.
 
 **To Fill** with a straight gradient makes a fill for each color, in one
-group. The rows of each fill get closer where its color is strong and more
+group; from more than 6 colors, it takes the 6 that show the most. The rows of each fill get closer where its color is strong and more
 open where it goes over into the next color, so the threads mix. A round
 gradient becomes a fill of its middle color, and so do To Satin and To
 Outline; a message tells you so.

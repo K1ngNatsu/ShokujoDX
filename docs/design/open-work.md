@@ -666,6 +666,11 @@ the roadmap.
   brush over 30 cells takes 0.4 s (a release build).
 - A PLT file with a scale and no paper size gets a message, but the program
   cannot know its size. Only the first page of a PLT file comes in.
+- A fill of stones with no changes lays its rows from a fixed place on the
+  canvas, and its rings from a corner of the outline (as in version 0.9.0). So a
+  moved or turned copy can have some other stones, or one more.
+- A script that sets a name that the settings do not have gets no error: the
+  name does nothing (as before P34, for each kind of object).
 
 ## 6. Not planned
 

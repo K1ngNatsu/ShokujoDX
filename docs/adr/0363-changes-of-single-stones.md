@@ -21,16 +21,19 @@ possible.
   lays its rows from a fixed place on the canvas, so a move of the shape gave
   other stones, and the changes got lost (the review of P34). A fill with no
   changes lays its rows as before.
+- The rings of a fill with changes, or with stones that have a direction, keep
+  their turn and their mirror (`Bling::rings_turn`): the first stone of a ring is
+  at a corner of the outline, and that is another corner after a turn.
 - The number of the stone is not the key: with one more stone at the start of a
   line, all changes would go to the wrong stones.
 - A changed stone never goes away because of the overlap removal. It and the
   stone under it get the red mark, because the user put it there.
 - Single stones keep their places in the layout. A move changes the place; the
-  other changes are in the list, too. To Single Stones keeps all changes. If
-  A stone of a single-stone object that the user moved has the mark `placed`, so
-  "Remove overlaps" keeps it, too. If
-  the user put a stone over another one, "Remove overlaps" of the object goes
-  off then: without that, the stone was lost (the audit of P34).
+  other changes are in the list, too. A stone of a single-stone object that the
+  user moved has the mark `placed`, so "Remove overlaps" keeps it, too.
+- To Single Stones keeps all changes. If the user put a stone over another one,
+  "Remove overlaps" of the object goes off then: without that, the stone was
+  lost (the audit of P34).
 - The tool **Edit Stones** works on all shown objects that are not locked.
   Click, Shift and a box select; a drag, the arrow keys, Delete and the property
   bar change. A drag is one undo step. **Put Back** takes the changes away. When

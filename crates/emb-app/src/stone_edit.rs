@@ -208,7 +208,7 @@ impl AppState {
         self.tool == crate::draw::Tool::EditStones && !self.selected_stones().is_empty()
     }
 
-    fn select_stone(&mut self, s: &PlacedStone, add: bool) {
+    pub(crate) fn select_stone(&mut self, s: &PlacedStone, add: bool) {
         let sel = &mut self.stone_ui.selected;
         let at = sel.iter().position(|(o, p)| *o == s.object && same(*p, s.laid));
         match (at, add) {

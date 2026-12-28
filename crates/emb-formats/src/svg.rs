@@ -77,6 +77,10 @@ pub struct SvgImport {
     /// Ink/Stitch file): a new thread with a color of this chart gets its
     /// name, brand and number.
     pub chart: Option<String>,
+    /// The groups of the gradients with stitches so far: the number of the
+    /// next one. (A search for the last group in the objects took minutes in
+    /// a file with many shapes.)
+    pub(crate) groups: u32,
 }
 
 impl SvgImport {
@@ -492,8 +496,8 @@ pub(crate) fn add_painted(out: &mut SvgImport, p: Painted, vectors: bool) {
     {
         // The threads of a gradient are a group of fills of one shape.
         for (outer, holes) in region::nest(&p.subs) {
-            // (The numbers of the groups go up.)
-            let group = out.objects.iter().rev().find_map(|o| o.group).map_or(0, |g| g + 1);
+            let group = out.groups;
+            out.groups += 1;
             let holes: Vec<Path> = holes.into_iter().map(Path::closed).collect();
             for (color, params) in &layers {
                 let kind = ObjectKind::Fill {
@@ -652,6 +656,45 @@ mod tests {
         let d = r.to_design("g");
         let plan: Vec<_> = d.objects().iter().map(|o| o.group.is_some()).collect();
         assert_eq!(plan, [true, true, false]);
+    }
+
+    /// The groups go up by one, also with other shapes between them.
+    #[test]
+    fn each_gradient_is_a_group_of_its_own() {
+        let mut body = String::from(
+            r##"<defs><linearGradient id="a"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs>"##,
+        );
+        for k in 0..300 {
+            let fill = if k % 3 == 0 { "#123456" } else { "url(#a)" };
+            body += &format!(r##"<rect x="{}" y="1" width="5" height="5" fill="{fill}"/>"##, k % 90);
+        }
+        let r = import_svg(&svg(&body)).unwrap();
+        let groups: Vec<u32> = r.objects.iter().filter_map(|o| o.group).collect();
+        assert_eq!(groups, (0..200).flat_map(|g| [g, g]).collect::<Vec<_>>());
+        assert_eq!(r.objects.len(), 500);
+        // The number comes from the count, not from a search in the objects:
+        // the work for a gradient does not grow with the file.
+        let mut out = SvgImport {
+            groups: 7,
+            ..SvgImport::default()
+        };
+        let shape = GradientShape::Linear {
+            from: Point::ZERO,
+            to: Point::new(9.0, 0.0),
+        };
+        let stops = [Rgb(255, 0, 0), Rgb(0, 0, 255)];
+        let stops: Vec<GradientStop> = (stops.into_iter().zip([0.0, 1.0]))
+            .map(|(color, at)| GradientStop { at, color })
+            .collect();
+        let painted = Painted {
+            subs: vec![Path::rect(BBox::new(Point::ZERO, Point::new(9.0, 9.0)))],
+            fill: Some(Rgb(128, 0, 128)),
+            gradient: Gradient::new(shape, &stops),
+            stroke: None,
+            name: None,
+        };
+        add_painted(&mut out, painted, false);
+        assert_eq!((out.objects[0].group, out.groups), (Some(7), 8));
     }
 
     #[test]

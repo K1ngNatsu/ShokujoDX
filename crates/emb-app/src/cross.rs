@@ -37,8 +37,10 @@ pub struct CrossUi {
     /// The chart tools (`cross_draw.rs`).
     pub chart: crate::cross_draw::ChartUi,
     /// The drag that paints or erases now: its number (one undo step for
-    /// each drag) and the last grid point it was at.
-    stroke: Option<(u64, Point)>,
+    /// each drag), its grid and the last grid point it was at. The grid stays
+    /// for the drag: an eraser that takes the last cell of a grid away does
+    /// not go on in another one.
+    stroke: Option<(u64, CrossStitch, Point)>,
     strokes: u64,
 }
 
@@ -290,7 +292,10 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
     if st.tool == Tool::Backstitch {
         return line_input(response, st, map);
     }
-    let grid = st.cross_grid();
+    let grid = match &st.cross.stroke {
+        Some((_, grid, _)) => grid.clone(),
+        None => st.cross_grid(),
+    };
     let (primary, shift) = ui.input(|i| (i.pointer.primary_down(), i.modifiers.shift));
     let down = response.is_pointer_button_down_on() && primary;
     let pos = response.interact_pointer_pos().filter(|_| down);
@@ -301,13 +306,13 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
         return;
     };
     let key = match st.cross.stroke {
-        Some((key, _)) => key,
+        Some((key, ..)) => key,
         None => {
             st.cross.strokes += 1;
             st.cross.strokes
         }
     };
-    let from = st.cross.stroke.map_or(g, |(_, last)| last);
+    let from = st.cross.stroke.as_ref().map_or(g, |(.., last)| *last);
     // The erase tool, or Shift with the cross-stitch tool, erases. (A right
     // drag pans the view, as with all tools.)
     let erase = st.tool == Tool::CrossErase || shift;
@@ -323,7 +328,7 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
                 });
         }
     }
-    st.cross.stroke = Some((key, g));
+    st.cross.stroke = Some((key, grid, g));
 }
 
 /// The backstitch tool: each click adds a line from the last point to the

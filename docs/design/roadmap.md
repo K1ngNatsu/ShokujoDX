@@ -230,7 +230,7 @@ were taken out for a trial, and their tests failed.
   many; a pen width for a later pen was lost; a file of 150 kB took 560 MB.
 - **CGM**: reversed arcs, and marks with no message, were lost.
 - **PDF and SVG**: a gradient with 100,000 colors, or many shapes in groups, made
-  the import take minutes. (The SVG repair has no test of its own.)
+  the import take minutes.
 - **The template**: a clearance larger than the gap made holes that run into each
   other, with no message. **Replace** also wrote over files that its question did
   not name, if the design had changed in the meantime.
@@ -238,12 +238,39 @@ were taken out for a trial, and their tests failed.
   cells it gave the wrong reason.
 - **A locked color** was used when no thread was selected.
 - **New stone letters** lost the changes of single stones with no message. The
-  message is there now (no test).
+  message is there now.
 - **Speed** with 20,000 stones: a move of all stones took 0.4 s and takes 0.04 s;
   a frame with hearts took 0.1 s and takes 0.04 s. A thin shape of a kilometer
   made a fill that did not end.
 - **Edit Stones** in German: the last button was past the end of the property
   bar at 1366 points (seen in the picture).
+
+**The second part of the review** (2026-12-28) tried what the first part left
+out: stones with groups, colorways, copies and other designs, machine files, the
+3D look of each shape, scripts and agents, more than one grid, and 3,000 old
+designs against the program of before P34 (the project text, stones, stitches,
+templates, worksheets and pictures are the same). It found:
+
+- **A fill of rings** with changed stones got other stones after a turn or a
+  mirror. The rings keep their turn now (`Bling::rings_turn`, ADR 0363).
+- **Merge Colors** counted rhinestones, artwork and sketches as colors, so it
+  left color changes that it could remove (a fault of before P34). The Sequence
+  panel counted them, too. What does not sew keeps its place now.
+- **No message said that a machine file has no stones.** Each window and job
+  that writes files says it now, with the number of stones.
+- **The 3D look** made drops, triangles and hearts too low: the height came from
+  the middle of the box of a stone, and not from its widest place.
+- **The eraser** went on in another cross-stitch grid when it took the last cell
+  of its grid away. **Select Cells** changed the cells of a box that did not show
+  when an object of another grid was selected.
+- **Scripts**: `p.turn_deg = 30` was an error, because the setting was not in the
+  map yet. Cells in another order, or two at one place, broke a cross stitch.
+- **Help**: To Fill makes 6 colors at most from a gradient. The topic did not say
+  it. The other changed topics are right in the four languages.
+
+Trials with the repairs taken out show that the tests find the faults, also those
+of PLT, CGM, Replace, the SVG groups, the long fill and the message for new stone
+letters.
 
 **Open.** See "Artwork, rhinestones and cross stitch" in `open-work.md`.
 

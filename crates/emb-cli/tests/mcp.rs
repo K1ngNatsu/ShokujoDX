@@ -537,3 +537,87 @@ fn a_session_writes_over_its_own_files_only() {
     c.ok("test_swatches", swatch(&new));
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// An agent sees and changes the stones and the gradients of P34, and an
+/// export says that the stones are not in the machine file.
+#[test]
+fn an_agent_changes_stones_and_a_gradient() {
+    use emb_geom::{BBox, Path as Shape, Point};
+    use emb_model::{Bling, BlingLayout, Design, ObjectKind, Rgb, RunningParams, Stone, VectorStyle, project};
+    let dir = folder().join("stones");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut d = Design::new("stones");
+    let t = d.add_thread("Red", Rgb(200, 0, 0));
+    let line = |y: f64| Shape::new().move_to(Point::new(-30.0, y)).line_to(Point::new(30.0, y));
+    let run = Bling::new(Stone::default(), BlingLayout::Run { path: line(0.0) });
+    let stones = d.add_object(t, ObjectKind::Bling(Box::new(run))).0;
+    let vector = ObjectKind::Vector {
+        path: Shape::rect(BBox::from_center_size(Point::new(0.0, 20.0), 40.0, 10.0)),
+        style: VectorStyle::filled(Rgb(1, 2, 3)),
+    };
+    let vector = d.add_object(t, vector).0;
+    let params = RunningParams::default();
+    d.add_object(
+        t,
+        ObjectKind::Running {
+            path: line(9.0),
+            params,
+        },
+    );
+    let from = dir.join("stones.embproj");
+    project::save(&d, &from).unwrap();
+
+    let mut c = Client::start();
+    c.request(
+        "initialize",
+        json!({"protocolVersion": "2025-11-25", "capabilities": {}}),
+    );
+    c.ok("open_design", json!({"path": s(&from)}));
+    // Stones have no settings for the tools: a script changes them.
+    let e = c.refused("set_settings", json!({"ids": [stones], "settings": {"turn_deg": 45.0}}));
+    assert!(e.contains("no settings"), "{e}");
+    let steps = c.undo_steps();
+    let script = |body: &str| format!("let o = objects()[0]; let p = settings(o); {body}; set_settings(o, p);");
+    let body = r##"p.stone = #{ ss: 10, color: "#ffffff", name: "Mine", shape: "drop", width_mm: 3, length_mm: 5 };
+        p.turn_deg = 45; p.edits = [#{ at: [-30, 0], removed: true }]"##;
+    c.ok("run_script", json!({"source": script(body)}));
+    c.ok(
+        "set_settings",
+        json!({"ids": [vector], "settings": {"gradient": {
+            "shape": "linear", "from": [-20.0, 0.0], "to": [20.0, 0.0],
+            "stops": [{"at": 0.0, "color": "#ff0000"}, {"at": 1.0, "color": "#0000ff"}]
+        }}}),
+    );
+    assert_eq!(c.undo_steps(), steps + 2);
+    for wrong in [
+        "p.turn_deg = 1e300",
+        r#"p.turn_deg = "x""#,
+        r#"p.stone.shape = "moon""#,
+        "p.edits = [#{ at: [1e300, 0] }]",
+    ] {
+        assert!(!c.refused("run_script", json!({"source": script(wrong)})).is_empty());
+    }
+    for wrong in [
+        json!({"gradient": {"shape": "spiral"}}),
+        json!({"gradient": {"stops": 5}}),
+        json!({"no_such": 1}),
+    ] {
+        assert!(
+            !c.refused("set_settings", json!({"ids": [vector], "settings": wrong}))
+                .is_empty()
+        );
+    }
+    assert_eq!(c.undo_steps(), steps + 2, "a refused change is no step");
+    let to = dir.join("out.embproj");
+    c.ok("save_design", json!({"path": s(&to)}));
+    let back = project::load(&to).unwrap();
+    let placed = back.stones();
+    assert!(placed.len() > 5 && placed.iter().all(|s| s.stone.name == "Mine" && s.at.x > -29.0));
+    c.ok("picture", json!({"path": s(&dir.join("p.png"))}));
+    let out = c
+        .ok("export", json!({"folder": s(&dir.join("out")), "formats": ["dst"]}))
+        .to_string();
+    assert!(out.contains("rhinestones") && out.contains("DST"), "{out}");
+    c.ok("undo", json!({}));
+    std::fs::remove_dir_all(dir).ok();
+}

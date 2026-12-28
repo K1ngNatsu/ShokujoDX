@@ -281,6 +281,7 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                 && size(b.gap_mm)
                 && size(b.turn_deg)
                 && in_range(b.rows_at)
+                && size(b.rings_turn.deg)
                 && (b.edits.iter()).all(|e| in_range(e.at) && in_range(e.by) && size(e.turn_deg))
         }
         _ => true,
