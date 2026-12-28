@@ -152,8 +152,8 @@ tests below are still open.
 | Lettering of more than one line in a font: each line sews from its left end, so after a line the needle goes back across the design. A letter of one column sews the nearer way (ADR 0220), and the lines of lettering from shapes go back and forth (ADR 0221); a line of a font from the right needs the letters routed for that way (the font files have the routes from left to right) | Done for lettering from shapes; not made for fonts | ADR 0220, 0221 |
 | Picture to Design: a word of one or two letters with no line of text of its color is not lettering (a monogram alone) | Not made: two hair strands of a drawing pass the same tests; the word sews as satins or a fill. Joined script is not lettering either, but it sews as routed columns of Convert to Satin, the same steps (ADR 0194) | ADR 0203 |
 | Picture to Design: trims between the pieces of one color in a busy drawing (anime drawing of the testers: 77 of 93 trims, now that its line art sews as one network, ADR 0213, and a run of the route of a satin area can go along the edge of a sewn column, ADR 0214). Of the 67 trims between two areas of one color, only 3 have another area that could start within the trim distance of where the needle stops: an order of the areas does not help (a nearest-neighbor order of the areas gave 119 trims). Inside the routes of the satin areas, 11 of the 25 links that were trims have no way under the columns that sew later or along the edges of the sewn columns either (a wider beam search of the order gave at most 3 fewer in an area). A color order for hidden travel gave 124 of 130 trims with the look kept; fewer only where details or letters are not on top any more. Measured again with the tatami travel of ADR 0210: the order of the trial gives 81 of 93 trims only because the skin sews last and the eyes, the mouth and the shades of the face are holes in it; with each detail kept on top, 92 of 93 (on the other tester pictures, at most one trim fewer) | Not adopted (a trial on the branch `trial/travel-order`). A Finish check that compares the plan of another order is not made: one trim fewer is not worth a second stitch step (about 5 s on the drawing). No next idea: the other trims have no hidden way in the picture; fewer small areas or less detail (the Finish check of many trims) give fewer trims. Measured on 2026-12-11 | ADR 0082, 0199, 0208, 0209, 0213, 0214 |
-| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0, about 57 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
-| A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
+| Web version: the help pictures (14 MB of the first download of 30 MB) as parts that come when they are needed | Not made: it waits for the new help of P19. The steps are in the notes | P15, `docs/design/notes/web.md` |
+| A smaller download: a help package, (the web version loads its embroidery fonts when it needs them, ADR 0392); help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
 | A machine step that helps users find their machine in the longer Machine list (123 profiles): the brand first, a search field, a short list of the user's machines, a new machine of the user from a library machine | Done in software (2026-12-16): the Machine list has a search field, Your machines and a section for each brand; the first start asks for the brand, then the model; My Machines has Copy a Library Machine (ADR 0239). No wizard with many pages | ADR 0095, 0099, 0236, 0239 |
@@ -183,6 +183,25 @@ idea is not in the phase:
 
 The audits found these and left them. The details are in the audits of
 the roadmap.
+
+### The web version (P15, 2026-12-28)
+
+- The 3D surface and its tiles are made on the page, in steps. On a large
+  design (120,000 stitches) some frames take 100 to 250 ms while the picture
+  gets sharp. The first frames after the page starts are the longest: the
+  browser compiles the program again to make it quick.
+- All files that the browser keeps are in the memory of the page (ADR 0390).
+  Some very large font files of the user take that memory at each start.
+- A file that two tabs change in the same second: the last change stays.
+- Firefox and Safari cannot write in a file of the user: each save is one more
+  download.
+- A browser keeps some keys for itself (Ctrl+N, Ctrl+T, Ctrl+W); a page cannot
+  take them, but an app on the Home Screen or in its own window can.
+- A print goes out as a PDF file, which the user prints.
+- The library shows the designs of the browser, not the folders of the
+  computer.
+- Playwright has no Safari. WebKit on Windows has no WebGPU, and its text input
+  and touch are not those of an iPhone.
 
 ### Lettering control (P27)
 

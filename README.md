@@ -161,12 +161,13 @@ The full list is in [the file formats help](docs/help/file-formats.md).
 ### Try it in your browser
 
 No install: open [ShokujoDX in your browser](https://k1ngnatsu.github.io/ShokujoDX/) on a
-computer, a tablet or a phone. It is a trial of the browser version:
-**File > Open** uploads a design and **Save** and **Export** download a
-file, your designs stay on your device, and some commands need the
-desktop program. The first visit downloads about 55 MB, then the browser
-keeps it. On a phone or a tablet, **Add to Home Screen** makes it an app
-that also works offline.
+computer, a tablet or a phone. The web version is the same program and makes
+the same stitches. Your designs stay on your device: there is no account, and
+the page sends your files nowhere. The first visit downloads about 30 MB, then
+the browser keeps it and it works offline. On a phone or a tablet, **Add to Home
+Screen** makes it an app. A few commands need the desktop program (Send to USB,
+the edit of a picture in another program):
+[the web version](docs/help/web-version.md).
 
 ### Install
 

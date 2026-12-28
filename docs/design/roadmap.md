@@ -52,7 +52,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
 | 25 to 36. The documented features that are open | P25 to P33 done in software (2026-12-28), P34 to P36 proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open), P30 (faster daily work), P31 (decorative stitching; not tested on fabric), P32 (fonts, monograms and names; the check by people who read Greek, Cyrillic and Hebrew is open) and P33 (machine files and hoops; the borer and the HUS and SEW files wait for testers). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
-| 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
+| 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the finished web version for computers, tablets and phones) is done in software (2026-12-28, branch `phase/p15`, not in main yet; audit: "Audit of P15"); the checks on a real iPhone, iPad and Mac are open. See "P15. Browser version" below. |
 
 ## Releases
 
@@ -3783,7 +3783,7 @@ A parametric sketch, as in CAD programs (owner request, 2026-10-27):
 **Exit:** a badge made from a sketch sews on the Topaz 20, and sews again
 after a change of its width (see the plan).
 
-### P15. Browser version (L) — a trial: step 1 on GitHub Pages (branch `trial/browser`), touch of step 3 in the desktop program (ADR 0186); step 2 not started
+### P15. Browser version (L) — step 1 on GitHub Pages (branch `trial/browser`), touch of step 3 in the desktop program (ADR 0186); step 2 done in software (audit: "Audit of P15"), the checks of the owner open (`docs/design/p15-plan.md`)
 
 The program in a web browser: one link for computers, Chromebooks and
 tablets, with no install and no warning of an unknown publisher (owner
@@ -3824,7 +3824,8 @@ Code signing (ADR 0062) does not wait for this phase.
    step 3 for tablets (two-finger pan and pinch, a touch bar for the draw
    tools, larger controls, "Add to Home Screen" and offline use; owner,
    2026-11-21). See the report.*
-2. **Web version for computers (M).**
+2. **Web version for computers (M).** *Done in software (2026-12-28), also
+   for tablets and phones: `docs/design/p15-plan.md`, ADR 0390 to 0393.*
    - One storage layer for all file access: files of the user in and out
      through upload and download; settings, backups, My Hoops and My
      Machines in the storage of the browser.

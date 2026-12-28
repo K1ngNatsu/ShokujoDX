@@ -1,18 +1,25 @@
-# Builds the browser trial (roadmap P15, step 1; docs/design/p15-trial-report.md)
-# and publishes it on GitHub Pages, for tests with friends. Only the branch
-# trial/browser; the desktop program and its releases do not change.
+# Builds the web version (roadmap P15, docs/design/p15-plan.md), tests it in
+# browsers and publishes it on GitHub Pages.
+#
+# It runs in three ways:
+# - a push to the branch trial/browser (the page of the trial; remove this
+#   when the web version is in main);
+# - by hand (Actions > Web version > Run workflow);
+# - from the release workflow for a tag, only if the repository variable
+#   PUBLISH_WEB is "true" (Settings > Secrets and variables > Actions >
+#   Variables). The variable does not exist: the owner makes it to turn this
+#   on, and the environment github-pages must allow tags (v*).
 
-name: Web trial
+name: Web version
 
 on:
   push:
     branches: [trial/browser]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -38,6 +45,12 @@ jobs:
           cargo install wasm-bindgen-cli --version "$version" --locked
       - name: Build the page
         run: python3 tools/build-web.py
+      - name: The page works in a browser
+        run: |
+          mkdir -p target/tools/playwright && cd target/tools/playwright
+          npm init -y > /dev/null && npm install playwright
+          PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers" npx playwright install --with-deps chromium
+          cd ../../.. && node tools/web-files.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: target/web
@@ -45,6 +58,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

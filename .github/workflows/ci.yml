@@ -94,3 +94,39 @@ jobs:
               echo "$c depends on a C library"; exit 1
             fi
           done
+
+  # The web version (roadmap P15): it builds, clippy has no word for its own
+  # code, and a short set of tests passes in Chromium and Firefox. This job
+  # publishes nothing (web.yml does).
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: cargo clippy --release --target wasm32-unknown-unknown -p emb-app -- -D warnings
+      - name: wasm-bindgen (the version of Cargo.lock)
+        run: |
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          cargo install wasm-bindgen-cli --version "$version" --locked
+      - name: Build the page
+        run: python3 tools/build-web.py
+      - name: Playwright with its browsers
+        run: |
+          mkdir -p target/tools/playwright && cd target/tools/playwright
+          npm init -y > /dev/null && npm install playwright
+          PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers" npx playwright install --with-deps chromium firefox
+      - name: The files, the storage and the page
+        run: |
+          node tools/web-files.mjs --shots target/web-shots
+          node tools/web-page.mjs --shots target/web-shots
+          node tools/web-files.mjs --browser firefox --shots target/web-shots
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: web-shots
+          path: target/web-shots

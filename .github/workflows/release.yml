@@ -172,3 +172,15 @@ jobs:
           draft: true
           name: ShokujoDX ${{ github.ref_name }}
           files: dist/*
+
+  # The web version of the release. It is off: it runs only when the owner
+  # makes the repository variable PUBLISH_WEB with the value "true" (see the
+  # head of web.yml). The packages do not wait for it.
+  web:
+    if: startsWith(github.ref, 'refs/tags/') && vars.PUBLISH_WEB == 'true'
+    needs: [release]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/web.yml
