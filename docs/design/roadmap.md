@@ -108,7 +108,7 @@ features that the program has better before it gets new ones.
 | Thirty fonts, all converted by the program; small libraries of motifs, split patterns, stamps, borders and clipart; no text shaping | P17 Milestones 4 to 8 |
 | A user of an old version does not learn of a new one; the packages have no signature | P17 Milestone 1 (update check); code signing continues (ADR 0062) |
 | No window is checked automatically; texts in German and Japanese are longer | P17 Milestone 2 (pictures of the windows, development only) |
-| The help has pictures only in the tutorials; 31 tutorials; no videos | P19 (Part 2 accepted) |
+| The help is made (37 tutorials, pictures, Show Me, the sew-out doctor); it is not on the web, and there are no videos with a voice | P19 (done in software) |
 | EPS and CDR artwork cannot be read | P18 Milestone 8 (import helpers; changed by the owner on 2026-11-20: the program reads EPS files, and a CDR file gives a message, ADR 0138) |
 
 **Decided, no work.**
@@ -173,6 +173,45 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Docs: the README has the v0.3 features, the upgrade and start notes and a repaired install table; the spec has the machine library and a roadmap row for this work.
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
+
+## Audit of P19, Part 1 (2026-12-28)
+
+After the nine milestones of Part 1 and the six new tutorials (ADR 0380 to
+0388): the whole change read again, random damage to the bytes of lesson
+files, each lesson in the four languages with its pictures, the website in a
+browser (also as wide as a phone), the manuals in a PDF reader, and pictures
+of the windows on small screens and on phones.
+
+**Fixed.**
+
+- **A lesson that did not go on.** In Japanese on a laptop, a click on
+  **Next page** made the number before the button wider, so the button moved,
+  and the lesson did not count the click. It was a fault of Part 2 that the
+  movies found. The lesson now knows where the mark was in the last frames.
+- **A lesson that went too far.** The text of an open Lettering window is in
+  the design before the user adds it. The lesson of the badge took it for the
+  result of **Add Lettering**, and went past that step. While the window is
+  open, its text is no result.
+- **Parts of a window that open** (Rows, Effects) did not tell the screen
+  reader if they are open, so a lesson could not ask for one.
+- **Sew-out Problem** showed the corrections of one design after a change to
+  another tab. The corrections now know their design. A line for one object
+  has a text of its own ("1 object", not "1 objects").
+- **The list of questions** did not know a question with two spaces, or a
+  very long one, as the same question: **This Is Not the Answer** stayed.
+- **Put It Right** did not put back the Arrangements and Sew-out Problem
+  windows.
+- The painter of the test pictures did not repeat a texture: a checked fabric
+  showed one check.
+- Words in the search that looked like names of tools of another program
+  went out.
+
+**Sizes.** The program gets 0.8 MB of pictures and 0.2 MB of texts. The
+website has 218 MB: 107 MB of movies (148), 56 MB of manuals (four, of 228
+to 247 pages) and 40 MB of sample pictures.
+
+**Not proved here:** what needs people (`open-work.md`, section 3), and the
+CI job of the website, which did not run yet.
 
 ## Audit of P31 (2026-12-27)
 
@@ -3949,7 +3988,7 @@ open designs) (ADR 0130).
 `docs/design/p18-view-plan.md`; the last one is a test with users: a
 photo of a sew-out next to a picture of the view.
 
-### P19. Help and tutorials (L) — proposed; Part 2 (more tutorials and lessons) accepted and done (`docs/design/p19-plan.md`)
+### P19. Help and tutorials (L) — Part 1 (2026-12-28) and Part 2 done in software (`docs/design/p19-plan.md`)
 
 The help becomes a part of the work: pictures made from the program,
 Show Me on the ribbon, guided lessons that check each step, a doctor for
