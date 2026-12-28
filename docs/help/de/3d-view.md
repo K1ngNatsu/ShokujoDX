@@ -2,7 +2,7 @@
 id: 3d-view
 title: Die 3D-Ansicht
 group: production
-keywords: 3d, 3d-ansicht, garnansicht, oberfläche, glanz, schatten, höhe, licht, lichtvorgaben, zwei lichter, flaches licht, licht aus, nachtleuchtend, metallic, rayon, polyester, baumwolle, wolle, garnart, garnstärke, neigen, drehen, lupe, vergleichen, vorher und nachher, durchscheinen, lücken, hohes garn, qualität, schnell, gut, beste, langsamer computer, software-renderer, bild, png, dpi, webshop, transparent, stickablauf, animation, gif
+keywords: 3d, 3d-ansicht, garnansicht, oberfläche, glanz, schatten, höhe, licht, lichtvorgaben, zwei lichter, flaches licht, licht aus, nachtleuchtend, metallic, rayon, polyester, baumwolle, wolle, garnart, garnstärke, neigen, drehen, lupe, vergleichen, vorher und nachher, durchscheinen, lücken, hohes garn, von selbst drehen, drehteller, grafikkarte, qualität, schnell, gut, beste, langsamer computer, software-renderer, bild, png, dpi, webshop, transparent, stickablauf, animation, gif
 ---
 # Die 3D-Ansicht
 
@@ -74,6 +74,21 @@ das Programm macht:
 Beim ersten Start misst das Programm den Computer kurz und wählt die
 Qualität. Mit dem Software-Renderer (ohne Grafikkarte) beginnt es mit
 **Schnell**. Sie können sie jederzeit ändern.
+
+## Die Neigeansicht in Bewegung
+
+Während Sie die Neigeansicht ziehen, zoomen oder drehen, zeichnet sie die
+Grafikkarte, damit sie sich flüssig bewegt. In Ruhe macht das Programm
+wieder das genaue Bild. **Von selbst drehen** dreht das Design langsam, wie
+auf einem Drehteller. Ein Computer ohne Grafikkarte oder mit einer langsamen
+zeigt ein einfacheres Bild, während sich die Ansicht bewegt.
+
+Der **Drehteller** eines Produkts ist ein anderes Fenster
+([Ein Design prüfen](checking)): Er zeigt fertige Bilder in Schritten und braucht
+keine Grafikkarte.
+
+Wenn die bewegte Ansicht falsch aussieht, schalten Sie **Grafikkarte für die
+bewegte Neigeansicht** im Menü der Garnansicht aus.
 
 ## Bilder für Kunden und Shops
 

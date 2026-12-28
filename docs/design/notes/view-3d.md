@@ -29,6 +29,7 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 
 - The surface (ADR 0124): `emb_render::strand::strands` (the stitches of a plan; `strand::lifts` gives the foam of puff objects from the spans of the plan) and `emb_render::surface`: `lay` lays the strands in sew order on a grid of 0.1 mm (a stitch is a taut thread over what is under its middle line, held at the fabric at its needle points; not on the stitch just before it; thread presses thread; foam is a floor), `Laid::surface` makes tiles of 256 pixels on all processors (each pixel depends only on the laid stitches: the same bytes on each system), and `surface::light` is the first light.
 - `emb_cli::view::lay_design` lays a design; the bench writes `<design>-<zoom>-surface` pictures and the test `the_surface_has_the_heights_of_a_sew_out` reads the heights.
+- A stitch higher than `surface::PILE_MM` is not lifted over the highest point under it, or the heights of a very dense design have no limit (P35).
 - A change of the constants of the surface changes the snapshot `view_bench__pictures` (say why in the commit message).
 - The canvas uses the surface (ADR 0126); the pictures of the program use it too (ADR 0130).
 
@@ -86,6 +87,16 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - The check views are `emb_render::check` (`CheckMap`, `check::areas`: a new fill pattern that is open by design is left out there) and `emb-app/src/checks.rs` (`Settings::show_through_limit`, `thread_height_limit_mm`).
 - The product, its picture and the turntable put the surface of the stitches on the product with the 3D look (`product::stitch_surface`, `surface_onto`).
 - The bench has `<design>-close-low` and `<design>-tilt` pictures; `tilt::tests::tilt_budget` (release, ignored) is the speed of the tilt view.
+
+## The moving tilt view on the graphics card (P35)
+
+- The graphics card draws the tilt view only while it moves (ADR 0371, `emb-app/src/tilt_card/`): `Mover` is what a view keeps on the card, `Shared` is the card of the program (`AppState::tilt_card`). `tilt.rs` decides which one draws; a picture at rest, a file, the product view and its Turntable come from the processor always.
+- The card gets the `Surface` of the picture at rest. A new kind of piece, thread or fabric needs nothing there. A new channel of `Tile` that `sheen::light` reads needs a place in `draw::packed`.
+- A change of `sheen::light`, of `sheen::Lit::at`, of `fabric::Shade` or of `tilt::project` needs the same change in `card.wgsl`. The test `the_card_makes_the_picture_of_the_processor` fails without it. A new number goes in `tilt::card_constants` (or `sheen::card_constants`).
+- `the_change_to_the_picture_at_rest_is_small` has the limits of the jump when the view stops (`EMB_SAVE=1` writes the pairs in `out/p35-tilt`). `card_times` (ignored, release) has the times. `EMB_CARD=integrated`, `software` or `gl` takes another adapter.
+- A test of the view on the screen: `tests::Screen` draws the frames as the program does, and `each_frame_is_near_the_picture_of_the_processor` compares each frame with the view with no card. What the last picture of the card shows is `TiltView::card_shows`: a new thing that changes the picture at rest goes in its key.
+- Each call of the graphics library goes through `draw::guarded`: an error outside of it stops the program.
+- `card.wgsl` has only what WebGL2 has. The web build has `tilt_card/none.rs`: a new function of `Mover` or `Shared` goes in both.
 
 ## Pictures from the surface
 

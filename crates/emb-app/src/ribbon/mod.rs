@@ -43,6 +43,8 @@ mod tests;
 mod widgets;
 
 pub use commands::*;
+#[cfg(test)]
+pub(crate) use controls::look_menu;
 use controls::*;
 pub use file_menu::{FILE_GROUPS, file_commands};
 #[cfg(test)]

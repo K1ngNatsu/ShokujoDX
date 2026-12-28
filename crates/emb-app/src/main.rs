@@ -184,6 +184,11 @@ mod test_util;
 mod thread_charts;
 mod threads;
 mod tilt;
+#[cfg(not(target_arch = "wasm32"))]
+mod tilt_card;
+#[cfg(target_arch = "wasm32")]
+#[path = "tilt_card/none.rs"]
+mod tilt_card;
 mod toast;
 mod turntable;
 #[cfg(test)]

@@ -67,6 +67,7 @@ The notes of each area are in `docs/design/notes/`.
 | `sketch.md` | Sketch mode and the engine crate `emb-sketch`: the solver, edits, patterns, keys, dimensions, regions, parameters and splines |
 | `view-3d.md` | The 3D thread look: the bench, the surface, the light, the fabric, the tiles of the canvas, the viewer and the pictures |
 | `product-view.md` | The product view (P16) |
+| `web.md` | The web version: the page, its files, the worker, the fonts, the traps and the tests in browsers |
 | `app.md` | The start of the program, the ribbon, the windows, the plans on the screen, the fields and units, touch screens and the tabs |
 | `translations-and-help.md` | Translations, the help topics, the tutorials, the lessons and the pictures of the windows |
 | `content-and-library.md` | The design library, the thumbnails, the content families and the lists with pictures |

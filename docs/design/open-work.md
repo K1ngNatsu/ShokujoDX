@@ -72,6 +72,11 @@ numbered in the order to sew them:
 `out/topaz20-sewout-2026-12-16` (VP3 for the Topaz 20, DST for the
 Tajima, a worksheet and a picture of each).
 
+The owner has the Tajima TMEX-C1201 for tests (2026-12-28). One kit has all
+that a machine or fabric must show after P25 to P33, in the order to sew it:
+`tools/make-sewout-kit-tajima.py` (it uses the tools of P25, P26 and P29 and
+adds the decorative stitches of P31 and the special fonts of P32).
+
 ### Needed
 
 | What to sew | What only thread shows | Kit |
@@ -294,6 +299,27 @@ the roadmap.
   machine: they use the standard ones of the library.
 - A PES, PEC, JEF or SEW machine trims at the jumps: "No trims" is not possible
   there (ADR 0333).
+
+### The moving tilt view on the graphics card (P35, ADR 0371)
+
+- The moving picture is smoother than the one at rest (four rays for each pixel):
+  small rough points come back when the view stops.
+- A drag of the light (L) in the tilt view has the picture of the processor.
+- For the first part of a second of a first move, the card is not ready: the
+  view has half of the pixels, as before. The same after a large zoom.
+- The web version has the picture of the processor. ADR 0371 says what it needs.
+- On a small graphics card, a high design from near with large heights has a
+  quarter of the pixels on each side while it moves.
+- The Turntable of the product view is not a part of P35: it shows 24 ready
+  pictures in steps of 15°.
+- **The heights of a very dense design** (not from P35): with rows nearer than
+  about 0.12 mm over a large area (`emb_render::stress::make(60_000)`) the heights
+  grow with each row up to a limit of about 8 mm (`surface::PILE_MM`), but the
+  real thread is about 1 to 5 mm high there. The cause is the lift of
+  `surface::bend`: it can be higher than the highest point under the stitch, and
+  the next row gets it too. A better lift changes the pictures of usual designs
+  (up to a third of the height at a crossing), so it needs new snapshots and a
+  look at them.
 
 ### Hoopings (P33, first part)
 
