@@ -299,7 +299,7 @@ impl AppState {
 }
 
 fn rgb_edit(ui: &mut egui::Ui, label: &str, c: &mut Rgb) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(label);
         crate::color_pick::button(ui, c);
     });
@@ -313,7 +313,7 @@ fn combo<T: Copy + PartialEq>(
     all: &[T],
     name: fn(T) -> &'static str,
 ) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(label);
         egui::ComboBox::from_id_salt(salt)
             .selected_text(tr(name(*v)))
@@ -390,7 +390,7 @@ fn column_combo(ui: &mut egui::Ui, salt: &str, v: &mut ColumnPattern) {
 
 /// The list of the fill types that need no place in the design.
 fn pattern_combo(ui: &mut egui::Ui, salt: &str, v: &mut FillPattern) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Fill"));
         egui::ComboBox::from_id_salt(salt)
             .selected_text(tr(v.name()))
@@ -423,7 +423,7 @@ fn more_ui(ui: &mut egui::Ui, st: &mut AppState, spec: &mut MonogramSpec) {
             .id_salt("mono_more_borders")
             .show(ui, |ui| {
                 if spec.border.stitch == BorderStitch::Satin {
-                    ui.horizontal(|ui| {
+                    crate::kit::row(ui, |ui| {
                         ui.label(tr("First border"));
                         column_combo(ui, "mono_border_column", &mut spec.border_column);
                     });
@@ -432,7 +432,7 @@ fn more_ui(ui: &mut egui::Ui, st: &mut AppState, spec: &mut MonogramSpec) {
                 for (i, b) in spec.more_borders.iter_mut().enumerate() {
                     ui.push_id(("mono_border", i), |ui| {
                         ui.separator();
-                        ui.horizontal(|ui| {
+                        crate::kit::row(ui, |ui| {
                             combo(
                                 ui,
                                 "shape",
@@ -446,7 +446,7 @@ fn more_ui(ui: &mut egui::Ui, st: &mut AppState, spec: &mut MonogramSpec) {
                                 gone = Some(i);
                             }
                         });
-                        ui.horizontal(|ui| {
+                        crate::kit::row(ui, |ui| {
                             combo(
                                 ui,
                                 "stitch",
@@ -459,7 +459,7 @@ fn more_ui(ui: &mut egui::Ui, st: &mut AppState, spec: &mut MonogramSpec) {
                                 column_combo(ui, "column", &mut b.column);
                             }
                         });
-                        ui.horizontal(|ui| {
+                        crate::kit::row(ui, |ui| {
                             if b.border.stitch == BorderStitch::Satin {
                                 length(ui, tr("Width"), &mut b.border.width_mm, 0.8..=10.0);
                             }
@@ -523,7 +523,7 @@ fn more_ui(ui: &mut egui::Ui, st: &mut AppState, spec: &mut MonogramSpec) {
 
 /// The settings of one ornament.
 fn ornament_ui(ui: &mut egui::Ui, st: &mut AppState, o: &mut Ornament, mut remove: impl FnMut()) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         if o.design.is_empty() {
             combo(
                 ui,
@@ -545,7 +545,7 @@ fn ornament_ui(ui: &mut egui::Ui, st: &mut AppState, o: &mut Ornament, mut remov
             remove();
         }
     });
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         combo(
             ui,
             "spot",
@@ -557,7 +557,7 @@ fn ornament_ui(ui: &mut egui::Ui, st: &mut AppState, o: &mut Ornament, mut remov
         length(ui, tr("Size"), &mut o.size_mm, 1.0..=60.0);
     });
     if o.design.is_empty() {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             combo(
                 ui,
                 "stitch",
@@ -571,7 +571,7 @@ fn ornament_ui(ui: &mut egui::Ui, st: &mut AppState, o: &mut Ornament, mut remov
             }
         });
     }
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         let selected = !st.selection.is_empty();
         if ui
             .add_enabled(selected, egui::Button::new(tr("From the Selected Objects")).small())
@@ -702,7 +702,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .default_width(420.0)
     .show(ctx, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Initials"))
                 .on_hover_text(tr("One to three letters, for example \"JMK\"."));
             let _field = ui.add(
@@ -739,7 +739,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         );
         crate::lettering::font_picker(ui, st, &mut w.spec.font, "monogram");
         letters_ui(ui, &mut w.spec.letters);
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Height"))
                 .on_hover_text(tr("The height of the largest initial."));
             ui.add(
@@ -769,7 +769,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 &BorderStitch::ALL,
                 BorderStitch::name,
             );
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 if w.spec.border.stitch == BorderStitch::Satin {
                     ui.label(tr("Width"));
                     ui.add(
@@ -809,7 +809,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 &OrnamentPlace::ALL,
                 OrnamentPlace::name,
             );
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.label(tr("Size"));
                 ui.add(
                     crate::workspace::drag(&mut w.spec.ornaments.size_mm)
@@ -821,13 +821,16 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             });
         }
         more_ui(ui, st, &mut w.spec);
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             rgb_edit(ui, tr("Initials"), &mut w.spec.letter_color);
             rgb_edit(ui, tr("Border"), &mut w.spec.border_color);
             rgb_edit(ui, tr("Ornaments"), &mut w.spec.ornament_color);
         });
         // Preview.
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(400.0, 180.0), egui::Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(
+            egui::vec2(crate::kit::picture_width(ui, 400.0), 180.0),
+            egui::Sense::hover(),
+        );
         // On the fabric color of the design, else on white fabric.
         let fabric = st.doc.design().background.unwrap_or(Rgb(250, 250, 248));
         let fabric = Color32::from_rgb(fabric.0, fabric.1, fabric.2);
@@ -873,7 +876,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
         }
         ui.separator();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             let text = if w.replace.is_some() {
                 tr("Change the Monogram")
             } else {
@@ -885,7 +888,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 place = true;
             }
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut w.template_name)
                     .hint_text(tr("Template name"))

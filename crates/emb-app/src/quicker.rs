@@ -183,10 +183,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .show(ctx, |ui| {
         let s = &mut d.settings;
-        egui::Grid::new("quicker_settings")
-            .num_columns(2)
-            .spacing([12.0, 6.0])
-            .show(ui, |ui| {
+        let grid = egui::Grid::new("quicker_settings").num_columns(2).spacing([12.0, 6.0]);
+        crate::kit::form(ui, grid, |ui| {
                 optional(
                     ui,
                     &mut s.merge_threads,
@@ -250,7 +248,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             });
         ui.weak(tr("The canvas marks the travel that shows: red on stitches, blue on the fabric."));
         ui.separator();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ok = crate::kit::main_button(ui, true, tr("Use This Order")).clicked();
             cancel = crate::kit::button(ui, tr("Cancel")).clicked();
             if ui

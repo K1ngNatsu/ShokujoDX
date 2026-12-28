@@ -27,7 +27,7 @@ use crate::workspace::Length;
 /// product (P16 Milestone 7).
 fn photo_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView, p: &ProductPicture) {
     if p.mask.is_some() {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Color"));
             let mut c = v.color;
             if crate::color_pick::button(ui, &mut c).changed() {
@@ -70,7 +70,7 @@ fn photo_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView, p: &ProductPi
             st.put_design_at_photo(at);
         }
     }
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         let stem = p.name.rsplit_once('.').map_or(p.name.as_str(), |(s, _)| s).to_string();
         if ui
             .button(tr("Save in My Products"))
@@ -95,7 +95,7 @@ fn photo_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView, p: &ProductPi
 fn templates_ui(ui: &mut egui::Ui, st: &mut AppState) {
     let templates = st.product_templates();
     let mut chosen = None;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("My Products"));
         ui.add_enabled_ui(!templates.is_empty(), |ui| {
             egui::ComboBox::from_id_salt("product_templates")
@@ -133,7 +133,7 @@ fn size_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
         st.edit_product(tr("Product size"), merge, |p| p.set_size(size, &design));
     };
     let garment = v.kind.turned().is_some();
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Size")).on_hover_text(tr(
             "The letters come from the body sizes for men of the standard EN 13402-3. They are examples: sizes \
              differ between makers. Measure your garment, and set its width and its length.",
@@ -269,7 +269,7 @@ fn trim_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
     let Some(t) = &v.trim else {
         return;
     };
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Trim parts"));
         let mut c = t.color;
         if crate::color_pick::button(ui, &mut c).changed() {
@@ -1036,7 +1036,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         None => tr("None").to_string(),
     };
     let mut pick: Option<Option<ProductKind>> = None;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Product"));
         egui::ComboBox::from_id_salt("product_kind")
             .selected_text(name)
@@ -1079,7 +1079,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
             "Turn the product ({}). The design goes to the same place on the other side.",
             &[&crate::shortcuts::said(crate::ribbon::Cmd::TurnProduct)],
         );
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Side"));
             for (side, text) in [(Side::Front, tr("Front side")), (Side::Back, tr("Back side"))] {
                 if ui
@@ -1098,7 +1098,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         st.edit_product("Show Product", None, |p| p.visible = visible);
     }
     if v.picture.is_none() {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Color"));
             let mut c = v.color;
             if crate::color_pick::button(ui, &mut c).changed() {
@@ -1151,7 +1151,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
             );
         }
     } else if let Some(p) = &v.picture {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Real width"));
             let mut w = p.width_mm;
             if crate::workspace::length_value(ui, &mut w, st.settings.units, 10.0, 3000.0).changed() {
@@ -1166,7 +1166,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         photo_ui(ui, st, &v, p);
     }
     // Move the product under the design.
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Move the product"));
         let units = st.settings.units;
         let (mut x, mut y) = (v.origin.x, v.origin.y);
@@ -1188,7 +1188,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
             st.edit_product("Both sides", None, |p| p.both_sides = both);
         }
     }
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         if ui.button(tr("Zoom to product")).clicked() {
             st.fit_product = true;
         }
@@ -1214,7 +1214,7 @@ fn extras(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
     let units = st.settings.units;
     let mut change = None;
     for (i, e) in v.extras.iter().enumerate() {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             let mut show = e.visible;
             if ui
                 .checkbox(&mut show, &e.name)
@@ -1227,7 +1227,7 @@ fn extras(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
                 change = Some(ExtraChange::Remove(i));
             }
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.add_space(20.0);
             let here = v.placement_of_extra(e);
             if v.picture.is_none() && v.kind.turned().is_some() {

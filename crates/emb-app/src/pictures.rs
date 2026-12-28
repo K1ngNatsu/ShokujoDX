@@ -2172,6 +2172,51 @@ fn draw_scene(studio: &mut Studio, scene: &Scene, lang: &str, out: Option<&Path>
     result
 }
 
+/// The phones of the tests, held upright: a narrow one and a usual one.
+#[cfg(test)]
+const PHONES: [Vec2; 2] = [Vec2::new(360.0, 740.0), Vec2::new(390.0, 844.0)];
+
+/// What goes past the edges of the phone `phone` in the scene `scene`: the windows
+/// and the texts that are cut at the right. With `out`, it writes the
+/// picture of the screen.
+#[cfg(test)]
+fn past_a_phone(studio: &mut Studio, scene: &Scene, lang: &str, phone: Vec2, out: Option<&Path>) -> Vec<String> {
+    let mut app = EmbApp::for_test(base(lang));
+    egui::Popup::close_all(&studio.ctx);
+    // (The windows do not keep the size of the scene before.)
+    studio.ctx.memory_mut(|m| m.reset_areas());
+    studio.ctx.data_mut(|d| d.clear());
+    (scene.setup)(app.state(), &studio.ctx);
+    let shot = studio.shot(&mut app, phone);
+    if let Some(out) = out {
+        let name = format!("{}.{lang}.{}.png", slug(&scene.name), phone.x);
+        shot.picture.save(&out.join(name)).unwrap();
+    }
+    let screen = Rect::from_min_size(Pos2::ZERO, phone).expand(0.5);
+    let mut found: Vec<String> = (shot.windows.iter())
+        .filter(|w| !screen.contains_rect(**w))
+        .map(|w| {
+            format!(
+                "window {:.0}..{:.0} x {:.0}..{:.0}",
+                w.left(),
+                w.right(),
+                w.top(),
+                w.bottom()
+            )
+        })
+        .collect();
+    let in_window = |t: &&Text| shot.windows.iter().any(|w| w.expand(1.0).contains_rect(t.clip));
+    let cut = shot.texts.iter().filter(in_window).filter(|t| t.cut());
+    found.extend(cut.map(|t| format!("text {:?}", t.text)));
+    let scrolls = egui::Id::new(crate::kit::PHONE_SCROLLS);
+    let scrolls: Option<(egui::Vec2b, Vec2)> = studio.ctx.data(|d| d.get_temp(scrolls));
+    if let Some((on, over)) = scrolls.filter(|(on, _)| on.any()) {
+        let part = |on: bool, name: &str, by: f32| if on { format!(" {name} {by:.0}") } else { String::new() };
+        found.push(format!("scrolls{}{}", part(on.x, "x", over.x), part(on.y, "y", over.y)));
+    }
+    found
+}
+
 /// Draws each scene in each language. A scene that panics gets its error
 /// in the result, and the other scenes go on.
 fn draw_all(scenes: &[Scene], langs: &[&str], out: Option<&Path>) -> Vec<Vec<Found>> {
@@ -2736,5 +2781,65 @@ mod tests {
             "{} scenes gave an error (see report.txt)",
             errors.len()
         );
+    }
+
+    /// [`past_a_phone`] of the scenes with `only` in their name, on some
+    /// threads.
+    fn on_phones(lang: &str, only: &str, phone: Vec2, out: Option<&Path>) -> Vec<String> {
+        const JOBS: usize = 10;
+        std::thread::scope(|s| {
+            let run = |job| {
+                move || {
+                    crate::i18n::set_language(lang);
+                    let (mut studio, mut lines) = (Studio::new(), Vec::new());
+                    let all = scenes().into_iter().filter(|s| s.name.to_lowercase().contains(only));
+                    for scene in all.skip(job).step_by(JOBS) {
+                        let found = past_a_phone(&mut studio, &scene, lang, phone, out);
+                        if !found.is_empty() {
+                            lines.push(format!("{} {lang} | {} | {}", phone.x, scene.name, found.join(" | ")));
+                        }
+                    }
+                    lines
+                }
+            };
+            let jobs: Vec<_> = (0..JOBS).map(|job| s.spawn(run(job))).collect();
+            jobs.into_iter().flat_map(|j| j.join().unwrap()).collect()
+        })
+    }
+
+    /// Each window fits on a phone that is held upright: no part of it is
+    /// past the edge of the screen, and it does not scroll to the side. (A
+    /// long window scrolls up and down.)
+    #[test]
+    fn each_window_fits_a_phone() {
+        for lang in ["en", "de"] {
+            // (English on the usual phone, and the long words of German on
+            // the narrow one.)
+            let phone = PHONES[usize::from(lang == "en")];
+            let mut bad = on_phones(lang, "", phone, None);
+            bad.retain(|l| l.contains("| window ") || l.contains("scrolls x"));
+            assert!(bad.is_empty(), "{}", bad.join("\n"));
+        }
+    }
+
+    /// The windows on a phone. `EMB_PICTURES_ONLY` and `EMB_PICTURES_LANGS`
+    /// make a part of them.
+    #[test]
+    #[ignore = "writes the pictures of all windows on a phone; run it by hand in a release build"]
+    fn write_phone_pictures() {
+        let out = out_dir().join("phone");
+        std::fs::create_dir_all(&out).unwrap();
+        let only = std::env::var("EMB_PICTURES_ONLY").unwrap_or_default().to_lowercase();
+        let langs = std::env::var("EMB_PICTURES_LANGS").unwrap_or("en".into());
+        let mut text = String::new();
+        for lang in langs.split(',') {
+            for phone in PHONES {
+                text.push_str(&on_phones(lang, &only, phone, Some(&out)).join("\n"));
+                text.push('\n');
+            }
+        }
+        crate::i18n::set_language("en");
+        std::fs::write(out.join("report.txt"), &text).unwrap();
+        println!("{text}{} scenes. {}", text.lines().count(), out.display());
     }
 }

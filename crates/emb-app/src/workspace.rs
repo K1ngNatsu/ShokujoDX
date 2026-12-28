@@ -2050,13 +2050,10 @@ pub enum OptionPage {
     Checks,
 }
 
-/// A window that is less wide than this is on a phone.
-const PHONE_W: f32 = 480.0;
-
 /// The controls of a row of the Options: next to each other, or one under the
 /// other on a phone.
-fn side_by_side(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
-    if ui.ctx().content_rect().width() < PHONE_W {
+pub fn side_by_side(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    if crate::kit::on_phone(ui.ctx()) {
         ui.vertical(add);
     } else {
         ui.horizontal(add);
@@ -2096,7 +2093,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
             ui.add_space(8.0);
             let height = (ctx.content_rect().height() - 220.0).max(160.0);
             // On a phone a long row of a translation scrolls to the side.
-            let phone = ctx.content_rect().width() < PHONE_W;
+            let phone = crate::kit::on_phone(ctx);
             egui::ScrollArea::new([phone, true]).max_height(height).auto_shrink([false, true]).show(ui, |ui| {
             match st.options_page {
                 OptionPage::Look => {

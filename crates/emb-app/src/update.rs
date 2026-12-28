@@ -467,14 +467,14 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .resizable(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {
-            ui.set_max_width(440.0);
+            ui.set_max_width(crate::kit::picture_width(ui, 440.0));
             let current = crate::about::VERSION;
             match &st.updates.status {
                 Status::Idle => {
                     ui.label(fill("You have version {}.", &[&current]));
                 }
                 Status::Checking => {
-                    ui.horizontal(|ui| {
+                    crate::kit::row(ui, |ui| {
                         ui.spinner();
                         ui.label(tr("Asking GitHub for the newest version…"));
                     });
@@ -497,7 +497,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         "ShokujoDX does not download or install the new version. Get it from the download page and install it as before. Your settings and your designs stay.",
                     ));
                     ui.add_space(4.0);
-                    ui.horizontal(|ui| {
+                    crate::kit::row(ui, |ui| {
                         if ui
                             .button(tr("Open Download Page"))
                             .on_hover_text(tr("Open the page of this version in your browser."))
@@ -524,7 +524,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             }
             ui.separator();
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 if ui
                     .add_enabled(!st.updates.checking(), egui::Button::new(tr("Check Now")))
                     .on_hover_text(what_it_does())
@@ -572,7 +572,7 @@ fn ask_window(ctx: &egui::Context, st: &mut AppState) {
         ui.label(what_it_does());
         ui.weak(tr("You can change this later in Options."));
         ui.add_space(8.0);
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             if crate::kit::main_button(ui, true, tr("Check at the Start")).clicked() {
                 answer = Some(true);
             }

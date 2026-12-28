@@ -533,7 +533,7 @@ pub fn output_window(ctx: &egui::Context, st: &mut AppState) {
         .show(ctx, |ui| {
             ui.set_width(420.0_f32.min(ctx.content_rect().width() - 40.0));
             ui.label(ask.folder.display().to_string());
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.label(tr("Name"));
                 ui.text_edit_singleline(&mut ask.name);
             });
@@ -546,7 +546,7 @@ pub fn output_window(ctx: &egui::Context, st: &mut AppState) {
                 // The permission is for one name.
                 None => ask.replace = false,
             }
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 let ok = !ask.name.trim().is_empty() && (way.is_none() || ask.replace);
                 run = crate::kit::main_button(ui, ok, tr("Output")).clicked();
                 cancel = crate::kit::button(ui, tr("Cancel")).clicked();
@@ -878,6 +878,9 @@ pub fn preview_window(ctx: &egui::Context, st: &mut AppState) {
             egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     for (k, v) in views.iter().enumerate() {
+                        if k > 0 {
+                            crate::kit::next_line(ui);
+                        }
                         ui.vertical(|ui| {
                             ui.set_width(THUMB.x);
                             let (resp, painter) = ui.allocate_painter(THUMB, Sense::click());

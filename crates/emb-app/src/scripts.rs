@@ -204,8 +204,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .open(&mut open)
     .resizable(false)
     .show(ctx, |ui| {
-        ui.set_max_width(420.0);
-        ui.horizontal(|ui| {
+        ui.set_max_width(crate::kit::picture_width(ui, 420.0));
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Script"));
             let shown = w.list.get(w.selected).map(|s| s.info.title.clone()).unwrap_or_default();
             egui::ComboBox::from_id_salt("script_pick")
@@ -240,27 +240,25 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         }
         if !s.info.inputs.is_empty() {
             ui.separator();
-            egui::Grid::new("script_inputs")
-                .num_columns(2)
-                .spacing([12.0, 4.0])
-                .show(ui, |ui| {
-                    for i in &s.info.inputs {
-                        ui.label(&i.label);
-                        let v = w.inputs.entry(i.name.clone()).or_insert_with(|| i.default.clone());
-                        match v {
-                            InputValue::Number(n) => {
-                                ui.add(crate::workspace::drag(n).speed(0.1));
-                            }
-                            InputValue::Bool(b) => {
-                                ui.checkbox(b, "");
-                            }
-                            InputValue::Text(t) => {
-                                ui.text_edit_singleline(t);
-                            }
+            let grid = egui::Grid::new("script_inputs").num_columns(2).spacing([12.0, 4.0]);
+            crate::kit::form(ui, grid, |ui| {
+                for i in &s.info.inputs {
+                    ui.label(&i.label);
+                    let v = w.inputs.entry(i.name.clone()).or_insert_with(|| i.default.clone());
+                    match v {
+                        InputValue::Number(n) => {
+                            ui.add(crate::workspace::drag(n).speed(0.1));
                         }
-                        ui.end_row();
+                        InputValue::Bool(b) => {
+                            ui.checkbox(b, "");
+                        }
+                        InputValue::Text(t) => {
+                            ui.text_edit_singleline(t);
+                        }
                     }
-                });
+                    ui.end_row();
+                }
+            });
         }
         ui.separator();
         ui.weak(if selected_count == 0 {
@@ -268,7 +266,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         } else {
             fill("The script gets the {} selected objects.", &[&selected_count])
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             if ui
                 .button(tr("Run Script"))
                 .on_hover_text(tr("Run the script. Undo takes back all its changes in one step."))

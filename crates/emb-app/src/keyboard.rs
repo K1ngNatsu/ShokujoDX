@@ -291,7 +291,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .default_width(380.0)
     .show(ctx, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Collection"));
             egui::ComboBox::from_id_salt("kdc")
                 .selected_text(all.get(w.selected).map_or(String::new(), |(k, _)| shown_name(k)))
@@ -305,11 +305,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     }
                 });
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Text"));
             ui.add(egui::TextEdit::singleline(&mut w.text).desired_width(200.0));
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Height"));
             ui.add(
                 crate::workspace::drag(&mut w.height_mm)
@@ -331,7 +331,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.separator();
         ui.strong(tr("Your collections"));
         let editable = all.get(w.selected).is_some_and(|(_, p)| p.is_some());
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Key"));
             ui.add(egui::TextEdit::singleline(&mut w.key).desired_width(30.0).char_limit(1));
             map = ui
@@ -347,7 +347,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         });
         let mine = all.get(w.selected).and_then(|(k, p)| p.as_ref().map(|p| (k, p)));
         if let Some((k, path)) = mine {
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 let mut drawn = w.drawn_mm.is_some();
                 ui.checkbox(&mut drawn, tr("Drawn for the capital height"))
                     .on_hover_text(tr(
@@ -371,7 +371,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     w.place = Some((path.clone(), c, round(design.advance_mm), round(below)));
                 }
                 if let Some((_, _, advance, below)) = &mut w.place {
-                    ui.horizontal(|ui| {
+                    crate::kit::row(ui, |ui| {
                         ui.label(tr("Distance to the next key"));
                         ui.add(crate::workspace::drag(advance).range(0.0..=1000.0).speed(0.05).length());
                         ui.label(tr("Below the baseline"));
@@ -387,7 +387,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             }
         }
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut w.new_name)
                     .hint_text(tr("New collection name"))

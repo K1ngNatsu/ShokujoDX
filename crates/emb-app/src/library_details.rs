@@ -251,65 +251,63 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             }
             let mixed = dlg.mixed;
-            egui::Grid::new("library_details")
-                .num_columns(2)
-                .spacing([12.0, 6.0])
-                .show(ui, |ui| {
-                    use crate::order::{date_field, status_list, text_field};
-                    let hint = |k: usize, other: &'static str| if mixed[k] { tr("Different values") } else { other };
-                    // The button of a row with different values.
-                    let clear = |ui: &mut egui::Ui, on: &mut bool, k: usize| {
-                        if mixed[k] {
-                            ui.toggle_value(on, tr("Clear"))
-                                .on_hover_text(tr("Take this value out of all these designs."));
-                        }
-                    };
-                    let labels = [
-                        tr("Order number"),
-                        tr("Customer"),
-                        tr("Garment"),
-                        tr("Due date"),
-                        tr("Order date"),
-                        tr("Contact"),
-                        tr("Sales person"),
-                        tr("Customer reference"),
-                    ];
-                    let rows = fields(&mut dlg.now).into_iter().zip(labels);
-                    for (k, ((v, label), on)) in rows.zip(&mut dlg.clear).enumerate() {
-                        ui.label(label);
-                        ui.horizontal(|ui| {
-                            if k == 3 || k == 4 {
-                                date_field(ui, v, hint(k, "YYYY-MM-DD"));
-                            } else {
-                                text_field(ui, v, hint(k, ""));
-                            }
-                            clear(ui, on, k);
-                            *on &= v.is_empty();
-                        });
-                        ui.end_row();
+            let grid = egui::Grid::new("library_details").num_columns(2).spacing([12.0, 6.0]);
+            crate::kit::form(ui, grid, |ui| {
+                use crate::order::{date_field, status_list, text_field};
+                let hint = |k: usize, other: &'static str| if mixed[k] { tr("Different values") } else { other };
+                // The button of a row with different values.
+                let clear = |ui: &mut egui::Ui, on: &mut bool, k: usize| {
+                    if mixed[k] {
+                        ui.toggle_value(on, tr("Clear"))
+                            .on_hover_text(tr("Take this value out of all these designs."));
                     }
-                    ui.label(tr("Status"));
-                    ui.horizontal(|ui| {
-                        status_list(ui, "library_status", &mut dlg.now.status);
-                        if mixed[FIELDS] {
-                            ui.weak(tr("Different values"));
+                };
+                let labels = [
+                    tr("Order number"),
+                    tr("Customer"),
+                    tr("Garment"),
+                    tr("Due date"),
+                    tr("Order date"),
+                    tr("Contact"),
+                    tr("Sales person"),
+                    tr("Customer reference"),
+                ];
+                let rows = fields(&mut dlg.now).into_iter().zip(labels);
+                for (k, ((v, label), on)) in rows.zip(&mut dlg.clear).enumerate() {
+                    ui.label(label);
+                    crate::kit::row(ui, |ui| {
+                        if k == 3 || k == 4 {
+                            date_field(ui, v, hint(k, "YYYY-MM-DD"));
+                        } else {
+                            text_field(ui, v, hint(k, ""));
                         }
-                        clear(ui, &mut dlg.clear[FIELDS], FIELDS);
-                        dlg.clear[FIELDS] &= dlg.now.status.is_none();
+                        clear(ui, on, k);
+                        *on &= v.is_empty();
                     });
                     ui.end_row();
-                    ui.label(tr("Tags"));
-                    ui.horizontal(|ui| {
-                        text_field(ui, &mut dlg.tags, hint(FIELDS + 1, tr("For example club, sport")));
-                        clear(ui, &mut dlg.clear[FIELDS + 1], FIELDS + 1);
-                        dlg.clear[FIELDS + 1] &= dlg.tags.is_empty();
-                    });
-                    ui.end_row();
+                }
+                ui.label(tr("Status"));
+                crate::kit::row(ui, |ui| {
+                    status_list(ui, "library_status", &mut dlg.now.status);
+                    if mixed[FIELDS] {
+                        ui.weak(tr("Different values"));
+                    }
+                    clear(ui, &mut dlg.clear[FIELDS], FIELDS);
+                    dlg.clear[FIELDS] &= dlg.now.status.is_none();
                 });
+                ui.end_row();
+                ui.label(tr("Tags"));
+                crate::kit::row(ui, |ui| {
+                    text_field(ui, &mut dlg.tags, hint(FIELDS + 1, tr("For example club, sport")));
+                    clear(ui, &mut dlg.clear[FIELDS + 1], FIELDS + 1);
+                    dlg.clear[FIELDS + 1] &= dlg.tags.is_empty();
+                });
+                ui.end_row();
+            });
             ui.weak(tr(
                 "A project file keeps them in itself. For a machine file the library keeps them.",
             ));
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 save = crate::kit::main_button(ui, dlg.changed(), tr("Save")).clicked();
                 cancel = crate::kit::button(ui, tr("Cancel")).clicked();
             });

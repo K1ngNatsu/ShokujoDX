@@ -252,7 +252,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .default_width(380.0)
     .show(ctx, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::choice(
                 ui,
                 &mut st.color_fills.gradient,
@@ -276,14 +276,14 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
 
 fn tartan_ui(ui: &mut egui::Ui, st: &mut AppState, can: bool) {
     let w = &mut st.color_fills;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Sett")).on_hover_text(tr(
             "The stripes of one repeat: a color code and a count for each, for example K4 R24 K24 Y4.",
         ));
         ui.add(egui::TextEdit::singleline(&mut w.sett_text).desired_width(240.0));
     });
     let mut pick = None;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         egui::ComboBox::from_id_salt("sett_presets")
             .selected_text(tr("Setts…"))
             .show_ui(ui, |ui| {
@@ -301,7 +301,7 @@ fn tartan_ui(ui: &mut egui::Ui, st: &mut AppState, can: bool) {
         w.sett_text = text.into();
         w.mirror = mirror;
     }
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Width of one count"));
         ui.add(
             crate::workspace::slider(&mut w.count_mm, 0.1..=3.0)
@@ -369,7 +369,7 @@ fn gradient_ui(ui: &mut egui::Ui, st: &mut AppState, threads: &[emb_model::Threa
     let mut remove = None;
     let n = w.colors.len();
     for (i, (t, place)) in w.colors.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, crate::i18n::fill("Color {}", &[&(i + 1)]));
             egui::ComboBox::from_id_salt(("gradient_thread", i))
                 .selected_text(
@@ -381,6 +381,7 @@ fn gradient_ui(ui: &mut egui::Ui, st: &mut AppState, threads: &[emb_model::Threa
                         ui.selectable_value(t, Some(x.id), &x.name);
                     }
                 });
+            crate::kit::next_line(ui);
             ui.add(
                 crate::workspace::slider(place, 0.0..=100.0)
                     .clamping(egui::SliderClamping::Edits)

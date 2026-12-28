@@ -211,7 +211,7 @@ fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
                     if clicked {
                         w.frame = i;
                     }
-                    if k % crate::item_pictures::COLUMNS == crate::item_pictures::COLUMNS - 1 {
+                    if (k + 1) % crate::item_pictures::columns(ui) == 0 {
                         ui.end_row();
                     }
                 }
@@ -223,7 +223,7 @@ fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
         if waiting {
             ui.ctx().request_repaint();
         }
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Shape")).on_hover_text(tr(
                 "Each border has a shape of its own. Choose another shape to make a border of your own.",
             ));
@@ -240,7 +240,7 @@ fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
                     }
                 });
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Size of the stitches")).on_hover_text(tr(
                 "The width of a satin border, the gap of two lines, or the size of the motifs: 100 % is the size of the border.",
             ));
@@ -253,7 +253,7 @@ fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
             );
             w.frame_scale = pct / 100.0;
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Space round the objects"));
             ui.add(
                 crate::workspace::slider(&mut w.frame_margin_mm, 0.0..=20.0)

@@ -294,13 +294,14 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             // Add threads.
             ui.separator();
             ui.strong(tr("Add from a chart"));
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.label(tr("Thread chart"));
                 let shown = charts
                     .iter()
                     .find(|(i, _)| *i == w.chart)
                     .map(|(_, n)| n.clone())
                     .unwrap_or_default();
+                crate::kit::next_line(ui);
                 egui::ComboBox::from_id_salt("stock_chart")
                     .selected_text(shown)
                     .show_ui(ui, |ui| {
@@ -315,7 +316,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 );
             });
             for (k, color, text) in &hits {
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     swatch(ui, *color);
                     ui.label(text);
                     if ui.small_button(tr("Add")).clicked() {
@@ -330,10 +331,19 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             if design.is_empty() {
                 ui.weak(tr("The design has no stitches yet."));
             }
-            egui::Grid::new("stock_design").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
+            let phone = crate::kit::on_phone(ui.ctx());
+            let grid = egui::Grid::new("stock_design").num_columns(3).spacing([8.0, 4.0]);
+            crate::kit::form(ui, grid, |ui| {
                 for t in &design {
-                    swatch(ui, t.look.color);
-                    ui.label(look_text(&t.look));
+                    if phone {
+                        ui.horizontal(|ui| {
+                            swatch(ui, t.look.color);
+                            ui.label(look_text(&t.look));
+                        });
+                    } else {
+                        swatch(ui, t.look.color);
+                        ui.label(look_text(&t.look));
+                    }
                     match (&t.spools, &t.nearest) {
                         (Some(1), _) => ui.label(tr("in stock: 1 spool")),
                         (Some(n), _) => ui.label(fill("in stock: {} spools", &[n])),
@@ -375,14 +385,23 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 if buy.is_empty() {
                     ui.label(tr("The stock has all the thread for the order."));
                 } else {
-                    egui::Grid::new("stock_buy").num_columns(4).spacing([8.0, 4.0]).show(ui, |ui| {
+                    let grid = egui::Grid::new("stock_buy").num_columns(4).spacing([8.0, 4.0]);
+                    crate::kit::form(ui, grid, |ui| {
                         for b in buy {
-                            swatch(ui, b.look.color);
-                            ui.label(b.thread_text());
-                            ui.label(match b.spools {
+                            let spools = match b.spools {
                                 1 => tr("1 spool").to_string(),
                                 n => fill("{} spools", &[&n]),
-                            });
+                            };
+                            if phone {
+                                ui.horizontal(|ui| {
+                                    swatch(ui, b.look.color);
+                                    ui.label(format!("{} · {spools}", b.thread_text()));
+                                });
+                            } else {
+                                swatch(ui, b.look.color);
+                                ui.label(b.thread_text());
+                                ui.label(spools);
+                            }
                             let units = crate::workspace::units();
                             ui.weak(fill(
                                 "{}: needs {}, has {}",
@@ -402,7 +421,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
 
             // The stock.
             ui.separator();
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.strong(fill("Stock ({} threads)", &[&s.thread_stock.threads.len()]));
                 ui.add(
                     egui::TextEdit::singleline(&mut w.query)
@@ -413,6 +432,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             let words: Vec<String> = w.query.split_whitespace().map(str::to_lowercase).collect();
             let mut remove = None;
             let default_m = s.thread_prices.spool_m;
+            // (On a phone the table scrolls to the side.)
+            egui::ScrollArea::new([phone, false]).id_salt("stock table").show(ui, |ui| {
             egui::Grid::new("stock_list")
                 .num_columns(6)
                 .striped(true)
@@ -452,10 +473,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         ui.end_row();
                     }
                 });
+            });
             if let Some(i) = remove {
                 s.thread_stock.threads.remove(i);
             }
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 if ui.button(tr("Import CSV")).clicked() {
                     import = true;
                 }

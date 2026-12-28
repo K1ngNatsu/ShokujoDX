@@ -327,11 +327,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .show(ctx, |ui| {
             ui.weak(font.label());
             let w = &mut st.characters_window;
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 crate::kit::field(ui, tr("Search")).on_hover_text(tr(
                     "Type a letter to see it with all its accents, a name such as heart or euro, or a code such as U+00E9.",
                 ));
                 ui.add(egui::TextEdit::singleline(&mut w.query).desired_width(150.0));
+                crate::kit::next_line(ui);
                 egui::ComboBox::from_id_salt("characters_group")
                     .selected_text(group_name(w.group))
                     .show_ui(ui, |ui| {
@@ -371,7 +372,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .collect();
             if !recent.is_empty() {
                 ui.weak(tr("Used last"));
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     for c in recent {
                         one(ui, w, c);
                     }
@@ -393,7 +394,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .auto_shrink([false, true])
                 .show_rows(ui, CELL.y, shown.len().div_ceil(columns), |ui, rows| {
                     for row in rows {
-                        ui.horizontal(|ui| {
+                        crate::kit::row(ui, |ui| {
                             for &c in shown.iter().skip(row * columns).take(columns) {
                                 one(ui, w, c);
                             }

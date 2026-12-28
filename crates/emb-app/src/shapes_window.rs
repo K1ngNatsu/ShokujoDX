@@ -173,7 +173,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         let d = &mut st.settings.defaults;
         crate::kit::choice(ui, &mut d.library.make, &makes());
         if d.library.make == ShapeMake::Column {
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 crate::kit::field(ui, tr("Width"));
                 crate::workspace::length_value(ui, &mut d.column_width_mm, units, 0.5, 15.0);
             });
@@ -184,7 +184,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.strong(tr(g.name()));
                 let shapes: Vec<LibShape> = LibShape::ALL.iter().copied().filter(|s| s.group() == g).collect();
                 egui::Grid::new(g.name()).spacing(Vec2::splat(6.0)).show(ui, |ui| {
-                    for row in shapes.chunks(crate::item_pictures::COLUMNS) {
+                    for row in shapes.chunks(crate::item_pictures::columns(ui)) {
                         for s in row {
                             let on = *s == d.library.shape;
                             let cell = crate::item_pictures::cell(ui, on, s.name(), |painter, rect, ink| {

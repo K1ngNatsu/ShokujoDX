@@ -1,6 +1,7 @@
 # Plan: the documented features that are open (phases P25 to P36)
 
-Date: 2026-12-26 · Status: P25 to P33 are accepted (owner, 2026-12-26:
+Date: 2026-12-26 (states of 2026-12-28) · Status: P25 to P33 are done in
+software and audited (accepted by the owner, 2026-12-26:
 "Work through P25-P33": the phase begins, its milestones one by one, the
 phase is complete, its audit, then the next phase; phases that do not
 build on each other can go side by side). P34 to P36 are proposed.
@@ -13,6 +14,10 @@ public documents only, and in our own words and designs. The review of
 2026-12-26 compared its version of 2027 with the code of v0.9.0. It has
 207 features: 83 are done, 82 are partly done, 30 are missing, 5 wait
 for a tester with the machine, and 7 are not planned.
+
+On 2026-12-28, after P25 to P33: 180 are done, 13 are partly done, 2 are
+missing (the 3D view on the graphics card and CSD files), 5 wait and 7
+are not planned. The table at the end has the state of each one.
 
 This plan gives a place to all the open features that can be made: 82
 that are partly done, 29 that are missing, and the 5 that wait for a
@@ -488,21 +493,21 @@ milestone, but CSD files.
 | Area | Feature | State | Milestone |
 | --- | --- | --- | --- |
 | Workspace and viewing | Two designs side by side | Done | P30 M6 |
-| Workspace and viewing | Custom keyboard shortcuts | Missing | P30 M1 |
-| Workspace and viewing | Snapping | Partly | P30 M2 |
+| Workspace and viewing | Custom keyboard shortcuts | Done | P30 M1 |
+| Workspace and viewing | Snapping | Done | P30 M2 |
 | Workspace and viewing | 3D view drawn by the graphics card | Missing | P35 M2 |
-| Workspace and viewing | Program options | Partly | P30 M2 |
+| Workspace and viewing | Program options | Done | P30 M2 |
 | Threads, colors and previews | Your own thread charts | Done | P28 M6 |
 | Threads, colors and previews | Names for color blocks | Done | P28 M1 |
 | Threads, colors and previews | Design background | Done | P29 M1 |
 | Threads, colors and previews | Design on a product | Done | P29 M2 |
 | Threads, colors and previews | Thread use estimate | Done | P28 M6 |
 | Threads, colors and previews | Run time on your machines | Done | P28 M6 |
-| Drawing embroidery shapes | Library of basic shapes | Partly | P30 M5 |
-| Drawing embroidery shapes | Fixed-width columns | Partly | P30 M5 |
-| Drawing embroidery shapes | Join column sections with different stitch types while drawing | Missing | P30 M5 |
+| Drawing embroidery shapes | Library of basic shapes | Done | P30 M5 |
+| Drawing embroidery shapes | Fixed-width columns | Partly (no rounded corners; ADR 0315) | P30 M5 |
+| Drawing embroidery shapes | Join column sections with different stitch types while drawing | Done | P30 M5 |
 | Drawing embroidery shapes | Fills with turning stitches | Partly (one column, so no parts; ADR 0261) | P25 M5 |
-| Drawing embroidery shapes | Offsets and outlines | Partly | P30 M5 |
+| Drawing embroidery shapes | Offsets and outlines | Done | P30 M5 |
 | Stitch types and stitch control | Run stitch that shortens itself on tight curves | Done (2026-12-26) | P25 M1 |
 | Stitch types and stitch control | Bean stitch | Done (2026-12-26) | P25 M1 |
 | Stitch types and stitch control | Sculpture run | Done (2026-12-26) | P25 M1 |
@@ -520,7 +525,7 @@ milestone, but CSD files.
 | Decorative stitching | Motif fills | Done (2026-12-27) | P31 M4 |
 | Decorative stitching | Motif runs | Done (2026-12-27) | P31 M4 |
 | Decorative stitching | Place a single motif with a click | Done (2026-12-27) | P31 M4 |
-| Decorative stitching | 3D warp | Partly | P31 M4 |
+| Decorative stitching | 3D warp | Partly (no inward effect; ADR 0323) | P31 M4 |
 | Decorative stitching | Contour fills | Done (2026-12-27) | P31 M5 |
 | Decorative stitching | Offset, spiral, radial and maze fills | Done (2026-12-27) | P31 M1 |
 | Decorative stitching | Curved fills (Florentine and liquid) | Done (2026-12-27) | P31 M5 |
@@ -540,29 +545,29 @@ milestone, but CSD files.
 | Connectors and stitch editing | Change density or size of raw stitches | Done (2026-12-27) | P26 M3 |
 | Connectors and stitch editing | Place an object inside another object's sewing | Done (2026-12-27) | P26 M4 |
 | Selecting, arranging and reshaping | Select by stitch type | Done (2026-12-27) | P26 M6 |
-| Selecting, arranging and reshaping | Transform by a reference line | Partly | P30 M3 |
-| Selecting, arranging and reshaping | Duplicate and clone | Partly | P30 M3 |
-| Selecting, arranging and reshaping | Mirror, array, wreath and kaleidoscope | Partly | P30 M4 |
+| Selecting, arranging and reshaping | Transform by a reference line | Done | P30 M3 |
+| Selecting, arranging and reshaping | Duplicate and clone | Done | P30 M3 |
+| Selecting, arranging and reshaping | Mirror, array, wreath and kaleidoscope | Done | P30 M4 |
 | Selecting, arranging and reshaping | Change one object type into another | Done (2026-12-27) | P26 M6 |
 | Artwork and automatic digitizing | Pictures as a backdrop | Done | P29 M1 |
 | Artwork and automatic digitizing | Draw artwork | Partly | P34 M1 |
 | Artwork and automatic digitizing | Open artwork files | Partly | P34 M1 |
 | Artwork and automatic digitizing | Save artwork files | Partly | P34 M1 |
-| Lettering | Picker for symbols and special characters | Missing | P27 M7 |
-| Lettering | Flourishes at the ends of script words | Missing | P27 M7 |
-| Lettering | Letter spacing by number of letters | Missing | P27 M1 |
-| Lettering | Kerning | Partly | P27 M1 |
-| Lettering | Sew order of letters | Partly | P27 M4 |
-| Lettering | How letters join | Partly | P27 M4 |
-| Lettering | Slant, width and full justification | Partly | P27 M1 |
-| Lettering | Baselines | Partly | P27 M2 |
-| Lettering | Fit text to a fixed length | Missing | P27 M2 |
-| Lettering | Badge layout in one step | Missing | P27 M3 |
-| Lettering | Letters that stay upright on a curve or slope | Missing | P27 M2 |
-| Lettering | Edit single letters | Partly | P27 M5 |
-| Lettering | Letters with several colors | Missing | P27 M5 |
-| Lettering | Stitch types on lettering | Partly | P27 M6 |
-| Lettering | Embroidery fonts | Partly | P32 M2, P32 M3 |
+| Lettering | Picker for symbols and special characters | Done | P27 M7 |
+| Lettering | Flourishes at the ends of script words | Done | P27 M7 |
+| Lettering | Letter spacing by number of letters | Done | P27 M1 |
+| Lettering | Kerning | Done | P27 M1 |
+| Lettering | Sew order of letters | Done | P27 M4 |
+| Lettering | How letters join | Done | P27 M4 |
+| Lettering | Slant, width and full justification | Done | P27 M1 |
+| Lettering | Baselines | Done | P27 M2 |
+| Lettering | Fit text to a fixed length | Done | P27 M2 |
+| Lettering | Badge layout in one step | Done | P27 M3 |
+| Lettering | Letters that stay upright on a curve or slope | Done | P27 M2 |
+| Lettering | Edit single letters | Done | P27 M5 |
+| Lettering | Letters with several colors | Done | P27 M5 |
+| Lettering | Stitch types on lettering | Done | P27 M6 |
+| Lettering | Embroidery fonts | Partly (Greek, Cyrillic and Hebrew are a test; ADR 0343) | P32 M2, P32 M3 |
 | Lettering | Settings for converting fonts | Done (2026-12-27) | P32 M1 |
 | Lettering | Correct a letter of a font | Done (2026-12-27) | P32 M1 |
 | Lettering | Merge two fonts | Done (2026-12-27) | P32 M1 |
@@ -576,12 +581,12 @@ milestone, but CSD files.
 | Appliqué | Move the hoop out to place fabric (frame-out) | Done (the test on a machine is open) | P29 M4 |
 | Appliqué | Fabric in the preview | Done | P29 M2 |
 | Appliqué | Print numbered pattern pieces at full size | Done | P29 M6 |
-| Hoops | Hoops with several positions | Partly | P33 M4 |
-| Hoops | Split a large design over several hoopings | Partly | P33 M5 |
+| Hoops | Hoops with several positions | Done | P33 M4 |
+| Hoops | Split a large design over several hoopings | Done | P33 M5 |
 | Machines and output | Machine file settings | Done | P33 M1 |
-| Machines and output | Machine file types | Partly | P33 M6 |
+| Machines and output | Machine file types | Partly (HUS and SEW are a test, ADR 0335; four types are read only) | P33 M6 |
 | Machines and output | File names for machines | Done | P28 M5 |
-| Machines and output | Turn machine files back into objects | Partly | P33 M3 |
+| Machines and output | Turn machine files back into objects | Done | P33 M3 |
 | Machines and output | Write all files in one step | Done | P28 M5 |
 | Machines and output | Save pictures of the design | Done | P28 M5 |
 | Machines and output | Separate files for each decoration | Done | P28 M5 |

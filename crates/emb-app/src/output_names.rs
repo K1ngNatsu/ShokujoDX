@@ -233,7 +233,7 @@ impl AppState {
 /// The row of the saved profiles in the Output Design window. `folder` is
 /// the folder of the window; `new`: the name of a new profile.
 pub fn profiles_ui(ui: &mut egui::Ui, st: &mut AppState, folder: &mut PathBuf, new: &mut String) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Profile"));
         let now = st.settings.output_profile.clone();
         let mut choose = None;
@@ -296,7 +296,7 @@ pub fn profiles_ui(ui: &mut egui::Ui, st: &mut AppState, folder: &mut PathBuf, n
 
 /// The settings of the file names. `sample`: a name with these settings.
 pub fn names_ui(ui: &mut egui::Ui, p: &mut OutputProfile, sample: &str) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Text before the names"));
         // A longer text from a settings file stays.
         let limit = MAX_PREFIX.max(p.name_prefix.chars().count());
@@ -313,6 +313,7 @@ pub fn names_ui(ui: &mut egui::Ui, p: &mut OutputProfile, sample: &str) {
             NameNumber::After => tr("After the name"),
             NameNumber::Only => tr("In place of the name"),
         };
+        crate::kit::next_line(ui);
         egui::ComboBox::from_id_salt("output_number")
             .selected_text(name(p.name_number))
             .show_ui(ui, |ui| {
