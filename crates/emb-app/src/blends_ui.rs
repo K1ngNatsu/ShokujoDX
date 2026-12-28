@@ -257,16 +257,21 @@ impl AppState {
         None
     }
 
-    /// Adds what the last changes did to blends to the message.
-    pub fn show_blend_news(&mut self) {
-        let news = self.doc.take_blend_news();
-        // The object of the blend in the place of a layer that went.
+    /// Selects the object of a blend in the place of a layer that went.
+    pub fn select_joined_blends(&mut self) {
+        let news = self.doc.blend_news();
         if !news.places.is_empty() {
             let ids = news.now(self.selection.ids());
             if ids != self.selection.ids() {
                 self.selection.set_all(ids);
             }
         }
+    }
+
+    /// Adds what the last changes did to blends to the message.
+    pub fn show_blend_news(&mut self) {
+        self.select_joined_blends();
+        let news = self.doc.take_blend_news();
         let mut lines = Vec::new();
         if news.joined > 0 {
             lines.push(tr("The blend is one object now, in the color of its first layer: its layers cannot share rows any more.").to_string());
