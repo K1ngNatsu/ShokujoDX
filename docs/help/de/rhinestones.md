@@ -34,8 +34,8 @@ hat nur Steine, die ganz in ihrer Form liegen.
 **Spezial > Steinschrift** hat Buchstaben, die für Steine gemacht sind.
 Tippen Sie den Text und wählen Sie die Schrift, den Stein und die Höhe. Die
 Liste hat die Höhen, die mit diesem Stein gut aussehen: Keine Steine
-überlappen sich, und die Buchstaben sind gut lesbar. **Linienbuchstaben**
-haben eine Reihe Steine entlang jedem Strich, bei **Rasterbuchstaben**
+überlappen sich, und die Buchstaben sind gut lesbar. Die Schrift
+**Linien** hat eine Reihe Steine entlang jedem Strich, bei **Raster**
 stehen die Steine auf einem Raster.
 
 Die Buchstaben bleiben ein Text: Ändern Sie sie in den Objekteigenschaften.

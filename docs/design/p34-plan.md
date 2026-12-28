@@ -72,3 +72,6 @@ Shapes, Fill Cells, Select Cells and Grid Text, and the lock of a color.
 `crates/emb-cli/tests/cross_chart.rs` compares each cross and each line of the
 chart page with the design (`cross-chart-tools` in the corpus), and the PDF was
 looked at in the PDF reader of Windows.
+
+**The audit: done on 2026-12-28.** See "Audit of P34" in `roadmap.md`. What
+stays open is in section 5 of `open-work.md`.

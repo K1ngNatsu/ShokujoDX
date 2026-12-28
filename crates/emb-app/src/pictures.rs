@@ -1020,6 +1020,34 @@ fn stones_for_pictures(st: &mut AppState) {
     });
 }
 
+/// A straight and a round gradient in artwork; the first one is selected.
+fn gradient_for_pictures(st: &mut AppState) {
+    use emb_model::gradient::{Gradient, GradientStop};
+    use emb_model::{ObjectKind, Rgb, VectorStyle};
+    let ids = st.doc.edit("gradient", |d| {
+        for id in d.objects().iter().map(|o| o.id).collect::<Vec<_>>() {
+            d.remove_object(id);
+        }
+        let t = crate::draw::thread_for_new(d, None);
+        [false, true].map(|round| {
+            let x = if round { 30.0 } else { -30.0 };
+            let path = emb_geom::Path::ellipse(emb_geom::Point::new(x, 0.0), 27.0, 35.0);
+            let stop = |at, color| GradientStop { at, color };
+            let stops = [
+                stop(0.0, Rgb(250, 210, 60)),
+                stop(0.5, Rgb(220, 60, 70)),
+                stop(1.0, Rgb(60, 50, 140)),
+            ];
+            let mut style = VectorStyle::filled(Rgb(0, 0, 0));
+            if let Some(place) = Gradient::place_over(&path, round, 30.0) {
+                style.set_gradient(Gradient::new(place, &stops));
+            }
+            d.add_object(t, ObjectKind::Vector { path, style })
+        })
+    });
+    st.selection.set_all([ids[0]]);
+}
+
 /// A sampler that the chart tools of cross stitch make.
 fn chart_for_pictures(st: &mut AppState) {
     let d = emb_cli::corpus::cross_chart_tools();
@@ -1063,6 +1091,10 @@ fn scenes() -> Vec<Scene> {
         }
     }));
     // The rhinestones of P34.
+    v.push(Scene::new("artwork with a gradient", View::Screen, |st, _| {
+        gradient_for_pictures(st);
+        st.zoom_to_design();
+    }));
     v.push(Scene::new("stone lettering window", View::Windows, |st, _| {
         st.toggle_stone_text();
     }));

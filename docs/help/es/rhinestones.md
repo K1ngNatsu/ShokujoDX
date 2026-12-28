@@ -35,9 +35,9 @@ dentro de su forma.
 **Especial > Letras de piedras** tiene letras hechas para piedras. Escriba
 el texto y elija la fuente, la piedra y la altura. La lista tiene las
 alturas que quedan bien con esta piedra: ninguna piedra se superpone y las
-letras se leen bien. Las **Letras de línea** tienen una línea de piedras a
-lo largo de cada trazo, y las **Letras de cuadrícula** tienen sus piedras
-en una cuadrícula.
+letras se leen bien. La fuente **Líneas** tiene una línea de piedras a
+lo largo de cada trazo, y **Cuadrícula** tiene sus piedras en una
+cuadrícula.
 
 Las letras siguen siendo un texto: cámbielas en Propiedades del objeto. Al
 escalarlas, la altura pasa a la más próxima de la lista.

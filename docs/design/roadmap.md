@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 28 tools now, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 25 to 36. The documented features that are open | P25 to P33 done in software (2026-12-28), P34 to P36 proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open), P30 (faster daily work), P31 (decorative stitching; not tested on fabric), P32 (fonts, monograms and names; the check by people who read Greek, Cyrillic and Hebrew is open) and P33 (machine files and hoops; the borer and the HUS and SEW files wait for testers). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
+| 25 to 36. The documented features that are open | P25 to P33 done in software (2026-12-28), P34 done in software (2026-12-28), P35 and P36 proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open), P30 (faster daily work), P31 (decorative stitching; not tested on fabric), P32 (fonts, monograms and names; the check by people who read Greek, Cyrillic and Hebrew is open) and P33 (machine files and hoops; the borer and the HUS and SEW files wait for testers). P34 (artwork, rhinestones and cross stitch; a cut on a real cutter is open) was accepted on 2026-12-28 and is done in software. See `docs/design/parity-plan.md`. |
 | 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
@@ -173,6 +173,43 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Docs: the README has the v0.3 features, the upgrade and start notes and a repaired install table; the spec has the machine library and a roadmap row for this work.
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
+
+## Audit of P34 (2026-12-28)
+
+After Milestones 1 to 4 of P34 (ADR 0360 to 0366): a probe with random input
+(`crates/emb-cli/tests/p34_probe.rs`: 3,000 designs with stones, of which 380
+had a wrong value and did not open, 3,000 drawings with gradients in five file
+types with damaged copies, and 2,000 charts with 30 steps each), a review of
+the code, a comparison of old
+designs with the program before the phase, and a look at pictures of the
+windows, the sheets, the 3D view and the chart.
+
+**Fixed.**
+
+- **To Single Stones** lost a stone that the user had put over another one.
+  "Remove overlaps" of the object goes off then (ADR 0363).
+- **A huge gap** of stones in a damaged file opened, and the stones were at
+  no real place. The gap has the limit of all lengths.
+- **The PDF of a template** with two stones that are very far apart made
+  millions of sheets. With more than 500 sheets it has only its key page, and
+  a text there says why.
+- **The hole of a heart** had a cut of 2 mm at its tip (Milestone 2, ADR
+  0364).
+- **Select Cells**: a mirror of an even block made an empty undo step. A move
+  made new objects, so the cells lost the settings of their object. A move or a
+  turn onto a locked color lost the cells that were in its way: now it does not
+  start, and a message says why.
+- **The brush** painted with a locked color in a new object. It gives the
+  message now.
+- **Texts.** The names of the two stone fonts were too long for the properties
+  in German and Spanish.
+
+**Old designs.** 1,500 random designs with only the settings of before
+(stones, artwork, cross stitch; turned and scaled) gave the same project, the
+same stones, the same SVG, DXF and PDF template and the same stitches as the
+program before the phase. No old golden snapshot changed.
+
+**Open.** See "Artwork, rhinestones and cross stitch" in `open-work.md`.
 
 ## Audit of P31 (2026-12-27)
 
