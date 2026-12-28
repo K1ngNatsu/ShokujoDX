@@ -33,7 +33,7 @@ la parte trasera de la máquina.
 
 - **Ver > Vista general** muestra una ventana pequeña con todo el diseño.
   Arrastre en ella para mover la vista.
-- **Ver > Vistas** tiene:
+- **Ver > Zoom > Vistas** tiene:
   - **Vista dividida**: una segunda vista junto a la primera, con su propio
     zoom y su aspecto de hilo. Úsela para ver el tamaño real y un detalle
     a la vez.
@@ -42,7 +42,7 @@ la parte trasera de la máquina.
 
 ## Dos diseños lado a lado
 
-**Ver > Vistas > Otro diseño** muestra un segundo diseño abierto, y puede
+**Ver > Zoom > Vistas > Otro diseño** muestra un segundo diseño abierto, y puede
 trabajar en los dos. El mismo comando, o la × sobre una vista, vuelve a una
 sola vista.
 
@@ -59,10 +59,12 @@ sola vista.
 - Arrastre objetos a la otra vista: se **copian** allí. Mantenga **Mayús**
   para **moverlos**. Una marca junto al puntero dice qué ocurre. En una
   pantalla táctil, unos botones preguntan después de soltar. **Esc** termina
-  el arrastre.
+  el arrastre. Si los suelta fuera de las vistas, vuelven a su lugar.
 - Arrastre objetos a la pestaña de un diseño: llegan allí al mismo lugar,
   también cuando solo se ve un diseño.
-- Las copias conservan su tamaño, y sus colores de hilo van con ellas. El
+- Las copias conservan su tamaño, y sus colores de hilo van con ellas. Como
+  al pegar, el enlace con un boceto y las formas originales de un aplique no
+  van con ellas. El
   arrastre es un paso de deshacer en cada diseño que cambia. Para anular un
   movimiento, use Deshacer en los dos diseños.
 - En una pantalla alta, una vista está encima de la otra. En una pantalla

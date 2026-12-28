@@ -15,6 +15,17 @@ use emb_geom::Transform;
 use crate::object::fresh_revision;
 use crate::{Design, DesignObject, ObjectId};
 
+/// The object with the transform `t`. An object that stays at its place is
+/// the same to the bit: a transform computes each number again, and a fill
+/// can get other stitches from the last digit.
+fn moved(o: &DesignObject, t: &Transform) -> DesignObject {
+    if *t == Transform::IDENTITY {
+        o.clone()
+    } else {
+        o.transformed(t)
+    }
+}
+
 impl Design {
     /// The objects `ids` and all that sews inside them, in sew order.
     pub fn with_inserted(&self, ids: &[ObjectId]) -> Vec<ObjectId> {
@@ -87,7 +98,7 @@ impl Design {
         let set: HashSet<ObjectId> = from.with_inserted(ids).into_iter().collect();
         let objects: Vec<DesignObject> = (from.objects.iter())
             .filter(|o| set.contains(&o.id))
-            .map(|o| o.transformed(t))
+            .map(|o| moved(o, t))
             .collect();
         let fabrics = from.fabric_pictures_of(&objects);
         let new = self.paste_objects_with(&objects, &from.threads, &fabrics);
@@ -140,7 +151,7 @@ impl Design {
                 .iter()
                 .map(|p| new.get(p).copied())
                 .collect::<Option<Vec<_>>>()?;
-            let mut o = c.original.transformed(t);
+            let mut o = moved(&c.original, t);
             o.id = new.get(&o.id).copied().unwrap_or_else(|| {
                 next += 1;
                 ObjectId(next - 1)

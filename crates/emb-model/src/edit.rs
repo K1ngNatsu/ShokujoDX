@@ -450,13 +450,35 @@ impl Design {
         ids
     }
 
+    /// The thread of this design with the color and the name of `s`.
+    fn same_thread(&self, s: &crate::Thread) -> Option<&crate::Thread> {
+        self.threads
+            .iter()
+            .find(|t| s.color == t.color && s.name == t.name && s.borer == t.borer)
+    }
+
+    /// The number of the threads of `objects` (their numbers are of
+    /// `palette`) that have another brand or another code in this design,
+    /// when the objects come here ([`Design::paste_objects_with`]).
+    pub fn threads_of_other_brand(&self, objects: &[DesignObject], palette: &[crate::Thread]) -> usize {
+        let mut used = std::collections::BTreeSet::new();
+        for o in objects {
+            used.extend(o.threads());
+        }
+        (palette.iter())
+            .filter(|s| used.contains(&s.id))
+            .filter(|s| {
+                self.same_thread(s)
+                    .is_some_and(|t| (&t.brand, &t.code) != (&s.brand, &s.code))
+            })
+            .count()
+    }
+
     /// The thread of this design for thread `id` of another palette: the one
     /// with its color and its name, else a copy of it.
     pub(crate) fn thread_like(&mut self, id: ThreadId, palette: &[crate::Thread]) -> ThreadId {
         let src = palette.iter().find(|t| t.id == id);
-        let same =
-            |t: &crate::Thread| src.is_some_and(|s| s.color == t.color && s.name == t.name && s.borer == t.borer);
-        match self.threads.iter().find(|t| same(t)) {
+        match src.and_then(|s| self.same_thread(s)) {
             Some(t) => t.id,
             None => match src {
                 Some(s) => {

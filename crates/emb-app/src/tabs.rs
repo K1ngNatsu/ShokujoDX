@@ -121,6 +121,7 @@ impl AppState {
         self.drag_ended();
         self.beside.carrying.now = None;
         self.beside.carrying.ask = None;
+        self.beside.carrying.dropped = None;
         // Copy Again in another design has the way as it is now.
         self.keep_copy_way();
         // The Picture to Design wizard is for the picture of this tab.
@@ -450,6 +451,10 @@ pub fn strip(ui: &mut egui::Ui, st: &mut AppState) {
         }
     });
     st.beside.carrying.tabs = rects;
+    st.beside.carrying.strip = Some(egui::Rect::from_x_y_ranges(
+        ui.max_rect().x_range(),
+        ui.min_rect().y_range(),
+    ));
     if let Some(i) = switch {
         st.press_tab(&ui.ctx().clone(), i);
     }

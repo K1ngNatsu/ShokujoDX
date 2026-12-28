@@ -34,6 +34,9 @@ pub struct Carry {
     /// their place.
     over_view: bool,
     pos: Pos2,
+    /// After the drop: the place of `start` in the design `to`. The view can
+    /// zoom or pan while the buttons of a touch screen ask.
+    at: Option<Point>,
     moves: bool,
     touch: bool,
     /// The outlines of the objects, in the coordinates of `from`.
@@ -46,8 +49,15 @@ pub struct Carrying {
     pub now: Option<Carry>,
     /// A drop on a touch screen that waits for Copy or Move.
     pub ask: Option<Carry>,
+    /// The button went up: the objects go in when all of this frame is drawn
+    /// ([`show`]), so that the drop is for what the user sees.
+    pub dropped: Option<Carry>,
     /// The places of the tabs of the designs in this frame.
     pub tabs: Vec<Rect>,
+    /// The place of the row of the tabs.
+    pub strip: Option<Rect>,
+    /// The view of the design before the drag scrolled it at the edge.
+    pub view: Option<crate::canvas::CanvasView>,
     /// The new objects in the design that comes to the front.
     landed: Option<(u64, Vec<ObjectId>)>,
     /// The moves from one design to another one.
@@ -94,10 +104,8 @@ impl AppState {
         if ctx.layer_id_at(pos).is_some_and(|l| l.order != Order::Background) {
             return false;
         }
-        let view = self.beside.pair.as_ref().and_then(|p| {
-            let rect = p.rects[usize::from(!p.second)]?;
-            rect.contains(pos).then_some(p.other)
-        });
+        // (The line over the view is a part of the view.)
+        let view = self.other_view_at(pos);
         let tab = || {
             let i = self.beside.carrying.tabs.iter().position(|r| r.contains(pos))?;
             self.tabs.get(i)?.as_ref().map(|s| s.doc_id)
@@ -110,7 +118,11 @@ impl AppState {
             self.doc.cancel_merge(&key);
         }
         self.dragged_copy = None;
+        if let Some(view) = self.beside.carrying.view.take() {
+            self.view = view;
+        }
         let d = self.doc.design();
+        let touch = ctx.input(|i| i.any_touches()) || before.as_ref().is_some_and(|b| b.touch);
         let lines = match before {
             Some(b) if b.ids == ids => b.lines,
             _ => Arc::new(crate::ghost::outlines(d, &d.with_inserted(&ids))),
@@ -124,27 +136,74 @@ impl AppState {
             start,
             over_view: view.is_some(),
             pos,
+            at: None,
             moves,
-            touch: ctx.input(|i| i.any_touches()),
+            touch,
             lines,
         });
         true
     }
 
-    /// The end of a drag: `true` if the objects went to another design (or
-    /// the buttons of a touch screen ask how).
-    pub(crate) fn drop_carried(&mut self) -> bool {
-        let Some(c) = self.beside.carrying.now.take() else {
+    /// The design of the other view, if the last frame drew it at `pos`.
+    fn other_view_at(&self, pos: Pos2) -> Option<u64> {
+        let p = self.beside.pair.as_ref()?;
+        p.other_shown().filter(|s| s.whole.contains(pos)).map(|s| s.doc)
+    }
+
+    /// The end of a drag at `pos`: `true` if the objects hang over another
+    /// design, or if the drop is at no place for them.
+    pub(crate) fn drop_carried(&mut self, pos: Option<Pos2>) -> bool {
+        if let Some(c) = self.beside.carrying.now.take() {
+            self.drag = None;
+            self.drag_step = None;
+            self.beside.carrying.dropped = Some(c);
+            return true;
+        }
+        let moves = matches!(self.drag, Some(DragOp::Move { .. }));
+        if moves && pos.is_some_and(|p| self.no_place(p)) {
+            crate::manipulate::cancel_drag(self);
+            if let Some(view) = self.beside.carrying.view.take() {
+                self.view = view;
+            }
+            self.tell_no_place();
+            return true;
+        }
+        false
+    }
+
+    /// Whether a drop of objects at `pos` takes their move back. With two
+    /// views, all that is not a view: the objects would go far off in their
+    /// own design, where the user does not see them. With one view, only the
+    /// row of the tabs: a drag over the edge of the canvas is the way to a
+    /// place that does not show.
+    pub(crate) fn no_place(&self, pos: Pos2) -> bool {
+        if self.canvas_rect.is_none_or(|r| r.contains(pos)) {
             return false;
-        };
-        self.drag = None;
-        self.drag_step = None;
+        }
+        self.beside.pair.is_some() || self.beside.carrying.strip.is_some_and(|r| r.contains(pos))
+    }
+
+    fn tell_no_place(&mut self) {
+        self.message = tr("No design is at the place of the drop: the objects are where they were.").into();
+    }
+
+    /// The drop of `c`, after this frame is drawn: `false` if its view does
+    /// not show there.
+    fn finish_drop(&mut self, ctx: &egui::Context, mut c: Carry) {
+        if c.over_view {
+            let free = ctx.layer_id_at(c.pos).is_none_or(|l| l.order == Order::Background);
+            if !free || self.other_view_at(c.pos) != Some(c.to) {
+                self.tell_no_place();
+                return;
+            }
+            let pos = c.pos;
+            c.at = self.with_other(|st| target_point(st, pos)).flatten();
+        }
         if c.touch {
             self.beside.carrying.ask = Some(c);
         } else {
             self.put_carried(&c);
         }
-        true
     }
 
     /// Puts the objects of `c` in their other design: one undo step there,
@@ -153,18 +212,21 @@ impl AppState {
         if self.doc_id != c.from {
             return;
         }
-        let ends = if c.over_view {
-            let place = self.with_other(|st| {
-                let rect = st.canvas_rect?;
-                Some(ViewMap::new(rect, st.view, st.doc.design()).to_design(c.pos))
-            });
-            let Some(q) = place.flatten() else { return };
-            Some((c.start, q))
-        } else {
-            None
+        let ends = match (c.over_view, c.at) {
+            (true, Some(q)) => Some((c.start, q)),
+            (true, None) => return,
+            (false, _) => None,
         };
         let from = self.doc.design().clone();
-        let ids = from.with_inserted(&c.ids);
+        // (A key can take objects away while they hang on the pointer.)
+        let there: Vec<ObjectId> = (c.ids.iter().copied())
+            .filter(|id| from.object(*id).is_some())
+            .collect();
+        if there.is_empty() {
+            self.message = tr("Canceled.").into();
+            return;
+        }
+        let ids = from.with_inserted(&there);
         // An object that sews inside a selected one can be locked: it stays,
         // so all of them stay, and the other design gets copies.
         let locked = c.moves && ids.iter().any(|id| from.object(*id).is_some_and(|o| o.locked));
@@ -180,7 +242,9 @@ impl AppState {
         };
         slot.doc.end_merge();
         let threads = slot.doc.design().threads.len();
-        let new = slot.doc.edit(label, |d| d.copies_from(&from, &c.ids, &t));
+        let objects: Vec<emb_model::DesignObject> = (ids.iter()).filter_map(|id| from.object(*id).cloned()).collect();
+        let brands = slot.doc.design().threads_of_other_brand(&objects, &from.threads);
+        let new = slot.doc.edit(label, |d| d.copies_from(&from, &there, &t));
         // Too large for that design, or out of range: its notice says why
         // when it is in front (`show_refused_change`).
         if slot.doc.is_refused() {
@@ -201,6 +265,7 @@ impl AppState {
             self.message += " ";
             self.message += &fill("New thread colors there: {}.", &[&colors]);
         }
+        self.tell_other_brands(brands);
         if locked {
             self.message += " ";
             self.message += tr("One of them is locked, so they did not move: these are copies.");
@@ -222,6 +287,18 @@ impl AppState {
         }
         self.beside.carrying.landed = Some((c.to, new));
         self.ask_design(c.to);
+    }
+
+    /// Adds to the message that `n` threads of new objects have another brand
+    /// or code in this design.
+    pub(crate) fn tell_other_brands(&mut self, n: usize) {
+        if n > 0 {
+            self.message += " ";
+            self.message += &fill(
+                "{} of their threads have another brand or code in this design, with the same name and color.",
+                &[&n],
+            );
+        }
     }
 
     /// The design that got objects is in front: says if they are out of its
@@ -279,6 +356,9 @@ impl AppState {
 /// what the release does, and the buttons after a drop on a touch screen.
 /// After the dock, so it lies over both views.
 pub fn show(ctx: &egui::Context, st: &mut AppState) {
+    if let Some(c) = st.beside.carrying.dropped.take() {
+        st.finish_drop(ctx, c);
+    }
     if let Some(c) = st.beside.carrying.now.clone() {
         // The button went up over another window, or the drag ended.
         if st.drag.is_none() || st.doc_id != c.from {
@@ -299,15 +379,19 @@ pub fn show(ctx: &egui::Context, st: &mut AppState) {
     let Some(c) = st.beside.carrying.ask.clone() else {
         return;
     };
-    let rect = st.beside.pair.as_ref().and_then(|p| p.rects[usize::from(!p.second)]);
-    let Some(rect) = rect.filter(|_| c.over_view).or(st.canvas_rect) else {
+    // The question is about the view and the design of the drop.
+    let shown = st.beside.pair.as_ref().and_then(|p| p.other_shown());
+    let rect = if c.over_view {
+        shown.filter(|s| s.doc == c.to).map(|s| s.rect)
+    } else {
+        st.canvas_rect
+    };
+    let there = st.doc_id == c.from && st.drag.is_none() && st.tab_of_doc(c.to).is_some();
+    let Some(rect) = rect.filter(|_| there) else {
         st.beside.carrying.ask = None;
+        st.message = tr("Canceled.").into();
         return;
     };
-    if st.doc_id != c.from || st.drag.is_some() || st.tab_of_doc(c.to).is_none() {
-        st.beside.carrying.ask = None;
-        return;
-    }
     draw(ctx, st, &c);
     let labels = [tr("Copy Here"), tr("Move Here"), tr("Cancel")];
     egui::Area::new(egui::Id::new("carry_ask"))
@@ -317,7 +401,9 @@ pub fn show(ctx: &egui::Context, st: &mut AppState) {
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.spacing_mut().button_padding = vec2(14.0, 10.0);
-                ui.horizontal(|ui| {
+                // Long names go on two lines, so all buttons are in the view.
+                ui.set_max_width(rect.width() - 24.0);
+                ui.horizontal_wrapped(|ui| {
                     for (k, label) in labels.iter().enumerate() {
                         if ui.button(*label).clicked() {
                             st.beside.carrying.ask = None;
@@ -334,6 +420,13 @@ pub fn show(ctx: &egui::Context, st: &mut AppState) {
         });
 }
 
+/// The place in the design of the screen under `pos`. The line over the view
+/// counts as the edge of its canvas.
+fn target_point(st: &AppState, pos: Pos2) -> Option<Point> {
+    let rect = st.canvas_rect?;
+    Some(ViewMap::new(rect, st.view, st.doc.design()).to_design(rect.clamp(pos)))
+}
+
 /// The outlines of the objects of `c` in the other view.
 fn draw(ctx: &egui::Context, st: &mut AppState, c: &Carry) {
     if !c.over_view {
@@ -342,7 +435,8 @@ fn draw(ctx: &egui::Context, st: &mut AppState, c: &Carry) {
     let a = st.doc.design().clone();
     let Some(Some((map, t))) = st.with_other(|st| {
         let map = ViewMap::new(st.canvas_rect?, st.view, st.doc.design());
-        let t = way(&a, st.doc.design(), Some((c.start, map.to_design(c.pos))));
+        let at = c.at.or_else(|| target_point(st, c.pos))?;
+        let t = way(&a, st.doc.design(), Some((c.start, at)));
         Some((map, t))
     }) else {
         return;
@@ -389,6 +483,7 @@ pub(crate) fn hang_for_pictures(st: &mut AppState, ask: bool) {
         start: o.control_bbox().expect("a place").center(),
         over_view: true,
         pos: Pos2::new(900.0, 420.0),
+        at: None,
         moves: false,
         touch: ask,
         lines: Arc::new(crate::ghost::outlines(d, &[o.id])),
@@ -688,5 +783,175 @@ mod tests {
         assert!(!t.st().message.starts_with("Moved"), "{}", t.st().message);
         assert!(t.st().beside.carrying.moved.is_empty());
         assert!(t.st().asks() || !t.st().message.is_empty(), "it says why");
+    }
+
+    /// Holds the first object over `to`, some frames, and releases it.
+    fn hold_and_drop(t: &mut Two, to: Pos2) {
+        let p = t.at(false, 0);
+        carry(t, p, to, Modifiers::NONE);
+        for _ in 0..10 {
+            t.frame(vec![]);
+        }
+        drop(t, to);
+    }
+
+    /// The other view under another tab is not there for a drop.
+    #[test]
+    fn a_covered_view_takes_nothing() {
+        let mut t = Two::new();
+        let first = t.rect(false).center();
+        t.st().switch_tab(1);
+        for _ in 0..3 {
+            t.frame(vec![]);
+        }
+        t.st().focus_library = true;
+        for _ in 0..4 {
+            t.frame(vec![]);
+        }
+        let (before, steps) = (t.designs(), t.steps());
+        let p = t.at(true, 0);
+        carry(&mut t, p, first, Modifiers::NONE);
+        assert!(t.st().beside.carrying.now.is_none());
+        drop(&mut t, first);
+        assert!(t.designs() == before && t.steps() == steps);
+        assert!(t.st().message.contains("No design is at"), "{}", t.st().message);
+    }
+
+    /// The line over the other view is a part of it. All other places take
+    /// the move back, and the view does not scroll on the way.
+    #[test]
+    fn a_drop_beside_the_views_takes_the_move_back() {
+        let places = |t: &mut Two| {
+            let (a, b) = (t.rect(false), t.rect(true));
+            [
+                b.left_top() + vec2(200.0, -8.0),
+                Pos2::new((a.right() + b.left()) / 2.0, a.center().y),
+                t.st().beside.carrying.tabs[0].center(),
+                Pos2::new(t.size.x - 100.0, 500.0),
+                a.left_top() + vec2(200.0, -8.0),
+            ]
+        };
+        for k in 0..5 {
+            let mut t = Two::new();
+            t.st().settings.canvas.edge_scroll = true;
+            let to = places(&mut t)[k];
+            let (before, steps, view) = (t.designs(), t.steps(), t.st().view);
+            hold_and_drop(&mut t, to);
+            let now = t.designs();
+            assert_eq!(now[0], before[0], "place {k}");
+            assert_eq!(t.steps()[0], steps[0]);
+            assert_eq!(objects(&now[1]), objects(&before[1]) + usize::from(k == 0), "place {k}");
+            let is = if k == 0 {
+                t.st().with_other(|st| st.view).unwrap()
+            } else {
+                t.st().view
+            };
+            assert_eq!(is, view, "place {k}");
+            assert_eq!(t.st().message.contains("No design is at"), k > 0, "{}", t.st().message);
+        }
+        // With one view, a drop on the row of the tabs does it too; over the
+        // edge of the canvas, the objects move as before.
+        for strip in [true, false] {
+            let mut t = Two::new();
+            let to = if strip { places(&mut t)[2] } else { places(&mut t)[3] };
+            t.st().close_pair();
+            for _ in 0..3 {
+                t.frame(vec![]);
+            }
+            let before = t.designs();
+            let p = {
+                let st = t.st();
+                let c = st.doc.design().objects()[0].control_bbox().unwrap().center();
+                ViewMap::new(st.canvas_rect.unwrap(), st.view, st.doc.design()).to_screen(c)
+            };
+            carry(&mut t, p, to, Modifiers::NONE);
+            drop(&mut t, to);
+            assert_eq!(t.designs()[0] == before[0], strip);
+        }
+    }
+
+    /// The buttons of a touch screen are for the design and the place of the
+    /// drop: another design in the view ends them, a zoom does not move them.
+    #[test]
+    fn the_question_is_for_the_design_of_the_drop() {
+        let ask = |t: &mut Two| {
+            hang_for_pictures(t.st(), true);
+            let c = t.st().beside.carrying.ask.take();
+            t.st().beside.carrying.dropped = c;
+            t.frame(vec![]);
+            assert!(t.st().beside.carrying.ask.is_some());
+        };
+        let mut t = Two::new();
+        let third = t.st().doc.design().clone();
+        t.st().start_design(third);
+        t.st().switch_tab(0);
+        for _ in 0..4 {
+            t.frame(vec![]);
+        }
+        let n = |t: &mut Two| {
+            t.st()
+                .open_docs()
+                .iter()
+                .map(|d| d.1.design().objects().len())
+                .collect::<Vec<_>>()
+        };
+        let before = n(&mut t);
+        ask(&mut t);
+        let now = t.st().other_doc().unwrap();
+        let other = 3 - t.st().tab_of_doc(now).unwrap();
+        t.st().show_in_view(true, other);
+        t.frame(vec![]);
+        t.frame(vec![]);
+        assert!(t.st().beside.carrying.ask.is_none());
+        assert_eq!(n(&mut t), before);
+        // A zoom while the buttons ask.
+        let mut t = Two::new();
+        let to = t.view_point(true, Pos2::new(900.0, 420.0));
+        ask(&mut t);
+        t.st().with_other(|st| st.view.zoom *= 2.0);
+        let b = t.widget("Copy Here").center();
+        t.click(b);
+        t.frame(vec![]);
+        let id = t.st().selection.single().unwrap();
+        let c = t.st().doc.design().object(id).unwrap().control_bbox().unwrap().center();
+        assert!(c.distance(to) < 1e-6, "{c:?} {to:?}");
+    }
+
+    /// Delete while the objects hang on the pointer: nothing is left to
+    /// copy, and the other design has no empty undo step.
+    #[test]
+    fn objects_that_are_gone_make_no_step() {
+        let mut t = Two::new();
+        let steps = t.steps();
+        let p = t.at(false, 0);
+        let q = t.rect(true).center();
+        carry(&mut t, p, q, Modifiers::NONE);
+        let id = t.st().doc.design().objects()[0].id;
+        t.st().doc.edit("t", |d| d.remove_object(id));
+        drop(&mut t, q);
+        assert_eq!(t.steps(), [steps[0] + 1, steps[1]]);
+    }
+
+    #[test]
+    fn a_thread_of_another_brand_is_told() {
+        let mut t = Two::new();
+        t.second(|d| {
+            for th in &mut d.threads {
+                th.brand = Some("Other".into());
+            }
+        });
+        let q = t.rect(true).center();
+        hold_and_drop(&mut t, q);
+        assert!(t.st().message.contains("another brand"), "{}", t.st().message);
+        // Paste says it too, and says nothing when the threads are the same.
+        t.st().switch_tab(0);
+        t.st().select_all();
+        let ctx = t.ctx.clone();
+        t.st().copy_selection(&ctx);
+        t.st().paste_how(None, Default::default());
+        assert!(!t.st().message.contains("another brand"), "{}", t.st().message);
+        t.st().switch_tab(1);
+        t.st().paste_how(None, Default::default());
+        assert!(t.st().message.contains("another brand"), "{}", t.st().message);
     }
 }

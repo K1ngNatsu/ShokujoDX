@@ -221,7 +221,8 @@ the roadmap.
   view (a new plan is not one) gives its result when that design is the active
   one. A drag that moves many objects of a design of 100,000 stitches takes
   about 40 ms for each frame, as with one design. A move between designs is
-  one undo step in each design, not one for both.
+  one undo step in each design, not one for both. The link to a sketch and the
+  original shapes of an appliqué do not go to another design, as with Paste.
 - A merge of copies that has started runs to its end on its thread, also when
   the values change (ADR 0314).
 

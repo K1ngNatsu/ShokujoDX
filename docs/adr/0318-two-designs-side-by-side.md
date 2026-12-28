@@ -4,8 +4,8 @@ Status: accepted (P30 Milestone 6)
 
 ## Context
 
-View > Views > Other Design showed a second open design next to the active
-one, and only the active one took changes. The owner wants full work in both.
+View > Zoom > Views > Other Design showed a second open design next to the
+active one, and only the active one took changes. The owner wants full work in both.
 Two designs often have the same object numbers (a copy with another name, or
 two new designs), so a change that goes to the wrong design makes no error:
 it is silent. About 2,800 places in `emb-app` use the active design.
@@ -27,8 +27,8 @@ same door as a click on a tab.
 (`AppState::with_other`). For that time, `AppState` holds the other design,
 its view state, and no tool, drag or window. So each part of the canvas is
 drawn by the same code, and nothing of the active design is within reach. The
-canvas takes no input for the tools then: only the zoom, the pan and the
-light.
+canvas takes no input for the tools then: only the zoom and the
+pan.
 
 **The first press** in the other view makes it active. A click does nothing
 else, so no drawing tool puts a point in a design that the user did not look
@@ -55,6 +55,31 @@ region, and below 600 points in both directions one view at a time, each a
 tab. The line between the two moves with a drag. The kiosk and the lessons
 have one view: they close the second one.
 
+**What shows where comes from the frame, not from memory.** The review of
+Milestone 6 found that places of a frame before were used after the dock
+changed (the side panels came back, a tab covered a view). Now:
+
+- `Pair::shown` has the design and the place of each view as the last frame
+  drew them, and nothing for a view that it did not draw. All code that asks
+  what is under the pointer reads it.
+- `beside::placed` reads the layout from the dock itself. A new layout comes
+  only when the room asks for another one than before, so a view that the user
+  pulled to another place stays there.
+- When the two views are in one group of tabs, `sync` puts the active one in
+  front before the dock is drawn. If the other one is in front after it, the
+  user pressed its tab, and only then it becomes the active one.
+- `AppState::check_views` runs in each frame of all tests: a view shows the
+  design that it says, the views do not lie over each other, the other design
+  does not hide the active one, and the active one does not change without
+  input.
+
+**A question of the program** (save the changes?) is about the active design:
+a change of the design that waits for a field ends then.
+
+**Files from the system** go to the view under the pointer. The system gives no
+place with them, so the program waits for the first move of the pointer after
+the drop, at most 0.3 s.
+
 **The session.** A quit writes the pair in the session file (which tab, which
 side is active, the share of the room, the View options), and the next start
 opens it again. An older file has no pair and opens as before. The automatic
@@ -63,12 +88,12 @@ designs come back one by one from Recover Designs, with no pair.
 
 **Speed.** The stitches of the other view stay from frame to frame while
 nothing of them changes (`beside::plan_mesh`). The stitches of all views go in
-one buffer of the graphics card, so each of two views has half of the limit
-(ADR 0122). Two designs of 100,000 stitches, all in view, in the release build
-on the computer of the project, without the time of the graphics card: 11 ms
-for a frame against 7.5 ms with one design; in the 3D look, less than 1 ms in
-both cases. A drag that moves all 28 objects of such a design takes 45 ms
-against 42 ms.
+one buffer of the graphics card, so all views, Before and After and the
+stitches over the 3D look share its limit (ADR 0122). Two designs of 100,000
+stitches, all in view, in the release build on the computer of the project,
+without the time of the graphics card: 11 ms for a frame against 7.5 ms with
+one design; in the 3D look, less than 1 ms in both cases. A drag that moves all
+28 objects of such a design takes 45 ms against 42 ms.
 
 ## How no use of the active design was missed
 
@@ -94,8 +119,12 @@ against 42 ms.
 - A test runs each command of the ribbon with two designs that have the same
   numbers, changes the active design with the window open, and compares the
   other design to the bit.
-- A random test makes many presses, drags, keys and commands in both views
-  and compares the design of the view that had no input after each one.
+- A random test has three designs with the same numbers. It makes presses,
+  drags, keys and commands, hides the side panels, changes the size of the
+  window and the places in the dock, covers views, and changes the tabs and the
+  designs of the views. After each one, all designs that had no input are the
+  same to the bit, with their selection, undo steps and view. `EMB_SEEDS=1..300`
+  runs other seeds than the six of each test run.
 
 ## Consequences
 

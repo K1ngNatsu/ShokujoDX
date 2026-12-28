@@ -142,5 +142,4 @@ drag between designs (ADR 0319), then the session, touch and help.
 The phase started on 2026-12-27. Milestones 1 to 5 are done in software, and
 the phase has its audit ("Audit of P30" in the roadmap).
 
-Milestone 6 is done in software (ADR 0318, 0319). Open: its independent
-review.
+Milestone 6 is done in software and reviewed (ADR 0318, 0319).

@@ -50,9 +50,20 @@ pub struct Beside {
     /// A clipart item that was dropped on the other view, and the place on
     /// the screen: it goes in when that view is the active one.
     clipart: Option<(std::path::PathBuf, Pos2)>,
+    /// Files from the system that were dropped on the window, and when: the
+    /// pointer says for which view when it moves again.
+    files: Vec<std::path::PathBuf>,
+    files_at: f64,
+    /// The view of the files is the active one: they open now.
+    files_ready: bool,
     /// The stitches of the view that is not the active one, from the last
     /// frame: they change seldom.
     mesh: Option<(MeshKey, Arc<egui::Mesh>)>,
+    /// The frames since the last input, for the check of the tests.
+    #[cfg(test)]
+    quiet: u32,
+    #[cfg(test)]
+    last: Option<(u64, u64, bool)>,
 }
 
 /// What the mesh of the stitches of a view comes from.
@@ -124,6 +135,12 @@ pub enum Layout {
 /// The most frames that a change of the active design waits for a field.
 const FIELD_FRAMES: u32 = 8;
 
+/// The longest time that dropped files wait for a move of the pointer (s).
+const FILES_WAIT: f64 = 0.3;
+
+/// The height of the tab bar of the dock and of the line over a view.
+const HEAD: f32 = 52.0;
+
 /// A view has at least this width and height, in points.
 const VIEW_MIN: f32 = 300.0;
 
@@ -146,17 +163,38 @@ pub struct Pair {
     pub second: bool,
     /// What the other view shows (see [`ViewState`]).
     pub(crate) rest: Box<ViewState>,
-    /// The places of the two canvases in the last frame.
-    pub rects: [Option<Rect>; 2],
+    /// What the last frame drew: the one source for the design at a place
+    /// of the screen. A view that another tab covers, or whose place in the
+    /// dock changed, has none.
+    pub shown: [Option<Shown>; 2],
+    /// The same for the frame that is drawn now.
+    drawn: [Option<Shown>; 2],
     /// The part of the region that the first view has.
     pub share: f32,
-    /// The layout in the dock now, and the view whose tab was put in front.
+    /// The layout that the room asked for the last time. The layout that is
+    /// there comes from the dock ([`placed`]).
     laid: Option<Layout>,
-    below: bool,
+    /// The view whose tab came to the front when it got the active design.
     front: Option<bool>,
 }
 
+/// A view in a frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shown {
+    /// The design that it showed (`doc_id`).
+    pub doc: u64,
+    /// The place of the canvas.
+    pub rect: Rect,
+    /// The canvas with the line over it.
+    pub whole: Rect,
+}
+
 impl Pair {
+    /// The view that is not the active one, as the last frame drew it.
+    pub fn other_shown(&self) -> Option<Shown> {
+        self.shown[usize::from(!self.second)].filter(|s| s.doc == self.other)
+    }
+
     /// The second view for the session file; `tab`: its place in the list.
     pub(crate) fn entry(&self, tab: usize) -> crate::backup::BesideEntry {
         crate::backup::BesideEntry {
@@ -518,7 +556,7 @@ impl AppState {
         self.beside.pair = Some(p);
     }
 
-    /// Opens or closes the second view (View > Views > Other Design).
+    /// Opens or closes the second view (View > Zoom > Views > Other Design).
     pub fn show_other_design(&mut self) {
         if self.beside.pair.is_some() {
             self.close_pair();
@@ -543,10 +581,10 @@ impl AppState {
             other,
             second: false,
             rest: Box::new(ViewState::new(self.view_options())),
-            rects: [None; 2],
+            shown: [None; 2],
+            drawn: [None; 2],
             share: 0.5,
             laid: None,
-            below: self.panels_below,
             front: None,
         });
         self.fit_requested = true;
@@ -576,7 +614,16 @@ impl AppState {
     /// go in one buffer of the graphics card
     /// ([`crate::canvas::MAX_MESH_VERTICES`]).
     pub(crate) fn mesh_limit(&self) -> usize {
-        crate::canvas::MAX_MESH_VERTICES / if self.beside.pair.is_some() { 2 } else { 1 }
+        let views = 1
+            + usize::from(self.beside.pair.is_some())
+            + usize::from(self.show_split)
+            + self.views.iter().flatten().count();
+        // A view can have more than one mesh: Before and After, the stitches
+        // over the tiles of the 3D look, and the copies of Repeats.
+        let over = self.show_thread_look && self.settings.look.three_d && self.settings.look.surface;
+        let meshes =
+            (1 + usize::from(over)) * (1 + usize::from(self.before_after.is_some())) + usize::from(self.repeats_window);
+        crate::canvas::MAX_MESH_VERTICES / (views * meshes)
     }
 
     /// One view again: the active design stays on the screen, and the other
@@ -624,6 +671,12 @@ impl AppState {
             p.other = id;
             p.rest.fit_requested = true;
             p.rest.player = Default::default();
+            // The stitches that were picked are of the design before.
+            p.rest.stitch_edit = Default::default();
+            // The question about a drop was for the design before.
+            if self.beside.carrying.ask.take().is_some() {
+                self.message = tr("Canceled.").into();
+            }
         }
     }
 
@@ -656,6 +709,14 @@ impl AppState {
         {
             self.close_pair();
         }
+        self.open_dropped();
+        // A question of the program is about the active design: it stays.
+        if self.confirm.is_some() {
+            self.beside.pending = None;
+            self.beside.clipart = None;
+            self.beside.files.clear();
+            self.beside.files_ready = false;
+        }
         let Some(want) = self.beside.pending else { return };
         // (A field that takes the keyboard again in each frame does not hold
         // the change up for ever.)
@@ -680,6 +741,54 @@ impl AppState {
         {
             let at = crate::manipulate::ViewMap::new(rect, self.view, self.doc.design()).to_design(pos);
             self.insert_clipart(&path, Some(at));
+        }
+        self.open_dropped();
+    }
+
+    /// Files that the user dropped on the window from another program. They
+    /// go to the view under the pointer. The system gives no place with the
+    /// files, and the pointer of before the drag is old: with two views, the
+    /// program waits for the first move of the pointer after the drop.
+    pub(crate) fn drop_files(&mut self, ctx: &egui::Context, files: Vec<std::path::PathBuf>) {
+        if self.beside.pair.is_none() {
+            for f in files {
+                self.open_from_outside(&f);
+            }
+            return;
+        }
+        if !files.is_empty() {
+            self.beside.files_at = ctx.input(|i| i.time);
+            self.beside.files_ready = false;
+            self.beside.files.extend(files);
+            // (A move of this frame can be of before the drop.)
+            ctx.request_repaint();
+            return;
+        }
+        if self.beside.files.is_empty() || self.beside.files_ready {
+            return;
+        }
+        let (moved, pos, now) = ctx.input(|i| {
+            let moved = i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_)));
+            (moved, i.pointer.latest_pos(), i.time)
+        });
+        ctx.request_repaint();
+        if !moved && now - self.beside.files_at < FILES_WAIT {
+            return;
+        }
+        self.beside.files_ready = true;
+        let other = (self.beside.pair.as_ref())
+            .and_then(Pair::other_shown)
+            .filter(|s| pos.is_some_and(|p| s.whole.contains(p)));
+        self.ask_design(other.map_or(self.doc_id, |s| s.doc));
+    }
+
+    /// Opens the dropped files when their view is the active one.
+    fn open_dropped(&mut self) {
+        if self.beside.files_ready && self.beside.pending.is_none() {
+            self.beside.files_ready = false;
+            for f in std::mem::take(&mut self.beside.files) {
+                self.open_from_outside(&f);
+            }
         }
     }
 
@@ -744,12 +853,9 @@ pub fn pane(ui: &mut egui::Ui, st: &mut AppState, second: bool) {
         return;
     };
     let active = p.second == second;
-    // One view at a time: the view that comes to the front is the active one.
-    if !active && p.laid == Some(Layout::One) && st.beside.pending.is_none() {
-        let id = p.other;
-        st.ask_design(id);
-        ui.ctx().request_repaint();
-    }
+    let doc = if active { st.doc_id } else { p.other };
+    // (In a very small place, the canvas is larger than the part that shows.)
+    let whole = ui.available_rect_before_wrap().intersect(ui.clip_rect());
     ui.push_id(("beside", second), |ui| {
         header(ui, st, second, active);
         let rect = ui.available_rect_before_wrap();
@@ -785,7 +891,7 @@ pub fn pane(ui: &mut egui::Ui, st: &mut AppState, second: bool) {
             .with_clip_rect(rect)
             .rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Inside);
         if let Some(p) = &mut st.beside.pair {
-            p.rects[usize::from(second)] = Some(rect);
+            p.drawn[usize::from(second)] = Some(Shown { doc, rect, whole });
         }
     });
 }
@@ -857,47 +963,95 @@ pub fn name_line(ui: &mut egui::Ui, st: &AppState) {
     });
 }
 
-/// Puts the second view in the dock, and takes it out.
+/// How the two views lie in the dock now, and the size of their room. `None`:
+/// one of them is not there, or the user pulled the views apart.
+fn placed(dock: &egui_dock::DockState<Tab>) -> Option<(Layout, egui::Vec2, Option<f32>)> {
+    let (a, b) = (dock.find_tab(&Tab::Canvas)?, dock.find_tab(&Tab::Other)?);
+    if a.surface != b.surface {
+        return None;
+    }
+    let room = |r: Rect| r.size() - egui::vec2(0.0, HEAD);
+    if a.node == b.node {
+        return Some((Layout::One, room(dock[a.surface][a.node].rect()?), None));
+    }
+    let parent = a.node.parent().filter(|p| b.node.parent() == Some(*p))?;
+    let (layout, split) = match &dock[a.surface][parent] {
+        egui_dock::Node::Horizontal(s) => (Layout::Row, s),
+        egui_dock::Node::Vertical(s) => (Layout::Column, s),
+        _ => return None,
+    };
+    let first = a.node == parent.left();
+    let share = if first { split.fraction } else { 1.0 - split.fraction };
+    Some((layout, room(split.rect()), Some(share)))
+}
+
+/// The view (`true`: the second one) that covers the other one, if both are
+/// in one group of tabs and one of them is in front.
+fn in_front(dock: &egui_dock::DockState<Tab>) -> Option<bool> {
+    let (a, b) = (dock.find_tab(&Tab::Canvas)?, dock.find_tab(&Tab::Other)?);
+    if (a.surface, a.node) != (b.surface, b.node) {
+        return None;
+    }
+    let leaf = dock[a.surface][a.node].get_leaf()?;
+    match leaf.tabs.get(leaf.active.0)? {
+        Tab::Canvas => Some(false),
+        Tab::Other => Some(true),
+        _ => None,
+    }
+}
+
+/// The tab of the canvas of the active design.
+pub fn active_tab(st: &AppState) -> Tab {
+    match &st.beside.pair {
+        Some(p) if p.second => Tab::Other,
+        _ => Tab::Canvas,
+    }
+}
+
+/// Puts the second view in the dock, and takes it out. Before the dock is
+/// drawn, after all other changes of the dock.
+///
+/// The dock itself says how the views lie: it can be another dock than in the
+/// frame before (the side panels come back, the screen turns, a tab was
+/// dragged). A new layout comes only when the room asks for another one than
+/// before, so a layout of the user stays.
 pub fn sync(dock: &mut egui_dock::DockState<Tab>, st: &mut AppState) {
+    let pending = st.beside.pending;
+    let below = st.panels_below;
     let Some(p) = &mut st.beside.pair else {
         if let Some(at) = dock.find_tab(&Tab::Other) {
             dock.remove_tab(at);
         }
         return;
     };
-    // The region of the two views: it is the same in each layout.
-    let region = match (p.laid, p.rects) {
-        (Some(Layout::Row | Layout::Column), [Some(a), Some(b)]) => {
-            let u = a.union(b);
-            let part = match p.laid {
-                Some(Layout::Row) => (b.left() + a.right()) / 2.0 - u.left(),
-                _ => (b.top() + a.bottom()) / 2.0 - u.top(),
-            };
-            let all = if p.laid == Some(Layout::Row) {
-                u.width()
-            } else {
-                u.height()
-            };
-            if all > 0.0 {
-                p.share = (part / all).clamp(0.1, 0.9);
-            }
-            Some(u)
-        }
-        (Some(_), [a, b]) => a.or(b),
-        (None, _) => st.canvas_rect,
-    };
-    let mut want = region.map_or(Layout::Row, |r| layout_for(r.size()));
-    if p.below != st.panels_below {
-        // The dock of the other side of the screen (ADR 0186): the places of
-        // before are of another layout.
-        p.below = st.panels_below;
-        p.rects = [None; 2];
-        p.laid = None;
-        want = if st.panels_below { Layout::Column } else { Layout::Row };
+    p.drawn = [None; 2];
+    let now = placed(dock);
+    if let Some((_, _, Some(share))) = now
+        && share.is_finite()
+    {
+        p.share = share.clamp(0.1, 0.9);
     }
-    let found = dock.find_tab(&Tab::Other);
-    if p.laid != Some(want) || found.is_none() {
-        if let Some(at) = found {
+    let missing = dock.find_tab(&Tab::Other).is_none();
+    let room = match now {
+        Some((_, room, _)) => Some(room),
+        None if missing => dock
+            .find_tab(&Tab::Canvas)
+            .and_then(|a| dock[a.surface][a.node].rect())
+            .map(|r| r.size() - egui::vec2(0.0, HEAD)),
+        None => None,
+    };
+    let want = match room {
+        Some(r) if r.x > 0.0 && r.y > 0.0 => layout_for(r),
+        _ if missing => {
+            // The dock was not drawn yet.
+            if below { Layout::Column } else { Layout::Row }
+        }
+        _ => p.laid.unwrap_or(Layout::Row),
+    };
+    let other_room = p.laid != Some(want) && now.is_some_and(|(l, ..)| l != want);
+    p.laid = Some(want);
+    if missing || other_room {
+        if let Some(at) = dock.find_tab(&Tab::Other) {
             dock.remove_tab(at);
         }
         let Some(at) = dock.find_tab(&Tab::Canvas) else { return };
@@ -910,14 +1064,73 @@ pub fn sync(dock: &mut egui_dock::DockState<Tab>, st: &mut AppState) {
             }
             Layout::One => dock[at.surface][at.node].append_tab(Tab::Other),
         }
-        p.laid = Some(want);
-        p.rects = [None; 2];
-        p.front = None;
+        p.shown = [None; 2];
     }
-    if want == Layout::One && p.front != Some(p.second) {
+    // The view that got the active design comes out from under other tabs.
+    // And no other change of the dock puts the other design over the active
+    // one: only a press of its tab does ([`dock_done`]).
+    let came = p.front != Some(p.second);
+    let covered = in_front(dock) == Some(!p.second) && pending != Some(p.other);
+    if came || covered {
         p.front = Some(p.second);
         if let Some(at) = dock.find_tab(if p.second { &Tab::Other } else { &Tab::Canvas }) {
             let _ = dock.set_active_tab(at);
+        }
+    }
+}
+
+/// After the dock is drawn: what this frame showed counts now. One view over
+/// the other one: if the user pressed the tab of the other design (`sync` put
+/// the active one in front before), it becomes the active one.
+pub fn dock_done(dock: &egui_dock::DockState<Tab>, st: &mut AppState, ctx: &egui::Context) {
+    let Some(p) = &mut st.beside.pair else { return };
+    p.shown = std::mem::take(&mut p.drawn);
+    if in_front(dock) == Some(!p.second) && st.beside.pending.is_none() {
+        let id = p.other;
+        st.ask_design(id);
+        ctx.request_repaint();
+    }
+}
+
+#[cfg(test)]
+impl AppState {
+    fn views_key(&self) -> Option<(u64, u64, bool)> {
+        self.beside.pair.as_ref().map(|p| (self.doc_id, p.other, p.second))
+    }
+
+    /// The start of a frame, for [`AppState::check_views`]: in each test that
+    /// draws the program.
+    pub(crate) fn check_views_begin(&mut self, ctx: &egui::Context) {
+        let input = ctx.input(|i| !i.events.is_empty() || i.pointer.any_down());
+        let key = self.views_key();
+        let work = input || self.beside.pending.is_some() || self.beside.last != key;
+        self.beside.quiet = if work { 0 } else { self.beside.quiet + 1 };
+        self.beside.last = key;
+    }
+
+    /// The end of a frame: the views show the designs that they say, at
+    /// places of their own; the active design is the one that the user sees;
+    /// and no design becomes the active one with no input.
+    pub(crate) fn check_views(&mut self, dock: &egui_dock::DockState<Tab>) {
+        let (quiet, key) = (self.beside.quiet, self.views_key());
+        if quiet > FIELD_FRAMES && self.beside.last.is_some() {
+            assert_eq!(self.beside.last, key, "the active design changed with no input");
+        }
+        self.beside.last = key;
+        let Some(p) = &self.beside.pair else { return };
+        if let [Some(a), Some(b)] = p.shown {
+            let both = a.whole.shrink(1.0).intersect(b.whole.shrink(1.0));
+            assert!(!both.is_positive(), "the views lie over each other: {a:?} {b:?}");
+        }
+        if quiet < 3 {
+            return;
+        }
+        for (k, s) in p.shown.iter().enumerate() {
+            let doc = if (k == 1) == p.second { self.doc_id } else { p.other };
+            assert!(s.is_none_or(|s| s.doc == doc), "view {k} shows another design");
+        }
+        if quiet > FIELD_FRAMES {
+            assert_ne!(in_front(dock), Some(!p.second), "the other design hides the active one");
         }
     }
 }
@@ -1321,7 +1534,9 @@ pub(crate) mod tests {
 
         /// The place of a view.
         pub fn rect(&mut self, second: bool) -> Rect {
-            self.st().beside.pair.as_ref().unwrap().rects[usize::from(second)].unwrap()
+            self.st().beside.pair.as_ref().unwrap().shown[usize::from(second)]
+                .unwrap()
+                .rect
         }
 
         /// The place on the screen of the middle of object `i` in a view.
@@ -1331,7 +1546,9 @@ pub(crate) mod tests {
             let active = st.beside.pair.as_ref().unwrap().second == second;
             let of = |st: &AppState| {
                 let d = st.doc.design();
-                let c = d.objects()[i].control_bbox().unwrap().center();
+                let c = d.objects()[i]
+                    .control_bbox()
+                    .map_or(emb_geom::Point::ZERO, |b| b.center());
                 ViewMap::new(rect, st.view, d).to_screen(c)
             };
             if active {
@@ -1804,10 +2021,106 @@ pub(crate) mod tests {
         }
     }
 
-    /// Many random presses, drags, keys and commands in two designs, with
-    /// random changes of the view. After each one, the design of the view
-    /// that the action was not in is the same to the bit, with the same undo
-    /// steps, selection and place.
+    /// A design in the random test.
+    #[derive(PartialEq, Clone)]
+    struct Kept {
+        doc: u64,
+        json: serde_json::Value,
+        steps: usize,
+        selection: Vec<ObjectId>,
+        /// (Not for a design that does not show: its view can wait for its
+        /// zoom.)
+        view: Option<crate::canvas::CanvasView>,
+        label: String,
+    }
+
+    impl Kept {
+        fn objects(&self) -> &[serde_json::Value] {
+            self.json["objects"].as_array().map_or(&[], Vec::as_slice)
+        }
+
+        /// The same design; the zoom can be another one (a new layout fits).
+        /// The same design in the same view.
+        fn same(&self, o: &Kept) -> bool {
+            self.same_design(o) && (self.view == o.view || self.view.is_none() || o.view.is_none())
+        }
+
+        fn same_design(&self, o: &Kept) -> bool {
+            (self.doc, self.steps, &self.selection) == (o.doc, o.steps, &o.selection) && self.json == o.json
+        }
+    }
+
+    /// What is not the same, for the message of a test that fails.
+    fn differs(a: &Kept, b: &Kept) -> String {
+        let mut out = format!(
+            "steps {} {} {:?} {:?}, selection {:?} {:?}, view {:?} {:?}",
+            a.steps, b.steps, a.label, b.label, a.selection, b.selection, a.view, b.view
+        );
+        for (k, v) in a.json.as_object().unwrap() {
+            if *v != b.json[k] {
+                let short = |v: &serde_json::Value| v.to_string().chars().take(300).collect::<String>();
+                let (x, y) = (v.as_array(), b.json[k].as_array());
+                out += &match (x, y) {
+                    (Some(x), Some(y)) => {
+                        let i = x.iter().zip(y).position(|(p, q)| p != q);
+                        let (p, q) = (i.map(|i| short(&x[i])), i.map(|i| short(&y[i])));
+                        format!("\n{k}: {} {} first {i:?}\n  {p:?}\n  {q:?}", x.len(), y.len())
+                    }
+                    _ => format!("\n{k}: {}\n  {}", short(v), short(&b.json[k])),
+                };
+            }
+        }
+        out
+    }
+
+    fn all(t: &mut Two) -> Vec<Kept> {
+        let st = t.st();
+        let docs = st.open_docs();
+        let shown = st
+            .beside
+            .pair
+            .as_ref()
+            .map_or([None; 2], |p| p.shown.map(|s| s.map(|s| s.doc)));
+        let of = |i: usize| match &st.tabs[i] {
+            Some(s) => (s.selection.ids().to_vec(), s.view),
+            None => (st.selection.ids().to_vec(), st.view),
+        };
+        docs.iter()
+            .enumerate()
+            .map(|(i, (doc, d, _))| Kept {
+                doc: *doc,
+                json: serde_json::to_value(d.design()).unwrap(),
+                steps: d.undo_len(),
+                selection: of(i).0,
+                view: shown.contains(&Some(*doc)).then_some(of(i).1),
+                label: d.undo_label().unwrap_or_default().to_string(),
+            })
+            .collect()
+    }
+
+    /// Frames with no input until no job of the active design works.
+    fn settle(t: &mut Two) {
+        for k in 0..400 {
+            t.frame(vec![]);
+            if k >= FIELD_FRAMES + 2
+                && !crate::lesson::is_busy(t.st())
+                && t.st().shapes_job.is_none()
+                && !t.st().plan_waits
+            {
+                return;
+            }
+            if k > 20 {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        }
+    }
+
+    /// Many random presses, drags, keys, commands and changes of the layout
+    /// with three designs that have the same numbers, two of them in the
+    /// views. Only the design that the input was for changes; a drag to
+    /// another design gives it copies in one step, and nothing else. Each
+    /// frame has the checks of [`AppState::check_views`]. `EMB_SEEDS=1..300`
+    /// runs other seeds.
     #[test]
     fn random_work_in_one_design_leaves_the_other_one() {
         let commands: Vec<_> = crate::ribbon::all_commands()
@@ -1815,141 +2128,400 @@ pub(crate) mod tests {
             .map(|c| c.0)
             .filter(|c| !c.opens_dialog())
             .collect();
-        let state = |t: &mut Two, i: usize| {
-            let json = t.designs()[i].clone();
-            let steps = t.steps()[i];
-            let st = t.st();
-            let of = |st: &AppState| (st.selection.ids().to_vec(), st.view.zoom, st.view.center);
-            let view = if st.active_tab == i {
-                of(st)
-            } else {
-                st.with_other(|st| of(st)).unwrap()
-            };
-            (json, steps, view)
-        };
-        let (mut changed, mut ran, mut dropped) = ([0, 0], 0, 0);
-        for seed in 1..=6 {
-            let mut rng = Rng::new(seed);
+        let seeds = std::env::var("EMB_SEEDS").ok().and_then(|v| {
+            let (a, b) = v.split_once("..")?;
+            Some(a.parse::<u64>().ok()?..b.parse::<u64>().ok()?)
+        });
+        let ready = || {
             let mut t = Two::new();
-            for step in 0..160 {
+            let mut third = t.st().doc.design().clone();
+            third.name = "Third".into();
+            t.st().start_design(third);
+            t.st().switch_tab(0);
+            settle(&mut t);
+            t
+        };
+        let sizes = [
+            vec2(1800.0, 1000.0),
+            vec2(1366.0, 768.0),
+            vec2(1024.0, 768.0),
+            vec2(600.0, 560.0),
+            vec2(800.0, 1280.0),
+            vec2(390.0, 844.0),
+        ];
+        let (mut changed, mut ran, mut dropped, mut back, mut laid) = (0, 0, 0, 0, 0);
+        let own = seeds.is_none();
+        for seed in seeds.unwrap_or(1..7) {
+            let mut rng = Rng::new(seed);
+            let mut t = ready();
+            for step in 0..120 {
                 // (New windows cover the views after a time.)
-                if step % 40 == 39 || t.st().beside.pair.is_none() || t.st().tab_count() != 2 || t.st().asks() {
-                    t = Two::new();
+                if step % 40 == 39 || t.st().beside.pair.is_none() || t.st().tab_count() != 3 || t.st().asks() {
+                    t = ready();
                 }
-                // The view of the action: for a key or a command, the active one.
-                let active = t.st().active_tab;
-                let kind = rng.below(10);
-                let view = if kind < 5 { rng.below(2) } else { active };
-                let other = 1 - view;
-                let second = {
-                    let p = t.st().beside.pair.as_ref().unwrap();
-                    if view == active { p.second } else { !p.second }
-                };
-                if view != active {
-                    // A window that shows its result on the design leaves it
-                    // there at the change: that is of the design before.
-                    t.st().end_design_windows();
-                    t.frame(vec![]);
-                }
-                let before = (state(&mut t, other), state(&mut t, view));
-                let n = t.designs()[view]["objects"].as_array().map_or(0, Vec::len);
-                let rect = t.rect(second);
-                let place = |rng: &mut Rng| {
-                    let f = |rng: &mut Rng| 0.1 + 0.8 * rng.below(1000) as f32 / 1000.0;
-                    rect.min + vec2(rect.width() * f(rng), rect.height() * f(rng))
-                };
-                let at = |t: &mut Two, rng: &mut Rng| {
-                    if n > 0 && rng.below(4) > 0 {
-                        let i = rng.below(n);
-                        let p = t.at(second, i);
-                        if rect.shrink(20.0).contains(p) {
-                            return p;
-                        }
+                let kind = rng.below(14);
+                let what = format!("seed {seed} step {step} kind {kind}");
+                if kind < 5 {
+                    // The view of the action.
+                    let view = rng.below(2);
+                    let Some(shown) = t.st().beside.pair.as_ref().unwrap().shown[view] else {
+                        continue;
+                    };
+                    if shown.doc != t.st().doc_id {
+                        // A window that shows its result on the design leaves
+                        // it there at the change: that is of the design before.
+                        t.st().end_design_windows();
                     }
-                    place(rng)
-                };
-                // A window can lie over the place: it is of the active design,
-                // and a button of it could open a file dialog of the system.
-                let free = |t: &Two, p: Pos2| t.ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background);
-                let mut what = format!("seed {seed} step {step} kind {kind}");
-                // A drag to the other view: only it gets objects, in one step.
-                if kind == 4 {
-                    t.st().set_tool(crate::draw::Tool::Select);
-                    let (p, to) = (at(&mut t, &mut rng), t.rect(!second).center());
-                    if !free(&t, p) || !free(&t, to) {
+                    settle(&mut t);
+                    let Some(shown) = t.st().beside.pair.as_ref().unwrap().shown[view] else {
+                        continue;
+                    };
+                    if kind == 4 && shown.doc == t.st().doc_id {
+                        t.st().set_tool(crate::draw::Tool::Select);
+                        t.st().sketch = None;
+                        t.st().hoopings_ui.mode = false;
+                        t.st().selection.clear();
+                        settle(&mut t);
+                    }
+                    if t.st().beside.pair.as_ref().unwrap().shown[view] != Some(shown) {
                         continue;
                     }
-                    t.drag(p, to);
-                    let (now, own) = (state(&mut t, other), state(&mut t, view));
-                    let old = |j: &serde_json::Value| j["objects"].as_array().cloned().unwrap_or_default();
-                    let (was, is) = (old(&before.0.0), old(&now.0));
-                    assert!(is.starts_with(&was), "{what}: the objects that were there changed");
-                    assert_eq!(
-                        now.1,
-                        before.0.1 + usize::from(is.len() > was.len()),
-                        "{what}: undo steps"
-                    );
-                    assert!(own.0 == before.1.0, "{what}: a copy changed its own design");
-                    dropped += usize::from(is.len() > was.len());
-                    continue;
-                }
-                match kind {
-                    0 | 1 => {
-                        let p = at(&mut t, &mut rng);
-                        if free(&t, p) {
-                            t.click(p);
+                    if kind == 4 {
+                        t.st().with_other(|st| st.selection.clear());
+                    }
+                    let before = all(&mut t);
+                    let me = before.iter().position(|k| k.doc == shown.doc).unwrap();
+                    let n = before[me].objects().len();
+                    // (The part of the canvas that shows.)
+                    let rect = shown.rect.intersect(shown.whole);
+                    if rect.width() < 60.0 || rect.height() < 60.0 {
+                        continue;
+                    }
+                    let place = |rng: &mut Rng, r: Rect| {
+                        let f = |rng: &mut Rng| 0.1 + 0.8 * rng.below(1000) as f32 / 1000.0;
+                        r.min + vec2(r.width() * f(rng), r.height() * f(rng))
+                    };
+                    let mut from = place(&mut rng, rect);
+                    if n > 0 && (kind == 4 || rng.below(4) > 0) {
+                        let p = t.at(view == 1, rng.below(n));
+                        if rect.shrink(20.0).contains(p) {
+                            from = p;
                         }
                     }
-                    2 | 3 => {
-                        let (p, q) = (at(&mut t, &mut rng), place(&mut rng));
-                        if free(&t, p) {
-                            t.drag(p, q);
-                        }
+                    // A window can lie over the place: it is of the active
+                    // design, and a button of it could open a file dialog of
+                    // the system.
+                    let free =
+                        |t: &Two, p: Pos2| t.ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background);
+                    if !free(&t, from) {
+                        continue;
                     }
-                    5 => {
-                        if t.ctx.memory(|m| m.focused()).is_some() {
+                    if kind < 4 {
+                        if kind < 2 {
+                            t.click(from);
+                        } else {
+                            t.drag(from, place(&mut rng, rect));
+                        }
+                        settle(&mut t);
+                        if t.st().beside.pair.is_none() || t.st().tab_count() != 3 {
                             continue;
                         }
-                        let key = [Key::ArrowLeft, Key::ArrowDown, Key::Delete, Key::Escape, Key::Enter][rng.below(5)];
-                        t.frame(vec![Event::Key {
-                            key,
-                            physical_key: None,
-                            pressed: true,
-                            repeat: false,
-                            modifiers: Modifiers::NONE,
-                        }]);
+                        let after = all(&mut t);
+                        for (i, (a, b)) in before.iter().zip(&after).enumerate() {
+                            assert!(i == me || a.same(b), "{what}: design {i} changed: {}", differs(a, b));
+                        }
+                        changed += usize::from(!before[me].same_design(&after[me]));
+                        continue;
                     }
-                    6 => {
-                        if rng.below(3) > 0 {
-                            t.st().undo()
+                    // A drag of objects to any place of the window (with a
+                    // selection, the place can be a handle).
+                    let screen = Rect::from_min_size(Pos2::ZERO, t.size);
+                    let other = t.st().beside.pair.as_ref().unwrap().shown[1 - view];
+                    let to = match rng.below(4) {
+                        0 | 1 => other.map_or(screen.center(), |s| place(&mut rng, s.whole)),
+                        2 => {
+                            let tabs = t.st().beside.carrying.tabs.clone();
+                            tabs[rng.below(tabs.len())].center()
+                        }
+                        _ => place(&mut rng, screen),
+                    };
+                    t.frame(vec![Event::PointerMoved(from)]);
+                    t.button(from, true);
+                    t.frame(vec![Event::PointerMoved(from + vec2(9.0, 0.0))]);
+                    for _ in 0..3 {
+                        t.frame(vec![]);
+                    }
+                    // (On an empty place: a box that selects, or a guide.)
+                    let moves = matches!(t.st().drag, Some(crate::manipulate::DragOp::Move { .. }));
+                    for k in 1..=8 {
+                        t.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 8.0))]);
+                    }
+                    t.button(to, false);
+                    settle(&mut t);
+                    if t.st().beside.pair.is_none() {
+                        continue;
+                    }
+                    let tabs = t.st().beside.carrying.tabs.clone();
+                    let target = match other.filter(|s| s.whole.contains(to)) {
+                        Some(s) => Some(s.doc),
+                        None => tabs.iter().position(|r| r.contains(to)).map(|i| before[i].doc),
+                    };
+                    let target = target.filter(|d| *d != shown.doc);
+                    let after = all(&mut t);
+                    for (i, (a, b)) in before.iter().zip(&after).enumerate() {
+                        let got = b.objects().len().saturating_sub(a.objects().len());
+                        if Some(a.doc) == target && got > 0 {
+                            assert!(
+                                b.objects().starts_with(a.objects()),
+                                "{what}: {i}: the old objects changed"
+                            );
+                            assert_eq!(b.steps, a.steps + 1, "{what}: undo steps");
+                            dropped += 1;
+                        } else if i == me && (!moves || rect.contains(to)) {
+                            changed += usize::from(!a.same_design(b));
+                        } else if i == me {
+                            assert!(
+                                a.json == b.json && a.steps == b.steps,
+                                "{what}: {from:?} {to:?}: the source changed: {} {} {:?}",
+                                differs(a, b),
+                                t.st().message.clone(),
+                                t.st().doc.undo_label().map(str::to_string)
+                            );
+                            assert!(
+                                a.same(b) || a.selection != b.selection,
+                                "{what}: {to:?}: the view of the source"
+                            );
+                            back += 1;
                         } else {
-                            t.st().redo()
+                            assert!(a.same(b), "{what}: design {i} changed: {}", differs(a, b));
                         }
                     }
-                    _ => {
-                        let cmd = commands[rng.below(commands.len())];
-                        what += &format!(" {cmd:?}");
-                        let ctx = t.ctx.clone();
-                        let st = t.st();
-                        if st.can(cmd, &crate::ribbon::SelInfo::of(st)) {
-                            st.run(cmd, &ctx);
-                            ran += 1;
-                        }
-                    }
-                }
-                t.frame(vec![]);
-                t.frame(vec![]);
-                if t.st().beside.pair.is_none() || t.st().tab_count() != 2 {
                     continue;
                 }
-                assert!(state(&mut t, other) == before.0, "{what}: the other design changed");
-                changed[view] += usize::from(state(&mut t, view).0 != before.1.0);
+                if kind >= 9 {
+                    t.st().end_design_windows();
+                }
+                settle(&mut t);
+                let before = all(&mut t);
+                let active = t.st().doc_id;
+                if kind < 9 {
+                    // For the active design.
+                    let mut what = what;
+                    match kind {
+                        5 => {
+                            if t.ctx.memory(|m| m.focused()).is_some() {
+                                continue;
+                            }
+                            let key =
+                                [Key::ArrowLeft, Key::ArrowDown, Key::Delete, Key::Escape, Key::Enter][rng.below(5)];
+                            t.frame(vec![Event::Key {
+                                key,
+                                physical_key: None,
+                                pressed: true,
+                                repeat: false,
+                                modifiers: Modifiers::NONE,
+                            }]);
+                        }
+                        6 if rng.below(3) > 0 => t.st().undo(),
+                        6 => t.st().redo(),
+                        _ => {
+                            let cmd = commands[rng.below(commands.len())];
+                            what += &format!(" {cmd:?}");
+                            let ctx = t.ctx.clone();
+                            let st = t.st();
+                            if st.can(cmd, &crate::ribbon::SelInfo::of(st)) {
+                                st.run(cmd, &ctx);
+                                ran += 1;
+                            }
+                        }
+                    }
+                    settle(&mut t);
+                    if t.st().beside.pair.is_none() || t.st().tab_count() != 3 {
+                        continue;
+                    }
+                    let after = all(&mut t);
+                    for (a, b) in before.iter().zip(&after) {
+                        assert!(
+                            a.doc == active || a.same(b),
+                            "{what}: another design changed: {}",
+                            differs(a, b)
+                        );
+                        changed += usize::from(a.doc == active && !a.same_design(b));
+                    }
+                    continue;
+                }
+                // The layout: no design changes, and the active one only for
+                // a press of a tab or in a list.
+                let mut want = Some(active);
+                match kind {
+                    9 => t.st().side_hidden = !t.st().side_hidden,
+                    10 => t.size = sizes[rng.below(sizes.len())],
+                    11 => {
+                        let below = rng.below(3);
+                        let dock = t.app.dock_mut();
+                        if let (Some(at), true) = (dock.find_tab(&Tab::Other), dock.find_tab(&Tab::Canvas).is_some()) {
+                            dock.remove_tab(at);
+                            let at = dock.find_tab(&Tab::Canvas).unwrap();
+                            match below {
+                                0 => {
+                                    dock[at.surface].split_below(at.node, 0.5, vec![Tab::Other]);
+                                }
+                                1 => {
+                                    dock[at.surface].split_left(at.node, 0.4, vec![Tab::Other]);
+                                }
+                                _ => dock[at.surface][at.node].append_tab(Tab::Other),
+                            }
+                        }
+                        laid += 1;
+                    }
+                    12 => match rng.below(3) {
+                        0 => t.st().focus_library = true,
+                        1 => t.st().show_start = !t.st().show_start,
+                        _ => t.st().focus_canvas = true,
+                    },
+                    _ => {
+                        let i = rng.below(3);
+                        if rng.below(2) == 0 {
+                            t.st().switch_tab(i);
+                            want = Some(before[i].doc);
+                        } else {
+                            t.st().show_in_view(rng.below(2) == 1, i);
+                            want = None;
+                        }
+                    }
+                }
+                settle(&mut t);
+                let after = all(&mut t);
+                for (i, (a, b)) in before.iter().zip(&after).enumerate() {
+                    assert!(a.same_design(b), "{what}: design {i} changed: {}", differs(a, b));
+                }
+                if let Some(want) = want {
+                    assert_eq!(t.st().doc_id, want, "{what}: the active design");
+                }
             }
         }
+        println!("changed {changed}, commands {ran}, drops {dropped}, taken back {back}, layouts {laid}");
+        // (The numbers of the seeds that always run.)
+        if own {
+            assert!(changed > 40 && ran > 35 && dropped > 6 && back > 5 && laid > 10);
+        }
+    }
+
+    /// The active design does not change without input, and the tab of the
+    /// active one is in front (the checks of [`AppState::check_views`] are in
+    /// each frame). A press of the other tab changes the design.
+    fn stays(t: &mut Two, what: &str) {
+        let active = t.st().doc_id;
+        for _ in 0..40 {
+            t.frame(vec![]);
+            assert_eq!(t.st().doc_id, active, "{what}: with no input");
+        }
+        let p = t.st().beside.pair.as_ref().unwrap();
         assert!(
-            changed[0] > 25 && changed[1] > 25 && ran > 60 && dropped > 10,
-            "{changed:?} {ran} {dropped}"
+            p.shown[usize::from(p.second)].is_some_and(|s| s.doc == active),
+            "{what}"
         );
+    }
+
+    /// The side panels hide and come back: the dock comes back too, with the
+    /// layout of before.
+    #[test]
+    fn the_side_panels_hide_and_come_back() {
+        for (start, end) in [
+            (vec2(1024.0, 768.0), vec2(1024.0, 768.0)),
+            (vec2(1366.0, 768.0), vec2(1000.0, 700.0)),
+            (vec2(1366.0, 768.0), vec2(600.0, 560.0)),
+        ] {
+            let what = format!("{start:?} {end:?}");
+            let mut t = Two::sized(start);
+            t.st().side_hidden = true;
+            for _ in 0..4 {
+                t.frame(vec![]);
+            }
+            t.size = end;
+            stays(&mut t, &what);
+            t.st().side_hidden = false;
+            stays(&mut t, &what);
+            // A press of the tab of the other design shows it.
+            t.st().switch_tab(1);
+            stays(&mut t, &what);
+            // A drag in the canvas of the active design is for this one.
+            let before = t.designs();
+            let r = t.rect(true);
+            let p = t.at(true, 0);
+            t.drag(p, r.center() + vec2(40.0, 60.0));
+            assert_eq!(objects(&t.designs()[0]), objects(&before[0]), "{what}");
+            assert_eq!(t.designs()[0], before[0], "{what}");
+        }
+    }
+
+    /// On a small screen the user pulls the other view out of its group.
+    #[test]
+    fn a_view_that_the_user_pulled_out_stays() {
+        let mut t = Two::sized(vec2(560.0, 520.0));
+        let dock = t.app.dock_mut();
+        let at = dock.find_tab(&Tab::Other).unwrap();
+        dock.remove_tab(at);
+        let at = dock.find_tab(&Tab::Canvas).unwrap();
+        dock[at.surface].split_below(at.node, 0.5, vec![Tab::Other]);
+        stays(&mut t, "pulled out");
+        assert!(in_front(t.app.dock_mut()).is_none(), "it stays where the user put it");
+    }
+
+    /// A file of the system goes to the view under the pointer.
+    #[test]
+    fn a_dropped_file_goes_to_the_view_under_the_pointer() {
+        let dir = std::env::temp_dir().join(format!("emb-drop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("p.png");
+        std::fs::write(&file, crate::pictures::cloth_picture([200, 40, 40])).unwrap();
+        for second in [true, false] {
+            let mut t = Two::new();
+            let q = t.rect(second).center();
+            let ctx = t.ctx.clone();
+            // The pointer of the program is where the drag began.
+            t.frame(vec![Event::PointerMoved(Pos2::new(3.0, 3.0))]);
+            t.st().drop_files(&ctx, vec![file.clone()]);
+            t.frame(vec![Event::PointerMoved(q)]);
+            for _ in 0..4 {
+                t.frame(vec![]);
+            }
+            let has: Vec<bool> = (t.st().open_docs().iter())
+                .map(|d| d.1.design().backdrop.is_some())
+                .collect();
+            assert_eq!(has, [!second, second]);
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A question about the active design holds its place.
+    #[test]
+    fn a_question_is_about_its_design() {
+        let mut t = Two::new();
+        t.st().doc.mark_unsaved();
+        let other = t.st().other_doc().unwrap();
+        t.st().ask_design(other);
+        t.st().request(crate::file::Pending::CloseTab);
+        assert!(t.st().confirm.is_some());
+        for _ in 0..12 {
+            t.frame(vec![]);
+        }
+        assert_eq!(t.st().active_tab, 0);
+        assert!(t.st().confirm.is_some());
+    }
+
+    /// All stitches of a frame go in one buffer of the graphics card.
+    #[test]
+    fn all_views_of_a_frame_share_the_limit() {
+        let mut t = Two::new();
+        let max = crate::canvas::MAX_MESH_VERTICES;
+        assert_eq!(t.st().mesh_limit(), max / 2);
+        t.st().toggle_before_after();
+        assert_eq!(t.st().mesh_limit(), max / 4);
+        for n in 1..=3 {
+            t.st().new_view();
+            assert_eq!(t.st().mesh_limit(), max / 4 / (2 + n) * 2);
+        }
     }
 
     /// The stitches of the other view stay from frame to frame, and each

@@ -338,7 +338,7 @@ pub struct AppState {
     pub assets_window: crate::assets::AssetsWindow,
     /// The views of View > New view (`None`: closed).
     pub views: Vec<Option<crate::tabs::SplitView>>,
-    /// Two designs side by side (View > Views > Other Design, ADR 0318).
+    /// Two designs side by side (View > Zoom > Views > Other Design, ADR 0318).
     pub beside: crate::beside::Beside,
     /// The Clipart tab.
     pub clipart: crate::clipart::ClipartUi,
@@ -2183,6 +2183,12 @@ impl TabViewer for AppState {
         }
     }
 
+    /// The other design stays in the main window: a drag of objects goes to a
+    /// view of the window only (ADR 0319).
+    fn allowed_in_windows(&self, tab: &mut Tab) -> bool {
+        *tab != Tab::Other
+    }
+
     fn clear_background(&self, tab: &Tab) -> bool {
         !matches!(tab, Tab::Canvas | Tab::Split)
     }
@@ -2326,6 +2332,8 @@ impl EmbApp {
             self.draw_locked_kiosk(ui);
             return;
         }
+        #[cfg(test)]
+        self.state.check_views_begin(&ctx);
         self.state.beside_tick(&ctx);
         self.state.poll_fabric_fill(&ctx);
         self.state.show_refused_change();
@@ -2375,9 +2383,8 @@ impl EmbApp {
         }
         self.state.handle_shortcuts(&ctx);
         // Files dragged onto the window open as on the command line.
-        for f in ctx.input(|i| i.raw.dropped_files.clone()) {
-            self.state.open_from_outside(f.path());
-        }
+        let files = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        self.state.drop_files(&ctx, files);
         crate::color_pick::publish(&ctx, &self.state);
         crate::backup::recovery_window(&ctx, &mut self.state);
         crate::file::dialogs(&ctx, &mut self.state);
@@ -2553,7 +2560,6 @@ impl EmbApp {
         }
         crate::viewtools::sync_panels(&mut self.dock, st, st.side_hidden);
         crate::views::sync_views(&mut self.dock, st);
-        crate::beside::sync(&mut self.dock, st);
         // The start page is a tab before the design.
         match (st.show_start, self.dock.find_tab(&Tab::Start)) {
             (true, None) => {
@@ -2571,6 +2577,7 @@ impl EmbApp {
                 let _ = self.dock.set_active_tab(p);
             }
         }
+        crate::beside::sync(&mut self.dock, st);
         if !kiosk {
             st.open_tabs = self
                 .dock
@@ -2593,6 +2600,7 @@ impl EmbApp {
                     .show_leaf_close_all_buttons(false)
                     .show_leaf_collapse_buttons(false)
                     .show_inside(ui, st);
+                crate::beside::dock_done(&self.dock, st, ui.ctx());
                 crate::side_bars::fit_column(&mut self.dock, st, ui.ctx());
                 crate::side_bars::short_titles(&self.dock, st, ui.ctx());
             });
@@ -2613,7 +2621,7 @@ impl EmbApp {
             (std::mem::take(&mut st.focus_stitch_list), Tab::StitchList),
             (std::mem::take(&mut st.focus_info), Tab::DesignInfo),
             (std::mem::take(&mut st.focus_styles), Tab::Styles),
-            (std::mem::take(&mut st.focus_canvas), Tab::Canvas),
+            (std::mem::take(&mut st.focus_canvas), crate::beside::active_tab(st)),
             (std::mem::take(&mut st.focus_library), Tab::Library),
             (std::mem::take(&mut st.focus_clipart), Tab::Clipart),
         ];
@@ -2637,6 +2645,8 @@ impl EmbApp {
         // The lesson: its window and its marks over all the rest (the
         // canvas and the windows have their places of this frame).
         crate::lesson::frame(&ctx, st);
+        #[cfg(test)]
+        st.check_views(&self.dock);
     }
 }
 

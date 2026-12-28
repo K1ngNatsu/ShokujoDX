@@ -33,7 +33,7 @@ Arbeitsfläche ist die Rückseite der Maschine.
 
 - **Ansicht > Übersicht** zeigt ein kleines Fenster mit dem ganzen Design.
   Ziehen Sie darin, um die Ansicht zu verschieben.
-- **Ansicht > Ansichten** hat:
+- **Ansicht > Zoom > Ansichten** hat:
   - **Geteilte Ansicht**: eine zweite Ansicht neben der ersten, mit eigenem
     Zoom und eigener Garnansicht. Benutzen Sie sie, um die echte Größe und
     ein Detail gleichzeitig zu sehen.
@@ -43,7 +43,7 @@ Arbeitsfläche ist die Rückseite der Maschine.
 
 ## Zwei Designs nebeneinander
 
-**Ansicht > Ansichten > Anderes Design** zeigt ein zweites offenes Design, und
+**Ansicht > Zoom > Ansichten > Anderes Design** zeigt ein zweites offenes Design, und
 Sie können an beiden arbeiten. Derselbe Befehl oder das × über einer Ansicht
 führt zurück zu einer Ansicht.
 
@@ -60,10 +60,13 @@ führt zurück zu einer Ansicht.
 - Ziehen Sie Objekte in die andere Ansicht: Sie werden dorthin **kopiert**.
   Halten Sie **Umschalt**, um sie zu **verschieben**. Ein Zeichen am Zeiger
   sagt, was geschieht. Auf einem Touchscreen fragen Schaltflächen nach dem
-  Loslassen. **Esc** beendet das Ziehen.
+  Loslassen. **Esc** beendet das Ziehen. Loslassen neben den Ansichten nimmt
+  das Verschieben zurück.
 - Ziehen Sie Objekte auf den Tab eines Designs: Sie kommen dort an dieselbe
   Stelle, auch wenn nur ein Design zu sehen ist.
-- Die Kopien behalten ihre Größe, und ihre Garnfarben kommen mit. Das Ziehen
+- Die Kopien behalten ihre Größe, und ihre Garnfarben kommen mit. Wie
+  beim Einfügen kommen die Verknüpfung mit einer Skizze und die ursprünglichen
+  Formen einer Applikation nicht mit. Das Ziehen
   ist ein Rückgängig-Schritt in jedem Design, das sich ändert. Um ein
   Verschieben zurückzunehmen, benutzen Sie Rückgängig in beiden Designs.
 - Auf einem hohen Bildschirm liegt eine Ansicht über der anderen. Auf einem

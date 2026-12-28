@@ -32,7 +32,7 @@ back of the machine.
 
 - **View > Overview** shows a small window with all of the design. Drag
   in it to move the view.
-- **View > Views** has:
+- **View > Zoom > Views** has:
   - **Split View**: a second view next to the first, with its own zoom
     and the thread look. Use it to see the real size and a detail at the
     same time.
@@ -41,7 +41,7 @@ back of the machine.
 
 ## Two designs side by side
 
-**View > Views > Other Design** shows a second open design, and you can work
+**View > Zoom > Views > Other Design** shows a second open design, and you can work
 on both. The same command, or the × over a view, goes back to one view.
 
 - The active design has a frame in color, a pencil and its name in bold. The
@@ -54,10 +54,13 @@ on both. The same command, or the × over a view, goes back to one view.
   there. For two views of one design, use **New View**.
 - Drag objects to the other view: they are **copied** there. Hold **Shift** to
   **move** them. A mark at the pointer says which. On a touch screen, buttons
-  ask after the drop. **Esc** ends the drag.
+  ask after the drop. **Esc** ends the drag. A drop beside the views takes the
+  move back.
 - Drag objects to the tab of a design: they go there at the same place, also
   when only one design shows.
-- The copies keep their size, and their thread colors come with them. The drag
+- The copies keep their size, and their thread colors come with them. As
+  with Paste, the link to a sketch and the original shapes of an appliqué do
+  not come along. The drag
   is one undo step in each design that changes. To take back a move, use Undo
   in both designs.
 - On a tall screen one view is over the other. On a small screen each view is

@@ -381,8 +381,19 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         {
             manipulate::update_drag(st, &map, pos, mods);
         }
-        if response.drag_stopped_by(egui::PointerButton::Primary) && !st.drop_carried() {
-            manipulate::end_drag(st, &map);
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
+            let pos = response.interact_pointer_pos();
+            // The button can go up at another place than in the last frame.
+            let hung = st.beside.carrying.now.is_some();
+            if let Some(pos) = pos
+                && !st.carry_over(ui.ctx(), pos, mods)
+                && hung
+            {
+                manipulate::update_drag(st, &map, pos, mods);
+            }
+            if !st.drop_carried(pos) {
+                manipulate::end_drag(st, &map);
+            }
         }
         if st.drag.is_none()
             && let Some(pos) = response.hover_pos()

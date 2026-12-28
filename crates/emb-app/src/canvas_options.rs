@@ -148,6 +148,11 @@ impl AppState {
         } else {
             response.hover_pos()
         };
+        if self.drag.is_none() {
+            self.beside.carrying.view = None;
+        }
+        // Over the other view, a drag is on its way to the other design.
+        let pos = pos.filter(|p| self.beside.pair.is_none() || response.rect.contains(*p));
         let mut rect = response.rect;
         if self.settings.show_rulers {
             rect.min += Vec2::splat(RULER);
@@ -168,6 +173,10 @@ impl AppState {
             return;
         }
         let by = speed * dt;
+        // A drop in another design leaves this view as it was.
+        if matches!(self.drag, Some(DragOp::Move { .. })) {
+            self.beside.carrying.view.get_or_insert(self.view);
+        }
         self.view.pan_by(by);
         // The boxes that select are in screen coordinates: their start
         // stays on the design.

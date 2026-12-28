@@ -211,6 +211,7 @@ impl AppState {
         } else {
             "Paste"
         };
+        let brands = self.doc.design().threads_of_other_brand(&clip.objects, &clip.threads);
         // The paste and the move are one undo step.
         self.drag_counter += 1;
         let key = emb_model::MergeKey::new(format!("paste-{}", self.drag_counter));
@@ -258,6 +259,7 @@ impl AppState {
         }
         self.doc.end_merge();
         self.message = crate::i18n::fill("Pasted {} object(s)", &[&(new.len())]);
+        self.tell_other_brands(brands);
         self.selection.set_all(new);
     }
 

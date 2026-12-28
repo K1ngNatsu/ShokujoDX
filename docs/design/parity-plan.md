@@ -291,8 +291,8 @@ P25 to P29 exist, so that shortcuts and options include them.
    did not plan this before; the owner chose it on 2026-12-27.
    *Done when:* a drag from one design to the other copies the object.
 
-State: done in software (2026-12-27, ADRs 0310 to 0319). Milestones 1 to 5
-have their audit; the independent review of Milestone 6 comes next.
+State: done in software (2026-12-27, ADRs 0310 to 0319). All
+milestones have their audit and an independent review.
 
 ## P31. Decorative stitching (L)
 

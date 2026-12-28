@@ -36,6 +36,26 @@ of fabrics are other ones in each design.
   target only (or done again in the source only), the objects are in none of
   the two: the message says so, and names the design where one more Undo or
   Redo brings them back.
+- **A drop goes only to what the user sees.** The objects go in after the frame
+  of the release is drawn, if the view of that design was drawn at that place in
+  this frame, with no window over it. So a view under another tab, or a place
+  that a view had before, takes nothing. The line over a view is a part of the
+  view.
+- **All other places take the move back** when two views show: the line between
+  the views, the row of the tabs, the own tab, the line over the own view, a
+  panel. Without this rule the objects went as far off in their own design as
+  the pointer was away from it. With one view, only the row of the tabs takes
+  the move back; a drag over the edge of the canvas moves the objects as
+  before, because it is the way to a place that does not show. A message says
+  that the objects are where they were.
+- The view of the source does not scroll at its edge for a drag that ends in
+  another design.
+- The buttons of a touch screen are for the design and the place of the drop.
+  A zoom does not move that place, and another design in the view ends the
+  question.
+- The message says how many threads have the same name and color in the target
+  but another brand or code. The copy sews with the thread of the target. Paste
+  says it too.
 - An object that sews inside a selected one comes too. If it is locked, a move
   becomes a copy, and the message says why.
 - The design that gets the objects comes to the front, with them selected.
@@ -44,4 +64,8 @@ of fabrics are other ones in each design.
 
 - The record of a monogram, a blend or a buttonhole does not come along (as
   with Copy and Paste): the copy is a group.
+- The link to a sketch and the original shapes of an appliqué (Back to
+  Original) do not come along, as with Copy and Paste and with Duplicate.
+- An object that keeps its place (a drop on a tab) is the same to the bit, so
+  it sews the same.
 - The drop is the only code that changes a design that is not the active one.
