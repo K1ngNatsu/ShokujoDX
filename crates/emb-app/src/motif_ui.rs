@@ -7,7 +7,7 @@ use emb_model::{FillPattern, Motif, MotifRun, ObjectId, ObjectKind, RunningParam
 
 use crate::app::AppState;
 use crate::i18n::tr;
-use crate::item_pictures::{self, COLUMNS};
+use crate::item_pictures;
 use crate::manipulate::ViewMap;
 use crate::stitch_control::{Fields, folded, keep, length_field};
 
@@ -159,7 +159,7 @@ fn combo(ui: &mut egui::Ui, salt: &str, shown: &str, none: Option<(&str, &mut bo
                     if r.clicked() {
                         pick = Some(m.clone());
                     }
-                    if i % COLUMNS == COLUMNS - 1 {
+                    if (i + 1) % item_pictures::columns(ui) == 0 {
                         ui.end_row();
                     }
                 }
@@ -185,7 +185,7 @@ pub fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, pattern:
     };
     let mut same = false;
     let mut second = None;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Return rows"))
             .on_hover_text(tr("The motif of each second row. The rows go forward and back."));
         let shown = more.second.as_ref().map_or(tr("The same motif"), |m| tr(&m.name));
@@ -199,7 +199,7 @@ pub fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, pattern:
         });
     }
     let (mut fit, mut whole) = (more.fit, more.whole);
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         let f = ui.checkbox(&mut fit, tr("Fit the shape")).on_hover_text(tr(
             "The motifs and the rows get a little larger or smaller, so that whole ones go from side to side.",
         ));
@@ -218,7 +218,7 @@ pub fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, pattern:
     let warp = more.warp.or(globe.then(|| Warp::new(WarpKind::Globe)));
     let mut new = warp;
     let mut f = Fields::default();
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("3D warp"))
             .on_hover_text(tr("Bends the rows. Pattern Layout moves the middle of the warp."));
         let name = |w: Option<WarpKind>| match w {
@@ -277,7 +277,7 @@ pub fn run_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &Motif
     let mut new = r.clone();
     let mut f = Fields::default();
     folded(ui, tr("Size and Curves"), "motif_run_more").show(ui, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Size at the end")).on_hover_text(tr(
                 "100 %: all motifs have one size. Else they grow or shrink along the line.",
             ));

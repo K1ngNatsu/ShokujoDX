@@ -1094,7 +1094,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 delete_set = there && ui.button(tr("Delete Set")).clicked();
             });
             ui.separator();
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut w.query)
                         .hint_text(tr("Find a command or a key"))
@@ -1167,7 +1167,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.set_min_height(40.0);
                 ui.horizontal_wrapped(line);
             });
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 let r = crate::kit::main_button(ui, clashes.is_empty(), tr("Use These Keys"));
                 use_keys = r
                     .on_disabled_hover_text(tr("Two commands have the same key. Change one of them first."))

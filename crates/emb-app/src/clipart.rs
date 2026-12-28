@@ -591,7 +591,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         if !dlg.message.is_empty() {
             ui.colored_label(ui.visuals().warn_fg_color, &dlg.message);
         }
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             save = crate::kit::main_button(ui, !dlg.name.trim().is_empty(), tr("Save")).clicked();
             cancel = crate::kit::button(ui, tr("Cancel")).clicked();
         });

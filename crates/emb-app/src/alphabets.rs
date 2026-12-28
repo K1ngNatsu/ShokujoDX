@@ -659,7 +659,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .open(&mut open)
     .default_width(420.0)
     .show(ctx, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Alphabet"));
             egui::ComboBox::from_id_salt("alphabet")
                 .selected_text(
@@ -674,7 +674,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     }
                 });
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut w.new_name)
                     .hint_text(tr("Name"))
@@ -686,7 +686,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         });
         let has = w.selected.is_some();
         ui.add_enabled_ui(has, |ui| {
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut w.rename)
                         .hint_text(tr("New name"))
@@ -710,7 +710,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             });
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             if ui
                 .button(tr("Import…"))
                 .on_hover_text(tr(
@@ -737,7 +737,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         });
         if let Some(f) = font {
             ui.separator();
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.strong(crate::i18n::fill(
                     "Letters ({})",
                     &[&(f.letters.iter().filter(|(_, l)| !l.parts.is_empty()).count())],
@@ -784,7 +784,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             "Add the guides, draw the letter between them with the digitizing tools, \
                  select its objects, type its character and click Create letter.",
         ));
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Letter height"));
             ui.add(
                 crate::workspace::drag(&mut w.height_mm)
@@ -799,7 +799,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 act = Act::Guides;
             }
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Character"));
             ui.add(egui::TextEdit::singleline(&mut w.ch).desired_width(30.0).char_limit(1));
             if ui
@@ -810,7 +810,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 act = Act::Create;
             }
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.checkbox(&mut w.keep_order, tr("Keep the sew order"))
                 .on_hover_text(tr(
                     "The letter sews its objects in their order, each column from its start to its end. \
@@ -822,7 +822,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                  object, where they are not the standard settings of lettering.",
                 ));
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("From height")).on_hover_text(tr(
                 "0: the letter is for all heights. Else Create letter makes another version of the letter, for lettering from this height on: large letters can have more detail.",
             ));
@@ -851,7 +851,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     (tr("First font"), first, "merge_first"),
                     (tr("Letters from"), second, "merge_second"),
                 ] {
-                    ui.horizontal(|ui| {
+                    crate::kit::row(ui, |ui| {
                         crate::kit::field(ui, label);
                         egui::ComboBox::from_id_salt(salt)
                             .selected_text(font.label())
@@ -864,7 +864,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
                 ui.checkbox(replace, tr("Also the letters that both fonts have"))
                     .on_hover_text(tr("Off: only the letters that the first font does not have."));
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     ui.add(egui::TextEdit::singleline(name).hint_text(tr("Name")).desired_width(140.0));
                     if ui.button(tr("Merge")).clicked() {
                         act = Act::Merge;
@@ -884,7 +884,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             )
             .wrap(),
         );
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Font"));
             egui::ComboBox::from_id_salt("fix_font")
                 .selected_text(w.fix_font.label())
@@ -901,7 +901,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             );
         });
         let ch = w.fix_ch.chars().next();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             if ui
                 .add_enabled(ch.is_some(), egui::Button::new(tr("Place Letter")))
                 .on_hover_text(tr(

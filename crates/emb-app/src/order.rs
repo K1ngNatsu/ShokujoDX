@@ -58,7 +58,7 @@ pub fn text_field(ui: &mut egui::Ui, v: &mut String, hint: &str) -> egui::Respon
 /// change is complete.
 pub fn date_row(ui: &mut egui::Ui, label: &str, v: &mut String) -> bool {
     ui.label(label);
-    let end = ui.horizontal(|ui| date_field(ui, v, "YYYY-MM-DD")).inner;
+    let end = crate::kit::row(ui, |ui| date_field(ui, v, "YYYY-MM-DD")).inner;
     ui.end_row();
     end
 }
@@ -137,7 +137,7 @@ fn table_ui(ui: &mut egui::Ui, o: &mut OrderInfo) -> bool {
         egui::Grid::new("order_table").spacing([6.0, 4.0]).show(ui, |ui| {
             ui.label(tr("Garment color"));
             for (i, s) in o.sizes.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     let r = ui.add(egui::TextEdit::singleline(&mut s.size).desired_width(34.0));
                     end |= r.lost_focus();
@@ -236,43 +236,41 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 "The order of this design. The worksheet, the approval sheet and the quote show it, \
                  and it is saved with the design.",
             ));
-            egui::Grid::new("order_details")
-                .num_columns(2)
-                .spacing([12.0, 4.0])
-                .show(ui, |ui| {
-                    end_merge |= text_row(ui, tr("Order number"), &mut o.number, tr("For example A-1042"));
-                    end_merge |= text_row(ui, tr("Customer"), &mut o.customer, "");
-                    end_merge |= text_row(ui, tr("Garment"), &mut o.garment, tr("For example Polo shirt"));
-                    if o.colors.is_empty() {
-                        end_merge |= text_row(ui, tr("Garment color"), &mut o.garment_color, "");
-                    }
-                    ui.label(tr("Placement"));
-                    ui.horizontal(|ui| {
-                        let r = ui.add(
-                            egui::TextEdit::singleline(&mut o.placement)
-                                .hint_text(on_product.unwrap_or(""))
-                                .desired_width(160.0),
-                        );
-                        end_merge |= r.lost_focus();
-                        let menu = egui::ComboBox::from_id_salt("order_placement")
-                            .selected_text("")
-                            .width(24.0)
-                            .show_ui(ui, |ui| {
-                                for name in &places {
-                                    if ui.selectable_label(o.placement == *name, *name).clicked() {
-                                        o.placement = name.to_string();
-                                        end_merge = true;
-                                    }
+            let grid = egui::Grid::new("order_details").num_columns(2).spacing([12.0, 4.0]);
+            crate::kit::form(ui, grid, |ui| {
+                end_merge |= text_row(ui, tr("Order number"), &mut o.number, tr("For example A-1042"));
+                end_merge |= text_row(ui, tr("Customer"), &mut o.customer, "");
+                end_merge |= text_row(ui, tr("Garment"), &mut o.garment, tr("For example Polo shirt"));
+                if o.colors.is_empty() {
+                    end_merge |= text_row(ui, tr("Garment color"), &mut o.garment_color, "");
+                }
+                ui.label(tr("Placement"));
+                crate::kit::row(ui, |ui| {
+                    let r = ui.add(
+                        egui::TextEdit::singleline(&mut o.placement)
+                            .hint_text(on_product.unwrap_or(""))
+                            .desired_width(160.0),
+                    );
+                    end_merge |= r.lost_focus();
+                    let menu = egui::ComboBox::from_id_salt("order_placement")
+                        .selected_text("")
+                        .width(24.0)
+                        .show_ui(ui, |ui| {
+                            for name in &places {
+                                if ui.selectable_label(o.placement == *name, *name).clicked() {
+                                    o.placement = name.to_string();
+                                    end_merge = true;
                                 }
-                            });
-                        crate::a11y::named(menu.response, tr("Choose a placement"));
-                    });
-                    ui.end_row();
-                    end_merge |= date_row(ui, tr("Due date"), &mut o.due);
-                    ui.label(tr("Status"));
-                    status_list(ui, "order_status", &mut status);
-                    ui.end_row();
+                            }
+                        });
+                    crate::a11y::named(menu.response, tr("Choose a placement"));
                 });
+                ui.end_row();
+                end_merge |= date_row(ui, tr("Due date"), &mut o.due);
+                ui.label(tr("Status"));
+                status_list(ui, "order_status", &mut status);
+                ui.end_row();
+            });
             ui.separator();
             ui.strong(if o.colors.is_empty() {
                 tr("Sizes")
@@ -280,7 +278,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 tr("Colors and sizes")
             });
             if o.sizes.is_empty() && o.colors.is_empty() {
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     ui.label(tr("Quantity"));
                     let mut n = o.total_quantity();
                     let r = ui.add(
@@ -356,10 +354,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .id_salt("order_more")
                 .default_open(more)
                 .show(ui, |ui| {
-                    egui::Grid::new("order_more")
-                        .num_columns(2)
-                        .spacing([12.0, 4.0])
-                        .show(ui, |ui| {
+                    crate::kit::form(
+                        ui,
+                        egui::Grid::new("order_more").num_columns(2).spacing([12.0, 4.0]),
+                        |ui| {
                             end_merge |= text_row(ui, tr("Contact"), &mut o.contact, "");
                             end_merge |= text_row(ui, tr("Sales person"), &mut o.sales_person, "");
                             end_merge |= text_row(
@@ -370,7 +368,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                             );
                             end_merge |= date_row(ui, tr("Order date"), &mut o.ordered);
                             end_merge |= text_row(ui, tr("Tags"), &mut tags, tr("For example club, sport"));
-                        });
+                        },
+                    );
                     ui.weak(tr(
                         "The library finds the design by its tags. Put a comma between them.",
                     ));
@@ -383,7 +382,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             );
             end_merge |= r.lost_focus();
             ui.separator();
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 match &price {
                     Some(q) => ui.label(fill(
                         "Price: {} ({} for each piece).",

@@ -12,7 +12,7 @@ use emb_model::{Blend, BlendThreads, Design, MergeKey, ObjectId, ThreadId};
 
 use crate::app::AppState;
 use crate::i18n::{fill, tr};
-use crate::item_pictures::{self, COLUMNS};
+use crate::item_pictures;
 use crate::user_items;
 
 /// The stitches, the trims and the color blocks of a plan.
@@ -322,7 +322,7 @@ fn gallery(ui: &mut egui::Ui, w: &mut BlendsWindow, mine: &user_items::Items<Ble
                     w.pick = Some((*b).clone());
                     w.file = file.cloned();
                 }
-                if i % COLUMNS == COLUMNS - 1 {
+                if (i + 1) % item_pictures::columns(ui) == 0 {
                     ui.end_row();
                 }
             }
@@ -415,7 +415,7 @@ fn two_colors(ui: &mut egui::Ui, st: &mut AppState) {
         .second
         .filter(|id| threads.iter().any(|t| t.id == *id))
         .or_else(|| threads.get(1).map(|t| t.id));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Second color"));
         egui::ComboBox::from_id_salt("blend_second")
             .selected_text(
@@ -445,7 +445,7 @@ fn two_colors(ui: &mut egui::Ui, st: &mut AppState) {
 fn layers_ui(ui: &mut egui::Ui, st: &mut AppState, g: u32, layers: &[ObjectId]) {
     let threads = st.doc.design().threads.clone();
     let locked = st.locked_blend(layers);
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(fill("Blend with {} layers (first sews first).", &[&(layers.len())]));
         let (rect, _) = ui.allocate_exact_size(egui::vec2(60.0, 40.0), egui::Sense::hover());
         swatch(ui.painter(), rect, &st.doc.design().blend_of(layers));
@@ -464,7 +464,7 @@ fn layers_ui(ui: &mut egui::Ui, st: &mut AppState, g: u32, layers: &[ObjectId]) 
             };
             let mut thread = old;
             ui.separator();
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.strong(fill("Layer {}", &[&(i + 1)]));
                 egui::ComboBox::from_id_salt(("blend_thread", i))
                     .selected_text(threads.iter().find(|t| t.id == thread).map_or("", |t| t.name.as_str()))
@@ -483,7 +483,7 @@ fn layers_ui(ui: &mut egui::Ui, st: &mut AppState, g: u32, layers: &[ObjectId]) 
                     action = Some((i, "remove"));
                 }
             });
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.label(tr("Density"))
                     .on_hover_text(tr(crate::words::BLEND_DENSITY_HELP));
                 for (k, v) in densities[i].iter_mut().enumerate() {
@@ -512,7 +512,7 @@ fn layers_ui(ui: &mut egui::Ui, st: &mut AppState, g: u32, layers: &[ObjectId]) 
         }
         ui.separator();
         let sums: Densities = std::array::from_fn(|k| densities.iter().map(|d| d[k]).sum());
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             let texts: Vec<String> = sums.iter().map(|s| format!("{s:.0} %")).collect();
             ui.weak(fill("Together: {}", &[&texts.join(" · ")]))
                 .on_hover_text(tr(crate::words::BLEND_SUM_HELP));
@@ -569,12 +569,12 @@ fn place_name(k: usize) -> &'static str {
 fn files(ui: &mut egui::Ui, st: &mut AppState, layers: Option<&[ObjectId]>) {
     let ctx = ui.ctx().clone();
     ui.separator();
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Name"));
         ui.add(egui::TextEdit::singleline(&mut st.blends.name).desired_width(180.0));
     });
     let mut done = None;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         let save = egui::Button::new(tr("Save as My Blend"));
         if ui
             .add_enabled(layers.is_some(), save)

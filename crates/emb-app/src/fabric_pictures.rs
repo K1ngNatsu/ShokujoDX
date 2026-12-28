@@ -200,7 +200,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
             .show(ui, |ui| list(ui, st));
         ui.add_space(4.0);
     }
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         if crate::kit::main_button(ui, true, tr("Add Picture…")).clicked() {
             st.add_fabric_dialog();
         }
@@ -232,7 +232,7 @@ fn row(ui: &mut egui::Ui, st: &mut AppState, p: &FabricPicture) {
     ui.horizontal(|ui| {
         thumbnail(ui, st, p);
         ui.vertical(|ui| {
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 let mut name = p.name.clone();
                 let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(140.0));
                 if r.changed() {
@@ -242,6 +242,7 @@ fn row(ui: &mut egui::Ui, st: &mut AppState, p: &FabricPicture) {
                 if r.lost_focus() {
                     st.doc.end_merge();
                 }
+                crate::kit::next_line(ui);
                 ui.label(tr("Real width"))
                     .on_hover_text(tr("How wide the fabric in the photo is. The fabric repeats after it."));
                 let mut w = p.width_mm;

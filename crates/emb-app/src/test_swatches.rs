@@ -257,7 +257,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         }
         ui.weak(tr("The swatches are a new design: your design does not change."));
         ui.separator();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             make = crate::kit::main_button(ui, true, tr("Make Swatches")).clicked();
             close = crate::kit::button(ui, tr("Close")).clicked();
         });

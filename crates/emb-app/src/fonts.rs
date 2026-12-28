@@ -541,7 +541,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .open(&mut open)
     .default_size([620.0, 420.0])
     .show(ctx, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut st.fonts_window.filter)
                     .hint_text(tr("Search"))
@@ -566,7 +566,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.weak(tr("Finding the fonts of this computer…"));
             }
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             let w = &mut st.fonts_window;
             ui.label(tr("Sort by"));
             crate::kit::choice(
@@ -610,10 +610,19 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
         });
         ui.separator();
-        ui.columns(2, |cols| {
-            list(&mut cols[0], st);
-            details(&mut cols[1], st);
-        });
+        if crate::kit::on_phone(ctx) {
+            ui.scope(|ui| {
+                ui.set_max_height(230.0);
+                list(ui, st);
+            });
+            ui.separator();
+            details(ui, st);
+        } else {
+            ui.columns(2, |cols| {
+                list(&mut cols[0], st);
+                details(&mut cols[1], st);
+            });
+        }
     });
     st.fonts_window.open = open;
 }
@@ -723,7 +732,7 @@ fn quality_ui(ui: &mut egui::Ui, q: &emb_letter::quality::Quality, fill: bool) {
     } else {
         ui.visuals().warn_fg_color
     };
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.colored_label(color, crate::i18n::fill("Quality: {}", &[&quality_name(q.score)]))
             .on_hover_text(crate::i18n::fill("Quality score: {} of 100", &[&q.score]));
         ui.add(
@@ -935,7 +944,7 @@ fn special_text(kind: emb_letter::special::Special) -> &'static str {
 fn special_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
     use emb_letter::special::Look;
     if st.fonts_window.job.is_some() {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.spinner();
             ui.label(tr("Making the letters…"));
         });
@@ -954,7 +963,7 @@ fn special_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
         return;
     };
     ui.strong(tr("Make a special font"));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Look"));
         let before = form.look;
         egui::ComboBox::from_id_salt("special_look")
@@ -969,7 +978,7 @@ fn special_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
             form.name = format!("{} {}", sel.family, tr(form.look.name()));
         }
     });
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Name"));
         ui.text_edit_singleline(&mut form.name);
     });
@@ -987,7 +996,7 @@ fn special_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
         ui.weak(tr("There is no folder for user fonts."));
         return;
     };
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         if crate::kit::main_button(ui, !name.is_empty() && !taken, tr("Make the Font")).clicked() {
             start_special(st, &form, dir);
         }
@@ -1019,7 +1028,7 @@ fn start_special(st: &mut AppState, form: &SpecialForm, dir: PathBuf) {
 
 fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
     if st.fonts_window.job.is_some() {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.spinner();
             ui.label(tr("Converting…"));
         });
@@ -1060,11 +1069,11 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
         return;
     };
     ui.strong(tr("Convert to embroidery font"));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Name"));
         ui.text_edit_singleline(&mut form.name);
     });
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Stitch type"));
         crate::kit::choice(
             ui,
@@ -1115,7 +1124,7 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
         ui.weak(tr("There is no folder for user fonts."));
         return;
     };
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         if crate::kit::main_button(ui, !form.name.trim().is_empty(), tr("Convert")).clicked() {
             start_convert(st, form, dir);
         }
@@ -1135,7 +1144,7 @@ fn strokes_ui(ui: &mut egui::Ui, f: &mut emb_letter::stroke::Finder) {
             ui.checkbox(&mut f.plain_serifs, tr("Serifs without columns")).on_hover_text(tr(
                 "Small serifs are a part of the end of their stroke. Off: a serif gets a column of its own where the letter has room for one.",
             ));
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 crate::kit::field(ui, tr("Break angle")).on_hover_text(tr(
                     "A stroke becomes two columns where it turns more than this angle. A small angle gives more columns, a large angle gives columns that go round the corner.",
                 ));
@@ -1149,7 +1158,7 @@ fn strokes_ui(ui: &mut egui::Ui, f: &mut emb_letter::stroke::Finder) {
             ui.checkbox(&mut f.mitre, tr("Mitre corners")).on_hover_text(tr(
                 "Two columns that break at a corner end on the line that halves the corner. Off: one column ends on the side of the other one.",
             ));
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 crate::kit::field(ui, tr("Overlap")).on_hover_text(tr(
                     "How far a column goes into another one where they meet, as a part of its width. More overlap closes gaps that pull opens.",
                 ));

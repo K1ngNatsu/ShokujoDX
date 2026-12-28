@@ -389,7 +389,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                             use_it = true;
                         }
                     });
-                    if i % 4 == 3 {
+                    if (i + 1) % crate::item_pictures::columns(ui) == 0 {
                         ui.end_row();
                     }
                 }
@@ -400,7 +400,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui.add(egui::Label::new(crate::i18n::fill("Files that cannot be read: {}", &[&names])).wrap());
         }
         ui.separator();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             use_it |= crate::kit::main_button(ui, has_selection, tr("Use for the Selection"))
                 .on_hover_text(tr(
                     "Lines become motif runs, satin columns motif columns, fills motif fills.",
@@ -417,7 +417,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             .button(tr("Place with a Click"))
             .on_hover_text(crate::draw::Tool::PlaceMotif.tooltip())
             .clicked();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Name"));
             ui.add(egui::TextEdit::singleline(&mut w.name).desired_width(160.0));
             create |= ui
@@ -429,7 +429,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .clicked();
         });
         let user = (w.selected.clone().and_then(|k| k.0)).filter(|p| all.iter().any(|(_, f)| f.as_ref() == Some(p)));
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             do_rename |= ui
                 .add_enabled(user.is_some(), egui::Button::new(tr("Rename")))
                 .clicked();

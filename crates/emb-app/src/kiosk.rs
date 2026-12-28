@@ -620,7 +620,7 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
     let mut lock = false;
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.strong(tr("Kiosk settings"));
-        egui::Grid::new("kiosk_settings").num_columns(2).show(ui, |ui| {
+        crate::kit::form(ui, egui::Grid::new("kiosk_settings").num_columns(2), |ui| {
             ui.label(tr("Banner"))
                 .on_hover_text(tr("A text over the screen, for example the name of the shop."));
             ui.add(egui::TextEdit::singleline(&mut c.banner).char_limit(crate::kiosk_lock::MAX_BANNER).desired_width(320.0));
@@ -630,7 +630,7 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
             ui.add(crate::workspace::drag(&mut c.max_letters).range(0..=MAX_LETTERS));
             ui.end_row();
             ui.label(tr("The visitor can use"));
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.checkbox(&mut c.two_lines, tr("Two lines"));
                 ui.checkbox(&mut c.monograms, tr("Monograms"));
             });
@@ -641,7 +641,7 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
             ui.end_row();
             ui.label(tr("Orders"))
                 .on_hover_text(tr("The folder where a locked kiosk saves the designs of the visitors."));
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 let shown = orders_folder(&c);
                 ui.label(shown.map_or(String::new(), |p| p.display().to_string()));
                 if ui.button(tr("Folder…")).clicked()
@@ -657,7 +657,7 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
             ui.label(tr("Password")).on_hover_text(tr(
                 "With a password, the kiosk opens locked: a visitor cannot go back to the program or close it. It keeps visitors in the kiosk; it does not protect the files of the computer.",
             ));
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut k.new_password)
                         .password(true)
@@ -680,7 +680,7 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
             ui.end_row();
         });
         if c.password.is_some() {
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 lock = crate::kit::main_button(ui, true, tr("Lock the Kiosk")).clicked();
                 ui.weak(tr("The password is set."));
             });
@@ -754,7 +754,7 @@ fn ask_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) -> Option<bool> {
     let ask = k.ask.as_mut()?;
     let (mut go, mut cancel) = (None, false);
     egui::Frame::group(ui.style()).show(ui, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(big(tr("Password"), 17.0));
             let field = ui.add(
                 egui::TextEdit::singleline(&mut ask.text)
@@ -893,6 +893,236 @@ fn preview(ui: &mut egui::Ui, st: &mut AppState, size: Vec2) {
     st.view = saved;
 }
 
+/// The steps of the kiosk: the product, the text, the font and the color.
+/// The template that the visitor chose.
+fn steps(
+    ui: &mut egui::Ui,
+    st: &AppState,
+    k: &mut Kiosk,
+    config: &crate::kiosk_lock::KioskConfig,
+    problem: Option<&str>,
+    left_w: f32,
+) -> Option<std::path::PathBuf> {
+    let mut template = None;
+    let c = &mut k.choice;
+    step(ui, 1, tr("Product"));
+    ui.horizontal_wrapped(|ui| {
+        for kind in ProductKind::ALL {
+            if ui
+                .selectable_label(c.product == kind, big(tr(kind.name()), 17.0))
+                .clicked()
+            {
+                c.product = kind;
+                c.placement = 0;
+            }
+        }
+    });
+    if let Some(i) = swatches(ui, &PRODUCT_COLORS, c.product_color) {
+        c.product_color = i;
+    }
+    ui.horizontal_wrapped(|ui| {
+        for (i, p) in c.product.placements().iter().enumerate() {
+            if ui.selectable_label(c.placement == i, big(tr(p.name), 16.0)).clicked() {
+                c.placement = i;
+            }
+        }
+    });
+    if !k.templates.is_empty() {
+        crate::kit::row(ui, |ui| {
+            ui.label(big(tr("Or start from a template:"), 16.0));
+            egui::ComboBox::from_id_salt("kiosk_template")
+                .selected_text(tr("Templates"))
+                .show_ui(ui, |ui| {
+                    for (name, p) in &k.templates {
+                        if ui.selectable_label(false, name).clicked() {
+                            template = Some(p.clone());
+                        }
+                    }
+                });
+        });
+    }
+    step(ui, 2, tr("Text"));
+    if config.monograms {
+        crate::kit::row(ui, |ui| {
+            if ui
+                .selectable_label(c.monogram.is_none(), big(tr("Name"), 17.0))
+                .clicked()
+            {
+                c.monogram = None;
+            }
+            if ui
+                .selectable_label(c.monogram.is_some(), big(tr("Monogram"), 17.0))
+                .clicked()
+            {
+                c.monogram.get_or_insert(0);
+            }
+        });
+    }
+    let monogram = config.monograms && c.monogram.is_some();
+    let limit = match (monogram, config.max_letters) {
+        (true, n) => initials_limit(c.monogram.unwrap_or(0), n),
+        (_, 0) => usize::MAX,
+        (_, n) => n as usize,
+    };
+    let mut line = |text: &mut String, hint: &str, limit: usize| {
+        egui::TextEdit::singleline(text)
+            .font(egui::FontId::proportional(26.0))
+            .hint_text(hint)
+            // Some letters more go in, and the note below says that
+            // they do not sew. A field that stops says nothing.
+            .char_limit(limit.saturating_add(20))
+            .desired_width(left_w - 20.0)
+            .show(ui);
+    };
+    if monogram {
+        let hint = if limit == 1 {
+            tr("One letter")
+        } else {
+            tr("One to three letters")
+        };
+        line(&mut c.initials, hint, limit);
+        ui.horizontal_wrapped(|ui| {
+            for (i, t) in monogram_templates().iter().enumerate() {
+                if ui
+                    .selectable_label(c.monogram == Some(i), big(tr(&t.name), 16.0))
+                    .clicked()
+                {
+                    c.monogram = Some(i);
+                }
+            }
+        });
+    } else {
+        line(&mut c.text, tr("Type the name"), limit);
+        if config.two_lines {
+            let left = limit.saturating_sub(c.text.trim().chars().count());
+            line(&mut c.second, tr("Second line"), left);
+        }
+    }
+    // No letter goes away with no word.
+    if let Some(note) = problem {
+        ui.colored_label(ui.visuals().warn_fg_color, big(note, 16.0));
+    }
+    crate::kit::row(ui, |ui| {
+        ui.label(big(tr("Size"), 17.0));
+        ui.add(
+            crate::workspace::slider(&mut c.height_mm, 6.0..=80.0)
+                .clamping(egui::SliderClamping::Edits)
+                .length_decimals(0),
+        );
+    });
+    ui.add_enabled_ui(!monogram, |ui| {
+        crate::kit::row(ui, |ui| {
+            for (line, text) in [
+                (BaselineKind::Straight, tr("Straight")),
+                (BaselineKind::ArcOver, tr("Arc over")),
+                (BaselineKind::ArcUnder, tr("Arc under")),
+            ] {
+                if ui.selectable_label(c.line == line, big(text, 17.0)).clicked() {
+                    c.line = line;
+                }
+            }
+        })
+    });
+    step(ui, 3, tr("Font"));
+    let kind = &FontKind::Embroidery;
+    ui.horizontal_wrapped(|ui| {
+        for family in &st.kiosk_fonts_for(monogram) {
+            let on = c.font.kind == *kind && c.font.family.eq_ignore_ascii_case(family);
+            if ui.selectable_label(on, big(family, 17.0)).clicked() {
+                let styles = st.fonts.styles(family, *kind);
+                c.font = FontRef {
+                    family: family.clone(),
+                    style: styles.first().cloned().unwrap_or_default(),
+                    kind: *kind,
+                };
+            }
+        }
+    });
+    step(ui, 4, tr("Thread color"));
+    if let Some(i) = swatches(ui, &THREADS, c.thread) {
+        c.thread = i;
+    }
+    template
+}
+
+/// The product with the design, `h` points high, and the size of the design.
+fn picture(ui: &mut egui::Ui, st: &mut AppState, k: &Kiosk, h: f32) {
+    let size = Vec2::new(ui.available_width(), h);
+    preview(ui, st, size);
+    let d = st.doc.design();
+    let info = match d.view_extents() {
+        Some(b) => {
+            let pv = st.shown_plan();
+            crate::i18n::fill(
+                "{} · {} stitches",
+                &[
+                    &crate::workspace::units().fmt_size(b.width(), b.height(), 0),
+                    &pv.plan.stitches.stitch_count(),
+                ],
+            )
+        }
+        None => tr("Type a name to start.").into(),
+    };
+    ui.label(big(&info, 16.0));
+    // A design larger than the place on the product.
+    let d = st.doc.design();
+    if let (Some(v), Some(b)) = (&d.product, d.view_extents())
+        && let Some(p) = v.placements().get(k.choice.placement)
+        && (b.width() > p.max.0 || b.height() > p.max.1)
+    {
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            big(
+                &crate::i18n::fill(
+                    "The name is larger than the place ({}). Make it smaller.",
+                    &[&crate::workspace::units().fmt_size_plain(p.max.0, p.max.1)],
+                ),
+                16.0,
+            ),
+        );
+    }
+}
+
+/// What the visitor can do with the design: `true` to save it as an order,
+/// or a command.
+fn buttons(ui: &mut egui::Ui, k: &mut Kiosk, problem: Option<&str>) -> (bool, Option<Cmd>) {
+    let (mut order, mut action) = (false, None);
+    ui.horizontal_wrapped(|ui| {
+        if k.locked {
+            // A visitor gets no window of the system with files.
+            order = ui
+                .add_enabled(problem.is_none(), egui::Button::new(big(tr("Save the Design"), 18.0)))
+                .on_disabled_hover_text(problem.unwrap_or_default())
+                .clicked();
+            if ui.button(big(tr("New name"), 18.0)).clicked() {
+                k.choice.text.clear();
+                k.choice.second.clear();
+                k.choice.initials.clear();
+                k.said.clear();
+            }
+            ui.label(big(&k.said, 16.0));
+            return;
+        }
+        for (cmd, text) in [
+            (Cmd::SaveAs, tr("Save…")),
+            (Cmd::OutputDesign, tr("Output Design…")),
+            (Cmd::SendToUsb, tr("Send to USB")),
+            (Cmd::SaveDecoration, tr("Save picture…")),
+        ] {
+            if ui.button(big(text, 18.0)).clicked() {
+                action = Some(cmd);
+            }
+        }
+        if ui.button(big(tr("New name"), 18.0)).clicked() {
+            k.choice.text.clear();
+            k.choice.second.clear();
+            k.choice.initials.clear();
+        }
+        ui.label(big(&k.said, 16.0));
+    });
+    (order, action)
+}
+
 /// The kiosk screen (the whole window).
 pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
     let Some(mut k) = st.kiosk.clone() else { return };
@@ -903,15 +1133,17 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
     let mut order = false;
     ui.spacing_mut().item_spacing = Vec2::new(10.0, 8.0);
     ui.spacing_mut().button_padding = Vec2::new(12.0, 8.0);
-    ui.horizontal(|ui| {
+    let phone = crate::kit::on_phone(&ctx);
+    crate::kit::row(ui, |ui| {
         let banner = st.kiosk_config.banner.trim();
         let title = if banner.is_empty() {
             tr("Lettering Kiosk")
         } else {
             banner
         };
-        ui.label(big(title, 28.0).strong());
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.label(big(title, if phone { 22.0 } else { 28.0 }).strong());
+        // On a phone the buttons go on after the title.
+        let mut add = |ui: &mut egui::Ui| {
             if ui.button(big(tr("Exit kiosk"), 18.0)).clicked() {
                 if k.locked {
                     k.ask.get_or_insert_default().hidden = false;
@@ -922,7 +1154,13 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
             if !k.locked && ui.button(big(tr("Kiosk settings"), 18.0)).clicked() {
                 k.settings = !k.settings;
             }
-        });
+        };
+        if phone {
+            ui.end_row();
+            add(ui);
+        } else {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
+        }
     });
     if k.locked && k.ask.as_ref().is_some_and(|a| !a.hidden) {
         match ask_ui(ui, st, &mut k) {
@@ -931,7 +1169,7 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
             None => {}
         }
     }
-    if k.settings && !k.locked {
+    if k.settings && !k.locked && !crate::kit::on_phone(&ctx) {
         settings_ui(ui, st, &mut k);
     }
     let config = st.kiosk_config.clone();
@@ -939,223 +1177,40 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
     let problem = st.kiosk_problem();
     let before = k.choice.clone();
     ui.separator();
-    let left_w = 460.0f32.min(ui.available_width() * 0.45);
-    ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
-            ui.set_width(left_w);
-            egui::ScrollArea::vertical().id_salt("kiosk_steps").show(ui, |ui| {
-                let c = &mut k.choice;
-                step(ui, 1, tr("Product"));
-                ui.horizontal_wrapped(|ui| {
-                    for kind in ProductKind::ALL {
-                        if ui
-                            .selectable_label(c.product == kind, big(tr(kind.name()), 17.0))
-                            .clicked()
-                        {
-                            c.product = kind;
-                            c.placement = 0;
-                        }
-                    }
-                });
-                if let Some(i) = swatches(ui, &PRODUCT_COLORS, c.product_color) {
-                    c.product_color = i;
-                }
-                ui.horizontal_wrapped(|ui| {
-                    for (i, p) in c.product.placements().iter().enumerate() {
-                        if ui.selectable_label(c.placement == i, big(tr(p.name), 16.0)).clicked() {
-                            c.placement = i;
-                        }
-                    }
-                });
-                if !k.templates.is_empty() {
-                    ui.horizontal(|ui| {
-                        ui.label(big(tr("Or start from a template:"), 16.0));
-                        egui::ComboBox::from_id_salt("kiosk_template")
-                            .selected_text(tr("Templates"))
-                            .show_ui(ui, |ui| {
-                                for (name, p) in &k.templates {
-                                    if ui.selectable_label(false, name).clicked() {
-                                        template = Some(p.clone());
-                                    }
-                                }
-                            });
-                    });
-                }
-                step(ui, 2, tr("Text"));
-                if config.monograms {
-                    ui.horizontal(|ui| {
-                        if ui
-                            .selectable_label(c.monogram.is_none(), big(tr("Name"), 17.0))
-                            .clicked()
-                        {
-                            c.monogram = None;
-                        }
-                        if ui
-                            .selectable_label(c.monogram.is_some(), big(tr("Monogram"), 17.0))
-                            .clicked()
-                        {
-                            c.monogram.get_or_insert(0);
-                        }
-                    });
-                }
-                let monogram = config.monograms && c.monogram.is_some();
-                let limit = match (monogram, config.max_letters) {
-                    (true, n) => initials_limit(c.monogram.unwrap_or(0), n),
-                    (_, 0) => usize::MAX,
-                    (_, n) => n as usize,
-                };
-                let mut line = |text: &mut String, hint: &str, limit: usize| {
-                    egui::TextEdit::singleline(text)
-                        .font(egui::FontId::proportional(26.0))
-                        .hint_text(hint)
-                        // Some letters more go in, and the note below says that
-                        // they do not sew. A field that stops says nothing.
-                        .char_limit(limit.saturating_add(20))
-                        .desired_width(left_w - 20.0)
-                        .show(ui);
-                };
-                if monogram {
-                    let hint = if limit == 1 {
-                        tr("One letter")
-                    } else {
-                        tr("One to three letters")
-                    };
-                    line(&mut c.initials, hint, limit);
-                    ui.horizontal_wrapped(|ui| {
-                        for (i, t) in monogram_templates().iter().enumerate() {
-                            if ui
-                                .selectable_label(c.monogram == Some(i), big(tr(&t.name), 16.0))
-                                .clicked()
-                            {
-                                c.monogram = Some(i);
-                            }
-                        }
-                    });
-                } else {
-                    line(&mut c.text, tr("Type the name"), limit);
-                    if config.two_lines {
-                        let left = limit.saturating_sub(c.text.trim().chars().count());
-                        line(&mut c.second, tr("Second line"), left);
-                    }
-                }
-                // No letter goes away with no word.
-                if let Some(note) = &problem {
-                    ui.colored_label(ui.visuals().warn_fg_color, big(note, 16.0));
-                }
-                ui.horizontal(|ui| {
-                    ui.label(big(tr("Size"), 17.0));
-                    ui.add(
-                        crate::workspace::slider(&mut c.height_mm, 6.0..=80.0)
-                            .clamping(egui::SliderClamping::Edits)
-                            .length_decimals(0),
-                    );
-                });
-                ui.add_enabled_ui(!monogram, |ui| {
-                    ui.horizontal(|ui| {
-                        for (line, text) in [
-                            (BaselineKind::Straight, tr("Straight")),
-                            (BaselineKind::ArcOver, tr("Arc over")),
-                            (BaselineKind::ArcUnder, tr("Arc under")),
-                        ] {
-                            if ui.selectable_label(c.line == line, big(text, 17.0)).clicked() {
-                                c.line = line;
-                            }
-                        }
-                    })
-                });
-                step(ui, 3, tr("Font"));
-                let kind = &FontKind::Embroidery;
-                ui.horizontal_wrapped(|ui| {
-                    for family in &st.kiosk_fonts_for(monogram) {
-                        let on = c.font.kind == *kind && c.font.family.eq_ignore_ascii_case(family);
-                        if ui.selectable_label(on, big(family, 17.0)).clicked() {
-                            let styles = st.fonts.styles(family, *kind);
-                            c.font = FontRef {
-                                family: family.clone(),
-                                style: styles.first().cloned().unwrap_or_default(),
-                                kind: *kind,
-                            };
-                        }
-                    }
-                });
-                step(ui, 4, tr("Thread color"));
-                if let Some(i) = swatches(ui, &THREADS, c.thread) {
-                    c.thread = i;
-                }
-            });
-        });
-        ui.separator();
-        ui.vertical(|ui| {
-            let h = (ui.available_height() - 90.0).max(200.0);
-            let size = Vec2::new(ui.available_width(), h);
-            preview(ui, st, size);
-            let d = st.doc.design();
-            let info = match d.view_extents() {
-                Some(b) => {
-                    let pv = st.shown_plan();
-                    crate::i18n::fill(
-                        "{} · {} stitches",
-                        &[
-                            &crate::workspace::units().fmt_size(b.width(), b.height(), 0),
-                            &pv.plan.stitches.stitch_count(),
-                        ],
-                    )
-                }
-                None => tr("Type a name to start.").into(),
-            };
-            ui.label(big(&info, 16.0));
-            // A design larger than the place on the product.
-            let d = st.doc.design();
-            if let (Some(v), Some(b)) = (&d.product, d.view_extents())
-                && let Some(p) = v.placements().get(k.choice.placement)
-                && (b.width() > p.max.0 || b.height() > p.max.1)
-            {
-                ui.colored_label(
-                    ui.visuals().warn_fg_color,
-                    big(
-                        &crate::i18n::fill(
-                            "The name is larger than the place ({}). Make it smaller.",
-                            &[&crate::workspace::units().fmt_size_plain(p.max.0, p.max.1)],
-                        ),
-                        16.0,
-                    ),
-                );
+    if crate::kit::on_phone(&ctx) {
+        // One column: the picture stays at the top, the steps scroll under
+        // it, and the buttons come after the last step.
+        if !k.settings {
+            picture(ui, st, &k, (ctx.content_rect().height() * 0.28).max(120.0));
+            ui.separator();
+        }
+        egui::ScrollArea::vertical().id_salt("kiosk_steps").show(ui, |ui| {
+            if k.settings && !k.locked {
+                settings_ui(ui, st, &mut k);
+                return;
             }
-            ui.horizontal_wrapped(|ui| {
-                if k.locked {
-                    // A visitor gets no window of the system with files.
-                    order = ui
-                        .add_enabled(problem.is_none(), egui::Button::new(big(tr("Save the Design"), 18.0)))
-                        .on_disabled_hover_text(problem.as_deref().unwrap_or_default())
-                        .clicked();
-                    if ui.button(big(tr("New name"), 18.0)).clicked() {
-                        k.choice.text.clear();
-                        k.choice.second.clear();
-                        k.choice.initials.clear();
-                        k.said.clear();
-                    }
-                    ui.label(big(&k.said, 16.0));
-                    return;
-                }
-                for (cmd, text) in [
-                    (Cmd::SaveAs, tr("Save…")),
-                    (Cmd::OutputDesign, tr("Output Design…")),
-                    (Cmd::SendToUsb, tr("Send to USB")),
-                    (Cmd::SaveDecoration, tr("Save picture…")),
-                ] {
-                    if ui.button(big(text, 18.0)).clicked() {
-                        action = Some(cmd);
-                    }
-                }
-                if ui.button(big(tr("New name"), 18.0)).clicked() {
-                    k.choice.text.clear();
-                    k.choice.second.clear();
-                    k.choice.initials.clear();
-                }
-                ui.label(big(&k.said, 16.0));
+            let width = ui.available_width();
+            template = steps(ui, st, &mut k, &config, problem.as_deref(), width);
+            ui.separator();
+            (order, action) = buttons(ui, &mut k, problem.as_deref());
+        });
+    } else {
+        let left_w = 460.0f32.min(ui.available_width() * 0.45);
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(left_w);
+                egui::ScrollArea::vertical().id_salt("kiosk_steps").show(ui, |ui| {
+                    template = steps(ui, st, &mut k, &config, problem.as_deref(), left_w);
+                });
+            });
+            ui.separator();
+            ui.vertical(|ui| {
+                let h = (ui.available_height() - 90.0).max(200.0);
+                picture(ui, st, &k, h);
+                (order, action) = buttons(ui, &mut k, problem.as_deref());
             });
         });
-    });
+    }
     // "Saved as Anna" is not true of another name.
     if k.choice != before {
         k.said.clear();

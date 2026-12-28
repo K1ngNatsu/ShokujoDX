@@ -11,7 +11,7 @@ use emb_model::{ColumnPattern, FillPattern, ObjectId, ObjectKind, SplitPattern, 
 
 use crate::app::AppState;
 use crate::i18n::tr;
-use crate::item_pictures::{self, COLUMNS};
+use crate::item_pictures;
 use crate::stitch_control::{Fields, folded, keep, length_field};
 use crate::user_items::{self, UserItem};
 
@@ -184,7 +184,7 @@ pub fn grid(ui: &mut egui::Ui, salt: &str, current: &str) -> Option<SplitPattern
                 if item_pictures::cell(ui, on, &p.name, picture).clicked() && !on {
                     pick = Some((*p).clone());
                 }
-                if i % COLUMNS == COLUMNS - 1 {
+                if (i + 1) % item_pictures::columns(ui) == 0 {
                     ui.end_row();
                 }
             }
@@ -235,15 +235,15 @@ pub fn tiles_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId) {
 /// The fields of the distances between tiles.
 pub fn tiling_fields(ui: &mut egui::Ui, f: &mut Fields, t: &mut Tiling) {
     let help = tr("Between the tiles, the rows sew as a plain fill.");
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Along the rows")).on_hover_text(help);
         length_field(ui, f, &mut t.gap_x_mm, 0.0..=Tiling::MAX_GAP_MM, help);
     });
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Across the rows")).on_hover_text(help);
         length_field(ui, f, &mut t.gap_y_mm, 0.0..=Tiling::MAX_GAP_MM, help);
     });
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Shift of each row of tiles")).on_hover_text(tr(
             "Each row of tiles moves by this part of a tile against the row before. 50 %: like bricks.",
         ));
@@ -300,7 +300,7 @@ fn list<T: UserItem>(
                     w.name = item.name().to_string();
                 }
                 c.use_it |= r.double_clicked();
-                if i % COLUMNS == COLUMNS - 1 {
+                if (i + 1) % item_pictures::columns(ui) == 0 {
                     ui.end_row();
                 }
             }
@@ -312,7 +312,7 @@ fn list<T: UserItem>(
         ))
         .clicked();
     ui.separator();
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Name"));
         ui.add(egui::TextEdit::singleline(&mut w.name).desired_width(180.0));
     });
@@ -321,7 +321,7 @@ fn list<T: UserItem>(
 
 /// The buttons that make, rename and delete an item.
 fn buttons(ui: &mut egui::Ui, w: &mut MyPatternsWindow, c: &mut Clicks, can_make: bool, any: bool, help: &str) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         c.create = ui
             .add_enabled(can_make, egui::Button::new(tr("Make from Selection")))
             .on_hover_text(help)
@@ -389,7 +389,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .default_width(400.0)
     .show(ctx, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             for (stamps, name) in [(false, tr("Split patterns")), (true, tr("Carving stamps"))] {
                 if ui.selectable_label(w.stamps == stamps, name).clicked() && w.stamps != stamps {
                     w.stamps = stamps;
@@ -425,13 +425,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         let mut c = list(ui, &mut w, &patterns, has_selection, |painter, rect, p, ink| {
             item_pictures::pattern(painter, rect, p, 4.0, ink)
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Width of the tile"))
                 .on_hover_text(tr("0: the size of the artwork. The height follows."));
             let mut f = Fields::default();
             length_field(ui, &mut f, &mut w.size_mm, 0.0..=*emb_model::split::TILE_MM.end(), "");
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Areas"));
             ui.selectable_value(&mut w.satin, true, tr("Satin"))
                 .on_hover_text(tr("The areas of the artwork sew as satin; the rows round them are a plain fill."));

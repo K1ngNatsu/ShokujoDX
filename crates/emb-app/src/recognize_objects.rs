@@ -778,13 +778,17 @@ fn limits_part(ui: &mut egui::Ui, l: &mut Limits, unfold: Option<bool>) {
         .id_salt("recognize limits")
         .open(unfold)
         .show(ui, |ui| {
-            ui.set_max_width(width);
+            // (On a phone the indent of the part needs its room.)
+            let phone = crate::kit::on_phone(ui.ctx());
+            if !phone {
+                ui.set_max_width(width);
+            }
             ui.weak(tr(
                 "Set where a satin, a fill or a line ends. The picture and the list follow.",
             ));
             // A length of 0 is no limit.
             let or_none = |ui: &mut egui::Ui, v: &mut f64, top: f64, speed: f64, help: &str| {
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     ui.add(crate::workspace::drag(v).range(0.0..=top).speed(speed).max_decimals(2).length())
                         .on_hover_text(help);
                     if *v <= 0.0 {
@@ -804,6 +808,9 @@ fn limits_part(ui: &mut egui::Ui, l: &mut Limits, unfold: Option<bool>) {
                         0.1,
                         tr("A wider column becomes a fill. If its stitches turn, it stays stitches. 0: no limit."),
                     );
+                    if phone {
+                        ui.end_row();
+                    }
                     ui.label(tr("Longest stitch"));
                     ui.add(
                         crate::workspace::drag(&mut l.stitch_max_mm)
@@ -824,6 +831,9 @@ fn limits_part(ui: &mut egui::Ui, l: &mut Limits, unfold: Option<bool>) {
                         0.02,
                         tr("Rows nearer together than this stay stitches. 0: no limit."),
                     );
+                    if phone {
+                        ui.end_row();
+                    }
                     ui.label(tr("Widest fill rows"));
                     or_none(
                         ui,
@@ -844,6 +854,9 @@ fn limits_part(ui: &mut egui::Ui, l: &mut Limits, unfold: Option<bool>) {
                     .on_hover_text(tr(
                         "How far the rows of a fill can turn from their mean angle. A small value is strict: fewer fills, more satins.",
                     ));
+                    if phone {
+                        ui.end_row();
+                    }
                     ui.label(tr("Shortest line"));
                     or_none(
                         ui,
@@ -948,12 +961,19 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             });
         }
         if let Some(p) = &d.pictures {
-            ui.horizontal(|ui| {
+            // On a phone the two pictures are one under the other.
+            let phone = crate::kit::on_phone(ctx);
+            let picture = if phone {
+                Vec2::new(ui.available_width().min(PICTURE.x), 150.0)
+            } else {
+                PICTURE
+            };
+            crate::workspace::side_by_side(ui, |ui| {
                 for (title, tex, objects) in [(tr("File"), &p.file, false), (tr("Objects"), &p.objects, true)] {
                     ui.vertical(|ui| {
                         ui.strong(title);
                         let sense = if objects { Sense::hover() } else { Sense::click() };
-                        let (rect, response) = ui.allocate_exact_size(PICTURE, sense);
+                        let (rect, response) = ui.allocate_exact_size(picture, sense);
                         let (inner, to) = fitted(rect, p.bbox);
                         let painter = ui.painter_at(rect);
                         // A click on the file picture aligns by two points.
@@ -1053,46 +1073,55 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.separator();
         let mut hovered = None;
         egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-            egui::Grid::new("recognize objects list")
+            let grid = egui::Grid::new("recognize objects list")
                 .num_columns(3)
                 .striped(true)
-                .spacing([12.0, 4.0])
-                .show(ui, |ui| {
-                    for (ti, t) in d.targets.iter_mut().enumerate() {
-                        for mi in 0..t.made.len() {
-                            let m = &t.made[mi];
-                            let name = if t.from[mi].is_some() {
-                                fill("{} (outline)", &[&tr(m.kind.type_name())])
-                            } else {
-                                tr(m.kind.type_name()).to_string()
+                .spacing([12.0, 4.0]);
+            crate::kit::form(ui, grid, |ui| {
+                for (ti, t) in d.targets.iter_mut().enumerate() {
+                    for mi in 0..t.made.len() {
+                        let m = &t.made[mi];
+                        let name = if t.from[mi].is_some() {
+                            fill("{} (outline)", &[&tr(m.kind.type_name())])
+                        } else {
+                            tr(m.kind.type_name()).to_string()
+                        };
+                        let first = if m.recognized() {
+                            ui.checkbox(&mut t.make[mi], name)
+                                .on_hover_text(tr("Make this object. Clear the box to keep its stitches as they are."))
+                        } else {
+                            ui.label(name)
+                                .on_hover_text(tr("The program does not recognize these stitches: they stay stitches."))
+                        };
+                        let about = crate::sequence_panel::kind_detail(&m.kind);
+                        let now = if t.make[mi] && m.recognized() {
+                            t.sewn[mi].len()
+                        } else {
+                            m.stitch_count()
+                        };
+                        let counts = fill("{} → {} stitches", &[&m.stitch_count(), &now]);
+                        let (detail, count) = if crate::kit::on_phone(ui.ctx()) {
+                            // One line under the name.
+                            let line = |ui: &mut egui::Ui| {
+                                ui.add_space(24.0);
+                                ui.weak(format!("{about} · {counts}"))
                             };
-                            let first = if m.recognized() {
-                                ui.checkbox(&mut t.make[mi], name).on_hover_text(tr(
-                                    "Make this object. Clear the box to keep its stitches as they are.",
-                                ))
-                            } else {
-                                ui.label(name).on_hover_text(tr(
-                                    "The program does not recognize these stitches: they stay stitches.",
-                                ))
-                            };
-                            let detail = ui.label(crate::sequence_panel::kind_detail(&m.kind));
-                            let now = if t.make[mi] && m.recognized() {
-                                t.sewn[mi].len()
-                            } else {
-                                m.stitch_count()
-                            };
-                            let count = ui.label(fill("{} → {} stitches", &[&m.stitch_count(), &now]));
-                            if first.hovered() || detail.hovered() || count.hovered() {
-                                hovered = Some((ti, mi));
-                            }
-                            ui.end_row();
+                            let r = ui.horizontal_wrapped(line).inner;
+                            (r.clone(), r)
+                        } else {
+                            (ui.label(about), ui.label(counts))
+                        };
+                        if first.hovered() || detail.hovered() || count.hovered() {
+                            hovered = Some((ti, mi));
                         }
+                        ui.end_row();
                     }
-                });
+                }
+            });
         });
         d.hovered = hovered;
         ui.separator();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             accept = crate::kit::main_button(ui, !busy, tr("Make Objects"))
                 .on_hover_text(tr("Make the objects (one undo step)."))
                 .clicked();

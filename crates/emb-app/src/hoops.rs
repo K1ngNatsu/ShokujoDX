@@ -515,6 +515,29 @@ fn my_hoops_window(ctx: &egui::Context, st: &mut AppState) {
         ));
         ui.add_space(4.0);
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+            if crate::kit::on_phone(ctx) {
+                // A name, and what the columns say in a line under it.
+                for h in &st.hoops.hoops {
+                    let mut mine = st.settings.my_hoops.contains(&h.id);
+                    if ui.checkbox(&mut mine, &h.name).changed() {
+                        toggle = Some(h.id.clone());
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add_space(24.0);
+                        let size = crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm);
+                        ui.weak(format!("{size} · {}", shape_name(h.shape)));
+                        if st.user_hoops.get(&h.id).is_some() {
+                            if ui.small_button(tr("Edit")).clicked() {
+                                edit = Some(h.clone());
+                            }
+                            if ui.small_button(tr("Delete")).clicked() {
+                                delete = Some(h.id.clone());
+                            }
+                        }
+                    });
+                }
+                return;
+            }
             egui::Grid::new("my_hoops").striped(true).num_columns(6).show(ui, |ui| {
                 ui.strong(tr("I have it"));
                 ui.strong(tr("Hoop"));
@@ -530,7 +553,7 @@ fn my_hoops_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.label(crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm));
                     ui.label(shape_name(h.shape));
                     if st.user_hoops.get(&h.id).is_some() {
-                        ui.horizontal(|ui| {
+                        crate::kit::row(ui, |ui| {
                             if ui.small_button(tr("Edit")).clicked() {
                                 edit = Some(h.clone());
                             }
@@ -580,7 +603,7 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
         "The size is the sewable field (where the needle can go), not the frame.",
     ));
     let units = st.settings.units;
-    egui::Grid::new("hoop_form").num_columns(2).show(ui, |ui| {
+    crate::kit::form(ui, egui::Grid::new("hoop_form").num_columns(2), |ui| {
         ui.label(tr("Name"));
         ui.text_edit_singleline(&mut h.name);
         ui.end_row();
@@ -621,16 +644,43 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
     // A multi-position hoop: the field of each position and its center from the hoop center.
     ui.label(tr("Positions (a multi-position hoop; none for a normal hoop):"));
     let mut remove = None;
+    let phone = crate::kit::on_phone(ui.ctx());
+    let names = [
+        tr("Center right"),
+        tr("Center down"),
+        tr("Width"),
+        tr("Height"),
+        tr("Half turn"),
+    ];
+    if phone {
+        for (i, p) in h.positions.iter_mut().enumerate() {
+            ui.horizontal_wrapped(|ui| {
+                let values = [
+                    (&mut p.x_mm, -1000.0),
+                    (&mut p.y_mm, -1000.0),
+                    (&mut p.width_mm, 10.0),
+                    (&mut p.height_mm, 10.0),
+                ];
+                for (name, (v, least)) in names.iter().zip(values) {
+                    ui.weak(*name);
+                    crate::workspace::length_value(ui, v, units, least, if least < 0.0 { 1000.0 } else { 2000.0 });
+                }
+                ui.checkbox(&mut p.half_turn, names[4]);
+                if ui.small_button(tr("Remove")).clicked() {
+                    remove = Some(i);
+                }
+            });
+        }
+    }
+    let rows = if phone { &mut [][..] } else { &mut h.positions[..] };
     egui::Grid::new("hoop_positions").num_columns(5).show(ui, |ui| {
-        if !h.positions.is_empty() {
-            ui.weak(tr("Center right"));
-            ui.weak(tr("Center down"));
-            ui.weak(tr("Width"));
-            ui.weak(tr("Height"));
-            ui.weak(tr("Half turn"));
+        if !rows.is_empty() {
+            for name in names {
+                ui.weak(name);
+            }
             ui.end_row();
         }
-        for (i, p) in h.positions.iter_mut().enumerate() {
+        for (i, p) in rows.iter_mut().enumerate() {
             crate::workspace::length_value(ui, &mut p.x_mm, units, -1000.0, 1000.0);
             crate::workspace::length_value(ui, &mut p.y_mm, units, -1000.0, 1000.0);
             crate::workspace::length_value(ui, &mut p.width_mm, units, 10.0, 2000.0);
@@ -649,7 +699,7 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
         h.positions.remove(i);
     }
     let (mut add, mut add_turned) = (false, false);
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         add = ui.button(tr("Add position")).clicked();
         add_turned = ui
             .add_enabled(!h.positions.is_empty(), egui::Button::new(tr("Add turned position")))
@@ -680,7 +730,7 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
         h.positions.push(next);
     }
     let mut close = false;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         if crate::kit::main_button(ui, true, tr("Save")).clicked() {
             match st.save_user_hoop(h.clone(), replaces.clone()) {
                 Ok(()) => close = true,
@@ -748,7 +798,7 @@ fn options_window(ctx: &egui::Context, st: &mut AppState) {
         } else {
             tr("Turn the hoop to fit a design on a slant. The machine file turns the stitches back.")
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             if ui.button(format!("⟲ {HOOP_STEP_DEG}°")).clicked() {
                 st.turn_hoop(-HOOP_STEP_DEG);
             }
@@ -790,7 +840,7 @@ fn options_window(ctx: &egui::Context, st: &mut AppState) {
         egui::Grid::new("start_end").num_columns(2).show(ui, |ui| {
             for (end, a) in [(false, se.start), (true, se.end)] {
                 ui.label(if end { "End" } else { "Start" });
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     let mut pick: Option<Option<Anchor>> = None;
                     egui::ComboBox::from_id_salt(("start_end", end))
                         .selected_text(anchor_name(a))

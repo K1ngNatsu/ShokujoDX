@@ -64,7 +64,7 @@ impl AppState {
 /// (`id`), with a button to take it away.
 pub fn bobbin_share_ui(ui: &mut egui::Ui, shares: &mut BTreeMap<String, f64>, id: &str, usual: f64) {
     use emb_model::thread_use::BOBBIN_SHARES;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         let mut percent = (shares.get(id).copied().unwrap_or(usual) * 100.0).round();
         let r = ui
             .add(
@@ -92,7 +92,7 @@ fn borer_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
     let tip = tr(
         "The needle bar that has the borer. The program puts no thread on it and gives it the cut lines of Specialty > Cutwork with the kit Borer.",
     );
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Borer (test)")).on_hover_text(tip);
         let count = m.needle_count();
         let text = |n: Option<u8>| match n {
@@ -118,7 +118,7 @@ fn borer_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
     }
     if f.borer_needle.is_some() && m.formats.iter().any(|e| FilePart::BorerOffset.in_format(e)) {
         ui.indent("borer_offset", |ui| {
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 let tip = tr(
                     "How far the DST and TBF file moves the frame to the front for the knife. Keep 0 if the machine adds the offset (often 12 mm): see the settings of the borer in its manual.",
                 );
@@ -230,7 +230,7 @@ fn files_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
     if holds(FilePart::Borer) && m.needle_count() > 1 {
         borer_part(ui, m, f);
     }
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         let tip = tr(
             "The program leaves out shorter stitches on a line: they can break the thread. Lock stitches get this length. Narrow satin and cut lines keep their shorter stitches.",
         );
@@ -388,7 +388,7 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
                 .on_hover_text(tr(
                     "You have a second set of hoops. The run time of an order uses this.",
                 ));
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     ui.label(tr("Bobbin thread on the back"));
                     bobbin_share_ui(
                         ui,

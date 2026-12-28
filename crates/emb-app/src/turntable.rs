@@ -387,7 +387,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         t.last_tick = now;
     }
     let shown = t.views.get(t.step).cloned().flatten();
-    let size = egui::vec2(480.0, 480.0);
+    let size = egui::Vec2::splat(crate::kit::picture_width(ui, 480.0));
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
     let resp = crate::a11y::named(resp, tr("The product from the turn angle"));
     ui.painter().rect_filled(rect, 4.0, Color32::WHITE);
@@ -436,7 +436,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         }
     }
     let ready = t.ready();
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         if ui
             .button("◀")
             .on_hover_text(tr("Turn the product 15° to the left."))
@@ -481,7 +481,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         ui.weak(tr("Drag the picture to turn the product."));
     }
     let saving = t.saving.is_some();
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.add_enabled_ui(ready == STEPS && !saving, |ui| {
             if crate::kit::main_button(ui, true, tr("Save GIF…"))
                 .on_hover_text(tr("Save the turn as an animated picture (GIF)."))

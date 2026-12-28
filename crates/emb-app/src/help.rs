@@ -1151,6 +1151,9 @@ pub struct HelpState {
     pub query: String,
     /// The results of the last search; `None`: the topic shows.
     pub results: Option<Vec<Hit>>,
+    /// The list of the topics shows in the place of the topic (on a phone,
+    /// which has no room for both).
+    list: bool,
     /// The topics before, for Back.
     back: Vec<String>,
     /// The language of the topics.
@@ -1196,6 +1199,7 @@ impl HelpState {
     }
 
     fn go(&mut self, id: &str, find: Option<String>) {
+        self.list = false;
         if self.current != id && !self.current.is_empty() {
             self.back.push(self.current.clone());
         }
@@ -1474,6 +1478,41 @@ fn show_topic(
     link
 }
 
+/// The list of the topics. A click puts the topic in `go`.
+fn topics_ui(ui: &mut egui::Ui, h: &HelpState, go: &mut Option<(String, Option<String>)>) {
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        for g in Group::ALL {
+            ui.label(RichText::new(g.label()).strong());
+            let mut entry = |ui: &mut egui::Ui, t: &Topic| {
+                let on = h.results.is_none() && t.id == h.current;
+                if ui.selectable_label(on, &t.title).clicked() {
+                    *go = Some((t.id.clone(), None));
+                }
+            };
+            if g == Group::Tutorials {
+                // All tutorials, then each path with its tutorials.
+                for t in h.topics.iter().filter(|t| t.id == TUTORIALS_ID) {
+                    entry(ui, t);
+                }
+                for (path, _) in PATHS {
+                    let list = path_tutorials(&h.topics, path);
+                    if !list.is_empty() {
+                        ui.weak(path_name(path));
+                        for t in list {
+                            entry(ui, t);
+                        }
+                    }
+                }
+            } else {
+                for t in h.topics.iter().filter(|t| t.group == g) {
+                    entry(ui, t);
+                }
+            }
+            ui.add_space(6.0);
+        }
+    });
+}
+
 /// The Help window.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.help.open {
@@ -1501,7 +1540,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .resizable(true)
         .fit_screen(ctx)
         .show(ctx, |ui| {
-            ui.horizontal(|ui| {
+            let phone = crate::kit::on_phone(ctx);
+            crate::kit::row(ui, |ui| {
                 if ui
                     .add_enabled(!h.back.is_empty(), egui::Button::new(tr("◀ Back")))
                     .clicked()
@@ -1513,6 +1553,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     h.scrolled = true;
                     h.results = None;
                 }
+                if phone {
+                    ui.toggle_value(&mut h.list, tr("All topics"));
+                    crate::kit::next_line(ui);
+                }
                 let r = ui.add(
                     egui::TextEdit::singleline(&mut h.query)
                         .hint_text(tr("Ask a question, for example: how do I make the letters larger"))
@@ -1522,45 +1566,22 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 if ui.button(tr("Search")).clicked() || enter {
                     let q = h.query.clone();
                     h.search(&q);
+                    h.list = false;
                 }
             });
             ui.separator();
-            egui::Panel::left("help_contents")
-                .resizable(true)
-                .default_size(190.0)
-                .show(ui, |ui| {
-                    egui::ScrollArea::vertical().show(ui, |ui| {
-                        for g in Group::ALL {
-                            ui.label(RichText::new(g.label()).strong());
-                            let mut entry = |ui: &mut egui::Ui, t: &Topic| {
-                                let on = h.results.is_none() && t.id == h.current;
-                                if ui.selectable_label(on, &t.title).clicked() {
-                                    go = Some((t.id.clone(), None));
-                                }
-                            };
-                            if g == Group::Tutorials {
-                                // All tutorials, then each path with its tutorials.
-                                for t in h.topics.iter().filter(|t| t.id == TUTORIALS_ID) {
-                                    entry(ui, t);
-                                }
-                                for (path, _) in PATHS {
-                                    let list = path_tutorials(&h.topics, path);
-                                    if !list.is_empty() {
-                                        ui.weak(path_name(path));
-                                        for t in list {
-                                            entry(ui, t);
-                                        }
-                                    }
-                                }
-                            } else {
-                                for t in h.topics.iter().filter(|t| t.group == g) {
-                                    entry(ui, t);
-                                }
-                            }
-                            ui.add_space(6.0);
-                        }
+            if phone && h.list {
+                topics_ui(ui, h, &mut go);
+                return;
+            }
+            if !phone {
+                egui::Panel::left("help_contents")
+                    .resizable(true)
+                    .default_size(190.0)
+                    .show(ui, |ui| {
+                        topics_ui(ui, h, &mut go);
                     });
-                });
+            }
             // Each topic has its own scroll place. A topic with no mark opens
             // at its start, not at the place of the topic before it.
             let mut area = egui::ScrollArea::vertical()

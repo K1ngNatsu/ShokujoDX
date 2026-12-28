@@ -62,7 +62,7 @@ impl Default for ArtworkWindows {
 }
 
 pub(crate) fn number(ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, label).on_hover_text(help);
         ui.add(
             crate::workspace::drag(v)
@@ -76,7 +76,7 @@ pub(crate) fn number(ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, ra
 }
 
 pub(crate) fn count(ui: &mut egui::Ui, label: &str, v: &mut u32, range: std::ops::RangeInclusive<u32>) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, label);
         ui.add(crate::workspace::drag(v).range(range).clamp_existing_to_range(false));
     });
@@ -85,7 +85,7 @@ pub(crate) fn count(ui: &mut egui::Ui, label: &str, v: &mut u32, range: std::ops
 /// The choice of where a border sits on its line (`line` names the line
 /// in the help text).
 fn place_ui(ui: &mut egui::Ui, place: &mut BorderPlace, help: &str) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Border position")).on_hover_text(help);
         let all = BorderPlace::ALL.map(|p| (p, tr(p.name()), help));
         crate::kit::choice(ui, place, &all);
@@ -124,9 +124,9 @@ pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
         0.0..=20.0,
     );
     if spec.border_mm > 0.0 {
-        ui.horizontal(|ui| {
-                    crate::kit::field(ui, tr("Stitch"));
-                    egui::ComboBox::from_id_salt("trace_stitch")
+        crate::kit::row(ui, |ui| {
+            crate::kit::field(ui, tr("Stitch"));
+            egui::ComboBox::from_id_salt("trace_stitch")
                         .selected_text(tr(spec.stitch.name()))
                         .show_ui(ui, |ui| {
                             for s in TraceStitch::all() {
@@ -137,8 +137,8 @@ pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
                                 }
                             }
                         });
-                });
-        ui.horizontal(|ui| {
+        });
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Thread"));
             let name = d.thread(spec.thread).map_or("—".to_string(), |t| t.name.clone());
             egui::ComboBox::from_id_salt("trace_thread")
@@ -158,7 +158,7 @@ pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
                      the edge of the objects, and the design does not get larger.",
             ),
         );
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Sew order"));
             crate::kit::choice(
                 ui,
@@ -220,7 +220,7 @@ pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
 }
 
 fn corners_ui(ui: &mut egui::Ui, corners: &mut Join) {
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Corners"));
         crate::kit::choice(
             ui,
@@ -307,7 +307,7 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
             None => OffsetWay::Outside,
         };
         let mut dist = w.spec.distance_mm.abs();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::choice(
                 ui,
                 &mut way,
@@ -325,7 +325,7 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
         let outside = way != OffsetWay::Inside;
         w.beside = (way == OffsetWay::Beside).then(|| w.beside.unwrap_or_default());
         if let Some(sides) = &mut w.beside {
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 crate::kit::field(ui, tr("Side of the line"))
                     .on_hover_text(tr("The side of the line, in the direction from its start to its end."));
                 crate::kit::choice(
@@ -339,7 +339,7 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
                 );
             });
         } else {
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 crate::kit::field(ui, tr("Objects"));
                 crate::kit::choice(
                     ui,
@@ -384,7 +384,7 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
             );
         }
         corners_ui(ui, &mut w.spec.corners);
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             crate::kit::field(ui, tr("Make"));
             crate::kit::choice(
                 ui,

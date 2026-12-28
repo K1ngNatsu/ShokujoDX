@@ -711,9 +711,10 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
             if crate::kit::modal_title(ui, tr("Save changes?")) {
                 choice = Some(2);
             }
+            ui.set_max_width(480.0_f32.min(ctx.content_rect().width() - 40.0));
             ui.label(crate::i18n::fill("\"{}\" has changes that are not saved.", &[&name]));
             ui.add_space(8.0);
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 if crate::kit::main_button(ui, true, tr("Save")).clicked() {
                     choice = Some(0);
                 }
@@ -751,7 +752,7 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
     if let Some(n) = st.notice.clone() {
         let mut close = false;
         let modal = egui::Modal::new(egui::Id::new("notice")).show(ctx, |ui| {
-            ui.set_max_width(420.0);
+            ui.set_max_width(420.0_f32.min(ctx.content_rect().width() - 40.0));
             // The titles are English keys (ADR 0042); the lines have values in them.
             close = crate::kit::modal_title(ui, tr(&n.title));
             for l in &n.lines {

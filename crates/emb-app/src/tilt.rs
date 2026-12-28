@@ -390,6 +390,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, in_window: bool) {
             )
             .on_hover_text(tr("0°: from straight above. Drag up and down on the view to tilt it."))
             .changed();
+        crate::kit::next_line(ui);
         ui.label(tr("Turn"));
         moved |= ui
             .add(
@@ -401,6 +402,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, in_window: bool) {
                 "The design turns under the light, as a hoop that you turn under a lamp. Drag across the view to turn it.",
             ))
             .changed();
+        crate::kit::next_line(ui);
         ui.label(tr("Heights"));
         moved |= ui
             .add(
@@ -415,6 +417,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, in_window: bool) {
         if moved {
             st.tilt.moved = Some(Instant::now());
         }
+        crate::kit::next_line(ui);
         if ui
             .button(tr("Fit"))
             .on_hover_text(tr("Show all of the design (also a double-click on the view)."))

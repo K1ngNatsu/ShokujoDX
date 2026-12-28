@@ -384,11 +384,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         if st.user_machines.machines.is_empty() {
             ui.weak(tr("You have not added a machine."));
         }
-        egui::Grid::new("my_machines").striped(true).num_columns(3).show(ui, |ui| {
+        let grid = egui::Grid::new("my_machines").striped(true).num_columns(3);
+        crate::kit::form(ui, grid, |ui| {
             for m in &st.user_machines.machines {
                 ui.label(&m.name);
                 ui.weak(m.default_format.to_uppercase());
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     if ui.small_button(tr("Edit")).clicked() {
                         edit = Some(m.clone());
                     }
@@ -402,12 +403,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.end_row();
             }
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             if st.machine_window.form.is_none() {
                 if ui.button(tr("Add My Machine…")).clicked() {
                     st.machine_window.form = Some((blank_machine(), None));
                     st.machine_window.error = None;
                 }
+                crate::kit::next_line(ui);
                 // A machine of the library as the start of the user's own
                 // machine (ADR 0239).
                 let (resp, copy) = crate::machine_list::list(
@@ -460,7 +462,7 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
     } else {
         tr("New Machine")
     });
-    egui::Grid::new("machine_form").num_columns(2).show(ui, |ui| {
+    crate::kit::form(ui, egui::Grid::new("machine_form").num_columns(2), |ui| {
         ui.label(tr("Name"));
         ui.text_edit_singleline(&mut m.name);
         ui.end_row();
@@ -557,7 +559,7 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
         ui.colored_label(ui.visuals().error_fg_color, e);
     }
     let (mut save, mut cancel) = (false, false);
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         save = crate::kit::main_button(ui, true, tr("Save")).clicked();
         cancel = crate::kit::button(ui, tr("Cancel")).clicked();
     });

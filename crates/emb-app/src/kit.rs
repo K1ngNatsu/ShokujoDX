@@ -66,6 +66,53 @@ pub fn button(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
     ui.add(egui::Button::new(text.into()).min_size(vec2(BUTTON_W, BUTTON_H)))
 }
 
+/// A screen that is less wide than this is a phone that is held upright.
+pub const PHONE_W: f32 = 480.0;
+
+/// The program shows on a phone that is held upright: windows have one
+/// column, and their rows go on in a next line (ADR 0351).
+pub fn on_phone(ctx: &egui::Context) -> bool {
+    ctx.content_rect().width() < PHONE_W
+}
+
+/// A row of controls. On a phone, the controls with no room go to a next
+/// line.
+pub fn row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    if on_phone(ui.ctx()) {
+        ui.horizontal_wrapped(add)
+    } else {
+        ui.horizontal(add)
+    }
+}
+
+/// On a phone, the next control of a [`row`] starts a new line: before a
+/// control of more than one part (a list, a slider with its value), which
+/// egui does not move to the next line.
+pub fn next_line(ui: &mut egui::Ui) {
+    if on_phone(ui.ctx()) && ui.layout().main_wrap() {
+        ui.end_row();
+    }
+}
+
+/// A form with a label and a control in each row of `grid`. On a phone, the
+/// control is under its label.
+pub fn form(ui: &mut egui::Ui, grid: egui::Grid, add: impl FnOnce(&mut egui::Ui)) {
+    if on_phone(ui.ctx()) {
+        ui.vertical(add);
+    } else {
+        grid.show(ui, add);
+    }
+}
+
+/// The width of a picture that is `want` points wide on a large screen.
+pub fn picture_width(ui: &egui::Ui, want: f32) -> f32 {
+    if on_phone(ui.ctx()) {
+        want.min(ui.available_width())
+    } else {
+        want
+    }
+}
+
 /// One choice of a few, as joined buttons with a line round them: the
 /// value, its name and its tooltip (or no text). `true` after a change.
 pub fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, value: &mut T, options: &[(T, &str, &str)]) -> bool {
@@ -80,11 +127,17 @@ pub fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, value: &mut T, options: &[
             .layout_no_wrap(name.to_string(), font.clone(), egui::Color32::PLACEHOLDER);
         (text.size().x + pad).max(36.0)
     };
-    if options.iter().map(|(_, name, _)| width(name)).sum::<f32>() > ui.ctx().content_rect().width() - 60.0 {
+    let all = options.iter().map(|(_, name, _)| width(name)).sum::<f32>();
+    let phone = on_phone(ui.ctx());
+    let room = ui.ctx().content_rect().width() - 60.0;
+    if phone && all > ui.available_size_before_wrap().x {
+        next_line(ui);
+    }
+    if all > if phone { room.min(ui.available_width()) } else { room } {
         let now = options
             .iter()
             .find(|(v, ..)| v == value)
-            .map_or("", |(_, name, _)| *name);
+            .map_or(tr("(choose)"), |(_, name, _)| *name);
         let id = ui.next_auto_id();
         ui.skip_ahead_auto_ids(1);
         egui::ComboBox::from_id_salt(id).selected_text(now).show_ui(ui, |ui| {
@@ -292,7 +345,7 @@ impl<'a> Window<'a> {
                 Color32::PLACEHOLDER,
             );
             ui.separator();
-            let r = content(ui);
+            let r = scroll_on_phone(ui, content);
             if has_close {
                 // On a phone, contents that are wider than the screen do not
                 // take the × away with them.
@@ -306,6 +359,62 @@ impl<'a> Window<'a> {
         }
         shown
     }
+}
+
+/// The mark in the memory of egui that a window scrolls on a phone (the
+/// tests of the windows).
+#[cfg(test)]
+pub const PHONE_SCROLLS: &str = "a window scrolls on a phone";
+
+/// The contents of a window. On a phone, contents that are larger than the
+/// screen scroll, so each control stays in reach.
+fn scroll_on_phone<R>(ui: &mut egui::Ui, content: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if !on_phone(ui.ctx()) {
+        return content(ui);
+    }
+    let screen = ui.ctx().content_rect();
+    let edges = ui.spacing().window_margin.sum() + egui::Vec2::splat(8.0);
+    // (The title is above the contents, and the window can end lower than it
+    // starts.)
+    let room = vec2(
+        screen.width() - edges.x,
+        (screen.height() - edges.y - TITLE_H - 16.0).max(120.0),
+    );
+    let id = ui.id().with("larger than a phone");
+    // The directions that scroll, and those that were too large in the last
+    // frame: the first frames of a window do not have its size yet.
+    let (was, before, last): (egui::Vec2b, egui::Vec2b, egui::Vec2) =
+        ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default();
+    let (size, r) = if was.any() {
+        let out = egui::ScrollArea::new(was)
+            .id_salt("phone")
+            .max_width(room.x)
+            .max_height(room.y)
+            .show(ui, |ui| {
+                if was.x {
+                    // (A part that scrolls to the side has no width of its own.)
+                    ui.set_max_width(room.x);
+                }
+                content(ui)
+            });
+        (out.content_size, out.inner)
+    } else {
+        let out = ui.scope(content);
+        (out.response.rect.size(), out.inner)
+    };
+    // A direction that scrolls goes on to scroll while the window is open: a
+    // window that changes between the two would jump.
+    let over = egui::Vec2b::new(size.x > room.x + 1.0, size.y > room.y + 1.0);
+    let now = egui::Vec2b::new(was.x || (over.x && before.x), was.y || (over.y && before.y));
+    #[cfg(test)]
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(egui::Id::new(PHONE_SCROLLS), (now, size - room)));
+    // (egui puts a window in the screen with the size of the frame before.)
+    if (now, over) != (was, before) || (size - last).length() > 0.5 {
+        ui.ctx().data_mut(|d| d.insert_temp(id, (now, over, size)));
+        ui.ctx().request_repaint();
+    }
+    r
 }
 
 fn title_galley(ui: &egui::Ui, title: &str) -> std::sync::Arc<egui::Galley> {

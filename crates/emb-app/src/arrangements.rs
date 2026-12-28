@@ -262,7 +262,7 @@ fn array_ui(ui: &mut egui::Ui, w: &mut ArrangeWindow, size: (f64, f64)) {
     count(ui, tr("Number of rows"), &mut w.rows, 1..=100);
     count(ui, tr("Number of columns"), &mut w.columns, 1..=100);
     let mut by_centers = w.ways.by_centers;
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Distance"));
         crate::kit::choice(
             ui,
@@ -303,7 +303,7 @@ fn array_ui(ui: &mut egui::Ui, w: &mut ArrangeWindow, size: (f64, f64)) {
     number(ui, down, tr("Between two rows."), &mut w.gap_y_mm, -1000.0..=1000.0);
     ui.separator();
     ui.strong(tr("Every second row"));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         crate::kit::field(ui, tr("Moved by"))
             .on_hover_text(tr("Every second row starts this far to the right, as bricks."));
         ui.add({

@@ -1578,7 +1578,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
     });
     ui.add_enabled(false, egui::Checkbox::new(&mut true, tr("Project file (always)")));
     ui.checkbox(&mut p.worksheet, tr("Production worksheet (PDF)"));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.checkbox(&mut p.approval, tr("Approval sheet (PDF)"));
         ui.add_enabled(
             p.approval,
@@ -1593,7 +1593,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
     ui.checkbox(&mut p.films, tr("Color films (PDF)")).on_hover_text(tr(
         "A picture for each thread in sew order: its stitches in color, the rest faint.",
     ));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.checkbox(&mut p.picture, tr("Design picture (PNG)"));
         ui.add_enabled_ui(p.picture, |ui| {
             let mut three_d = !p.flat_picture;
@@ -1609,7 +1609,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
         });
     });
     ui.add_enabled_ui(p.picture, |ui| {
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.add_space(24.0);
             egui::ComboBox::from_id_salt("output-dpi")
                 .selected_text(crate::i18n::fill("{} dpi", &[&p.picture_dpi]))
@@ -1634,8 +1634,9 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
             "The stitches as lines in the thread colors, at real size, for vector programs.",
         ));
     ui.checkbox(&mut p.csv, tr("Design properties (CSV)"));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Barcode on the worksheet"));
+        crate::kit::next_line(ui);
         egui::ComboBox::from_id_salt("output-barcode")
             .selected_text(tr(p.barcode.label()))
             .show_ui(ui, |ui| {
@@ -1655,7 +1656,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
         .on_hover_text(tr(
             "The thread colors next to the machine files, for DST and the other formats with no colors.",
         ));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.checkbox(&mut p.stone_template, tr("Rhinestone template (SVG, PDF)"))
             .on_hover_text(tr(
                 "For a design with rhinestones: the template for the cutter, and the template on paper.",
@@ -1667,7 +1668,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
             "For a design with appliqué: the pieces of fabric at full size on paper, to cut them out. The \
              production worksheet gets the same numbers and a list of the pieces.",
         ));
-    ui.horizontal(|ui| {
+    crate::kit::row(ui, |ui| {
         ui.label(tr("Paper"));
         let all = Paper::ALL.map(|x| (x, tr(x.label()), ""));
         crate::kit::choice(ui, &mut p.paper, &all);
@@ -1686,9 +1687,9 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
         .fit_screen(ctx)
         .show(ctx, |ui| {
             ui.set_width(480.0_f32.min(ctx.content_rect().width() - 40.0));
-            egui::Grid::new("output_where").num_columns(2).show(ui, |ui| {
+            crate::kit::form(ui, egui::Grid::new("output_where").num_columns(2), |ui| {
                 ui.label(tr("Folder"));
-                ui.horizontal(|ui| {
+                crate::kit::row(ui, |ui| {
                     ui.label(dlg.folder.display().to_string());
                     if ui.button(tr("Change…")).clicked()
                         && let Some(f) = rfd::FileDialog::new().set_directory(&dlg.folder).pick_folder()
@@ -1759,7 +1760,7 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                 // The permission is for one name in one folder.
                 dlg.replace = false;
             }
-            ui.horizontal(|ui| {
+            crate::kit::row(ui, |ui| {
                 let ok = report.errors.is_empty() && !dlg.name.trim().is_empty() && (!other || dlg.replace);
                 if crate::kit::main_button(ui, ok, tr("Output")).clicked() {
                     run = true;
@@ -1851,7 +1852,11 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
                 }
             });
             ui.weak(tr("To print, save the PDF and print it from a PDF viewer."));
-            let (rect, _) = ui.allocate_exact_size(ui.available_size().max(Vec2::new(300.0, 380.0)), Sense::hover());
+            let (rect, _) = ui.allocate_exact_size(
+                ui.available_size()
+                    .max(Vec2::new(crate::kit::picture_width(ui, 300.0), 380.0)),
+                Sense::hover(),
+            );
             if let Some(page) = pages.get(pv.page) {
                 paint_page(ui.painter(), rect.shrink(8.0), page);
             }

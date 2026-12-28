@@ -15,6 +15,11 @@ pub const CELL: Vec2 = Vec2::new(84.0, 52.0);
 /// The cells in a row of a list.
 pub const COLUMNS: usize = 4;
 
+/// The pictures in one row of a window: a phone has room for three.
+pub fn columns(ui: &egui::Ui) -> usize {
+    if crate::kit::on_phone(ui.ctx()) { 3 } else { COLUMNS }
+}
+
 /// Draws a split pattern in `rect`: the needle points of its rows, at
 /// 0.4 mm from one row to the next, `px_per_mm` large.
 pub fn pattern(painter: &egui::Painter, rect: Rect, p: &SplitPattern, px_per_mm: f32, ink: Color32) {

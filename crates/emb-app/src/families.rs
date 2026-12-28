@@ -289,7 +289,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.label(tr(
             "A family makes an item from some numbers. Change the numbers to make an item of your own.",
         ));
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             for kind in Kind::ALL {
                 if ui.selectable_label(w.kind == kind, tr(kind.name())).clicked() && w.kind != kind {
                     w.kind = kind;
@@ -299,7 +299,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         });
         let all = family::families_of(w.kind);
         let f = w.family();
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Family"));
             let mut pick = None;
             egui::ComboBox::from_id_salt("family")
@@ -350,7 +350,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         });
         let item = w.item();
         preview(ui, &item, Vec2::new(ui.available_width().max(340.0), 130.0));
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Description"));
             ui.add(egui::Label::new(egui::RichText::new(w.description()).monospace()).selectable(true))
                 .on_hover_text(tr(
@@ -373,7 +373,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ),
             Kind::Clipart => (tr("Insert"), tr("Put the item at the center of the view.")),
         };
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             let ready = has_selection || w.kind == Kind::Clipart;
             use_it = ui
                 .add_enabled(ready, egui::Button::new(use_text))
@@ -381,7 +381,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .on_disabled_hover_text(tr("Select objects first."))
                 .clicked();
         });
-        ui.horizontal(|ui| {
+        crate::kit::row(ui, |ui| {
             ui.label(tr("Name"));
             let hint = w.description();
             ui.add(

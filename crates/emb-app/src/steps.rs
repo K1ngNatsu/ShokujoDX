@@ -802,7 +802,21 @@ impl Screen {
         labels
             .iter()
             .find_map(|l| self.field_after(l, roles))
+            .or_else(|| labels.iter().find_map(|l| self.field_under(l, roles)))
             .ok_or_else(|| format!("no field after \"{label}\""))
+    }
+
+    /// The widget with one of `roles` in the row under the label `l`: a form
+    /// on a phone (`kit::form`).
+    fn field_under(&self, l: &Node, roles: &[Role]) -> Option<Node> {
+        let under = |n: &Node| n.rect.top() - l.rect.bottom();
+        self.nodes
+            .iter()
+            .filter(|n| roles.contains(&n.role) && self.front(n) == self.front(l))
+            .filter(|n| (-2.0..l.rect.height()).contains(&under(n)))
+            .filter(|n| n.rect.left() < l.rect.right())
+            .min_by(|a, b| a.rect.left().total_cmp(&b.rect.left()))
+            .cloned()
     }
 
     /// The widget with one of `roles` right of the label `l` on its row, or
