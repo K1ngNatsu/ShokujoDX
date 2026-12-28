@@ -70,7 +70,7 @@ fn ms(t: SystemTime) -> u64 {
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
-/// The time now in ms (from the clock of the browser in the browser trial).
+/// The time now in ms (from the clock of the browser in the web version).
 fn now_ms() -> u64 {
     crate::clock::SystemTime::now()
         .duration_since(crate::clock::UNIX_EPOCH)

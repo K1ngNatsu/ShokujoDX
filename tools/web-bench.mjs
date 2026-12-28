@@ -1,7 +1,7 @@
-// Measures the browser trial of ShokujoDX (roadmap P15, step 1; branch
-// trial/browser) in a headless browser: the time to start, and the frame
+// Measures the web version of ShokujoDX (docs/design/notes/web.md)
+// in a headless browser: the time to start, and the frame
 // times of the canvas with synthetic designs (?stress=, ?look=, ?bench= of
-// crates/emb-app/src/web.rs), the memory of the program, and a screenshot
+// crates/emb-app/src/web/measure.rs), the memory of the program, and a screenshot
 // of each case.
 //
 // Use:  python tools/build-web.py --serve        (in one terminal)

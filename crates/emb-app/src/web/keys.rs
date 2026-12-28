@@ -27,6 +27,8 @@ fn ours(e: &web_sys::KeyboardEvent) -> bool {
         // The help, the ribbon, and the size of the text.
         Key::F1 | Key::F6 => true,
         Key::Plus | Key::Minus | Key::Equals | Key::Num0 if cmd => true,
+        // The search in the text and the source of the page: it has neither.
+        Key::F | Key::G | Key::U if cmd => true,
         _ => owned(Keys {
             cmd,
             shift: e.shift_key(),

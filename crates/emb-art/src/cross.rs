@@ -33,7 +33,7 @@ const SIDE_PART: f64 = 0.75;
 const MAX_CELLS: i32 = 1000;
 
 /// Settings of [`cross_stitch`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CrossSpec {
     /// The number of thread colors, 2 to 32.
     pub colors: usize,
@@ -55,7 +55,7 @@ impl Default for CrossSpec {
 }
 
 /// The cells of one color.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CrossColor {
     pub color: Rgb,
     pub cross: CrossStitch,

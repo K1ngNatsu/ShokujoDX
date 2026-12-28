@@ -35,7 +35,7 @@ const MAX_FILL: f64 = 0.92;
 /// Color rows leave out the places where their color is less than this part.
 const MIN_PART: f64 = 0.12;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum PhotoStyle {
     #[default]
     Rows,
@@ -56,7 +56,7 @@ impl PhotoStyle {
 }
 
 /// Settings of [`photo`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PhotoSpec {
     pub style: PhotoStyle,
     /// The distance between two rows (for Scribble: between two points), mm.
@@ -93,7 +93,7 @@ impl Default for PhotoSpec {
 }
 
 /// One object of a photo stitch, with its thread color.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PhotoObject {
     pub color: Rgb,
     pub kind: ObjectKind,

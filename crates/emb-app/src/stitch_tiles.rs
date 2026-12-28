@@ -719,7 +719,7 @@ pub struct TileCache {
     /// threads (the tests, the browser).
     pub sync: bool,
     /// With `sync`: the time that a frame can use to make tiles. The next
-    /// frame makes the others, so the page does not stop (the browser trial
+    /// frame makes the others, so the page does not stop (the web version
     /// of P15). `None`: all tiles in the frame that asks for them (the
     /// tests).
     pub frame_budget: Option<Duration>,

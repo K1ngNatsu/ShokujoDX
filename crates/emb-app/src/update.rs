@@ -319,7 +319,7 @@ impl Updates {
 }
 
 /// The program checks for new versions at the start and asks about it.
-/// The browser version (P15 trial) does not: it is always the newest build
+/// The web version does not: it is always the newest build
 /// of its page, and it cannot start `curl`.
 pub const CHECK_AT_START: bool = !crate::web::ON;
 

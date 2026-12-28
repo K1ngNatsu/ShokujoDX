@@ -7,7 +7,7 @@ use wasm_bindgen::JsCast;
 
 use crate::app::AppState;
 
-/// The measures of the trial: `?stress=<stitches>` opens a synthetic design
+/// The measures: `?stress=<stitches>` opens a synthetic design
 /// with about that many stitches (`emb_render::stress`), `look=` sets the
 /// thread look (`flat`, `fast`, `good`, `best`), and `bench=` draws frames
 /// with no pause (`still`, `pan` or `zoom`) and writes the frame times to
@@ -211,6 +211,17 @@ fn commands(st: &mut AppState, ctx: &eframe::egui::Context, w: &web_sys::Window)
         return;
     };
     let _ = js_sys::Reflect::delete_property(w, &key);
+    // The buttons of some windows, for the tests.
+    if want == "picture: next" {
+        if let Some(w) = st.wizard.as_mut() {
+            w.go_on();
+        }
+        return;
+    }
+    if let Some(what) = want.strip_prefix("all data: ") {
+        super::data::act_on_all(st, what);
+        return;
+    }
     let all = crate::ribbon::all_commands().into_iter().map(|(c, ..)| c);
     let all = all.chain(crate::ribbon::file_commands().into_iter().map(|(c, _)| c));
     let info = crate::ribbon::SelInfo::of(st);

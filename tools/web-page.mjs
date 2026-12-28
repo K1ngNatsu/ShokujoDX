@@ -59,12 +59,14 @@ for (const [screen, { touch, ...how }] of Object.entries(SCREENS)) {
 // real scale of the browser: with an emulated one, the browser gives the
 // program the wrong size of the canvas.)
 if (chromium) {
-  for (const [scale, width, height] of [[0.67, 1910, 1194], [1.5, 853, 533], [2, 1024, 700]]) {
+  for (const [scale, wide, high] of [[0.67, 1910, 1194], [1.5, 853, 533], [2, 1024, 700]]) {
     await test(`the zoom of the browser: ${scale}`, async (t) => {
-      const zoomed = await browser(name, { args: ["--force-device-scale-factor=" + scale] });
-      const p = await Page.open(await zoomed.newContext({ viewport: { width, height }, deviceScaleFactor: undefined }), server.base, "?open=two-color-patch.embproj");
+      const zoomed = await browser(name, { args: ["--force-device-scale-factor=" + scale, `--window-size=${wide},${high}`] });
+      const p = await Page.open(await zoomed.newContext({ viewport: null }), server.base, "?open=two-color-patch.embproj");
       await sleep(1000);
       const [z, ppp, w, h] = (await p.view()).egui;
+      const [width, height, real] = await p.page.evaluate("[innerWidth, innerHeight, devicePixelRatio]");
+      t.ok(Math.abs(real - scale) < 0.02, `the scale is ${real}`);
       t.ok(Math.abs(w * z - width) < 3 && Math.abs(h * z - height) < 3, `the program has ${w * z} x ${h * z} at ${ppp}`);
       await shot(p, "zoom-" + scale);
       t.clean(p);

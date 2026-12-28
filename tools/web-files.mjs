@@ -139,6 +139,33 @@ await test("File > Open takes files", async (t) => {
   await c.close();
 });
 
+await test("all data go out, are deleted and come back", async (t) => {
+  const c = await b.newContext({ viewport: size, acceptDownloads: true });
+  const p = await Page.open(c, server.base);
+  const run = (what) => p.page.evaluate((w) => (window.shokujodxRun = w), "all data: " + what).then(() => p.page.mouse.move(600 + Math.random() * 50, 600));
+  await upload(p, () => p.command("Open…"), SAMPLE);
+  await p.until("view.objects > 0");
+  const get = p.page.waitForEvent("download");
+  await run("export");
+  const zip = await (await get).path();
+  const design = "/Designs/two-color-patch.embproj";
+  const bytes = () => p.page.evaluate((f) => Array.from(shokujodxDisk.read(f) ?? []).length, design);
+  const n = await bytes();
+  t.ok(n > 1000, `the design has ${n} bytes`);
+  // The page loads again, as on a first visit.
+  await Promise.all([p.page.waitForEvent("load"), run("delete")]);
+  await p.started();
+  t.ok(!(await files(p)).includes(design), `gone: ${await files(p)}`);
+  t.ok(!(await p.view()).objects, "no design is open");
+  const page = p.page.waitForEvent("load");
+  await upload(p, () => run("import"), { name: "data.zip", mimeType: "application/zip", buffer: readFileSync(zip) });
+  await page;
+  await p.started();
+  t.ok((await bytes()) === n, "the design is back to the byte");
+  t.clean(p);
+  await c.close();
+});
+
 await test("a full storage says so", async (t) => {
   const c = await b.newContext({ viewport: size });
   const p = await Page.open(c, server.base, "?letter=Rose");

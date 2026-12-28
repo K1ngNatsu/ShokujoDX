@@ -39,6 +39,18 @@ impl Plain for i8 {
     }
 }
 
+impl Plain for u16 {
+    const SIZE: usize = 2;
+
+    fn put(self, out: &mut Vec<u8>) {
+        out.extend(self.to_le_bytes());
+    }
+
+    fn get(bytes: &[u8]) -> Self {
+        u16::from_le_bytes([bytes[0], bytes[1]])
+    }
+}
+
 impl Plain for f32 {
     const SIZE: usize = 4;
 

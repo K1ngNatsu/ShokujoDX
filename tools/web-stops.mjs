@@ -50,7 +50,15 @@ const CASES = {
   "usual: Test Swatches": [U, cmd("Test Swatches", 6000)],
   "usual: Density": [U, cmd("Density", 5000, false)],
   "large: Density": [L, cmd("Density", 5000, false)],
-  "picture: Picture to Design": [P, async (p) => { await p.command("Picture to Design"); await sleep(20000); }],
+  "picture: Picture to Design": [P, async (p) => {
+    // The picture, the remove of the background, and each step to the stitches.
+    const chooser = p.page.waitForEvent("filechooser", { timeout: 15000 });
+    await p.command("Picture to Design");
+    await (await chooser).setFiles(join(DESIGNS, "photo.png"));
+    await sleep(6000);
+    for (let i = 0; i < 5; i++) { await p.page.evaluate("window.shokujodxRun = 'picture: next'"); await p.page.mouse.move(600 + i, 600); await sleep(5000); }
+    await p.shot(join(OUT, "picture steps.jpg"));
+  }],
   "Lettering window": ["?letter=Hamburg", async (p) => { await p.command("Add Text"); await sleep(6000); }],
   "Fonts window": ["?letter=ABC", cmd("Fonts", 8000, false)],
   "Product": [U, cmd("Product", 6000, false)],

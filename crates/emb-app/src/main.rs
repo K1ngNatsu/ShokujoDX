@@ -2,7 +2,7 @@
 //! the stitches and the files; this crate has the ribbon, the canvas, the
 //! panels and the windows.
 #![forbid(unsafe_code)]
-// The browser trial (P15 step 1) leaves out the desktop start, the crash
+// The web version leaves out the desktop start, the crash
 // report and the renderer fallbacks.
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 // Hide the console window on Windows release builds.
@@ -323,7 +323,7 @@ fn main() -> eframe::Result {
     }
 }
 
-/// The browser trial (P15 step 1): the page starts the program.
+/// The web version: the page starts the program.
 #[cfg(target_arch = "wasm32")]
 fn main() {
     web::start();

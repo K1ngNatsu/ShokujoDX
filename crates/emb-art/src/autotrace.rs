@@ -90,7 +90,7 @@ const ROUND_DROP_MIN_PX: f64 = 2.0;
 const ROUND_SINGLE_RUNS_MAX: usize = 8;
 
 /// Settings of [`trace`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TraceSettings {
     /// The largest distance of the curves from the pixel edges, in pixels.
     pub tolerance_px: f64,

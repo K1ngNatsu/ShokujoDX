@@ -41,8 +41,10 @@ use emb_model::cross::CrossStitch;
 use emb_model::{
     CurrentProperties, Design, Lab, ObjectId, ObjectKind, Rgb, StitchKind, ThreadChart, colorway::chart_look,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
+use crate::background::{Go, Task};
 use crate::canvas::color32;
 use crate::dock::FitScreen;
 use crate::i18n::tr;
@@ -73,14 +75,14 @@ const WHITE: Rgb = Rgb(255, 255, 255);
 
 /// A check of the result on the Finish step, with its fix if one exists
 /// (P12 Milestone 2).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Check {
     pub text: String,
     pub fix: Option<Fix>,
 }
 
 /// A change of the settings that a check proposes.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Fix {
     /// Specks smaller than this go into the color round them, mm².
     Specks(f64),
@@ -115,7 +117,7 @@ impl Fix {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Step {
     Picture,
     Background,
@@ -155,7 +157,7 @@ impl Step {
 }
 
 /// What the wizard makes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Make {
     /// Fills, satins and outlines of flat color areas (a logo, a drawing).
     Areas,
@@ -188,8 +190,8 @@ pub enum BgTool {
 
 /// A mark stroke of the cut-out: points in work pixels, a radius, and keep
 /// or remove.
-#[derive(Debug, Clone)]
-struct MarkStroke {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MarkStroke {
     keep: bool,
     radius: f64,
     points: Vec<(f64, f64)>,
@@ -275,11 +277,13 @@ pub struct Wizard {
 /// The picture, the settings and the results of the steps (each result
 /// with a key of its inputs, so a change makes only the later steps again).
 /// A clone is cheap but for `cut` (one copy of the picture).
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Work {
     pub make: Make,
+    #[serde(with = "pixels")]
     source: Arc<RgbaImage>,
     /// The picture with the background removals so far.
+    #[serde(with = "pixels")]
     pub cut: RgbaImage,
     /// Changes each time `cut` changes.
     rev: u64,
@@ -325,7 +329,9 @@ pub struct Work {
     /// both in design coordinates (ADR 0193).
     origin: Point,
     mm_per_px: f64,
+    #[serde(with = "pixels::cleaned")]
     cleaned: Option<(u64, Arc<RgbaImage>)>,
+    #[serde(with = "pixels::content")]
     content: Option<(u64, Arc<Content>)>,
     reduced: Option<(u64, Arc<Reduced>)>,
     result: Option<(u64, Arc<Vec<SmartObject>>)>,
@@ -340,6 +346,7 @@ pub struct Work {
     pub fabric: Option<Rgb>,
     /// The stop flag of the job that has this work state (`None` in the
     /// window): when it is set, the work stops at the next stop point.
+    #[serde(skip)]
     stop: Option<Arc<AtomicBool>>,
 }
 
@@ -348,18 +355,54 @@ struct Job {
     /// The step and the preview key when the job started.
     step: Step,
     key: u64,
-    rx: mpsc::Receiver<JobDone>,
+    rx: mpsc::Receiver<Option<JobDone>>,
     /// Set: the job stops at its next stop point (ADR 0081).
     stop: Arc<AtomicBool>,
+}
+
+/// The work of a [`Job`].
+#[derive(Serialize, Deserialize)]
+pub struct PreviewTask {
+    work: Work,
+    step: Step,
+    current: CurrentProperties,
 }
 
 /// What a job gives back: its work state (with the results it made), the
 /// preview picture and its key, and whether to show its pixels sharp. A
 /// job that stopped has no picture; the results it made are kept.
-struct JobDone {
+#[derive(Serialize, Deserialize)]
+pub struct JobDone {
     work: Work,
     key: u64,
+    #[serde(with = "pixels::preview")]
     picture: Option<(RgbaImage, bool)>,
+}
+
+impl Task for PreviewTask {
+    const NAME: &'static str = "picture-wizard";
+    /// `None`: a page stopped the worker, with all that it made.
+    type Out = Option<JobDone>;
+
+    fn run(self, go: &Go) -> Option<JobDone> {
+        let PreviewTask {
+            mut work,
+            step,
+            current,
+        } = self;
+        work.stop = Some(go.stop.clone());
+        let picture = work.preview(step, &current);
+        let key = work.preview_key(step, &current);
+        work.stop = None;
+        // The window has these two pictures.
+        work.source = Arc::default();
+        work.cut = RgbaImage::default();
+        Some(JobDone { work, key, picture })
+    }
+
+    fn stopped() -> Option<Option<JobDone>> {
+        Some(None)
+    }
 }
 
 /// A change of the picture in the Background step that a thread makes: on
@@ -373,11 +416,190 @@ struct EditJob {
     rx: mpsc::Receiver<EditDone>,
 }
 
+/// The work of an [`EditJob`].
+#[derive(Clone, Serialize, Deserialize)]
+pub enum EditTask {
+    /// Cuts out the subject: the picture before the cut-out, the first
+    /// picture, the box and the marks.
+    CutOut {
+        #[serde(with = "pixels")]
+        base: Arc<RgbaImage>,
+        #[serde(with = "pixels")]
+        source: Arc<RgbaImage>,
+        rect: Option<[f64; 4]>,
+        strokes: Vec<MarkStroke>,
+    },
+    /// Removes the most common color at the edges.
+    Edges {
+        #[serde(with = "pixels")]
+        img: Arc<RgbaImage>,
+        tolerance: f64,
+    },
+}
+
 /// What an edit job gives back: the new picture (`None`: no change) and
 /// the note for the user.
-struct EditDone {
+#[derive(Serialize, Deserialize)]
+pub struct EditDone {
+    #[serde(with = "pixels::edited")]
     cut: Option<RgbaImage>,
     note: String,
+}
+
+impl Task for EditTask {
+    const NAME: &'static str = "picture-wizard-edit";
+    type Out = EditDone;
+
+    fn run(self, _: &Go) -> EditDone {
+        match self {
+            EditTask::CutOut {
+                base,
+                source,
+                rect,
+                strokes,
+            } => cut_out(&base, &source, rect, &strokes),
+            EditTask::Edges { img, tolerance } => remove_edges(&img, tolerance),
+        }
+    }
+}
+
+/// The pictures of a task for the worker of a page (ADR 0391): the size and
+/// the bytes.
+mod pixels {
+    use std::borrow::Borrow;
+    use std::sync::Arc;
+
+    use emb_art::RgbaImage;
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct Raw {
+        size: (u32, u32),
+        #[serde(with = "emb_geom::packed")]
+        bytes: Vec<u8>,
+    }
+
+    /// A picture in a list or a pair.
+    #[derive(Serialize, Deserialize)]
+    struct Pixels(#[serde(with = "self")] RgbaImage);
+
+    pub fn serialize<S: Serializer>(img: &impl Borrow<RgbaImage>, s: S) -> Result<S::Ok, S::Error> {
+        let img = img.borrow();
+        Raw {
+            size: img.dimensions(),
+            bytes: img.as_raw().clone(),
+        }
+        .serialize(s)
+    }
+
+    pub fn deserialize<'de, T: From<RgbaImage>, D: Deserializer<'de>>(d: D) -> Result<T, D::Error> {
+        let Raw { size: (w, h), bytes } = Raw::deserialize(d)?;
+        let img = RgbaImage::from_raw(w, h, bytes);
+        img.map(T::from)
+            .ok_or_else(|| D::Error::custom("the size of a picture"))
+    }
+
+    /// Makes a serde module for an option of the type `$t` that goes as
+    /// `$kept`.
+    macro_rules! option {
+        ($name:ident, $t:ty, $kept:ty, $to:expr, $from:expr) => {
+            pub mod $name {
+                use super::*;
+
+                pub fn serialize<S: Serializer>(v: &Option<$t>, s: S) -> Result<S::Ok, S::Error> {
+                    let to: fn(&$t) -> $kept = $to;
+                    v.as_ref().map(to).serialize(s)
+                }
+
+                pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<$t>, D::Error> {
+                    let from: fn($kept) -> $t = $from;
+                    Ok(Option::<$kept>::deserialize(d)?.map(from))
+                }
+            }
+        };
+    }
+    option!(edited, RgbaImage, Pixels, |i| Pixels(i.clone()), |p| p.0);
+    option!(
+        preview,
+        (RgbaImage, bool),
+        (Pixels, bool),
+        |(i, b)| (Pixels(i.clone()), *b),
+        |(p, b)| (p.0, b)
+    );
+    option!(
+        cleaned,
+        (u64, Arc<RgbaImage>),
+        (u64, Pixels),
+        |(k, i)| (*k, Pixels((**i).clone())),
+        |(k, p)| (k, Arc::new(p.0))
+    );
+    option!(
+        content,
+        (u64, Arc<crate::wizard::Content>),
+        (u64, Pixels, (u32, u32)),
+        |(k, c)| (*k, Pixels(c.0.clone()), c.1),
+        |(k, p, at)| (k, Arc::new((p.0, at)))
+    );
+}
+
+/// The picture `base` with only its subject.
+fn cut_out(base: &RgbaImage, source: &RgbaImage, rect: Option<[f64; 4]>, strokes: &[MarkStroke]) -> EditDone {
+    let (w, h) = base.dimensions();
+    let mut marks = vec![Mark::None; (w * h) as usize];
+    for st in strokes {
+        stamp_marks(&mut marks, w, h, st);
+    }
+    let Some(mask) = cutout::cutout(base, rect, &marks) else {
+        return EditDone {
+            cut: None,
+            note: tr("The cut found no subject: drag a box round it, with some background in the box.").into(),
+        };
+    };
+    let mut out = base.clone();
+    let mut kept = 0;
+    for (k, p) in out.pixels_mut().enumerate() {
+        if mask[k] {
+            kept += 1;
+            if p[3] < 128 {
+                // A keep mark on a removed pixel brings it back.
+                let (x, y) = (k as u32 % w, k as u32 / w);
+                *p = *source.get_pixel(x, y);
+            }
+        } else {
+            p[3] = 0;
+        }
+    }
+    EditDone {
+        cut: Some(out),
+        note: crate::i18n::fill(
+            "Subject cut out ({}% of the picture). Mark parts to keep or remove if the edge is wrong.",
+            &[&format!("{:.0}", 100.0 * kept as f64 / f64::from(w * h))],
+        ),
+    }
+}
+
+/// The picture `img` with no pixels of its edge color.
+fn remove_edges(img: &RgbaImage, tolerance: f64) -> EditDone {
+    let mut img = img.clone();
+    let clear = background::edges_are_clear(&img);
+    let n = background::remove_edges(&mut img, tolerance);
+    if n == 0 {
+        EditDone {
+            cut: None,
+            note: if clear {
+                tr("The edges of the picture are clear already: it has no background color to remove.")
+            } else {
+                tr("No background found at the edges.")
+            }
+            .into(),
+        }
+    } else {
+        EditDone {
+            cut: Some(img),
+            note: crate::i18n::fill("{} pixels of the edge color removed.", &[&n]),
+        }
+    }
 }
 
 impl std::ops::Deref for Wizard {
@@ -611,77 +833,27 @@ impl Wizard {
         }
         let (base, rect, strokes) = (s.base.clone(), s.rect, s.strokes.clone());
         let source = self.work.source.clone();
-        self.start_edit(before, true, move || {
-            let (w, h) = base.dimensions();
-            let mut marks = vec![Mark::None; (w * h) as usize];
-            for st in &strokes {
-                stamp_marks(&mut marks, w, h, st);
-            }
-            let Some(mask) = cutout::cutout(&base, rect, &marks) else {
-                return EditDone {
-                    cut: None,
-                    note: tr("The cut found no subject: drag a box round it, with some background in the box.").into(),
-                };
-            };
-            let mut out = (*base).clone();
-            let mut kept = 0;
-            for (k, p) in out.pixels_mut().enumerate() {
-                if mask[k] {
-                    kept += 1;
-                    if p[3] < 128 {
-                        // A keep mark on a removed pixel brings it back.
-                        let (x, y) = (k as u32 % w, k as u32 / w);
-                        *p = *source.get_pixel(x, y);
-                    }
-                } else {
-                    p[3] = 0;
-                }
-            }
-            EditDone {
-                cut: Some(out),
-                note: crate::i18n::fill(
-                    "Subject cut out ({}% of the picture). Mark parts to keep or remove if the edge is wrong.",
-                    &[&format!("{:.0}", 100.0 * kept as f64 / f64::from(w * h))],
-                ),
-            }
-        });
+        self.start_edit(
+            before,
+            true,
+            EditTask::CutOut {
+                base,
+                source,
+                rect,
+                strokes,
+            },
+        );
     }
 
-    /// Starts the change `make` of the picture on a thread (here if no
+    /// Starts the change `task` of the picture on a thread (here if no
     /// thread starts). The window shows the picture before the change until
     /// it is done, and takes no other change of the picture meanwhile.
-    fn start_edit(
-        &mut self,
-        before: (RgbaImage, Option<Subject>),
-        cutout: bool,
-        make: impl FnOnce() -> EditDone + Send + 'static,
-    ) {
-        let (tx, rx) = mpsc::channel();
-        let lang = crate::i18n::active();
-        let units = crate::workspace::units();
-        let make = Arc::new(std::sync::Mutex::new(Some(make)));
-        let job = make.clone();
-        let thread = std::thread::Builder::new()
-            .name("picture-wizard-edit".into())
-            .stack_size(crate::resources::JOB_STACK);
-        let started = thread.spawn(move || {
-            crate::i18n::set_active(lang);
-            crate::workspace::set_units(units);
-            let make = job.lock().ok().and_then(|mut m| m.take());
-            if let Some(make) = make {
-                let _ = tx.send(make());
-            }
-        });
-        let job = EditJob { before, cutout, rx };
-        match started {
-            Ok(_) => self.edit = Some(job),
+    fn start_edit(&mut self, before: (RgbaImage, Option<Subject>), cutout: bool, task: EditTask) {
+        match crate::background::start(task.clone(), &Go::default(), || ()) {
+            Ok(rx) => self.edit = Some(EditJob { before, cutout, rx }),
             Err(_) => {
-                // No thread: make it here.
-                let make = make.lock().ok().and_then(|mut m| m.take());
-                if let Some(make) = make {
-                    let done = make();
-                    self.apply_edit(job, done);
-                }
+                let done = task.run(&Go::default());
+                self.apply_edit(before, cutout, done);
             }
         }
     }
@@ -694,7 +866,7 @@ impl Wizard {
         match got {
             Ok(done) => {
                 if let Some(job) = self.edit.take() {
-                    self.apply_edit(job, done);
+                    self.apply_edit(job.before, job.cutout, done);
                 }
             }
             Err(mpsc::TryRecvError::Empty) => {}
@@ -709,7 +881,7 @@ impl Wizard {
     pub fn wait_for_edit(&mut self) {
         if let Some(job) = self.edit.take() {
             match job.rx.recv() {
-                Ok(done) => self.apply_edit(job, done),
+                Ok(done) => self.apply_edit(job.before, job.cutout, done),
                 Err(_) => self.note = tr("The change of the picture failed.").into(),
             }
         }
@@ -720,16 +892,14 @@ impl Wizard {
         self.edit.is_some()
     }
 
-    fn apply_edit(&mut self, job: EditJob, done: EditDone) {
+    fn apply_edit(&mut self, before: (RgbaImage, Option<Subject>), cutout: bool, done: EditDone) {
         self.note = done.note;
         let Some(cut) = done.cut else { return };
-        self.remember(job.before);
+        self.remember(before);
         self.work.cut = cut;
         self.work.rev += 1;
         self.follow_picture();
-        if job.cutout
-            && let Some(s) = self.subject.as_mut()
-        {
+        if cutout && let Some(s) = self.subject.as_mut() {
             s.rev = self.work.rev;
         }
     }
@@ -823,29 +993,10 @@ impl Wizard {
         if self.editing() {
             return;
         }
-        let mut img = self.work.cut.clone();
-        let tolerance = self.tolerance;
+        let img = Arc::new(self.work.cut.clone());
         let before = (self.work.cut.clone(), self.subject.clone());
-        self.start_edit(before, false, move || {
-            let clear = background::edges_are_clear(&img);
-            let n = background::remove_edges(&mut img, tolerance);
-            if n == 0 {
-                EditDone {
-                    cut: None,
-                    note: if clear {
-                        tr("The edges of the picture are clear already: it has no background color to remove.")
-                    } else {
-                        tr("No background found at the edges.")
-                    }
-                    .into(),
-                }
-            } else {
-                EditDone {
-                    cut: Some(img),
-                    note: crate::i18n::fill("{} pixels of the edge color removed.", &[&n]),
-                }
-            }
-        });
+        let tolerance = self.tolerance;
+        self.start_edit(before, false, EditTask::Edges { img, tolerance });
     }
 
     /// The brush radius in work pixels.
@@ -993,26 +1144,18 @@ impl Wizard {
 
     /// Starts a background job for the preview of the current step.
     fn start_job(&mut self, ctx: &egui::Context, key: u64, current: &CurrentProperties) {
-        let (tx, rx) = mpsc::channel();
-        let stop = Arc::new(AtomicBool::new(false));
-        let mut work = self.work.clone();
-        work.stop = Some(stop.clone());
-        let (step, cur) = (self.step, current.clone());
-        let lang = crate::i18n::active();
-        let units = crate::workspace::units();
-        let job = move || {
-            crate::i18n::set_active(lang);
-            crate::workspace::set_units(units);
-            let picture = work.preview(step, &cur);
-            let key = work.preview_key(step, &cur);
-            work.stop = None;
-            let _ = tx.send(JobDone { work, key, picture });
+        let step = self.step;
+        let task = PreviewTask {
+            work: self.work.clone(),
+            step,
+            current: current.clone(),
         };
-        let thread = std::thread::Builder::new()
-            .name("picture-wizard".into())
-            .stack_size(crate::resources::JOB_STACK);
-        match thread.spawn(job) {
-            Ok(_) => self.job = Some(Job { step, key, rx, stop }),
+        let go = Go::default();
+        match crate::background::start(task, &go, || ()) {
+            Ok(rx) => {
+                let stop = go.stop;
+                self.job = Some(Job { step, key, rx, stop });
+            }
             Err(_) => {
                 // No thread: make it here.
                 if let Some((img, sharp)) = self.work.preview(self.step, current) {
@@ -1029,7 +1172,8 @@ impl Wizard {
             return;
         };
         match got {
-            Ok(done) => {
+            Ok(None) => self.job = None,
+            Ok(Some(done)) => {
                 // A stopped job can bring new colors (new choices): its
                 // preview has a new key, and that one is not made either.
                 if self.job.take().is_some_and(|j| self.halted == Some(j.key)) {
@@ -1083,6 +1227,15 @@ impl Wizard {
         }
     }
 
+    /// The next step, or Finish.
+    pub fn go_on(&mut self) {
+        let (i, steps) = (self.index(), self.steps());
+        match steps.get(i + 1) {
+            Some(s) => self.step = *s,
+            None => self.finish = true,
+        }
+    }
+
     /// A background job makes a preview now.
     pub fn working(&self) -> bool {
         self.job.is_some()
@@ -1102,7 +1255,7 @@ impl Wizard {
     /// Waits for the job and takes its results (Finish uses them).
     pub fn wait_for_job(&mut self) {
         if let Some(job) = self.job.take()
-            && let Ok(done) = job.rx.recv()
+            && let Ok(Some(done)) = job.rx.recv()
         {
             self.work.adopt(done.work);
         }
@@ -2092,7 +2245,7 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
                             w.finish = true;
                         }
                     } else if ui.button(tr("Next ›")).clicked() {
-                        w.step = steps[(i + 1).min(steps.len() - 1)];
+                        w.go_on();
                     }
                     if i > 0 && ui.button(tr("‹ Back")).clicked() {
                         w.step = steps[i - 1];
@@ -2113,7 +2266,7 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
         });
     // Finish waits for the job in the background: the window stays usable.
     if w.finish && w.step == Step::Finish {
-        if w.working() {
+        if w.working() || w.editing() {
             ctx.request_repaint_after(crate::clock::Duration::from_millis(30));
         } else {
             w.finish = false;
@@ -3250,6 +3403,39 @@ mod tests {
         draw(&ctx, &mut h.st);
         assert!(h.st.wizard.as_ref().unwrap().working(), "a new setting makes it again");
         draw_until_done(&ctx, &mut h.st);
+    }
+
+    /// The worker of a page makes the same preview (ADR 0391).
+    #[test]
+    fn the_preview_of_the_worker_is_the_same() {
+        use crate::background::{pack, run_packed, unpack};
+        let mut h = with_photo();
+        h.st.open_wizard();
+        let current = h.st.doc.design().current.clone();
+        let w = h.st.wizard.as_mut().unwrap();
+        let edges = EditTask::Edges {
+            img: Arc::new(w.work.cut.clone()),
+            tolerance: w.tolerance,
+        };
+        let out = run_packed(EditTask::NAME, &pack(&edges).unwrap(), &Go::default()).unwrap();
+        let cut = unpack::<EditDone>(&out).unwrap().cut.unwrap();
+        w.remove_edges();
+        w.wait_for_edit();
+        assert!(cut == w.work.cut);
+        for step in [Step::Simplify, Step::Finish] {
+            let task = PreviewTask {
+                work: w.work.clone(),
+                step,
+                current: current.clone(),
+            };
+            let out = run_packed(PreviewTask::NAME, &pack(&task).unwrap(), &Go::default()).unwrap();
+            let there = unpack::<Option<JobDone>>(&out).unwrap().unwrap();
+            let here = task.run(&Go::default()).unwrap();
+            assert_eq!(there.key, here.key);
+            assert!(there.picture.is_some() && there.picture == here.picture);
+            let objects = |j: &JobDone| format!("{:?}", j.work.result);
+            assert_eq!(objects(&there), objects(&here));
+        }
     }
 
     #[test]

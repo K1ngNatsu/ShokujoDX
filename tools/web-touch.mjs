@@ -1,7 +1,7 @@
 // Tests the browser version on touch screens (roadmap P15, step 3) in a
 // headless browser with touch emulation: a tablet and a phone, the
 // defaults of a first visit, and a pinch of two fingers on the canvas.
-// It uses the addresses ?stress= and ?probe=1 of crates/emb-app/src/web.rs.
+// It uses the addresses ?stress= and ?probe=1 of crates/emb-app/src/web/measure.rs.
 //
 // Use:  python tools/build-web.py --serve        (in one terminal)
 //       node tools/web-touch.mjs [<browser> [<out folder>]]

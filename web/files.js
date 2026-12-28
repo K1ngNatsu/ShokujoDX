@@ -212,16 +212,22 @@ export const disk = {
     waiting.clear();
     if (problem) throw new Error(problem);
   },
-  // Deletes all files, here and in the storage.
+  // Deletes all files, here, in the storage and in the other tabs, and the
+  // embroidery fonts that came (web/parts.js).
   async clear() {
     closed = true;
     await writing;
     waiting.clear();
+    const paths = [...files.keys()].filter((p) => !inMemory(p));
+    try {
+      await caches.delete("shokujodx-parts");
+    } catch {}
     if (db) {
       const t = db.transaction(["files", "handles"], "readwrite");
       t.objectStore("files").clear();
       t.objectStore("handles").clear();
       await ended(t);
+      tabs?.postMessage({ paths });
     }
     files.clear();
     handles.clear();

@@ -54,6 +54,10 @@ user stay in the browser, and each command works, or says why it does not.
    the release workflow (not on).
 8. **Ready for main**. Few and small parts for wasm; clippy clean for both.
 
+State (2026-12-28): all eight are done in software. The table of the commands
+is in `p15-commands.md`. The checks on a real iPhone, iPad and Mac are the
+owner's (roadmap, "Audit of P15").
+
 ## Later (not in this step)
 
 - The help pictures as parts that come when they are needed (after P19 is in

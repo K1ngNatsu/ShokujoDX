@@ -1,5 +1,5 @@
-# Builds the browser trial of ShokujoDX (roadmap P15, step 1; branch
-# trial/browser) into target/web: the program as WebAssembly, its
+# Builds the web version of ShokujoDX (docs/design/notes/web.md)
+# into target/web: the program as WebAssembly, its
 # JavaScript glue (wasm-bindgen) and the page web/index.html.
 #
 # Use:  python tools/build-web.py [--opt] [--serve [<port>]]

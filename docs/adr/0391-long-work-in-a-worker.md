@@ -29,7 +29,8 @@ Three ways were possible:
    `StitchCache` (the objects have the revisions of the page), so a plan after a
    change of one object makes only this object. The other does the rest. A
    worker starts with its first task.
-3. Stop ends the worker. The next task starts a new one.
+3. Stop ends the worker, and what it made is lost. The next task starts a new
+   one. (A preview of Picture to Design that is old stops in this way too.)
 4. A result comes with the state of the design that it was made for, as on the
    desktop; a result for another state or another tab is not used.
 5. A small plan (the last one took 30 ms or less) stays on the page: a message

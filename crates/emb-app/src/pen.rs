@@ -1,4 +1,4 @@
-//! A long press of a pen in the browser trial (the owner, 2026-11-25).
+//! A long press of a pen in the web version (the owner, 2026-11-25).
 //!
 //! The page gives the program the events of a pen (an Apple Pencil) as a
 //! mouse with one button (`web::pen_filter`), so egui sees no touch, and its

@@ -70,7 +70,7 @@ impl Default for ReduceSpec {
 }
 
 /// A picture with a few colors: a color index for each pixel.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Reduced {
     pub width: u32,
     pub height: u32,
@@ -78,6 +78,7 @@ pub struct Reduced {
     pub palette: Vec<Rgb>,
     /// The index in `palette` of each pixel, row by row; [`NONE`] where the
     /// picture is transparent.
+    #[serde(with = "emb_geom::packed")]
     pub labels: Vec<u16>,
 }
 

@@ -767,7 +767,7 @@ fn lost_holes(
 const MAIN_COLORS_MAX: usize = 16;
 
 /// What a color of the picture becomes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum SmartStitch {
     /// Satin for narrow areas, else fill.
     #[default]
@@ -800,7 +800,7 @@ impl SmartStitch {
 }
 
 /// The choice for one color of the reduced picture.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ColorChoice {
     /// `false`: the color is left out (as the background).
     pub keep: bool,
@@ -860,7 +860,7 @@ pub fn merge_colors(r: &Reduced, choices: &[ColorChoice]) -> Reduced {
 }
 
 /// Settings of [`digitize`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SmartSpec {
     pub trace: TraceSettings,
     /// Fills grow by half of this, so areas that touch overlap by this, in mm.
@@ -905,7 +905,7 @@ impl Default for SmartSpec {
 }
 
 /// One object of the design, with its palette color.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SmartObject {
     pub color: u16,
     pub kind: ObjectKind,

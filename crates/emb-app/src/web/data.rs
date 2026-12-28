@@ -188,9 +188,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState, data: &mut Data) {
             ))
             .clicked()
         {
-            st.write_settings();
-            let name = format!("ShokujoDX data {}.zip", chrono::Local::now().format("%Y-%m-%d"));
-            super::files::download_or_tell(st, &name, &crate::share::zip(&all()));
+            act_on_all(st, "export");
         }
         if crate::kit::button(ui, tr("Import All…"))
             .on_hover_text(tr(
@@ -198,12 +196,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState, data: &mut Data) {
             ))
             .clicked()
         {
-            let zip = vec![(tr("Zip file").to_string(), vec!["zip".to_string()])];
-            super::ask_upload(zip, false, |st, paths| {
-                if let Err(e) = import(&paths[0]) {
-                    st.message = e;
-                }
-            });
+            act_on_all(st, "import");
         }
         let sure = data.sure == Some(Sure::DeleteAll);
         let text = if sure {
@@ -218,7 +211,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState, data: &mut Data) {
             .clicked()
         {
             if sure {
-                leave("clear");
+                act_on_all(st, "delete");
             } else {
                 data.sure = Some(Sure::DeleteAll);
             }
@@ -229,6 +222,27 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState, data: &mut Data) {
             ui.visuals().warn_fg_color,
             tr("This cannot be undone. Export All first if you want to keep something."),
         );
+    }
+}
+
+/// Export All, Import All and Delete All.
+pub(super) fn act_on_all(st: &mut AppState, what: &str) {
+    match what {
+        "export" => {
+            st.write_settings();
+            let name = format!("ShokujoDX data {}.zip", chrono::Local::now().format("%Y-%m-%d"));
+            super::files::download_or_tell(st, &name, &crate::share::zip(&all()));
+        }
+        "import" => {
+            let zip = vec![(tr("Zip file").to_string(), vec!["zip".to_string()])];
+            super::ask_upload(zip, false, |st, paths| {
+                if let Err(e) = import(&paths[0]) {
+                    st.message = e;
+                }
+            });
+        }
+        "delete" => leave("clear"),
+        _ => {}
     }
 }
 
