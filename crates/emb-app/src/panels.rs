@@ -627,6 +627,7 @@ fn motif_run_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb
         r.gap_mm,
         |k, v| set(k, &|r| r.gap_mm = v),
     );
+    crate::motif_ui::run_section(ui, st, id, r);
     param_slider(
         ui,
         st,
@@ -939,6 +940,7 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
             });
         }
     }
+    crate::stamps_ui::section(ui, st, id);
     crate::effects_ui::column_effects(ui, st, id, params);
     crate::stitch_control::column_ui(ui, st, id, params);
     if params.active_band().is_some_and(|b| !b.sews_underlay()) {
@@ -1376,6 +1378,10 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         );
     }
     let length: Option<(&str, Word, RangeInclusive<f64>)> = match pattern {
+        // The plain fill round the artwork and between the tiles.
+        FillPattern::ProgramSplit { pattern, .. } if pattern.has_plain_fill() => {
+            Some((tr("Stitch length"), words::length, 1.0..=7.0))
+        }
         FillPattern::CrossStitch { .. } | FillPattern::ProgramSplit { .. } | FillPattern::FlexiSplit { .. } => None,
         FillPattern::UserSplit { .. } => Some((tr("Longest stitch"), words::length, 1.0..=12.0)),
         FillPattern::Columns { .. } if satin_like => Some((tr("Split stitches over"), words::split, 1.0..=12.0)),
@@ -1658,7 +1664,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
             height_mm,
             stagger,
             gradient,
-            globe,
+            ..
         } => {
             motif_row(ui, st, motif);
             fill_slider(
@@ -1700,7 +1706,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                 FillSetting {
                     label: tr("Row offset"),
                     range: 0.0..=1.0,
-                    suffix: " of a motif",
+                    suffix: tr(" of a motif"),
                 },
                 *stagger,
                 |p, v| {
@@ -1716,7 +1722,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                 FillSetting {
                     label: tr("Gradient"),
                     range: 0.25..=4.0,
-                    suffix: " × size",
+                    suffix: tr(" × size"),
                 },
                 *gradient,
                 |p, v| {
@@ -1725,20 +1731,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                     }
                 },
             );
-            let mut ball = *globe;
-            if ui
-                .checkbox(&mut ball, tr("3D warp (ball)"))
-                .on_hover_text(tr("The rows bend like a ball: large in the middle, small at the edge."))
-                .changed()
-            {
-                st.doc.edit(tr("Change 3D warp"), |d| {
-                    if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind)
-                        && let FillPattern::Motif { globe, .. } = &mut params.pattern
-                    {
-                        *globe = ball;
-                    }
-                });
-            }
+            crate::motif_ui::fill_section(ui, st, id, pattern);
         }
         FillPattern::Stipple { style } => {
             let mut new_style = *style;
@@ -1785,8 +1778,6 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                 }
             });
         }
-        FillPattern::Radial { center } => radial_center_ui(ui, st, id, *center, false),
-        FillPattern::Circular { center } => radial_center_ui(ui, st, id, *center, true),
         FillPattern::Meander { tile } => {
             let mut new_tile = *tile;
             let mut changed = false;
@@ -1867,9 +1858,24 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         }
         _ => {}
     }
-    if pattern.takes_stamps() {
-        stamps_ui(ui, st, id, params);
+    if pattern.has_even_density() {
+        let mut even = params.even_density;
+        if ui
+            .checkbox(&mut even, tr("Even density"))
+            .on_hover_text(tr(
+                "The rows are one distance apart in all of the shape. Off: they come closer together in the narrow parts and at the center.",
+            ))
+            .changed()
+        {
+            st.doc.edit(tr("Change Even Density"), |d| {
+                if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
+                    params.even_density = even;
+                }
+            });
+        }
     }
+    crate::pattern_layout::fields(ui, st, id, params);
+    crate::stamps_ui::section(ui, st, id);
     crate::effects_ui::fill_effects(ui, st, id, params);
     crate::stitch_control::rows_ui(ui, st, id, params);
     crate::stitch_control::sections_ui(ui, st, id, params);
@@ -1886,24 +1892,7 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
             .selected_text(tr(current))
             .height(360.0)
             .show_ui(ui, |ui| {
-                // A picture of each pattern: its needle points.
-                egui::Grid::new("split_pattern_grid")
-                    .spacing([6.0, 6.0])
-                    .show(ui, |ui| {
-                        for (i, p) in emb_model::split::split_patterns().into_iter().enumerate() {
-                            let on = p.name == current;
-                            let clicked = crate::item_pictures::cell(ui, on, &p.name, |painter, rect, ink| {
-                                crate::item_pictures::pattern(painter, rect, &p, 4.0, ink)
-                            })
-                            .clicked();
-                            if clicked && !on {
-                                pick = Some(p);
-                            }
-                            if i % crate::item_pictures::COLUMNS == crate::item_pictures::COLUMNS - 1 {
-                                ui.end_row();
-                            }
-                        }
-                    });
+                pick = crate::my_patterns::grid(ui, "split_pattern_grid", current);
             });
         if ui
             .small_button(tr("Families…"))
@@ -1914,23 +1903,19 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
         {
             st.families_window.show(emb_model::family::Kind::Split);
         }
+        if ui
+            .small_button(tr("Mine…"))
+            .on_hover_text(tr("My Patterns: make a pattern from artwork."))
+            .clicked()
+        {
+            st.my_patterns.show_patterns();
+        }
     });
     if let Some(p) = pick {
         st.doc
             .edit(crate::i18n::fill("Pattern {}", &[&crate::i18n::tr(&p.name)]), |d| {
-                let Some(o) = d.object_mut(id) else { return };
-                match &mut o.kind {
-                    ObjectKind::Fill { params, .. } => match &mut params.pattern {
-                        FillPattern::ProgramSplit { pattern, .. } | FillPattern::FlexiSplit { pattern, .. } => {
-                            *pattern = p
-                        }
-                        _ => {}
-                    },
-                    k => {
-                        if let Some(c) = column_params(k) {
-                            c.split_pattern = Some(p);
-                        }
-                    }
+                if let Some(o) = d.object_mut(id) {
+                    crate::my_patterns::set_pattern(&mut o.kind, &p);
                 }
             });
     }
@@ -1975,187 +1960,7 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
             st.doc.end_merge();
         }
     });
-}
-
-/// The carving stamps of a fill: add, size, turn, move and remove.
-fn stamps_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillParams) {
-    ui.separator();
-    ui.strong(tr("Carving stamps")).on_hover_text(tr(words::STAMP_HELP));
-    let middle = st
-        .doc
-        .design()
-        .object(id)
-        .and_then(|o| o.control_bbox())
-        .map(|b| b.center())
-        .unwrap_or_default();
-    let mut remove = None;
-    for (i, s) in params.stamps.iter().enumerate() {
-        ui.horizontal(|ui| {
-            crate::kit::field(ui, crate::i18n::tr(&s.stamp.name));
-            if ui.small_button(tr("Remove")).clicked() {
-                remove = Some(i);
-            }
-        });
-        let fields = [
-            (tr("Size"), s.size_mm, 2.0..=150.0, " mm"),
-            (tr("Turn"), s.angle_deg, -180.0..=180.0, "°"),
-            (tr("Right"), s.center.x - middle.x, -150.0..=150.0, " mm"),
-            (tr("Down"), s.center.y - middle.y, -150.0..=150.0, " mm"),
-        ];
-        for (k, (label, value, range, suffix)) in fields.into_iter().enumerate() {
-            let mut v = value;
-            ui.horizontal(|ui| {
-                crate::kit::field(ui, label);
-                let resp = ui.add(
-                    crate::workspace::slider(&mut v, range)
-                        .clamping(egui::SliderClamping::Edits)
-                        .unit_decimals(suffix, 1),
-                );
-                if resp.changed() {
-                    st.doc.edit_merged(
-                        tr("Change stamp"),
-                        MergeKey::new(format!("{}:stamp:{i}:{k}", id.0)),
-                        |d| {
-                            if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind)
-                                && let Some(s) = params.stamps.get_mut(i)
-                            {
-                                match k {
-                                    0 => s.size_mm = v,
-                                    1 => s.angle_deg = v,
-                                    2 => s.center.x = middle.x + v,
-                                    _ => s.center.y = middle.y + v,
-                                }
-                            }
-                        },
-                    );
-                    if !crate::number_field::dragging(&resp) {
-                        st.doc.end_merge();
-                    }
-                }
-                if resp.drag_stopped() {
-                    st.doc.end_merge();
-                }
-            });
-        }
-    }
-    if let Some(i) = remove {
-        st.doc.edit(tr("Remove stamp"), |d| {
-            if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind)
-                && i < params.stamps.len()
-            {
-                params.stamps.remove(i);
-            }
-        });
-    }
-    let mut add = None;
-    ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("add_stamp")
-            .selected_text(tr("Add a stamp…"))
-            .height(360.0)
-            .show_ui(ui, |ui| {
-                // A picture of each stamp: its lines.
-                egui::Grid::new("stamp_grid").spacing([6.0, 6.0]).show(ui, |ui| {
-                    for (i, s) in emb_model::split::stamps().into_iter().enumerate() {
-                        let clicked = crate::item_pictures::cell(ui, false, &s.name, |painter, rect, ink| {
-                            crate::item_pictures::stamp(painter, rect, &s, ink)
-                        })
-                        .clicked();
-                        if clicked {
-                            add = Some(s);
-                        }
-                        if i % crate::item_pictures::COLUMNS == crate::item_pictures::COLUMNS - 1 {
-                            ui.end_row();
-                        }
-                    }
-                });
-            });
-        if ui
-            .small_button(tr("Families…"))
-            .on_hover_text(tr(
-                "Make a stamp of your own from a family: choose the family and change its numbers.",
-            ))
-            .clicked()
-        {
-            st.families_window.show(emb_model::family::Kind::Stamp);
-        }
-    });
-    if let Some(stamp) = add {
-        let size = st
-            .doc
-            .design()
-            .object(id)
-            .and_then(|o| o.control_bbox())
-            .map_or(20.0, |b| (b.width().min(b.height()) * 0.6).max(5.0));
-        st.doc
-            .edit(crate::i18n::fill("Stamp {}", &[&crate::i18n::tr(&stamp.name)]), |d| {
-                if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
-                    params.stamps.push(emb_model::StampPlacement {
-                        stamp,
-                        center: middle,
-                        size_mm: size,
-                        angle_deg: 0.0,
-                    });
-                }
-            });
-    }
-}
-
-/// The center of a radial or a circular fill, as an offset from the middle
-/// of the shape.
-fn radial_center_ui(
-    ui: &mut egui::Ui,
-    st: &mut AppState,
-    id: ObjectId,
-    center: Option<emb_geom::Point>,
-    circular: bool,
-) {
-    let pattern = move |center| {
-        if circular {
-            FillPattern::Circular { center }
-        } else {
-            FillPattern::Radial { center }
-        }
-    };
-    let Some(middle) = st
-        .doc
-        .design()
-        .object(id)
-        .and_then(|o| o.control_bbox())
-        .map(|b| b.center())
-    else {
-        return;
-    };
-    let off = center.map_or(emb_geom::Point::ZERO, |c| c - middle);
-    let (mut x, mut y) = (off.x, off.y);
-    let mut changed = false;
-    let mut stop = false;
-    ui.horizontal(|ui| {
-        crate::kit::field(ui, tr("Center")).on_hover_text(tr(words::CENTER_HELP));
-        for v in [&mut x, &mut y] {
-            let r = ui.add(crate::workspace::drag(v).speed(0.2).length().fixed_decimals(1));
-            changed |= r.changed();
-            stop |= r.drag_stopped() || r.lost_focus();
-        }
-        if center.is_some() && ui.small_button(tr("Middle")).clicked() {
-            st.doc.edit(tr("Fill center"), |d| {
-                if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
-                    params.pattern = pattern(None);
-                }
-            });
-        }
-    });
-    if changed {
-        let c = middle + emb_geom::Point::new(x, y);
-        st.doc
-            .edit_merged(tr("Fill center"), MergeKey::new(format!("{}:radial", id.0)), |d| {
-                if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
-                    params.pattern = pattern(Some(c));
-                }
-            });
-    }
-    if stop {
-        st.doc.end_merge();
-    }
+    crate::my_patterns::tiles_ui(ui, st, id);
 }
 
 /// What the slider of a fill type setting shows: its label, its range and
@@ -2258,7 +2063,7 @@ fn fill_free_slider(
         let resp = ui.add(
             crate::workspace::slider(&mut v, range)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(" × width")
+                .suffix(tr(" × width"))
                 .fixed_decimals(1),
         );
         if resp.changed() {

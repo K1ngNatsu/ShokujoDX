@@ -4,8 +4,11 @@
 # language. Use lower case.
 
 [en]
+"MyPatterns" = "own custom program split tile satin artwork make share"
 "OtherDesign" = "two designs both side by side compare drag copy between second"
 "Tool(LibraryShape)" = "heart arrow badge symbol cloud leaf moon crown gear basic shapes"
+"Tool(PatternLayout)" = "center middle spiral radial hole move turn size pattern handles stamp"
+"Tool(PlaceMotif)" = "single one click insert stamp decoration"
 "Tool(Sections)" = "mixed stitch types run satin one line change type"
 "CopyAgain" = "repeat duplicate row step last copy"
 "Toggle(CopyDrag)" = "duplicate clone drag"
@@ -82,7 +85,7 @@
 "Motifs" = "pattern stamp decorative"
 "Gradient" = "blend shade fade ombre"
 "Tartan" = "plaid check"
-"Blends" = "shade fade mix colors"
+"Blends" = "shade fade mix colors ombre gradient rainbow"
 "Puff" = "3d foam raised cap hat"
 "Laydown" = "knockdown knock down topping towel fleece nap pile"
 "Cutwork" = "cut needle lace hole"
@@ -90,6 +93,7 @@
 "Buttonholes" = "button hole"
 "FlorentineGuide" = "guide line curve wave"
 "GuideLines" = "guide lines turning"
+"FlowFill" = "two lines curves flow liquid between shape"
 "SendToUsbChoose" = "send to choose usb folder drive"
 "RotateCw" = "turn right 90"
 "RotateCcw" = "turn left 90"
@@ -164,6 +168,9 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"MyPatterns" = "eigene splitmuster kachel satin vorlage teilen"
+"Tool(PatternLayout)" = "mitte loch drehen verschieben muster griffe strahlen spirale"
+"Tool(PlaceMotif)" = "einzelnes ein klick einfügen schmuck"
 "OtherDesign" = "zwei designs beide nebeneinander vergleichen ziehen kopieren zweites"
 "Tool(LibraryShape)" = "herz pfeil abzeichen symbol wolke blatt mond krone zahnrad grundformen"
 "Tool(Sections)" = "gemischt sticharten steppstich satin eine linie wechseln"
@@ -205,6 +212,7 @@
 "Tool(Lettering)" = "text schrift name schreiben buchstaben"
 "FlorentineGuide" = "führungslinie"
 "GuideLines" = "führungslinien"
+"FlowFill" = "zwei linien kurven fließen dazwischen"
 "SendToUsbChoose" = "senden an usb ordner"
 "Borders" = "ränder rand umrandung randkontur kontur rahmen kettelrand"
 "Offsets" = "kontur abstand"
@@ -229,6 +237,9 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"MyPatterns" = "propio división mosaico satén dibujo compartir"
+"Tool(PatternLayout)" = "centro agujero girar mover patrón tiradores rayos espiral"
+"Tool(PlaceMotif)" = "uno solo clic insertar adorno"
 "OtherDesign" = "dos diseños ambos lado a lado comparar arrastrar copiar segundo"
 "Tool(LibraryShape)" = "corazón flecha insignia símbolo nube hoja luna corona engranaje"
 "Tool(Sections)" = "mixta tipos de puntada recta satén una línea cambiar"
@@ -270,6 +281,7 @@
 "Tool(Lettering)" = "texto letra nombre escribir"
 "FlorentineGuide" = "línea guía"
 "GuideLines" = "líneas guía"
+"FlowFill" = "dos líneas curvas fluir entre"
 "SendToUsbChoose" = "enviar a usb carpeta"
 "Borders" = "bordes borde trazado contorno marco"
 "Offsets" = "contorno distancia"
@@ -294,6 +306,9 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"MyPatterns" = "自分 分割 タイル サテン 絵 共有"
+"Tool(PatternLayout)" = "中心 穴 回転 移動 模様 ハンドル スパイラル"
+"Tool(PlaceMotif)" = "一つ クリック 配置 飾り"
 "OtherDesign" = "2つのデザイン 両方 並べる 比較 ドラッグ コピー"
 "Tool(LibraryShape)" = "ハート 矢印 バッジ 雲 葉 月 王冠 歯車 図形"
 "Tool(Sections)" = "混合 ステッチの種類 ラン サテン 切り替え"
@@ -335,6 +350,7 @@
 "Tool(Lettering)" = "文字 テキスト 名前 フォント"
 "FlorentineGuide" = "ガイド線"
 "GuideLines" = "ガイド線"
+"FlowFill" = "二本 線 曲線 流れ 間"
 "SendToUsbChoose" = "送信先 usb フォルダー"
 "Borders" = "縁 縁取りトレース 枠 輪郭 ふち"
 "Offsets" = "輪郭 間隔"

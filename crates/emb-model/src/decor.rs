@@ -5,7 +5,8 @@
 //!   color. The density of each layer changes from one side to the other
 //!   (accordion spacing), so the colors mix. A two-color blend has one
 //!   layer from dense to open and one from open to dense. A multi blend
-//!   keeps its layers in one group; `BlendRecord` marks the group.
+//!   keeps its layers in one group, and each layer has the number of its
+//!   blend (`DesignObject::blend`).
 //! - Buttonholes are in [`crate::buttonhole`].
 //! - A frame is a decorative border round a box: a shape (rectangle,
 //!   rounded rectangle, oval, circle) and a stitch (satin, runs, a column
@@ -17,7 +18,8 @@ use serde::{Deserialize, Serialize};
 use crate::motif::{Motif, MotifRun};
 use crate::object::{Accordion, ColumnPattern, LineBorder, ObjectKind, RunningParams};
 
-/// A multi blend: the fill or satin objects of `group` are its layers.
+/// A blend of a file of version 0.9.0 and before: its layers are in `group`.
+/// (Now a layer has its blend: `DesignObject::blend`, ADR 0329.)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlendRecord {
     pub group: u32,
@@ -42,14 +44,6 @@ pub fn blend_profile(start: f64, end: f64) -> Accordion {
                 (t, f(start + (end - start) * t))
             })
             .collect(),
-    }
-}
-
-/// The start and end density of a blend layer, in percent (100 with no profile).
-pub fn blend_densities(a: Option<&Accordion>) -> (f64, f64) {
-    match a {
-        Some(a) => (100.0 / a.factor(0.0), 100.0 / a.factor(1.0)),
-        None => (100.0, 100.0),
     }
 }
 
@@ -364,11 +358,8 @@ mod tests {
         let a = blend_profile(100.0, 20.0);
         assert_eq!(a.factor(0.0), 1.0);
         assert_eq!(a.factor(1.0), 5.0);
-        let (s, e) = blend_densities(Some(&a));
-        assert!((s - 100.0).abs() < 1e-9 && (e - 20.0).abs() < 1e-9);
         // Halfway, the density is halfway: 60 %.
         assert!((100.0 / a.factor(0.5) - 60.0).abs() < 1e-9);
-        assert_eq!(blend_densities(None), (100.0, 100.0));
         assert_eq!(blend_profile(100.0, 0.0).factor(1.0), 100.0 / MIN_DENSITY_PCT);
     }
 

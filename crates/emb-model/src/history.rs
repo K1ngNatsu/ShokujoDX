@@ -59,6 +59,8 @@ pub struct Document {
     refused_pictures: bool,
     /// Why the last change was not made (`take_refused`).
     refused: Option<String>,
+    /// What the changes did to blends (`take_blend_news`).
+    blend_news: crate::blend::BlendNews,
 }
 
 impl Default for Document {
@@ -82,7 +84,14 @@ impl Document {
             saved_state: Some(state),
             refused: None,
             refused_pictures: false,
+            blend_news: Default::default(),
         }
+    }
+
+    /// What the changes since the last call did to blends, for the message
+    /// to the user.
+    pub fn take_blend_news(&mut self) -> crate::blend::BlendNews {
+        std::mem::take(&mut self.blend_news)
     }
 
     pub fn design(&self) -> &Design {
@@ -133,12 +142,17 @@ impl Document {
     /// put the design out of range, the design of before comes back, and
     /// the result is `None`.
     fn settle(&mut self, before: Design) -> Option<Design> {
+        self.design.settle_blend_types();
+        let news = std::mem::take(&mut self.design.blend_news);
         self.design.settle_links(&before);
         self.design.settle_knockouts();
         self.design.settle_hoop();
         self.design.settle_inserted();
         match crate::project::out_of_range(&self.design, Some(&before)) {
-            None => Some(before),
+            None => {
+                self.blend_news.add(news);
+                Some(before)
+            }
             Some(why) => {
                 self.refused_pictures = self.design.wrong_pictures() == Some(why.as_str());
                 self.design = before;
@@ -157,6 +171,8 @@ impl Document {
     ) -> Result<R, E> {
         let mut work = self.design.clone();
         let r = f(&mut work)?;
+        work.settle_blend_types();
+        let news = std::mem::take(&mut work.blend_news);
         work.settle_links(&self.design);
         work.settle_knockouts();
         work.settle_hoop();
@@ -166,6 +182,7 @@ impl Document {
             self.refused = Some(why);
             return Ok(r);
         }
+        self.blend_news.add(news);
         self.end_merge_state();
         let before = std::mem::replace(&mut self.design, work);
         self.push_snapshot(label.into(), before);
@@ -210,6 +227,21 @@ impl Document {
 
     /// Stops merging. The next `edit_merged` call makes a new undo step.
     pub fn end_merge(&mut self) {
+        self.finish_merge();
+    }
+
+    /// Ends the open merge. If its changes together changed nothing (a drag
+    /// that ended where it began), its undo step goes.
+    fn finish_merge(&mut self) {
+        let same = |e: &Entry| e.design.same_content(&self.design);
+        if self.merge_key.is_some()
+            && self.undo.last().is_some_and(same)
+            && let Some(entry) = self.undo.pop()
+        {
+            self.redo = std::mem::take(&mut self.merge_redo);
+            self.design = entry.design;
+            self.state = entry.state;
+        }
         self.end_merge_state();
     }
 
@@ -249,7 +281,7 @@ impl Document {
     /// so that it does not split a drag on the canvas into many steps.
     pub fn end_merge_of(&mut self, key: &MergeKey) {
         if self.merge_key.as_ref() == Some(key) {
-            self.end_merge_state();
+            self.finish_merge();
         }
     }
 
@@ -638,5 +670,25 @@ mod tests {
         assert_eq!(doc.undo_len(), 3);
         while doc.undo().is_some() {}
         assert_eq!(doc.design().name, "1");
+    }
+
+    /// A merge that ends where it began takes its step away, and the redo
+    /// steps come back.
+    #[test]
+    fn a_merge_with_no_change_leaves_no_step() {
+        let (mut doc, id) = doc_with_object();
+        doc.edit("a", |d| set_stitch_len(d, id, 3.0));
+        doc.undo();
+        let (steps, state) = (doc.undo_len(), doc.state_id());
+        let key = MergeKey::new("drag");
+        let was = doc.design().clone();
+        doc.edit_merged("drag", key.clone(), |d| set_stitch_len(d, id, 4.0));
+        doc.edit_merged("drag", key.clone(), |d| *d = was.clone());
+        doc.end_merge();
+        assert_eq!((doc.undo_len(), doc.state_id(), doc.can_redo()), (steps, state, true));
+        // One that changed something keeps its step.
+        doc.edit_merged("drag", key.clone(), |d| set_stitch_len(d, id, 4.0));
+        doc.end_merge_of(&key);
+        assert_eq!((doc.undo_len(), doc.can_redo()), (steps + 1, false));
     }
 }

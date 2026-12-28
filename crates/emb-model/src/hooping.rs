@@ -390,14 +390,18 @@ impl HoopingLayout {
                 });
             }
         }
+        // A design that is one straight line has no height (or no width): a
+        // split line needs a length to have a direction.
+        let flat = ext.width().min(ext.height()) < 0.01;
+        let long = if flat { ext.expand(1.0) } else { ext };
         let mut splits = Vec::new();
         for c in 1..cols {
             let x = ext.min.x + c as f64 * cw;
-            splits.push(vec![Point::new(x, ext.min.y), Point::new(x, ext.max.y)]);
+            splits.push(vec![Point::new(x, long.min.y), Point::new(x, long.max.y)]);
         }
         for r in 1..rows {
             let y = ext.min.y + r as f64 * ch;
-            splits.push(vec![Point::new(ext.min.x, y), Point::new(ext.max.x, y)]);
+            splits.push(vec![Point::new(long.min.x, y), Point::new(long.max.x, y)]);
         }
         Some(HoopingLayout {
             hoop: hoop.id.clone(),
@@ -683,7 +687,9 @@ impl Design {
             (0..n)
                 .filter_map(|k| {
                     let part = clean(region::intersection(a, &grown_d[k]));
-                    let kind = rebuild(kind, &part, &self.current.fill).into_iter().next()?;
+                    let mut new = rebuild(kind, &part, &self.current.fill).into_iter().next()?;
+                    crate::blend::share_of_part(kind, &mut new);
+                    let kind = new;
                     Some(Piece::new(k, kind))
                 })
                 .collect()
@@ -889,6 +895,7 @@ impl Design {
                                 start: None,
                                 end: None,
                                 group: None,
+                                blend: None,
                                 locked: false,
                                 functions: Default::default(),
                                 stitch_functions: Vec::new(),
@@ -1485,5 +1492,24 @@ mod tests {
         let mut plain = big();
         plain.hooping = None;
         assert!(plain.hoopings(&hoop).is_empty());
+    }
+
+    /// A straight line along the axis has a box with no height: it is cut too.
+    #[test]
+    fn a_straight_line_is_cut() {
+        let hoop = &crown();
+        for (x, y) in [(400.0, 0.0), (0.0, 400.0)] {
+            let mut d = Design::new("line");
+            let t = d.add_thread("a", Rgb(0, 0, 0));
+            let path = Path::new().move_to(Point::ZERO).line_to(Point::new(x, y));
+            let params = crate::RunningParams::default();
+            d.add_object(t, ObjectKind::Running { path, params });
+            let mut l = HoopingLayout::auto(&d, hoop, DEFAULT_OVERLAP_MM, 5.0).unwrap();
+            l.marks = false;
+            assert!(l.hoopings.len() > 1);
+            d.hooping = Some(l);
+            let outs = d.hoopings(hoop);
+            assert!(outs.iter().all(|o| o.design.objects().len() == 1), "{x} {y}");
+        }
     }
 }

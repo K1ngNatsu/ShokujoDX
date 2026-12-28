@@ -41,6 +41,9 @@ pub fn reverse_kind(kind: &mut ObjectKind) -> bool {
             if let Some(a) = &mut params.accordion {
                 a.points = a.points.iter().rev().map(|&(t, f)| (1.0 - t, f)).collect();
             }
+            if let Some(s) = &mut params.share {
+                **s = s.from_the_end();
+            }
             // The stitches lean the same way on the fabric.
             params.lean_deg = -params.lean_deg;
             true
@@ -151,6 +154,7 @@ impl Design {
                 params.pull_b_mm = Some(params.pull_compensation_mm);
                 params.pull_compensation_mm = b;
             }
+            crate::edit::swap_jagged(&mut params.jagged_mm, &mut params.jagged_b_mm);
             n += 1;
         }
         n

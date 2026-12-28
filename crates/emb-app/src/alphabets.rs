@@ -25,7 +25,9 @@ use emb_model::{FontKind, FontRef, Guide, LetterStitch, ObjectKind};
 
 use crate::a11y::Named;
 use crate::app::AppState;
+use crate::assets::AssetKind;
 use crate::i18n::tr;
+use crate::incoming::{Added, Imported, Shelf};
 use crate::lettering::user_fonts_dir;
 
 #[derive(Debug, Clone)]
@@ -189,6 +191,8 @@ impl AppState {
     /// lists. Fails if another file has the name.
     fn save_alphabet(&mut self, f: &EmbFont, old: Option<&Path>) -> Result<PathBuf, String> {
         let path = self.alphabets_dir()?.join(file_name(&f.family));
+        let mut f = f.clone();
+        f.own = true;
         let free = match old {
             // The file gets the new name first: a change of only the case
             // of the letters is one file on Windows and on a Mac.
@@ -196,7 +200,14 @@ impl AppState {
                 f.validate()?;
                 crate::motifs::rename_file(old, &path).map_err(|e| format!("{}: {e}", path.display()))?
             }
-            None => !path.exists(),
+            None => {
+                f.validate()?;
+                match emb_geom::file::write_new(&path, f.to_json()) {
+                    Ok(()) => true,
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+                    Err(e) => return Err(format!("{}: {e}", path.display())),
+                }
+            }
         };
         if !free {
             return Err(crate::i18n::fill(
@@ -204,7 +215,9 @@ impl AppState {
                 &[&f.family],
             ));
         }
-        f.save(&path)?;
+        if old.is_some() {
+            f.save(&path)?;
+        }
         self.fonts.add_user_font(&path)?;
         self.alphabets_window.cache = None;
         Ok(path)
@@ -246,21 +259,29 @@ impl AppState {
     }
 
     /// Adds an alphabet from a file: an embroidery font, or a bitmap font
-    /// (the largest size) made into one.
-    pub fn alphabet_import(&mut self, src: &Path, stitch: LetterStitch) -> Result<PathBuf, String> {
+    /// (the largest size) made into one. An alphabet with its name stays, and
+    /// the new one gets a number (ADR 0328).
+    pub fn alphabet_import(&mut self, src: &Path, stitch: LetterStitch) -> Result<Added, String> {
         let ext = src
             .extension()
             .map(|e| e.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
-        let f = if ext == FILE_EXTENSION {
-            EmbFont::load(src)?
+        let dir = self.alphabets_dir()?;
+        let added = if ext == FILE_EXTENSION {
+            let f = EmbFont::load(src)?;
+            let bytes = std::fs::read(src).map_err(|e| format!("{}: {e}", src.display()))?;
+            Shelf::open(AssetKind::Fonts, &dir, &[])?.add(&file_name(&f.family), &bytes, false)?
         } else {
             let bytes = std::fs::read(src).map_err(|e| format!("{}: {e}", src.display()))?;
             let faces = emb_letter::bitmap::read_file(&ext, &bytes).map_err(|e| format!("{}: {e}", src.display()))?;
             let family = faces[0].family.clone();
-            emb_letter::bitmap::to_embfont(&faces[0], &family, stitch)
+            crate::incoming::add_font(&dir, emb_letter::bitmap::to_embfont(&faces[0], &family, stitch))?
         };
-        self.save_alphabet(&f, None)
+        if let Some(p) = &added.path {
+            self.fonts.add_user_font(p)?;
+        }
+        self.alphabets_window.cache = None;
+        Ok(added)
     }
 
     pub fn alphabet_export(&mut self, path: &Path, dest: &Path) -> Result<(), String> {
@@ -301,6 +322,7 @@ impl AppState {
         } else {
             f.set_letter(c, letter);
         }
+        f.own = true;
         f.save(path)?;
         self.fonts.add_user_font(path)?;
         self.alphabets_window.cache = None;
@@ -312,6 +334,7 @@ impl AppState {
     pub fn alphabet_remove_version(&mut self, path: &Path, c: char, from_mm: f64) -> Result<(), String> {
         let mut f = EmbFont::load(path)?;
         f.set_letter_size(c, from_mm, None);
+        f.own = true;
         f.save(path)?;
         self.fonts.add_user_font(path)?;
         self.alphabets_window.cache = None;
@@ -351,6 +374,7 @@ impl AppState {
     pub fn alphabet_remove_letter(&mut self, path: &Path, c: char) -> Result<(), String> {
         let mut f = EmbFont::load(path)?;
         f.remove_letter(c);
+        f.own = true;
         f.save(path)?;
         self.fonts.add_user_font(path)?;
         self.alphabets_window.cache = None;
@@ -968,9 +992,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             .set_directory(st.dialog_dir())
             .pick_file()
         {
-            Some(src) => st.alphabet_import(&src, w.import_stitch).map(|p| {
-                st.alphabets_window.selected = Some(p);
-                tr("Imported.").into()
+            Some(src) => st.alphabet_import(&src, w.import_stitch).map(|a| {
+                if a.path.is_some() {
+                    st.alphabets_window.selected.clone_from(&a.path);
+                }
+                let mut done = Imported::default();
+                done.take(Ok(a));
+                done.lines(AssetKind::Fonts).join("; ")
             }),
             None => Ok(String::new()),
         },

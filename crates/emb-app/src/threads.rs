@@ -24,6 +24,11 @@ pub fn user_chart_dir() -> Option<std::path::PathBuf> {
 /// The built-in charts, then the charts in `data/threads` (next to the program
 /// or in the working folder), then the charts that the user imported.
 pub fn load_charts() -> (Vec<ThreadChart>, Vec<String>) {
+    load_charts_of(user_chart_dir().as_deref())
+}
+
+/// [`load_charts`] with the folder of the charts of the user.
+pub fn load_charts_of(user: Option<&std::path::Path>) -> (Vec<ThreadChart>, Vec<String>) {
     let mut charts = ThreadChart::builtin();
     let mut errors = Vec::new();
     let dirs = [
@@ -31,7 +36,7 @@ pub fn load_charts() -> (Vec<ThreadChart>, Vec<String>) {
             .ok()
             .and_then(|p| p.parent().map(|d| d.join("data").join("threads"))),
         Some(std::path::PathBuf::from("data").join("threads")),
-        user_chart_dir(),
+        user.map(std::path::Path::to_path_buf),
     ];
     for dir in dirs.into_iter().flatten() {
         let Ok(entries) = std::fs::read_dir(&dir) else { continue };
@@ -102,17 +107,12 @@ impl AppState {
                 return;
             }
         };
-        // The chart is there already: it shows.
-        let same = |c: &ThreadChart| c.name == chart.name && c.threads == chart.threads;
-        if let Some(i) = self.charts.iter().position(same) {
-            self.message = crate::i18n::fill("Thread chart \"{}\" is there already.", &[&chart.name]);
-            self.chart_index = i;
+        // It becomes a chart of the user with its own file. A chart with its
+        // name or a file with its name stays (the audit of P28, ADR 0328).
+        if let Some(there) = self.take_chart(p, chart) {
+            self.message = crate::i18n::fill("Thread chart \"{}\" is there already.", &[&there]);
             return;
         }
-        // It becomes a chart of the user with its own file. A chart with its
-        // name or a file with its name stays (the audit of P28).
-        self.message.clear();
-        self.add_my_chart(chart);
         // Else the message says why the chart is not saved.
         if self.message.is_empty()
             && let Some((name, n)) = self.chart().map(|c| (c.name.clone(), c.threads.len()))

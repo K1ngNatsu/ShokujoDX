@@ -547,8 +547,8 @@ fn out_of_shape(kind: &crate::ObjectKind) -> f64 {
     match kind {
         ObjectKind::Running { params, .. } => {
             let mut r = LINE_MM / 2.0;
-            if params.cording {
-                r = r.max(CORD_MM);
+            if let Some(c) = params.sewn_cord() {
+                r = r.max(CORD_MM).max(c.hold_width_mm() / 2.0);
             }
             if let Some(b) = &params.border {
                 // The full width: the outer point of a mitre corner.
@@ -557,7 +557,7 @@ fn out_of_shape(kind: &crate::ObjectKind) -> f64 {
             if let Some(m) = &params.motif {
                 r = r.max(m.height_mm.max(0.0));
             }
-            r + params.hand_mm.max(0.0)
+            r + params.hand_mm.max(0.0) + params.hand_look.sound().across_mm
         }
         ObjectKind::Stitches { .. } => LINE_MM / 2.0,
         ObjectKind::Fill { params, .. } => params.pull_compensation_mm.max(0.0),

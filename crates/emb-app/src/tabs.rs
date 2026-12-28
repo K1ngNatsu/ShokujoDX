@@ -118,6 +118,8 @@ impl AppState {
         self.ghost = None;
         // A drag ends here, with what it did until now.
         self.drag = None;
+        // (Also the start of a drag of Place Motif.)
+        self.draw.motif_from = None;
         self.drag_ended();
         self.beside.carrying.now = None;
         self.beside.carrying.ask = None;
@@ -135,7 +137,7 @@ impl AppState {
             self.template_dialog = None;
         }
         self.artwork.trace_thread = None;
-        self.decor.blend_thread = None;
+        self.blends.design_changed();
         self.column_bands.threads.fill(None);
         for (thread, _) in &mut self.color_fills.colors {
             *thread = None;

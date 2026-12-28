@@ -96,6 +96,7 @@ impl Embroidery {
                 weight: s.thread_weight,
                 lift_mm: 0.0,
                 record: i as u32,
+                cord: s.cord,
             })
             .collect();
         Embroidery {
@@ -407,7 +408,12 @@ pub fn design_picture(
         px_per_mm.min(f64::from(MAX_PICTURE_SIDE) / b.width().max(b.height()).max(1e-9))
     });
     if look.lighting.is_none() {
-        return crate::raster::picture_look(&segments, &areas, px_per_mm, 0.4, margin_mm, background, look);
+        // The cord is over the line that shows its place and under the
+        // stitches that hold it.
+        let segments = crate::strand::segments_with_cords(stitches, &crate::strand::marks(design, spans));
+        let areas = crate::sheet::areas_under_stitches(design);
+        let b = area.unwrap_or(BBox::new(Point::ZERO, Point::new(1.0, 1.0)));
+        return crate::raster::picture_at_look(&segments, &areas, b, px_per_mm, 0.4, background, look);
     }
     let e = Embroidery::of_design(design, stitches, spans, ground);
     let b = area
@@ -445,6 +451,7 @@ mod tests {
                 let y = 0.2 * k as f64;
                 let (a, b) = if k % 2 == 0 { (0.0, 5.0) } else { (5.0, 0.0) };
                 Segment {
+                    cord: None,
                     a: Point::new(a, y),
                     b: Point::new(b, y + 0.2),
                     color: Rgb(30, 60, 160),
@@ -612,6 +619,7 @@ mod tests {
     #[test]
     fn wrong_values_make_a_picture_and_no_error() {
         let seg = |a: (f64, f64), b: (f64, f64), weight: u16| Segment {
+            cord: None,
             a: Point::new(a.0, a.1),
             b: Point::new(b.0, b.1),
             color: Rgb(200, 30, 30),

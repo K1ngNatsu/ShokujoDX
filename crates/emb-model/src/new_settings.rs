@@ -59,7 +59,12 @@ fn in_kind(k: &ObjectKind) -> bool {
 
 /// The curve gap and the pattern of a sculpture run (P25, ADR 0257).
 fn in_running(p: &RunningParams) -> bool {
-    p.curve_gap_mm != 0.0 || p.sculpt.is_some() || p.border.as_ref().is_some_and(in_border)
+    (p.motif.as_ref()).is_some_and(|m| m.fit_curves || m.end_percent != 100.0)
+        || p.curve_gap_mm != 0.0
+        || p.hand_look.is_active(p.hand_mm)
+        || (p.cording && p.cord.changes_stitches())
+        || p.sculpt.is_some()
+        || p.border.as_ref().is_some_and(in_border)
 }
 
 /// The limits of the corners (P25, ADR 0261).
@@ -69,9 +74,20 @@ fn in_border(b: &LineBorder) -> bool {
 
 /// The density, the repeats and the short stitches (P25, ADR 0260).
 fn in_satin(p: &SatinParams) -> bool {
+    if p.pattern.takes_stamps() && !p.stamps.is_empty() {
+        return true;
+    }
+    let split = matches!(p.pattern, crate::ColumnPattern::ProgramSplit { .. });
     !p.spacing_table.is_empty()
+        || (split
+            && p.split_pattern
+                .as_ref()
+                .is_some_and(crate::SplitPattern::has_plain_fill))
         || p.thread_percent != 100.0
         || p.repeats != 1
+        || (p.share.is_some() && p.pattern.has_shared_rows())
+        || p.jagged_b_mm.is_some_and(|b| b != p.jagged_mm)
+        || p.hand_look.is_active(p.hand_mm)
         || p.short_distance_mm != 0.0
         || p.short_percent != 0.0
         || in_underlay(&p.underlay)
@@ -99,9 +115,30 @@ fn in_fill(p: &FillParams) -> bool {
         || p.row_random_percent != 0.0
         || p.row_ends != RowEnds::Square
         || p.pull_b_mm.is_some()
+        || p.active_share().is_some()
+        || (p.curve_profile && p.accordion.is_some() && p.needs_curve_profile())
+        || p.jagged_b_mm.is_some_and(|b| b != p.jagged_mm)
+        || p.hand_look.is_active(p.hand_mm)
         || p.pull_percent != 0.0
         || p.has_part_settings()
         || in_underlay(&p.underlay)
+        || in_layout(p)
+        || (p.even_density && p.pattern.has_even_density())
+        || (!p.pattern.takes_stamps() && !p.sewn_stamps().is_empty())
+        || matches!(&p.pattern, crate::FillPattern::ProgramSplit { pattern, .. } | crate::FillPattern::FlexiSplit { pattern, .. }
+            if pattern.has_plain_fill())
+        || matches!(&p.pattern, crate::FillPattern::Motif { more, .. } if !more.is_standard())
+}
+
+/// The layout of the pattern (P31, ADR 0320). The center of a radial and of
+/// a circular fill is not new.
+fn in_layout(p: &FillParams) -> bool {
+    use crate::FillPattern::{Circular, Radial};
+    let mut active = p.active_layout();
+    if matches!(p.pattern, Radial { .. } | Circular { .. }) {
+        active.center = None;
+    }
+    !active.is_standard()
 }
 
 /// The length of the stitches of a layer (P25, ADR 0258).

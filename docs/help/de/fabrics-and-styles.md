@@ -109,10 +109,17 @@ Stoff, die aktuellen Eigenschaften, die Stile, die Garne und die Notizen.
 ## Meine Ressourcen
 
 **Datei > Meine Ressourcen** zeigt Ihre eigenen Vorlagen, Stickschriften
-und Alphabete, Motive, Garnkarten, Clipart und Rahmen, für alle Designs.
+und Alphabete, Motive, Splitmuster, Stempel, Farbverläufe,
+Garnkarten, Clipart und Rahmen, für alle Designs.
 
 - **Importieren** und **Exportieren** jeder Art, oder **Ordner öffnen**.
 - **Alles als Paket exportieren…** schreibt eine Zip-Datei mit allen Ihren
   Ressourcen, Ihren Lieblingsstilen und Ihren Steinen, für einen anderen
   Computer oder einen anderen Benutzer.
 - **Paket importieren…** legt die Ressourcen eines Pakets in Ihre Ordner.
+- Ein Import ersetzt nie etwas von Ihnen. Ist der Name vergeben, bekommt
+  das neue Element eine Nummer, zum Beispiel **Winter 2**, und Sie behalten
+  beide. Die Meldung zeigt den Namen. Was Sie schon haben, kommt nicht ein
+  zweites Mal. Ihre Designs behalten Ihre eigenen Schriften und Garne.
+- Ein neueres Schriftpaket des Programms aktualisiert seine Schriften, aber
+  keine Schrift, die Sie geändert haben.

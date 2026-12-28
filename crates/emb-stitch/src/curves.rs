@@ -27,9 +27,11 @@
 //! Only `sqrt`, `sin`, `cos` and `atan2` from `emb_geom::math` are used (ADR 0003).
 
 use emb_geom::math::{cos, sin, sin_cos_deg};
-use emb_geom::{Path, Point, Polyline};
-use emb_model::{ColumnPattern, FillParams, FillPattern, SatinGeometry, SatinParams, Underlay};
+use emb_geom::region::Region;
+use emb_geom::{Path, Point, Polyline, Transform};
+use emb_model::{ColumnPattern, FillParams, FillPattern, PatternLayout, SatinGeometry, SatinParams, Underlay};
 
+use crate::density::Rows;
 use crate::fill::{Tatami, sew_tatami};
 use crate::object::FILL_STAGGERS;
 use crate::running;
@@ -50,16 +52,23 @@ const WARP_STEP_MM: f64 = 0.5;
 pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
     let spacing = p.spacing_mm.max(MIN_SPACING_MM);
     let len = p.stitch_length_mm.max(running::MIN_SETTING_MM);
+    if let Some(whole) = rows_of_whole(p).filter(|w| covers(w, shape)) {
+        return sew_part(shape, &whole, p, entry, sewer);
+    }
+    let layout = p.active_layout();
     match &p.pattern {
         FillPattern::Tatami => {}
+        FillPattern::Offset | FillPattern::Spiral | FillPattern::Maze if has_own_rings(&layout) => {
+            own_rings(shape, p, &layout, spacing, len, entry, sewer);
+        }
         FillPattern::Offset => {
-            let levels = levels(shape, spacing, 0.5, 1.0);
+            let levels = Rows::of(p).pick(levels(shape, spacing, 0.5, 1.0));
             for l in loops_of(&levels, entry, len) {
                 sew_line(sewer, &l);
             }
         }
         FillPattern::Spiral => {
-            for l in spiral(&levels(shape, spacing, 0.5, 1.0), entry, len) {
+            for l in spiral(&Rows::of(p).pick(levels(shape, spacing, 0.5, 1.0)), entry, len) {
                 sew_line(sewer, &l);
             }
         }
@@ -73,13 +82,25 @@ pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
             }
         }
         FillPattern::IslandCoil => island_coil(shape, spacing, len, sewer),
-        FillPattern::Contour => contour(shape, p.angle_deg, spacing, len, sewer),
+        FillPattern::Contour if p.even_density => {
+            crate::even::contour(shape, &middles(shape, p.angle_deg), spacing, len, entry, sewer);
+        }
+        FillPattern::Contour => contour(shape, p, spacing, len, sewer),
+        FillPattern::Radial { center } if p.even_density => {
+            let pts = shape.rings().flatten().copied();
+            if let Some(c) = center.or(emb_geom::BBox::from_points(pts).map(|b| b.center())) {
+                crate::even::radial(shape, c, spacing, len, entry, sewer);
+            }
+        }
         FillPattern::Radial { center } => radial(shape, *center, spacing, len, sewer),
+        FillPattern::Florentine { guide } if p.even_density => {
+            crate::rings::guided(shape, std::slice::from_ref(guide), p, spacing, len, entry, sewer);
+        }
         FillPattern::Florentine { guide } => florentine(shape, p, guide, entry, sewer),
         FillPattern::Tartan { sett, color } => crate::tartan::tartan(shape, p, sett, *color, entry, sewer),
         FillPattern::Meander { tile } => crate::meander::meander(shape, *tile, p.angle_deg, spacing, len, entry, sewer),
-        FillPattern::Circular { center } => crate::rings::circular(shape, *center, spacing, len, entry, sewer),
-        FillPattern::Guided { guides } => crate::rings::guided(shape, guides, p.angle_deg, spacing, len, entry, sewer),
+        FillPattern::Circular { center } => crate::rings::circular(shape, *center, p, spacing, len, entry, sewer),
+        FillPattern::Guided { guides } => crate::rings::guided(shape, guides, p, spacing, len, entry, sewer),
         FillPattern::Columns { .. }
         | FillPattern::Square
         | FillPattern::DoubleSquare { .. }
@@ -91,25 +112,61 @@ pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
         | FillPattern::Mesh { .. } => crate::textures::sew(shape, p, entry, sewer),
         // Sewn as tatami rows (`object::fill_runs`).
         FillPattern::ProgramSplit { .. } | FillPattern::UserSplit { .. } | FillPattern::Gradient { .. } => {}
-        FillPattern::Motif {
-            motif,
-            length_mm,
-            height_mm,
-            stagger,
-            gradient,
-            globe,
-        } => {
-            let f = crate::motifs::MotifFill {
-                motif,
-                length_mm: *length_mm,
-                height_mm: *height_mm,
-                stagger: *stagger,
-                gradient: *gradient,
-                globe: *globe,
-            };
-            crate::motifs::fill(shape, p, &f, sewer);
+        FillPattern::Motif { motif, more, .. } => {
+            crate::motifs::fill(shape, p, motif, more.second.as_ref(), more.whole, sewer);
         }
     }
+}
+
+/// The shape whose rows a part of a fill sews (`FillParams::whole`), if its
+/// density changes.
+fn rows_of_whole(p: &FillParams) -> Option<Shape> {
+    let (outer, holes) = p.whole.as_deref()?;
+    if !p.has_curve_profile() || matches!(Rows::of(p), Rows::All) {
+        return None;
+    }
+    let flat = |q: &Path| q.flatten(crate::object::FLATTEN_TOL_MM);
+    let holes: Vec<Polyline> = holes.iter().flat_map(flat).collect();
+    let whole = Shape::new(&flat(outer), &holes);
+    let cut = with_hole(&whole, p);
+    Some(cut.unwrap_or(whole)).filter(|s| !s.is_empty())
+}
+
+/// `false` if `shape` goes out of `whole` (a part that the user made larger):
+/// the rows of the whole do not cover it.
+fn covers(whole: &Shape, shape: &Shape) -> bool {
+    let area = |r: &[Region]| r.iter().map(Region::area).sum::<f64>();
+    let out = emb_geom::region::difference(&shape.regions, &whole.regions);
+    area(&out) <= (area(&shape.regions) * 0.002).max(0.5)
+}
+
+/// Sews the rows of the whole fill that are in its part `shape`.
+fn sew_part(shape: &Shape, whole: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
+    let travel = Travel::new(whole);
+    let mut all = Sewer::new(&travel, crate::object::TRAVEL_LEN_MM);
+    let own = FillParams {
+        whole: None,
+        ..p.clone()
+    };
+    // (Not from the entry of the part: all parts have the same rows.)
+    let first = whole.rings().flatten().next().copied().unwrap_or(entry);
+    sew(whole, &own, first, &mut all);
+    let mut parts = Vec::new();
+    for (run, travel) in all.finish_with_travel() {
+        let mut from = 0;
+        for r in travel {
+            if r.start > from {
+                parts.extend(clip(&run[from..=r.start], shape));
+            }
+            from = from.max(r.end);
+        }
+        if from + 1 < run.len() {
+            parts.extend(clip(&run[from..], shape));
+        }
+    }
+    let near = 2.0 * p.spacing_mm.max(MIN_SPACING_MM) + p.stitch_length_mm;
+    sewer.track_sewn();
+    crate::rings::sew_nearest(parts, entry, near, sewer);
 }
 
 /// Goes to the start of `line` the shortest way, then sews it.
@@ -142,6 +199,141 @@ fn levels(shape: &Shape, spacing: f64, first: f64, every: f64) -> Vec<Level> {
     }
     out
 }
+
+/// The rings of the pattern have a place, a size or a turn of their own.
+fn has_own_rings(l: &PatternLayout) -> bool {
+    l.center.is_some() || l.size_percent != 100.0 || l.turn_deg != 0.0
+}
+
+/// Offset, spiral and maze with a layout of their own (ADR 0320): the
+/// outline of the shape, at the size and the turn of the layout with its
+/// middle on the center, is one ring. The other rings are inside and outside
+/// of it, one row apart, so the density is the same in all of the shape. The
+/// parts of the rings in the shape sew.
+fn own_rings(
+    shape: &Shape,
+    p: &FillParams,
+    l: &PatternLayout,
+    spacing: f64,
+    len: f64,
+    entry: Point,
+    sewer: &mut Sewer,
+) {
+    let outers: Vec<Vec<Point>> = shape.regions.iter().map(|r| r.outer.clone()).collect();
+    let Some(middle) = emb_model::layout::middle_of(&outers) else {
+        return;
+    };
+    let center = crate::rings::not_too_far(l.center.unwrap_or(middle), middle);
+    let k = l.size_percent / 100.0;
+    let t = Transform::translate(-middle.x, -middle.y)
+        .then(Transform::rotate_deg(l.turn_deg))
+        .then(Transform::scale(k, k))
+        .then(Transform::translate(center.x, center.y));
+    let core = Shape {
+        regions: outers
+            .iter()
+            .map(|o| Region::new(o.iter().map(|q| t.apply(*q)).collect(), Vec::new()))
+            .collect(),
+    };
+    // Rings go outward as far as the farthest point of the shape.
+    let near = |q: Point| {
+        if core.regions.iter().any(|r| r.contains(q)) {
+            return 0.0;
+        }
+        core.rings()
+            .flat_map(|r| (0..r.len()).map(|i| q.distance_to_segment(r[i], r[(i + 1) % r.len()])))
+            .fold(f64::INFINITY, f64::min)
+    };
+    let reach = outers.iter().flatten().map(|q| near(*q)).fold(0.0, f64::max);
+    if !reach.is_finite() {
+        return;
+    }
+    // Pattern and shape do not meet: only the rings that come to the shape.
+    let clear = if emb_geom::region::intersection(&shape.regions, &core.regions).is_empty() {
+        let edge = |r: &[Point], q: Point| {
+            (0..r.len())
+                .map(|i| q.distance_to_segment(r[i], r[(i + 1) % r.len()]))
+                .fold(f64::INFINITY, f64::min)
+        };
+        let to_core = outers.iter().flatten().map(|q| near(*q)).fold(f64::INFINITY, f64::min);
+        let from_core = core.rings().flatten().flat_map(|q| outers.iter().map(|r| edge(r, *q)));
+        from_core.fold(to_core, f64::min)
+    } else {
+        0.0
+    };
+    let rings = |first: f64, every: f64| {
+        let spacing = spacing.max((reach - clear) / (MAX_LEVELS as f64 / 2.0));
+        let outside = (reach / (spacing * every)).ceil() as i64;
+        let mut out: Vec<Level> = Vec::new();
+        for i in (-outside..).take(MAX_LEVELS) {
+            let inset = core.inset(spacing * (first + every * i as f64));
+            if inset.is_empty() || (clear > 0.0 && spacing * (first + every * (i - 2) as f64) > -clear) {
+                break;
+            }
+            out.push(inset.regions.into_iter().map(|r| (r.outer, r.holes)).collect());
+        }
+        out
+    };
+    let lines = match p.pattern {
+        FillPattern::Offset => loops_of(&Rows::of(p).pick(rings(0.5, 1.0)), entry, len),
+        FillPattern::Spiral => spiral(&Rows::of(p).pick(rings(0.5, 1.0)), entry, len),
+        _ => {
+            let inward = spiral(&rings(0.5, 2.0), entry, len);
+            let at = inward.last().and_then(|l| l.last().copied()).unwrap_or(entry);
+            let mut outer = rings(1.5, 2.0);
+            outer.reverse();
+            inward.into_iter().chain(spiral(&outer, at, len)).collect()
+        }
+    };
+    let mut parts = Vec::new();
+    for line in &lines {
+        let mut pieces = clip(line, shape);
+        // A ring that is cut starts at any of its points: the part before
+        // that point goes on in the part after it.
+        if line.first() == line.last()
+            && pieces.len() > 1
+            && pieces[0].first() == line.first()
+            && pieces[pieces.len() - 1].last() == line.last()
+        {
+            let first = pieces.remove(0);
+            if let Some(last) = pieces.last_mut() {
+                last.extend(first.into_iter().skip(1));
+            }
+        }
+        parts.extend(pieces);
+    }
+    sewer.track_sewn();
+    crate::rings::sew_nearest(parts, entry, 2.0 * spacing + len, sewer);
+}
+
+/// The shape with the round hole in the middle of its pattern (ADR 0320).
+/// `None`: no hole.
+pub(crate) fn with_hole(shape: &Shape, p: &FillParams) -> Option<Shape> {
+    let l = p.active_layout();
+    if l.hole_mm <= 0.0 {
+        return None;
+    }
+    let outers: Vec<Vec<Point>> = shape.regions.iter().map(|r| r.outer.clone()).collect();
+    let center = match (&p.pattern, l.center) {
+        (_, Some(c)) => c,
+        (FillPattern::Radial { .. } | FillPattern::Circular { .. }, None) => {
+            emb_geom::BBox::from_points(outers.iter().flatten().copied())?.center()
+        }
+        _ => emb_model::layout::middle_of(&outers)?,
+    };
+    let disc: Vec<Point> = (0..HOLE_POINTS)
+        .map(|i| {
+            let a = std::f64::consts::TAU * f64::from(i) / f64::from(HOLE_POINTS);
+            center + Point::new(cos(a), sin(a)) * (l.hole_mm / 2.0)
+        })
+        .collect();
+    let mut regions = emb_geom::region::difference(&shape.regions, &[Region::new(disc, Vec::new())]);
+    regions.retain(|r| r.area() > 1e-6);
+    Some(Shape { regions })
+}
+
+/// The points of the edge of a hole.
+const HOLE_POINTS: u32 = 72;
 
 /// A closed ring as needle points about `len` apart, starting at the
 /// ring point nearest to `at` and ending there again.
@@ -353,24 +545,38 @@ fn cross(p: Point, q: Point, a: Point, b: Point) -> Option<f64> {
     ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then_some(t)
 }
 
-fn contour(shape: &Shape, angle_deg: f64, spacing: f64, len: f64, sewer: &mut Sewer) {
+/// Point pairs across the region, from its first to its last point along the
+/// angle.
+fn across(region: &Region, angle_deg: f64) -> Option<Vec<(Point, Point)>> {
     let (s, c) = sin_cos_deg(angle_deg);
-    let dir = Point::new(c, s);
+    let (a, b) = crate::textures::halves(&region.outer, Point::new(c, s))?;
+    let poly = |v: &[Point]| v[1..].iter().fold(Path::new().move_to(v[0]), |p, q| p.line_to(*q));
+    let g = SatinGeometry {
+        rail_a: poly(&a),
+        rail_b: poly(&b),
+        rungs: Vec::new(),
+    };
+    Some(crate::satin::Column::new(&g)?.pairs(0.2))
+}
+
+/// The middle line of each region of a contour fill, and the most width.
+fn middles(shape: &Shape, angle_deg: f64) -> Vec<(Vec<Point>, f64)> {
+    (shape.regions.iter())
+        .map(|region| {
+            let pairs = across(region, angle_deg).unwrap_or_default();
+            let width = pairs.iter().map(|(a, b)| a.distance(*b)).fold(0.0, f64::max);
+            (pairs.iter().map(|(a, b)| a.midpoint(*b)).collect(), width)
+        })
+        .collect()
+}
+
+fn contour(shape: &Shape, p: &FillParams, spacing: f64, len: f64, sewer: &mut Sewer) {
     for region in &shape.regions {
-        let Some((a, b)) = crate::textures::halves(&region.outer, dir) else {
+        let Some(pairs) = across(region, p.angle_deg) else {
             continue;
         };
-        let poly = |v: &[Point]| v[1..].iter().fold(Path::new().move_to(v[0]), |p, q| p.line_to(*q));
-        let g = SatinGeometry {
-            rail_a: poly(&a),
-            rail_b: poly(&b),
-            rungs: Vec::new(),
-        };
-        let Some(col) = crate::satin::Column::new(&g) else {
-            continue;
-        };
-        let pairs = col.pairs(0.2);
-        for (i, mut line) in crate::column::contour_lines(&pairs, spacing, len)
+        for (i, mut line) in Rows::of(p)
+            .pick(crate::column::contour_lines(&pairs, spacing, len))
             .into_iter()
             .enumerate()
         {
@@ -486,7 +692,7 @@ impl Guide {
 }
 
 /// Points along a closed ring, no more than `step` apart.
-fn densify(ring: &[Point], step: f64) -> Vec<Point> {
+pub(crate) fn densify(ring: &[Point], step: f64) -> Vec<Point> {
     let mut out = Vec::new();
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
@@ -503,7 +709,11 @@ fn florentine(shape: &Shape, p: &FillParams, guide: &[Point], entry: Point, sewe
         stitch_len_mm: p.stitch_length_mm,
         pull_comp_mm: p.pull_compensation_mm,
         staggers: FILL_STAGGERS,
-        split: crate::fill::RowSplit::default(),
+        split: crate::fill::RowSplit {
+            accordion: p.active_accordion().cloned(),
+            share: p.active_share().copied(),
+            ..crate::fill::RowSplit::default()
+        },
     };
     let Some(g) = Guide::new(guide) else {
         // No guide: straight rows at the fill angle.
@@ -526,6 +736,10 @@ fn florentine(shape: &Shape, p: &FillParams, guide: &[Point], entry: Point, sewe
     let travel = Travel::new(&flat);
     let mut flat_sewer = Sewer::new(&travel, crate::object::TRAVEL_LEN_MM);
     let angle = emb_geom::math::to_degrees(emb_geom::math::atan2(g.along.y, g.along.x));
+    if p.active_share().is_some() {
+        // The rows of a layer of a blend do not hide the travel below them.
+        flat_sewer.track_sewn();
+    }
     sew_tatami(&flat, &rows(angle), g.flat(entry), None, &mut flat_sewer);
     for (run, travel) in flat_sewer.finish_with_travel() {
         let pts: Vec<Point> = run.into_iter().map(|q| g.bent(q)).collect();
@@ -599,6 +813,46 @@ mod tests {
             let mid = Point::new(10.0, 10.0);
             let near = pts.iter().map(|q| q.distance(mid)).fold(f64::INFINITY, f64::min);
             assert!(near < 1.5, "{pattern:?}: {near}");
+        }
+    }
+
+    /// An own layout keeps the rings one row apart in all of the shape, and
+    /// a hole has no stitches in it (P31, ADR 0320).
+    #[test]
+    fn own_rings_cover_the_shape_and_leave_the_hole_free() {
+        let shape = square(30.0);
+        for pattern in [FillPattern::Offset, FillPattern::Spiral, FillPattern::Maze] {
+            let mut p = FillParams::default().with_pattern(pattern.clone());
+            p.spacing_mm = 1.0;
+            p.layout = PatternLayout {
+                center: Some(Point::new(8.0, 8.0)),
+                size_percent: 40.0,
+                turn_deg: 30.0,
+                hole_mm: 6.0,
+            };
+            let cut = with_hole(&shape, &p).expect("a hole");
+            let travel = Travel::new(&cut);
+            let mut sewer = Sewer::new(&travel, 3.0);
+            sew(&cut, &p, Point::ZERO, &mut sewer);
+            let runs = sewer.finish();
+            assert!(inside(&cut, &runs), "{pattern:?}");
+            let near = |q: Point| {
+                runs.iter()
+                    .flat_map(|r| r.windows(2))
+                    .map(|w| q.distance_to_segment(w[0], w[1]))
+                    .fold(f64::INFINITY, f64::min)
+            };
+            for i in 0..29 {
+                for j in 0..29 {
+                    let q = Point::new(1.0 + f64::from(i), 1.0 + f64::from(j));
+                    let from = q.distance(Point::new(8.0, 8.0));
+                    if from < 2.0 {
+                        assert!(near(q) > 0.8, "{pattern:?} {q:?}");
+                    } else if from > 4.0 {
+                        assert!(near(q) < 1.2, "{pattern:?} {q:?}: {}", near(q));
+                    }
+                }
+            }
         }
     }
 
@@ -700,5 +954,27 @@ mod tests {
         assert!(sloped > 100, "{sloped}");
         let flat = sewn(&shape, FillPattern::Florentine { guide: Vec::new() });
         assert!(!flat.is_empty());
+    }
+
+    /// A center very far away (a damaged file) gives rows over the shape, at
+    /// the density of the others.
+    #[test]
+    fn own_rings_with_a_center_very_far_away_cover_the_shape() {
+        let shape = square(20.0);
+        let mm = |x: f64| -> f64 {
+            let mut p = FillParams::default().with_pattern(FillPattern::Spiral);
+            p.set_center(Some(Point::new(x, 10.0)));
+            let travel = Travel::new(&shape);
+            let mut sewer = Sewer::new(&travel, 3.0);
+            sew(&shape, &p, Point::ZERO, &mut sewer);
+            let runs = sewer.finish();
+            assert!(inside(&shape, &runs));
+            let long = |l: &Vec<Point>| l.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
+            runs.iter().map(long).sum()
+        };
+        let near = mm(9.0);
+        for x in [1e5, 1e9, 1e12] {
+            assert!((mm(x) / near - 1.0).abs() < 0.25, "{x}: {} {near}", mm(x));
+        }
     }
 }

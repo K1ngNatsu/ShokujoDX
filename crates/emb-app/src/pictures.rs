@@ -564,6 +564,158 @@ fn run_command(st: &mut AppState, ctx: &egui::Context, cmd: Cmd) {
     }
 }
 
+/// Objects with the settings of P31.
+fn deco_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
+    use emb_model::{FillParams, FillPattern, ObjectKind, PatternLayout};
+    let p = emb_geom::Point::new;
+    let fill = |params: FillParams| ObjectKind::Fill {
+        outer: emb_geom::Path::ellipse(p(0.0, 60.0), 30.0, 22.0),
+        holes: Vec::new(),
+        params,
+    };
+    let with = |pattern: FillPattern| FillParams::default().with_pattern(pattern);
+    let layout = PatternLayout {
+        center: Some(p(-8.0, 56.0)),
+        size_percent: 45.0,
+        turn_deg: 20.0,
+        hole_mm: 6.0,
+    };
+    let split = |name: &str| FillPattern::ProgramSplit {
+        pattern: emb_model::SplitPattern::builtin(name).expect("built-in"),
+        scale: 1.0,
+    };
+    vec![
+        (
+            "spiral layout",
+            fill(FillParams {
+                layout,
+                spacing_mm: 1.0,
+                ..with(FillPattern::Spiral)
+            }),
+        ),
+        (
+            "radial layout",
+            fill(FillParams {
+                layout,
+                spacing_mm: 1.0,
+                ..with(FillPattern::Radial {
+                    center: Some(p(-8.0, 56.0)),
+                })
+            }),
+        ),
+        ("pattern satin", fill(with(split("Satin Flowers")))),
+        (
+            "motif fill",
+            fill(emb_model::FillParams {
+                spacing_mm: 9.0,
+                ..with(FillPattern::Motif {
+                    motif: emb_model::Motif::builtin("Wave").expect("built-in"),
+                    length_mm: 8.0,
+                    height_mm: 6.0,
+                    stagger: 0.0,
+                    gradient: 1.0,
+                    globe: false,
+                    more: emb_model::MotifMore {
+                        second: emb_model::Motif::builtin("Peak"),
+                        warp: Some(emb_model::Warp::new(emb_model::WarpKind::Perspective)),
+                        ..Default::default()
+                    },
+                })
+            }),
+        ),
+        (
+            "even contour",
+            fill(emb_model::FillParams {
+                even_density: true,
+                spacing_mm: 1.0,
+                ..with(FillPattern::Contour)
+            }),
+        ),
+        (
+            "cord",
+            ObjectKind::Running {
+                path: emb_geom::Path::ellipse(p(0.0, 60.0), 30.0, 22.0),
+                params: emb_model::RunningParams {
+                    cording: true,
+                    cord: Box::new(emb_model::Cord {
+                        width_mm: 3.0,
+                        name: "Twisted cord 12".into(),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            },
+        ),
+        (
+            "hand look",
+            fill(FillParams {
+                jagged_mm: 2.0,
+                jagged_b_mm: Some(0.0),
+                hand_look: Box::new(emb_model::HandLook {
+                    along_mm: 0.6,
+                    across_mm: 0.3,
+                    thick_percent: 20.0,
+                    look: 3,
+                }),
+                ..FillParams::default()
+            }),
+        ),
+        (
+            "motif run",
+            ObjectKind::Running {
+                path: emb_geom::Path::rect(emb_geom::BBox::new(p(-40.0, -30.0), p(40.0, 30.0))),
+                params: emb_model::RunningParams {
+                    motif: Some(emb_model::MotifRun {
+                        fit_curves: true,
+                        end_percent: 180.0,
+                        ..emb_model::MotifRun::new(emb_model::Motif::builtin("Scallop").expect("built-in"))
+                    }),
+                    ..Default::default()
+                },
+            },
+        ),
+        (
+            "stamp on satin",
+            ObjectKind::Satin {
+                geometry: emb_model::SatinGeometry::from_centerline(
+                    &emb_geom::Path::new().move_to(p(-30.0, 60.0)).line_to(p(30.0, 60.0)),
+                    18.0,
+                ),
+                params: emb_model::SatinParams {
+                    split_mm: 30.0,
+                    stamps: vec![emb_model::StampPlacement {
+                        stamp: emb_model::Stamp::builtin("Heart").expect("built-in"),
+                        center: p(0.0, 60.0),
+                        size_mm: 14.0,
+                        angle_deg: 20.0,
+                    }],
+                    ..Default::default()
+                },
+            },
+        ),
+    ]
+}
+
+/// The object `kind` alone in the design, selected, with the tool of its
+/// layout.
+fn deco_scene(st: &mut AppState, ctx: &egui::Context, kind: emb_model::ObjectKind) {
+    crate::stitch_control::open_folded(ctx);
+    st.select_all();
+    let old = st.selection.ids().to_vec();
+    let id = st.doc.edit("Add", |d| {
+        for id in old {
+            d.remove_object(id);
+        }
+        let t = d.threads[0].id;
+        d.add_object(t, kind)
+    });
+    st.selection.set(id);
+    st.focus_tab = Some(Tab::Properties);
+    if st.layout_object().is_some() {
+        st.set_tool(crate::draw::Tool::PatternLayout);
+    }
+}
+
 /// Objects with the settings of P25, for the pictures of their panels.
 fn stitch_control_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
     use emb_model::{ObjectKind, RunStyle, RunningParams, Sculpt};
@@ -859,6 +1011,36 @@ fn scenes() -> Vec<Scene> {
             },
         ));
     }
+    // P31: decorative stitching (each scene has "deco" in its name).
+    for (name, kind) in deco_objects() {
+        v.push(Scene::new(format!("deco {name}"), View::Screen, move |st, ctx| {
+            deco_scene(st, ctx, kind.clone());
+        }));
+    }
+    v.push(Scene::new("deco window patterns", View::Screen, |st, _| {
+        st.select_all();
+        st.my_patterns.open = true;
+    }));
+    for (name, made) in [("blends", false), ("blend layers", true)] {
+        v.push(Scene::new(
+            format!("deco window {name}"),
+            View::Screen,
+            move |st, ctx| {
+                st.stitch_tiles.sync = true;
+                let (_, kind) = deco_objects().swap_remove(0);
+                deco_scene(st, ctx, kind);
+                let peacock = emb_model::blend::blends().into_iter().find(|b| b.name == "Peacock");
+                if made && let Some(b) = peacock {
+                    st.use_blend(&b, emb_model::BlendThreads::OfTheBlend);
+                }
+                st.blends.open = true;
+            },
+        ));
+    }
+    v.push(Scene::new("deco window stamps", View::Screen, |st, _| {
+        st.select_all();
+        st.my_patterns.show_stamps();
+    }));
     // The tools and windows of P30 Milestone 5.
     v.push(Scene::new("shape library", View::Screen, |st, _| {
         st.set_tool(crate::draw::Tool::LibraryShape);

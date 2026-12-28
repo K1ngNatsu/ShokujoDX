@@ -215,7 +215,7 @@ pub const SPLIT_PATTERN_HELP: &str =
     "Where the needle goes in along the rows: the pattern that the needle points make.";
 pub const SPLIT_LINES_HELP: &str = "The rows are split where they cross these lines. To add lines, select the fill and lines, then Stitches > Direction > Split Lines.";
 pub const STAMP_HELP: &str =
-    "Shapes pressed into the fill: the rows get needle points along their lines, so they show like a carving.";
+    "Shapes pressed into the stitches: they get needle points along the lines, so the shapes show like a carving.";
 pub const HAND_HELP: &str = "Needle points move a little at random, so the stitches look sewn by hand. 0: off.";
 pub const CORDING_HELP: &str = "A line, then a stop to lay a cord on it, then an open zigzag that holds the cord down.";
 pub const CORNER_HELP: &str = "Mitre: the outer edge comes to a point. Cap: the outer edge is cut off straight. Lap: the column stops and a new one starts over the corner.";
@@ -226,15 +226,24 @@ pub const FRACTIONAL_HELP: &str =
 pub const AUTO_SPACING_HELP: &str = "Narrow parts of the column get more open spacing, wide parts denser spacing.";
 pub const ACCORDION_HELP: &str = "The spacing changes from start to end, for shading. Custom: set the spacing (× the set spacing) at points along the object.";
 pub const JAGGED_HELP: &str = "The edge stitches end at random distances, for fur or grass. 0: off.";
+pub const JAGGED_SIDES_HELP: &str = "Side B (rail B of a column, the far end of the rows of a fill) gets its own jagged edge. The set value is for the other side. 0: a clean edge.";
 pub const PULL_PERCENT_HELP: &str = "More pull compensation for wider columns: a percent of the width on each side.";
 pub const PULL_SIDES_HELP: &str = "Rail B gets its own pull compensation (the set value is for rail A).";
 pub const TRAPUNTO_HELP: &str = "Travel goes along the edge, not across the inside, so the inside can be padded.";
 pub const BLEND_HELP: &str =
     "A blend sews the shape in two or more colors. Each layer goes from dense to open (or back), so the colors mix.";
+pub const BLEND_COUNTS_HELP: &str = "The counts of this shape only. A blend has one color change more for each layer, and more trims where the rows of a layer are far from each other. With densities of 100 % together it has about the stitches of one color.";
+pub const BLEND_DENSITY_HELP: &str = "The part of the rows that this layer sews, at the start, at a quarter, in the middle, at three quarters and at the end. A row that no layer sews stays open; more than 100 % together gives rows with two colors.";
+pub const BLEND_SUM_HELP: &str =
+    "The densities of all layers together, from the start to the end. 100 %: each row has one color.";
 pub const FILL_HELP: &str = "How the stitches fill the shape.";
 pub const GUIDE_HELP: &str =
     "The rows bend like the guide line. To set it, select the fill and a line, then Stitches > Direction > Bend Rows.";
-pub const CENTER_HELP: &str = "Where the lines meet, measured from the middle of the shape (right, down).";
+pub const CENTER_HELP: &str =
+    "The center of the pattern, measured from the middle of the shape (right, down). Pattern Layout drags it.";
+pub const RING_SIZE_HELP: &str = "The size of the ring that has the form of the shape. The rings inside and outside of it keep the same distance, so the density stays the same.";
+pub const HOLE_HELP: &str =
+    "The width of a round hole in the middle of the pattern: no stitches meet there. 0: no hole.";
 pub const LIQUID_HELP: &str =
     "The stitch angle changes evenly along the column, also where the stitch angle lines turn it sharply.";
 pub const WIDTH_HELP: &str = "The width of the column that the line sews as. The line is its middle.";

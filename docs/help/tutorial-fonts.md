@@ -100,8 +100,8 @@ letters from 15 mm high.
 
 - **The font is not in the list.** Check the search field of the list: it
   keeps its text. Clear it.
-- **Design Info shows "smaller than the size range".** Make the text
-  larger, or use a font for small text.
+- **Design Info shows "smaller than the size range".** Give the text
+  more height, or use a font for small text.
 - **Large satin letters look loose.** Set **Stitch type** to
   **Automatic** or **Fill**.
 

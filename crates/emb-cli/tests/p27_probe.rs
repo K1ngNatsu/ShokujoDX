@@ -294,6 +294,7 @@ fn write_type_and_flourish_pictures() {
                 stagger: 0.5,
                 gradient: 1.0,
                 globe: false,
+                more: Default::default(),
             },
             FillPattern::Contour,
             FillPattern::Offset,

@@ -1405,12 +1405,7 @@ impl Ctx<'_> {
                 let guides = self.guides();
                 stagger_note(warnings);
                 p.not_read(
-                    &[
-                        "guided_fill_strategy",
-                        "guided_fill_angle",
-                        "stitch_position_method",
-                        "smoothness_mm",
-                    ],
+                    &["guided_fill_angle", "stitch_position_method", "smoothness_mm"],
                     warnings,
                 );
                 let pattern = if guides.is_empty() {
@@ -1418,7 +1413,10 @@ impl Ctx<'_> {
                 } else {
                     FillPattern::Guided { guides }
                 };
+                // Rows that are parallels of the guide, not copies of it.
+                let parallel = p.int("guided_fill_strategy") == Some(1);
                 let mut fp = base.with_pattern(pattern);
+                fp.even_density = parallel && matches!(fp.pattern, FillPattern::Guided { .. });
                 fp.spacing_mm = spacing;
                 fp.stitch_length_mm = max_len;
                 fp

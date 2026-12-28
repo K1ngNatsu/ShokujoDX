@@ -91,6 +91,7 @@ FillHoles
 FindCommand
 FixStitches
 FlorentineGuide
+FlowFill
 FontTestSheet
 Fonts
 ForwardColor
@@ -153,6 +154,7 @@ Monogram
 Motifs
 MyHoops
 MyMachines
+MyPatterns
 Needles
 New
 NewColorway
@@ -332,6 +334,8 @@ Tool(LineSelect)
 Tool(Manual)
 Tool(Measure)
 Tool(MirrorLine)
+Tool(PatternLayout)
+Tool(PlaceMotif)
 Tool(PolySelect)
 Tool(Rectangle)
 Tool(RefLine)

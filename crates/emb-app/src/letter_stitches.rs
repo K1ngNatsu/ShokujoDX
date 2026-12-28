@@ -73,21 +73,10 @@ fn split_ui(ui: &mut egui::Ui, f: &mut Fields, salt: &str, now: &mut SplitPatter
             .selected_text(crate::i18n::tr(&now.name))
             .height(360.0)
             .show_ui(ui, |ui| {
-                egui::Grid::new(salt).spacing([6.0, 6.0]).show(ui, |ui| {
-                    for (i, p) in emb_model::split::split_patterns().into_iter().enumerate() {
-                        let on = p.name == now.name;
-                        let picture = |painter: &egui::Painter, rect, ink| {
-                            crate::item_pictures::pattern(painter, rect, &p, 4.0, ink)
-                        };
-                        if crate::item_pictures::cell(ui, on, &p.name, picture).clicked() && !on {
-                            *now = p.clone();
-                            f.click(true);
-                        }
-                        if i % crate::item_pictures::COLUMNS == crate::item_pictures::COLUMNS - 1 {
-                            ui.end_row();
-                        }
-                    }
-                });
+                if let Some(p) = crate::my_patterns::grid(ui, salt, &now.name) {
+                    *now = p;
+                    f.click(true);
+                }
             });
     });
     let size = Row {
@@ -220,6 +209,22 @@ pub fn column_type_ui(ui: &mut egui::Ui, st: &mut AppState, p: &mut SatinParams)
             crate::kit::field(ui, tr("Jagged edge")).on_hover_text(tip);
             length_field(ui, &mut f, &mut p.jagged_mm, 0.0..=5.0, tip);
         });
+        let tip = tr(words::JAGGED_SIDES_HELP);
+        let mut other = p.jagged_b_mm.is_some();
+        if ui
+            .checkbox(&mut other, tr("Other jagged edge for side B"))
+            .on_hover_text(tip)
+            .changed()
+        {
+            p.jagged_b_mm = other.then_some(p.jagged_mm);
+            f.click(true);
+        }
+        if let Some(b) = &mut p.jagged_b_mm {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Jagged side B")).on_hover_text(tip);
+                length_field(ui, &mut f, b, 0.0..=5.0, tip);
+            });
+        }
         f.join(column_fields(ui, p, None));
         f
     });
@@ -234,6 +239,7 @@ pub fn with_column_type(p: &SatinParams, t: ColumnPattern) -> SatinParams {
         pull_compensation_mm: p.pull_compensation_mm,
         split_mm: p.split_mm,
         jagged_mm: p.jagged_mm,
+        jagged_b_mm: p.jagged_b_mm,
         ..SatinParams::with_pattern(t)
     }
 }

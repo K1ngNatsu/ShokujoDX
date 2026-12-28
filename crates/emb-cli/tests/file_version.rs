@@ -291,6 +291,174 @@ fn cases() -> Vec<Case> {
         (p.placement, p.tack_down, p.cover) = (false, emb_model::applique::TackDown::None, false);
         p.frame_out = true;
     });
+    // P31.
+    fn set(d: &mut Design, p: emb_model::FillPattern) -> &mut emb_model::FillParams {
+        let f = fill(d, FILL);
+        *f = f.with_pattern(p);
+        f
+    }
+    fn split(d: &mut Design) -> &mut emb_model::SplitPattern {
+        set(
+            d,
+            emb_model::FillPattern::ProgramSplit {
+                pattern: Default::default(),
+                scale: 1.0,
+            },
+        );
+        match &mut fill(d, FILL).pattern {
+            emb_model::FillPattern::ProgramSplit { pattern, .. } => pattern,
+            _ => panic!(),
+        }
+    }
+    let here = Some(Point::new(-14.0, 1.0));
+    case!("center of a spiral", 2, move |d| set(d, emb_model::FillPattern::Spiral)
+        .set_center(here));
+    case!("center of a radial fill", 1, move |d| set(
+        d,
+        emb_model::FillPattern::Radial { center: None }
+    )
+    .set_center(here));
+    case!("hole of a radial fill", 2, |d| set(
+        d,
+        emb_model::FillPattern::Radial { center: None }
+    )
+    .layout
+    .hole_mm = 3.0);
+    case!("size of the rings", 2, |d| set(d, emb_model::FillPattern::Offset)
+        .layout
+        .size_percent = 50.0);
+    case!("a layout that a tatami does not use", 1, |d| fill(d, FILL)
+        .layout
+        .size_percent = 50.0);
+    case!("distance of the tiles", 2, |d| split(d).tiling.gap_x_mm = 3.0);
+    case!("a pattern with satin", 2, |d| *split(d) =
+        emb_model::SplitPattern::builtin("Satin Dots").unwrap());
+    fn stamp() -> emb_model::StampPlacement {
+        emb_model::StampPlacement {
+            stamp: emb_model::Stamp::builtin("Circle").unwrap(),
+            center: Point::new(-15.0, 0.0),
+            size_mm: 6.0,
+            angle_deg: 0.0,
+        }
+    }
+    case!("stamp on a tatami", 1, |d| fill(d, FILL).stamps.push(stamp()));
+    case!("stamp on a satin fill", 2, |d| {
+        let f = set(
+            d,
+            emb_model::FillPattern::Columns {
+                column: ColumnPattern::Satin,
+            },
+        );
+        f.stamps.push(stamp());
+        f.stamps_on_satin = true;
+    });
+    case!("stamp of before on a satin fill", 1, |d| set(
+        d,
+        emb_model::FillPattern::Columns {
+            column: ColumnPattern::Satin
+        }
+    )
+    .stamps
+    .push(stamp()));
+    fn motif(more: emb_model::MotifMore) -> emb_model::FillPattern {
+        emb_model::FillPattern::Motif {
+            motif: emb_model::Motif::default(),
+            length_mm: 6.0,
+            height_mm: 4.0,
+            stagger: 0.5,
+            gradient: 1.0,
+            globe: true,
+            more,
+        }
+    }
+    fn motifs(d: &mut Design, more: emb_model::MotifMore) {
+        set(d, motif(more));
+    }
+    case!("motif fill of before", 1, |d| motifs(d, Default::default()));
+    case!("return rows", 2, |d| motifs(
+        d,
+        emb_model::MotifMore {
+            second: emb_model::Motif::builtin("Wave"),
+            ..Default::default()
+        }
+    ));
+    case!("motifs that fit", 2, |d| motifs(
+        d,
+        emb_model::MotifMore {
+            fit: true,
+            ..Default::default()
+        }
+    ));
+    case!("perspective", 2, |d| motifs(
+        d,
+        emb_model::MotifMore {
+            warp: Some(emb_model::Warp::new(emb_model::WarpKind::Perspective)),
+            ..Default::default()
+        }
+    ));
+    case!("motif run of before", 1, |d| run(d, RUN).motif =
+        Some(emb_model::MotifRun::new(emb_model::Motif::default())));
+    case!("motifs that grow", 2, |d| run(d, RUN).motif =
+        Some(emb_model::MotifRun {
+            end_percent: 200.0,
+            ..emb_model::MotifRun::new(emb_model::Motif::default())
+        }));
+    case!("motifs that fit curves", 2, |d| run(d, RUN).motif =
+        Some(emb_model::MotifRun {
+            fit_curves: true,
+            ..emb_model::MotifRun::new(emb_model::Motif::default())
+        }));
+    case!("even density", 2, |d| {
+        set(d, emb_model::FillPattern::Contour).even_density = true;
+    });
+    case!("even density of a type that has none", 1, |d| fill(d, FILL)
+        .even_density = true);
+    // P31 Milestone 6.
+    case!("cording as before", 1, |d| run(d, RUN).cording = true);
+    case!("the color and the name of a cord", 1, |d| {
+        let p = run(d, RUN);
+        p.cording = true;
+        p.cord.color = Rgb(1, 2, 3);
+        p.cord.name = "Red cord".into();
+    });
+    case!("the width of a cord", 2, |d| {
+        let p = run(d, RUN);
+        p.cording = true;
+        p.cord.width_mm = 3.0;
+    });
+    case!("a cord of a line with no cording", 1, |d| run(d, RUN).cord.width_mm =
+        3.0);
+    case!("the same jagged edge", 1, |d| fill(d, FILL).jagged_b_mm = Some(0.0));
+    case!("another jagged edge", 2, |d| fill(d, FILL).jagged_b_mm = Some(1.0));
+    fn half() -> Option<Box<emb_model::RowShare>> {
+        Some(Box::new(emb_model::RowShare::of_layers(&[[50.0; 5]])[0]))
+    }
+    case!("a layer of a blend", 2, |d| fill(d, FILL).share = half());
+    case!("a layer of a blend of a column", 2, |d| satin(d).share = half());
+    case!("a layer of a type with no rows", 1, |d| {
+        set(d, emb_model::FillPattern::Maze).share = half();
+    });
+    case!("a density profile of a type that had none", 2, |d| {
+        let p = set(d, emb_model::FillPattern::Offset);
+        p.accordion = Some(emb_model::Accordion::presets()[0].1.clone());
+        p.curve_profile = true;
+    });
+    case!("an old profile that does nothing", 1, |d| {
+        set(d, emb_model::FillPattern::Offset).accordion = Some(emb_model::Accordion::presets()[0].1.clone());
+    });
+    case!("another jagged edge of a column", 2, |d| satin(d).jagged_b_mm =
+        Some(1.0));
+    case!("hand look", 2, |d| run(d, RUN).hand_look.along_mm = 0.8);
+    case!("thicker stitches", 2, |d| fill(d, FILL).hand_look.thick_percent = 30.0);
+    case!("hand look of a column", 2, |d| satin(d).hand_look.across_mm = 0.2);
+    case!("the variant of a look with no effect", 1, |d| fill(d, FILL)
+        .hand_look
+        .look = 4);
+    case!("the variant of the hand stitch", 2, |d| {
+        let p = fill(d, FILL);
+        p.hand_mm = 0.3;
+        p.hand_look.look = 4;
+    });
     // P28 and P33: nothing that changes the stitches.
     case!("status and words", 1, |d| {
         d.status = Some(emb_model::order::DesignStatus::Approved);

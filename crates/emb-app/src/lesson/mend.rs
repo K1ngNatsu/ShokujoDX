@@ -58,6 +58,8 @@ windows! {
     cutwork: crate::cutwork::CutworkWindow,
     monogram_window: crate::monogram::MonogramWindow,
     motifs_window: crate::motifs::MotifsWindow,
+    my_patterns: crate::my_patterns::MyPatternsWindow,
+    blends: crate::blends_ui::BlendsWindow,
     families_window: crate::families::FamiliesWindow,
     team_window: crate::teamnames::TeamNamesWindow,
     fabric_dialog: Option<crate::styles::FabricDialog>,

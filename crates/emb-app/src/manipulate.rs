@@ -122,6 +122,8 @@ pub enum DragOp {
         origin: Point,
         key: MergeKey,
     },
+    /// Pattern Layout tool: moves a handle of a pattern.
+    Layout(crate::pattern_layout::LayoutDrag),
     /// Reshape tool: moves a node (`handle` is `None`) or one of its handles.
     ReshapeNode {
         id: ObjectId,
@@ -507,6 +509,7 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
         | DragOp::Letter { .. }
         | DragOp::Baseline { .. }
         | DragOp::RulerZero { .. }
+        | DragOp::Layout(_)
         | DragOp::Guide { .. } => {}
         DragOp::Backdrop {
             picture,
@@ -542,6 +545,7 @@ impl DragOp {
             | DragOp::ReshapeMarker { key, .. }
             | DragOp::Letter { key, .. }
             | DragOp::Baseline { key, .. } => Some(key),
+            DragOp::Layout(d) => Some(&d.key),
             DragOp::Marquee { .. } | DragOp::ReshapeBox { .. } | DragOp::RulerZero { .. } => None,
         }
     }
@@ -577,6 +581,7 @@ pub fn end_drag(st: &mut AppState, map: &ViewMap) {
         | DragOp::ReshapeRung { .. }
         | DragOp::Letter { .. }
         | DragOp::Baseline { .. }
+        | DragOp::Layout(_)
         | DragOp::Guide { .. } => st.doc.end_merge(),
         DragOp::RulerZero { .. } => {}
         DragOp::ReshapeBox { .. } => {}

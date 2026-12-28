@@ -427,7 +427,8 @@ delante.
    letra**.
 
 **Importar** lee una fuente de bordado (.embfont) o una fuente de mapa de
-bits (.bdf, .fon). **Exportar** escribe el alfabeto. **Renombrar** y
+bits (.bdf, .fon). Si ya tiene una fuente con su nombre, la nueva recibe un
+número. **Exportar** escribe el alfabeto. **Renombrar** y
 **Eliminar** lo cambian.
 
 Los colores de los objetos se quedan: una letra de objetos con dos hilos tiene

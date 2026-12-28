@@ -11,7 +11,9 @@ use emb_model::thread::{COMMON_WEIGHTS, DEFAULT_WEIGHT};
 use emb_model::{Rgb, ThreadKind};
 
 use crate::app::AppState;
+use crate::assets::AssetKind;
 use crate::i18n::{fill, tr};
+use crate::incoming::{Outcome, Shelf, Taken};
 
 /// The most characters of a name or a code.
 const MAX_TEXT: usize = 80;
@@ -57,16 +59,18 @@ pub fn files_in(dir: &Path) -> BTreeMap<String, Option<PathBuf>> {
     out
 }
 
-/// A name that is not in `names`: `name`, else `name 2` and so on.
-fn free_name(names: &[String], name: &str) -> String {
-    let taken = |n: &str| names.iter().any(|x| x.to_lowercase() == n.to_lowercase());
-    if !taken(name) {
-        return name.to_string();
-    }
-    (2..)
-        .map(|k| format!("{name} {k}"))
-        .find(|n| !taken(n))
-        .unwrap_or_default()
+/// A name for a new chart: `name`, else `name 2` and so on. `true`: this is
+/// the name of a chart of `charts` with the threads of `same`.
+fn free_name(charts: &[ThreadChart], name: &str, same: Option<&[ChartThread]>) -> (String, bool) {
+    crate::incoming::free_name(name, charts.len() + 1, |n| {
+        let n = n.to_lowercase();
+        let mut all = charts.iter().filter(|c| c.name.to_lowercase() == n).peekable();
+        if all.peek().is_none() {
+            return (n == emb_model::stock::STOCK_CHART.to_lowercase()).then_some(Taken::Other);
+        }
+        let found = same.is_some_and(|t| all.any(|c| c.threads == t));
+        Some(if found { Taken::Same } else { Taken::Other })
+    })
 }
 
 /// Writes `chart` to a CSV file in `dir`; `old` is its file of before,
@@ -74,14 +78,17 @@ fn free_name(names: &[String], name: &str) -> String {
 fn write_chart(dir: &Path, chart: &ThreadChart, old: Option<&Path>) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let stem = emb_model::order::file_text(&chart.name);
-    let mut p = dir.join(format!("{stem}.csv"));
-    let mut k = 2;
+    let first = dir.join(format!("{stem}.csv"));
+    let bytes = chart.to_csv().into_bytes();
     // The file of another chart stays.
-    while p.exists() && old != Some(p.as_path()) {
-        p = dir.join(format!("{stem} {k}.csv"));
-        k += 1;
-    }
-    emb_geom::file::write(&p, chart.to_csv().into_bytes()).map_err(|e| format!("{}: {e}", p.display()))?;
+    let mine = old.filter(|o| crate::incoming::numbered(&first).take(1000).any(|p| p == **o));
+    let p = match mine {
+        Some(p) => {
+            emb_geom::file::write(p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
+            p.to_path_buf()
+        }
+        None => crate::incoming::add_file(&first, &bytes)?.0,
+    };
     if let Some(old) = old.filter(|o| *o != p) {
         // Left behind, it would come back as a second chart.
         std::fs::remove_file(old).map_err(|e| format!("{}: {e}", old.display()))?;
@@ -126,13 +133,48 @@ impl AppState {
             .is_some_and(|c| self.charts_window.mine.contains_key(&c.name))
     }
 
+    /// Imports `chart` from the file `p` and shows it. Returns its name if it
+    /// was there already.
+    pub fn take_chart(&mut self, p: &Path, chart: ThreadChart) -> Option<String> {
+        self.save_my_chart();
+        self.message.clear();
+        if let Some(dir) = self.chart_dir() {
+            let file = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let done = std::fs::read(p).map_err(|e| e.to_string()).and_then(|bytes| {
+                let mut shelf = Shelf::open(AssetKind::Charts, &dir, &self.charts)?;
+                let a = shelf.add(&file, &bytes, false)?;
+                Ok((a.path.as_deref().and_then(|p| ThreadChart::load(p).ok()), a))
+            });
+            if let Ok((read, a)) = done {
+                let named = |c: &ThreadChart| c.name.to_lowercase() == a.name.to_lowercase();
+                if !self.charts.iter().any(named)
+                    && let Some(c) = read
+                {
+                    // Also a chart that another program put there.
+                    self.charts.push(c);
+                }
+                self.chart_index = self.charts.iter().position(named).unwrap_or(0);
+                self.find_my_charts();
+                self.charts_window.name = None;
+                return (a.outcome == Outcome::There).then_some(a.name);
+            }
+        }
+        // There is no folder, or it takes no file: the chart is there until
+        // the program ends, and the message of `add_my_chart` says it.
+        let (name, there) = free_name(&self.charts, &chart.name, Some(&chart.threads));
+        if there {
+            self.chart_index = self.charts.iter().position(|c| c.name == name).unwrap_or(0);
+            return Some(name);
+        }
+        self.add_my_chart(chart);
+        None
+    }
+
     /// Adds `chart` as a chart of the user, with a free name, and shows it.
     pub fn add_my_chart(&mut self, mut chart: ThreadChart) {
         self.save_my_chart();
         self.find_my_charts();
-        let mut names: Vec<String> = self.charts.iter().map(|c| c.name.clone()).collect();
-        names.push(emb_model::stock::STOCK_CHART.into());
-        chart.name = free_name(&names, &chart.name);
+        chart.name = free_name(&self.charts, &chart.name, None).0;
         self.charts_window.mine.insert(chart.name.clone(), None);
         self.charts_window.dirty = Some(chart.name.clone());
         self.charts.push(chart);

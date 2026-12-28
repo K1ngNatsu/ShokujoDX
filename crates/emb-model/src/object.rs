@@ -7,7 +7,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::ThreadId;
 use crate::applique::{AppliqueParams, AppliquePiece};
+use crate::blend::RowShare;
+use crate::cord::{Cord, HandLook};
+use crate::layout::PatternLayout;
 use crate::motif::{Motif, MotifRun};
+use crate::motif_fill::{MotifMore, MotifSizes};
 use crate::split::{SplitPattern, StampPlacement};
 
 /// Stable identifier of an object in a design. It does not change when the
@@ -46,6 +50,10 @@ pub struct DesignObject {
     /// Objects with the same group number are selected and moved together.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<u32>,
+    /// The layers of one color blend have the same number, and no other
+    /// object has it (`Design::blend_layers`, ADR 0329).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blend: Option<u32>,
     /// A locked object cannot be selected on the canvas.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
@@ -176,6 +184,7 @@ impl DesignObject {
             && self.start == o.start
             && self.end == o.end
             && self.group == o.group
+            && self.blend == o.blend
             && self.locked == o.locked
             && self.functions == o.functions
             && self.stitch_functions == o.stitch_functions
@@ -1601,10 +1610,17 @@ pub struct RunningParams {
     /// much, so the line looks sewn by hand (0: off).
     #[serde(skip_serializing_if = "is_zero")]
     pub hand_mm: f64,
+    /// The parts of the hand-stitch look with a value of their own (P31,
+    /// ADR 0325).
+    #[serde(default, skip_serializing_if = "hand_is_default")]
+    pub hand_look: Box<HandLook>,
     /// Cording: a run to show where the cord goes, a stop to lay the cord,
     /// then a zigzag that holds the cord down.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub cording: bool,
+    /// The cord of a line with cording (P31, ADR 0326).
+    #[serde(default, skip_serializing_if = "cord_is_default")]
+    pub cord: Box<Cord>,
     /// With a ripple, the line sews as copies of itself that get smaller
     /// round a point or move along a guide (P11 Milestone 4). The border
     /// and the motif are not used then.
@@ -1721,7 +1737,17 @@ impl Ripple {
     pub const MAX_LINES: u32 = 500;
 }
 
-fn is_zero(v: &f64) -> bool {
+/// serde: the default look is not written.
+fn hand_is_default(h: &HandLook) -> bool {
+    *h == HandLook::default()
+}
+
+/// serde: the default cord is not written.
+fn cord_is_default(c: &Cord) -> bool {
+    *c == Cord::default()
+}
+
+pub(crate) fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 
@@ -1735,7 +1761,9 @@ impl Default for RunningParams {
             border: None,
             motif: None,
             hand_mm: 0.0,
+            hand_look: Box::default(),
             cording: false,
+            cord: Box::default(),
             ripple: None,
             cut: false,
             curve_gap_mm: 0.0,
@@ -1972,13 +2000,25 @@ pub struct SatinParams {
     /// Accordion spacing: the spacing changes along the column.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accordion: Option<Accordion>,
+    /// The rows of a layer of a blend (P31, ADR 0327), in place of the
+    /// accordion spacing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<Box<RowShare>>,
     /// Jagged edge: needle points on the rails move in at random by up to
     /// this much (fur, grass); 0: off.
     #[serde(skip_serializing_if = "is_zero")]
     pub jagged_mm: f64,
+    /// Another amount for the other side (rail B of a column, the far end
+    /// of the rows of a fill; P31, ADR 0325). None: as `jagged_mm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jagged_b_mm: Option<f64>,
     /// Hand-stitch effect: needle points move at random by up to this much.
     #[serde(skip_serializing_if = "is_zero")]
     pub hand_mm: f64,
+    /// The parts of the hand-stitch look with a value of their own (P31,
+    /// ADR 0325).
+    #[serde(default, skip_serializing_if = "hand_is_default")]
+    pub hand_look: Box<HandLook>,
     /// Pull compensation as a percent of the width, on each side, added to
     /// `pull_compensation_mm`.
     #[serde(skip_serializing_if = "is_zero")]
@@ -2026,6 +2066,25 @@ pub struct SatinParams {
     /// 0: the standard (15 %).
     #[serde(skip_serializing_if = "is_zero")]
     pub short_percent: f64,
+    /// Carving stamps (P31 Milestone 3, ADR 0322): the stitches get needle
+    /// points where they cross the lines of the stamps. For the types of
+    /// [`ColumnPattern::takes_stamps`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stamps: Vec<StampPlacement>,
+}
+
+impl SatinParams {
+    /// These settings for another column, whose settings are `own`: its
+    /// stamps are places in the design, so they stay, and the rows of a
+    /// blend are of its layers.
+    #[must_use]
+    pub fn for_another(&self, own: &SatinParams) -> SatinParams {
+        SatinParams {
+            stamps: own.stamps.clone(),
+            share: own.share.clone(),
+            ..self.clone()
+        }
+    }
 }
 
 /// One line of the table of **Auto spacing**: at this width of the column,
@@ -2146,6 +2205,23 @@ impl Accordion {
         };
         f.max(1.0)
     }
+
+    /// The part of the profile from `from` to `to` (0 to 1; the other way
+    /// round if `to` is the smaller one).
+    pub fn part(&self, from: f64, to: f64) -> Accordion {
+        let (lo, hi) = (from.min(to), from.max(to));
+        let mut points = vec![(0.0, self.factor(from))];
+        let mut inner: Vec<(f64, f64)> = (self.points.iter())
+            .filter(|q| q.0 > lo && q.0 < hi)
+            .map(|q| ((q.0 - from) / (to - from), q.1))
+            .collect();
+        if to < from {
+            inner.reverse();
+        }
+        points.extend(inner);
+        points.push((1.0, self.factor(to)));
+        Accordion { points }
+    }
 }
 
 /// The stitch type of a column (a satin column, or a line with a border).
@@ -2252,6 +2328,15 @@ impl ColumnPattern {
         }
     }
 
+    /// Types whose stitches go from side to side, so that a stamp shows.
+    pub fn takes_stamps(&self) -> bool {
+        self.is_satin()
+            || matches!(
+                self,
+                ColumnPattern::Raised { .. } | ColumnPattern::Tatami { .. } | ColumnPattern::ProgramSplit { .. }
+            )
+    }
+
     /// Open types: no underlay by default (it would show).
     pub fn is_open(&self) -> bool {
         matches!(
@@ -2286,8 +2371,11 @@ impl Default for SatinParams {
             spacing_at: 0.5,
             auto_spacing: false,
             accordion: None,
+            share: None,
             jagged_mm: 0.0,
+            jagged_b_mm: None,
             hand_mm: 0.0,
+            hand_look: Box::default(),
             pull_percent: 0.0,
             pull_b_mm: None,
             omit_last: false,
@@ -2299,6 +2387,7 @@ impl Default for SatinParams {
             repeats: 1,
             short_distance_mm: 0.0,
             short_percent: 0.0,
+            stamps: Vec::new(),
         }
     }
 }
@@ -2313,6 +2402,11 @@ impl SatinParams {
         [(0.0, 130.0), (3.0, 100.0), (5.0, 80.0)]
             .map(|(width_mm, percent)| DensityStep { width_mm, percent })
             .to_vec()
+    }
+
+    /// The jagged edge of rail A and of rail B, mm.
+    pub fn jagged_sides(&self) -> (f64, f64) {
+        (self.jagged_mm, self.jagged_b_mm.unwrap_or(self.jagged_mm))
     }
 
     /// The band of the column, if the column is one of two or more bands
@@ -2404,12 +2498,24 @@ pub struct FillParams {
     /// rows).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accordion: Option<Accordion>,
+    /// The rows of a layer of a blend (P31, ADR 0327), in place of the
+    /// accordion spacing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<Box<RowShare>>,
     /// Jagged edge: row ends move in at random by up to this much; 0: off.
     #[serde(skip_serializing_if = "is_zero")]
     pub jagged_mm: f64,
+    /// Another amount for the other side (rail B of a column, the far end
+    /// of the rows of a fill; P31, ADR 0325). None: as `jagged_mm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jagged_b_mm: Option<f64>,
     /// Hand-stitch effect: needle points move at random by up to this much.
     #[serde(skip_serializing_if = "is_zero")]
     pub hand_mm: f64,
+    /// The parts of the hand-stitch look with a value of their own (P31,
+    /// ADR 0325).
+    #[serde(default, skip_serializing_if = "hand_is_default")]
+    pub hand_look: Box<HandLook>,
     /// A direction line for the column types (satin and the others): the
     /// stitches go at its angle to the line at each place, so they turn
     /// with the line. Without it, they go at `angle_deg`.
@@ -2448,6 +2554,33 @@ pub struct FillParams {
     /// (0.3 mm).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub travel_margin_mm: f64,
+    /// The center, the size, the turn and the hole of the pattern, for the
+    /// types that have them ([`FillPattern::layout_kind`]; P31 Milestone 1,
+    /// ADR 0320).
+    #[serde(default, skip_serializing_if = "PatternLayout::is_standard")]
+    pub layout: PatternLayout,
+    /// The stamps press into the satin of a column type and of a flexi split
+    /// too (P31 Milestone 3, ADR 0322). Off in a design of before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stamps_on_satin: bool,
+    /// The rows of a curved fill are one spacing apart in all of the shape
+    /// (P31 Milestone 5, ADR 0324). For [`FillPattern::has_even_density`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub even_density: bool,
+    /// The accordion spacing also sews on the curved types and on motif
+    /// fills (P31, ADR 0327). A file of before can have a profile there that
+    /// did nothing.
+    ///
+    /// In a fill of columns, the profile goes one time over the whole shape,
+    /// not over each part that sews by itself (ADR 0329).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub curve_profile: bool,
+    /// For a part of a fill (cut for a hooping or with the knife): the outline of the whole
+    /// fill. The rows of a curved fill whose density changes are the rows of
+    /// the whole, so the density goes on over the cut (ADR 0329). A part
+    /// that goes out of it sews its own rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whole: Option<std::sync::Arc<(Path, Vec<Path>)>>,
 }
 
 /// The offset of the needle points of each row of a fill, in percent of the
@@ -2575,6 +2708,36 @@ pub struct DirectionLine {
     pub rest_angle_deg: Option<f64>,
 }
 
+impl DirectionLine {
+    /// The place of `p` along the line (the point of the line nearest to
+    /// it), in mm from the start. The line goes straight on at its ends.
+    pub fn place(&self, p: Point) -> f64 {
+        let last = self.points.len().saturating_sub(2);
+        let mut best = (f64::INFINITY, 0.0);
+        let mut done = 0.0;
+        for (i, w) in self.points.windows(2).enumerate() {
+            let d = w[1] - w[0];
+            let len = d.length();
+            if len < 1e-9 {
+                continue;
+            }
+            let mut u = (p - w[0]).dot(d) / len;
+            if i > 0 {
+                u = u.max(0.0);
+            }
+            if i < last {
+                u = u.min(len);
+            }
+            let away = p.distance(w[0] + d * (u / len));
+            if away < best.0 - 1e-9 {
+                best = (away, done + u);
+            }
+            done += len;
+        }
+        best.1
+    }
+}
+
 impl Default for FillParams {
     fn default() -> Self {
         Self {
@@ -2587,8 +2750,11 @@ impl Default for FillParams {
             stamps: Vec::new(),
             trapunto: false,
             accordion: None,
+            share: None,
             jagged_mm: 0.0,
+            jagged_b_mm: None,
             hand_mm: 0.0,
+            hand_look: Box::default(),
             direction: None,
             underlay_by_section: false,
             row_offsets: None,
@@ -2598,11 +2764,31 @@ impl Default for FillParams {
             pull_percent: 0.0,
             section_overlap_mm: 0.0,
             travel_margin_mm: 0.0,
+            layout: PatternLayout::default(),
+            stamps_on_satin: false,
+            even_density: false,
+            curve_profile: false,
+            whole: None,
         }
     }
 }
 
 impl RunningParams {
+    /// These settings for another line, whose settings are `own`: its stamps
+    /// and the target of its ripple are places in the design, so they stay.
+    #[must_use]
+    pub fn for_another(&self, own: &RunningParams) -> RunningParams {
+        let mut p = self.clone();
+        if let Some(b) = &mut p.border {
+            let own = own.border.as_ref().map(|b| b.column.clone()).unwrap_or_default();
+            b.column = b.column.for_another(&own);
+        }
+        if let Some(r) = &mut p.ripple {
+            r.target = own.ripple.as_ref().and_then(|r| r.target);
+        }
+        p
+    }
+
     /// The line has stitches that [`RunningParams::curve_gap_mm`] makes
     /// shorter on curves: the plain runs, the networks and the ripples. The
     /// needle points of a manual line are its own points (ADR 0257).
@@ -2635,6 +2821,11 @@ impl RunningParams {
 }
 
 impl FillParams {
+    /// The jagged edge of the two ends of the rows, mm.
+    pub fn jagged_sides(&self) -> (f64, f64) {
+        (self.jagged_mm, self.jagged_b_mm.unwrap_or(self.jagged_mm))
+    }
+
     /// `true` if the fill has settings of its own for the parts of a satin
     /// fill or for its travel (ADR 0261).
     pub fn has_part_settings(&self) -> bool {
@@ -2657,15 +2848,78 @@ impl FillParams {
     /// long row does not pull more than this.
     pub const MAX_PERCENT_PULL_MM: f64 = 2.0;
 
-    /// These settings for another fill, whose settings are `own`: its stamps
-    /// and its direction line are places in the design, so they stay.
+    /// The sizes of a motif fill, for [`crate::MotifGrid`].
+    pub fn motif_sizes(&self) -> Option<MotifSizes<'_>> {
+        let FillPattern::Motif {
+            length_mm,
+            height_mm,
+            stagger,
+            gradient,
+            globe,
+            more,
+            ..
+        } = &self.pattern
+        else {
+            return None;
+        };
+        Some(MotifSizes {
+            length_mm: *length_mm,
+            height_mm: *height_mm,
+            spacing_mm: self.spacing_mm,
+            angle_deg: self.angle_deg,
+            stagger: *stagger,
+            gradient: *gradient,
+            globe: *globe,
+            more,
+            center: self.layout.center,
+        })
+    }
+
+    /// The stamps that sew.
+    pub fn sewn_stamps(&self) -> &[StampPlacement] {
+        if self.pattern.takes_stamps() || (self.stamps_on_satin && self.pattern.is_satin_for_stamps()) {
+            &self.stamps
+        } else {
+            &[]
+        }
+    }
+
+    /// Gives the fill the split pattern `p`: in place of the one that it
+    /// has, or as a program split. The stitch length changes with it only if
+    /// it is the standard one.
+    pub fn set_split_pattern(&mut self, p: &SplitPattern) {
+        let before = self.pattern.defaults().1;
+        match &mut self.pattern {
+            FillPattern::ProgramSplit { pattern, .. } | FillPattern::FlexiSplit { pattern, .. } => {
+                *pattern = p.clone();
+                if self.stitch_length_mm == before {
+                    self.stitch_length_mm = self.pattern.defaults().1;
+                }
+            }
+            _ => {
+                *self = self.with_pattern(FillPattern::ProgramSplit {
+                    pattern: p.clone(),
+                    scale: 1.0,
+                });
+            }
+        }
+    }
+
+    /// These settings for another fill, whose settings are `own`: its stamps,
+    /// its direction line and the center of its pattern are places in the
+    /// design, so they stay.
     #[must_use]
     pub fn for_another(&self, own: &FillParams) -> FillParams {
-        FillParams {
+        let mut p = FillParams {
             stamps: own.stamps.clone(),
             direction: own.direction.clone(),
+            share: own.share.clone(),
+            whole: own.whole.clone(),
             ..self.clone()
-        }
+        };
+        p.layout.center = None;
+        p.set_center(own.center());
+        p
     }
 
     /// Default settings for the fill type `pattern`, with the angle and the
@@ -2685,7 +2939,10 @@ impl FillParams {
                 | FillPattern::Tartan { .. }
                 | FillPattern::Gradient { .. }
         ) || matches!(&pattern, FillPattern::Columns { column } if !column.is_open());
-        Self {
+        let stamps_on_satin = pattern.is_satin_for_stamps() && !self.stamps.is_empty();
+        // A profile that sews goes on with the new type.
+        let profile = self.curve_profile || self.active_accordion().is_some();
+        let new = Self {
             spacing_mm,
             stitch_length_mm,
             angle_deg: self.angle_deg,
@@ -2697,7 +2954,7 @@ impl FillParams {
             } else {
                 self.underlay.clone()
             },
-            stamps: if pattern.takes_stamps() {
+            stamps: if pattern.takes_stamps() || stamps_on_satin {
                 self.stamps.clone()
             } else {
                 Vec::new()
@@ -2711,8 +2968,13 @@ impl FillParams {
             pattern,
             trapunto: self.trapunto,
             accordion: self.accordion.clone(),
+            share: self.share.clone(),
+            curve_profile: false,
+            whole: self.whole.clone(),
             jagged_mm: self.jagged_mm,
+            jagged_b_mm: self.jagged_b_mm,
             hand_mm: self.hand_mm,
+            hand_look: self.hand_look.clone(),
             underlay_by_section: self.underlay_by_section,
             row_offsets: self.row_offsets.clone(),
             row_random_percent: self.row_random_percent,
@@ -2721,7 +2983,12 @@ impl FillParams {
             pull_percent: if keeps_pull { self.pull_percent } else { 0.0 },
             section_overlap_mm: self.section_overlap_mm,
             travel_margin_mm: self.travel_margin_mm,
-        }
+            layout: self.layout,
+            stamps_on_satin,
+            even_density: self.even_density,
+        };
+        let curve_profile = profile && new.accordion.is_some() && new.needs_curve_profile();
+        Self { curve_profile, ..new }
     }
 }
 
@@ -2819,6 +3086,9 @@ pub enum FillPattern {
         gradient: f64,
         #[serde(default)]
         globe: bool,
+        /// More settings (P31 Milestone 4).
+        #[serde(default, skip_serializing_if = "MotifMore::is_standard")]
+        more: MotifMore,
     },
     /// Tatami rows with the needle points where the program-split pattern
     /// puts them, so they make a picture. `scale` sizes the pattern tile.
@@ -2993,6 +3263,7 @@ impl FillPattern {
                 stagger: 0.5,
                 gradient: 1.0,
                 globe: false,
+                more: MotifMore::default(),
             },
             FillPattern::ProgramSplit {
                 pattern: SplitPattern::default(),
@@ -3027,8 +3298,31 @@ impl FillPattern {
     }
 
     /// Fill types that carving stamps can be pressed into (rows of tatami).
+    /// (See [`FillParams::sewn_stamps`] for the types of satin.)
     pub fn takes_stamps(&self) -> bool {
         matches!(self, FillPattern::Tatami | FillPattern::ProgramSplit { .. })
+    }
+
+    /// Curved types whose rows come closer together at some places, so they
+    /// can have even density instead.
+    pub fn has_even_density(&self) -> bool {
+        matches!(
+            self,
+            FillPattern::Contour
+                | FillPattern::Radial { .. }
+                | FillPattern::Guided { .. }
+                | FillPattern::Florentine { .. }
+        )
+    }
+
+    /// Types that sew as satin across the shape, with
+    /// [`FillParams::stamps_on_satin`].
+    pub fn is_satin_for_stamps(&self) -> bool {
+        match self {
+            FillPattern::Columns { column } => column.takes_stamps(),
+            FillPattern::FlexiSplit { .. } => true,
+            _ => false,
+        }
     }
 
     /// Fill types of straight tatami rows in sections: tatami, program
@@ -3124,6 +3418,12 @@ impl FillPattern {
             FillPattern::CrossStitch { .. } => (2.5, 3.0),
             FillPattern::Stipple { .. } => (1.5, 1.5),
             FillPattern::Motif { .. } => (6.0, 2.0),
+            // The plain fill round the artwork and between the tiles.
+            FillPattern::ProgramSplit { pattern, .. } | FillPattern::FlexiSplit { pattern, .. }
+                if pattern.has_plain_fill() =>
+            {
+                (0.4, 3.0)
+            }
             FillPattern::ProgramSplit { .. } | FillPattern::FlexiSplit { .. } => (0.4, 7.0),
             FillPattern::UserSplit { .. } => (0.4, 5.0),
             FillPattern::Laydown { .. } => (2.0, 4.0),
@@ -3841,5 +4141,37 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Copy Properties and styles leave the center of the pattern of the
+    /// other fill, and a type that sews as satin keeps the stamps.
+    #[test]
+    fn a_center_and_stamps_stay_with_their_fill() {
+        let spiral = |x: f64| {
+            let mut p = FillParams::default().with_pattern(FillPattern::Spiral);
+            p.set_center(Some(Point::new(x, 0.0)));
+            p.spacing_mm = x;
+            p
+        };
+        let p = spiral(1.0).for_another(&spiral(9.0));
+        assert_eq!((p.center(), p.spacing_mm), (Some(Point::new(9.0, 0.0)), 1.0));
+        let none = FillParams::default();
+        assert_eq!(spiral(1.0).for_another(&none).center(), None);
+
+        let stamp = crate::StampPlacement {
+            stamp: crate::Stamp::builtin("Heart").unwrap(),
+            center: Point::ZERO,
+            size_mm: 10.0,
+            angle_deg: 0.0,
+        };
+        let stamped = FillParams {
+            stamps: vec![stamp],
+            ..FillParams::default()
+        };
+        let satin = stamped.with_pattern(FillPattern::Columns {
+            column: ColumnPattern::Satin,
+        });
+        assert_eq!((satin.stamps.len(), satin.stamps_on_satin), (1, true));
+        assert!(stamped.with_pattern(FillPattern::Spiral).stamps.is_empty());
     }
 }

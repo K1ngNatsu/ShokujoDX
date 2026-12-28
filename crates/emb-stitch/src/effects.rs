@@ -40,6 +40,92 @@ pub fn hash01(seed: u64, i: u64) -> f64 {
 /// Seed of the hand-stitch effect (needle path `i` has the seed + `i`).
 pub(crate) const HAND_SEED: u64 = 0x48414E44;
 
+/// The hand-stitch effect of an object: `hand_mm` and its look (P31, ADR
+/// 0325).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Hand {
+    pub mm: f64,
+    look: emb_model::HandLook,
+}
+
+/// A look has the seed of the effect plus this for each number.
+const LOOK_SEED: u64 = 0x5EED_0001_0000;
+/// The parts of the look have seeds of their own.
+const ALONG_SEED: u64 = 0xA1 << 48;
+const ACROSS_SEED: u64 = 0xAC << 48;
+const THICK_SEED: u64 = 0x7C << 48;
+/// A needle point moves along the stitches by at most this part of the
+/// shorter stitch beside it, so no stitch goes back.
+const ALONG_PART: f64 = 0.4;
+/// A shorter stitch does not sew three times, mm.
+const THICK_FROM_MM: f64 = 1.0;
+
+impl Hand {
+    pub fn new(mm: f64, look: &emb_model::HandLook) -> Hand {
+        Hand { mm, look: look.sound() }
+    }
+
+    /// `true` if it moves needle points.
+    pub fn moves(&self) -> bool {
+        self.mm > 0.0 || self.look.along_mm > 0.0 || self.look.across_mm > 0.0
+    }
+
+    /// Moves the needle points of the run `run` of the object, as [`hand`].
+    pub fn apply(&self, points: &mut [Point], run: usize, repeats: bool) {
+        let seed = HAND_SEED
+            .wrapping_add(run as u64)
+            .wrapping_add(LOOK_SEED.wrapping_mul(u64::from(self.look.look)));
+        self.along_and_across(points, seed, repeats);
+        hand(points, self.mm, seed, repeats);
+    }
+
+    /// Each needle point but the ends goes along its stitch and across it.
+    fn along_and_across(&self, points: &mut [Point], seed: u64, repeats: bool) {
+        let (along, across) = (self.look.along_mm, self.look.across_mm);
+        // The points of stitches that repeat stay in their holes.
+        if (along <= 0.0 && across <= 0.0) || points.len() < 3 || repeats {
+            return;
+        }
+        let before = points.to_vec();
+        for i in 1..before.len() - 1 {
+            let (d0, d1) = (before[i] - before[i - 1], before[i + 1] - before[i]);
+            let Some(u) = d0.normalized().or(d1.normalized()) else {
+                continue;
+            };
+            let n = Point::new(-u.y, u.x);
+            let part = |seed2: u64| 2.0 * hash01(seed ^ seed2, i as u64) - 1.0;
+            let room = ALONG_PART * d0.length().min(d1.length());
+            points[i] += u * (along.min(room) * part(ALONG_SEED)) + n * (across.min(room) * part(ACROSS_SEED));
+        }
+    }
+
+    /// How many times each stitch of `points` sews, for the thicker
+    /// stitches (empty: each stitch one time). Travel (`travel`: ranges of
+    /// stitches) stays thin.
+    pub fn times(&self, points: &[Point], run: usize, travel: &[std::ops::Range<usize>]) -> Vec<u32> {
+        let part = self.look.thick_percent / 100.0;
+        if part <= 0.0 || points.len() < 2 {
+            return Vec::new();
+        }
+        let seed = (HAND_SEED ^ THICK_SEED)
+            .wrapping_add(run as u64)
+            .wrapping_add(LOOK_SEED.wrapping_mul(u64::from(self.look.look)));
+        let mut times: Vec<u32> = points
+            .windows(2)
+            .enumerate()
+            .map(|(i, w)| {
+                let thick = w[0].distance(w[1]) >= THICK_FROM_MM && hash01(seed, i as u64) < part;
+                if thick { 3 } else { 1 }
+            })
+            .collect();
+        for r in travel {
+            let end = r.end.min(times.len());
+            times[r.start.min(end)..end].fill(1);
+        }
+        times
+    }
+}
+
 /// Hand-stitch effect: moves each needle point but the first and the last
 /// by up to `amount` mm in a random direction. With `repeats`, the points
 /// have stitches that repeat ([`crate::running::bean`]): a point that is the
@@ -109,7 +195,13 @@ pub fn percent_factor(percent: f64) -> f64 {
 /// that come too close across the stitches are left out
 /// ([`crate::satin::thin_across`]).
 pub fn spaced_pairs(col: &Column, p: &SatinParams, step: f64) -> Vec<(Point, Point)> {
-    crate::satin::thin_across(spaced(col, p, step), step)
+    let all = crate::satin::thin_across(spaced(col, p, step), step);
+    let Some(share) = p.share.as_deref() else {
+        return all;
+    };
+    let own = crate::density::Rows::Share(share).pick(all);
+    // One stitch is no column.
+    if own.len() < 2 { Vec::new() } else { own }
 }
 
 /// [`spaced_pairs`] before the pairs that are too close go.
@@ -197,10 +289,6 @@ pub fn lap_parts(line: &Polyline, extend: f64, corner_cos: f64) -> Vec<Vec<Point
     parts
 }
 
-/// Width and spacing of the zigzag that holds a cord down, in mm.
-pub const CORD_ZIGZAG_MM: f64 = 2.0;
-pub const CORD_SPACING_MM: f64 = 2.5;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -281,8 +369,8 @@ mod tests {
 
     use emb_geom::Path;
     use emb_model::{
-        Accordion, Corner, Design, FillParams, LineBorder, ObjectKind, RunningParams, SatinGeometry, StitchKind,
-        ThreadId, Underlay,
+        Accordion, Corner, Design, FillParams, HandLook, LineBorder, ObjectKind, RunningParams, SatinGeometry,
+        StitchKind, ThreadId, Underlay,
     };
 
     use crate::object::stitch_object;
@@ -490,6 +578,146 @@ mod tests {
         assert!(s.runs[0].points.iter().all(|p| p.y == 0.0));
         assert_eq!(s.runs[1].stop, Some(crate::StopReason::PlaceCord));
         assert!(s.runs[1].points.iter().any(|p| p.y.abs() > 0.9));
+    }
+
+    /// The zigzag fits the cord: its needle points are beside it.
+    #[test]
+    fn the_zigzag_is_a_little_wider_than_the_cord() {
+        for width in [0.5, 1.2, 4.0, 8.0] {
+            let mut d = Design::new("t");
+            let mut params = RunningParams {
+                cording: true,
+                ..RunningParams::default()
+            };
+            params.cord.width_mm = width;
+            let path = Path::new().move_to(Point::ZERO).line_to(Point::new(60.0, 0.0));
+            let id = d.add_object(ThreadId(0), ObjectKind::Running { path, params });
+            let s = stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap();
+            let zigzag = &s.runs[1].points;
+            assert!(zigzag.len() > 20);
+            assert!(
+                zigzag.iter().all(|p| (p.y.abs() - width / 2.0 - 0.4).abs() < 1e-6),
+                "{width}"
+            );
+        }
+    }
+
+    /// Each part of the hand look changes one thing, the same each time.
+    #[test]
+    fn the_parts_of_the_hand_look() {
+        let sew = |look: HandLook| {
+            let mut d = Design::new("t");
+            let params = RunningParams {
+                stitch_length_mm: 3.0,
+                hand_look: Box::new(look),
+                ..RunningParams::default()
+            };
+            let path = Path::new().move_to(Point::ZERO).line_to(Point::new(90.0, 0.0));
+            let id = d.add_object(ThreadId(0), ObjectKind::Running { path, params });
+            stitch_object(d.object(id).unwrap(), Point::ZERO)
+                .unwrap()
+                .runs
+                .remove(0)
+        };
+        let plain = sew(HandLook::default());
+        let along = sew(HandLook {
+            along_mm: 1.0,
+            ..Default::default()
+        });
+        assert_eq!(along.points.len(), plain.points.len());
+        assert!(along.points.iter().all(|p| p.y == 0.0));
+        let lens: Vec<f64> = along.points.windows(2).map(|w| w[1].x - w[0].x).collect();
+        assert!(lens.iter().all(|l| *l > 0.5), "no stitch goes back: {lens:?}");
+        assert!(lens.iter().any(|l| *l < 2.5) && lens.iter().any(|l| *l > 3.5));
+        let across = HandLook {
+            across_mm: 0.5,
+            ..Default::default()
+        };
+        let a = sew(across);
+        assert!(
+            a.points
+                .iter()
+                .zip(&plain.points)
+                .all(|(p, q)| p.x == q.x && p.y.abs() <= 0.5)
+        );
+        assert!(a.points.iter().any(|p| p.y.abs() > 0.2));
+        assert_eq!(a, sew(across), "the same each time");
+        assert_ne!(a, sew(HandLook { look: 1, ..across }), "another look");
+        let thick = sew(HandLook {
+            thick_percent: 40.0,
+            ..Default::default()
+        });
+        let n = thick.times.iter().filter(|t| **t == 3).count();
+        assert_eq!(thick.points, plain.points);
+        assert!((6..=18).contains(&n), "{n} of {}", thick.times.len());
+        // Wrong values of a file do no harm.
+        let bad = sew(HandLook {
+            along_mm: f64::NAN,
+            across_mm: 900.0,
+            thick_percent: -4.0,
+            look: u32::MAX,
+        });
+        assert!(bad.points.iter().all(|p| p.y.abs() <= 1.5));
+    }
+
+    /// Each side of a column and of the rows of a fill has its own edge.
+    #[test]
+    fn a_jagged_edge_for_each_side() {
+        let geometry =
+            SatinGeometry::from_centerline(&Path::new().move_to(Point::ZERO).line_to(Point::new(40.0, 0.0)), 8.0);
+        let fill = |a: f64, b: Option<f64>| {
+            let mut d = Design::new("t");
+            let params = FillParams {
+                angle_deg: 0.0,
+                jagged_mm: a,
+                jagged_b_mm: b,
+                underlay: emb_model::Underlay::None,
+                ..FillParams::default()
+            };
+            let outer = Path::rect(emb_geom::BBox::new(Point::ZERO, Point::new(20.0, 20.0)));
+            let id = d.add_object(
+                ThreadId(0),
+                ObjectKind::Fill {
+                    outer,
+                    holes: Vec::new(),
+                    params,
+                },
+            );
+            let s = stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap();
+            let all: Vec<Point> = s.runs.into_iter().flat_map(|r| r.points).collect();
+            let near = |x: f64| all.iter().filter(|p| (p.x - x).abs() < 0.3).count();
+            (near(0.0), near(20.0))
+        };
+        let clean = fill(0.0, None);
+        let (a, b) = fill(3.0, Some(0.0));
+        assert!(a < clean.0 / 2 && b >= clean.1 / 2, "{a} {b} {clean:?}");
+        let (a, b) = fill(0.0, Some(3.0));
+        assert!(a >= clean.0 / 2 && b < clean.1 / 2, "{a} {b} {clean:?}");
+        let sides = |a: f64, b: Option<f64>| {
+            let p = SatinParams {
+                split_mm: 12.0,
+                jagged_mm: a,
+                jagged_b_mm: b,
+                underlay: emb_model::Underlay::None,
+                ..SatinParams::default()
+            };
+            let pts = crate::satin::satin(&geometry, &p, Point::ZERO, None).unwrap();
+            let side = |up: bool| {
+                let ys: Vec<f64> = pts
+                    .iter()
+                    .map(|q| if up { q.y } else { -q.y })
+                    .filter(|y| *y > 0.5)
+                    .collect();
+                ys.iter().sum::<f64>() / ys.len() as f64
+            };
+            (side(true) < 3.4, side(false) < 3.4)
+        };
+        let one = sides(3.0, Some(0.0));
+        let other = sides(0.0, Some(3.0));
+        assert!(
+            one.0 != one.1 && other.0 != other.1 && one.0 == other.1,
+            "{one:?} {other:?}"
+        );
     }
 
     #[test]

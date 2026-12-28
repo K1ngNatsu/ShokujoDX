@@ -132,11 +132,19 @@ gestickt wird:
 
 - **Akkordeon-Abstand**: Der Abstand ändert sich vom Anfang zum Ende, für
   Schattierungen. **Benutzerdefiniert**: Legen Sie den Abstand an Punkten
-  entlang des Objekts fest.
+  entlang des Objekts fest. Füllungen aus Reihen, Ringen und Motiven haben
+  ihn auch.
 - **Handstich**: Die Einstichpunkte verschieben sich zufällig ein wenig,
-  damit die Stiche von Hand gestickt aussehen.
+  darum sehen die Stiche wie von Hand gestickt aus. **Handstich-Look** hat
+  einen Wert für jede Art der Bewegung: entlang der Stiche (lange und kurze
+  Stiche), quer zu den Stichen (andere Winkel) und dickere Stiche (einige
+  werden dreimal gestickt). **Variante** gibt ein anderes zufälliges
+  Aussehen.
 - **Kordel**: eine Linie, ein Stopp, um eine Kordel darauf zu legen, dann
-  ein offener Zickzack, der die Kordel festhält.
+  ein offener Zickzack, der die Kordel festhält. Stellen Sie die Breite, die
+  Farbe und den Namen der Kordel ein: Der Zickzack passt zur Breite, die
+  3D-Ansicht zeigt die Kordel, und das Arbeitsblatt zeigt ihre Länge. Eine
+  Kordel ist kein Garn, darum bleiben die Farben des Designs.
 - **Ecken**: **Gehrung** (die Außenkante läuft in eine Spitze aus),
   **Gerade** (die Außenkante ist gerade abgeschnitten) oder **Überlappen**
   (die Säule endet, und eine neue beginnt über der Ecke).
@@ -152,7 +160,8 @@ gestickt wird:
 - **Automatischer Abstand**: Schmale Teile der Säule bekommen einen
   offeneren Abstand, breite Teile einen dichteren.
 - **Gezackter Rand**: Die Randstiche enden in zufälligen Abständen, für
-  Fell oder Gras.
+  Fell oder Gras. **Anderer gezackter Rand für Seite B** gibt den zwei
+  Seiten verschiedene Werte, zum Beispiel eine glatte Seite.
 - **Zugausgleich** in Prozent und **Zug Schiene B**: mehr Zug für breitere
   Säulen und einen eigenen Zug für Seite B.
 - **Trapunto**: Verbindungen gehen entlang der Kante, nicht quer durch das

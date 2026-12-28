@@ -1257,6 +1257,8 @@ pub(crate) mod tests {
             cutwork: _,
             families_window: _,
             motifs_window: _,
+            my_patterns: _,
+            blends: _,
             keyboard_window: _,
             team_window: _,
             swatch_window: _,
@@ -1298,6 +1300,7 @@ pub(crate) mod tests {
             sketch_seen: _,
             sheet_product: _,
             sheet_picture: _,
+            blend_numbers: _,
             preview_cache: _,
             turntable: _,
             project_copies: _,
@@ -1984,12 +1987,12 @@ pub(crate) mod tests {
         let mut t = Two::new();
         let st = t.st();
         st.artwork.trace_thread = Some(emb_model::ThreadId(2));
-        st.decor.blend_thread = Some(emb_model::ThreadId(2));
+        st.blends.second = Some(emb_model::ThreadId(2));
         st.column_bands.threads = vec![Some(emb_model::ThreadId(2)); 2];
         st.color_fills.colors[0].0 = Some(emb_model::ThreadId(2));
         st.seq_scroll_to = Some(ObjectId(1));
         st.switch_tab(1);
-        assert_eq!((st.artwork.trace_thread, st.decor.blend_thread), (None, None));
+        assert_eq!((st.artwork.trace_thread, st.blends.second), (None, None));
         assert!(st.column_bands.threads.iter().all(Option::is_none));
         assert!(st.color_fills.colors.iter().all(|c| c.0.is_none()));
         assert_eq!(st.seq_scroll_to, None);

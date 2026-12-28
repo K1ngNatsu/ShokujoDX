@@ -93,7 +93,10 @@ pub fn areas(design: &Design) -> Vec<Vec<Vec<Point>>> {
                 out.push(r);
             }
             ObjectKind::Satin { geometry, params }
-                if params.pattern.is_satin() && params.accordion.is_none() && params.spacing_mm < OPEN_SPACING_MM =>
+                if params.pattern.is_satin()
+                    && params.accordion.is_none()
+                    && params.share.is_none()
+                    && params.spacing_mm < OPEN_SPACING_MM =>
             {
                 let side = |p: &emb_geom::Path| -> Vec<Point> { rings(p).into_iter().flatten().collect() };
                 let mut ring = side(&geometry.rail_a);
@@ -122,7 +125,15 @@ fn covers(p: &FillParams) -> bool {
             | FillPattern::UserSplit { .. }
     );
     let satin = matches!(p.pattern, FillPattern::Columns { column } if column.is_satin());
-    (rows || satin) && p.accordion.is_none() && p.jagged_mm <= 0.0 && p.hand_mm <= 0.0 && p.spacing_mm < OPEN_SPACING_MM
+    let whole = p.active_layout().hole_mm == 0.0;
+    (rows || satin)
+        && whole
+        && p.active_accordion().is_none()
+        && p.active_share().is_none()
+        && p.jagged_sides().0.max(p.jagged_sides().1) <= 0.0
+        && p.hand_mm <= 0.0
+        && !p.hand_look.is_active(p.hand_mm)
+        && p.spacing_mm < OPEN_SPACING_MM
 }
 
 impl CheckMap {
@@ -379,6 +390,7 @@ mod tests {
             while (b - x).abs() > 1e-9 {
                 let nx = if b > a { (x + 3.0).min(b) } else { (x - 3.0).max(b) };
                 out.push(Strand {
+                    cord: None,
                     a: Point::new(x, y),
                     b: Point::new(nx, y),
                     color: Rgb(30, 60, 160),

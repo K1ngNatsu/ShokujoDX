@@ -123,11 +123,18 @@ The **Effects** part of Object Properties changes how a satin column
 sews:
 
 - **Accordion spacing**: the spacing changes from start to end, for
-  shading. **Custom**: set the spacing at points along the object.
+  shading. **Custom**: set the spacing at points along the object. Fills of
+  rows, rings and motifs have it too.
 - **Hand stitch**: needle points move a little at random, so the
-  stitches look sewn by hand.
+  stitches look sewn by hand. **Hand look** has a value for each kind of
+  movement: along the stitches (long and short stitches), across the
+  stitches (other angles) and thicker stitches (some sew three times).
+  **Variant** gives another random look.
 - **Cording**: a line, a stop to lay a cord on it, then an open zigzag
-  that holds the cord down.
+  that holds the cord down. Set the width, the color and the name of the
+  cord: the zigzag fits the width, the 3D view shows the cord, and the
+  worksheet shows its length. A cord is not a thread, so the colors of the
+  design stay.
 - **Corners**: **Mitre** (the outer edge comes to a point), **Cap** (the
   outer edge is cut off straight) or **Lap** (the column stops and a new
   one starts over the corner).
@@ -142,7 +149,8 @@ sews:
 - **Auto spacing**: narrow parts of the column get more open spacing,
   wide parts denser spacing.
 - **Jagged edge**: the edge stitches end at random distances, for fur or
-  grass.
+  grass. **Other jagged edge for side B** gives the two sides different
+  amounts, for example one clean side.
 - **Pull compensation** in percent, and **Rail B pull**: more pull for
   wider columns, and a pull of its own for side B.
 - **Trapunto**: travel goes along the edge, not across the inside, so the

@@ -53,9 +53,41 @@ pub fn column_params(k: &mut ObjectKind) -> Option<&mut SatinParams> {
     }
 }
 
+/// The settings of the column `c` with the type `pattern`: the default
+/// settings of the type. The pull compensation, the split length, the jagged
+/// edge and the hand-stitch look stay, and also the stamps, the density
+/// profile and the rows of a blend if the type can have them.
+fn column_with(c: &SatinParams, pattern: ColumnPattern) -> SatinParams {
+    let rows = pattern.has_shared_rows();
+    let new = SatinParams::with_pattern(pattern);
+    SatinParams {
+        pull_compensation_mm: c.pull_compensation_mm,
+        split_mm: c.split_mm,
+        jagged_mm: c.jagged_mm,
+        jagged_b_mm: c.jagged_b_mm,
+        hand_mm: c.hand_mm,
+        hand_look: c.hand_look.clone(),
+        accordion: c.accordion.clone().filter(|_| rows),
+        // (A type that cannot share rows makes one object of the blend:
+        // `Design::settle_blend_types`.)
+        share: c.share.clone(),
+        // The upper layers of a blend have no underlay.
+        underlay: if c.share.is_some() && c.underlay == emb_model::Underlay::None {
+            emb_model::Underlay::None
+        } else {
+            new.underlay.clone()
+        },
+        stamps: if pattern.takes_stamps() {
+            c.stamps.clone()
+        } else {
+            Vec::new()
+        },
+        ..new
+    }
+}
+
 /// Sets the column type of the satin columns and bordered lines in `ids`,
-/// with the default settings of the type (pull compensation and split
-/// length stay). One undo step; returns the number of objects changed.
+/// with the settings of [`column_with`]. One undo step; returns the number of objects changed.
 pub fn set_column(st: &mut AppState, ids: &[ObjectId], pattern: ColumnPattern) -> usize {
     let targets: Vec<ObjectId> = ids
         .iter()
@@ -74,11 +106,7 @@ pub fn set_column(st: &mut AppState, ids: &[ObjectId], pattern: ColumnPattern) -
         .edit(crate::i18n::fill("Column type {}", &[&tr(pattern.name())]), |d| {
             for id in &targets {
                 if let Some(c) = d.object_mut(*id).and_then(|o| column_params(&mut o.kind)) {
-                    *c = SatinParams {
-                        pull_compensation_mm: c.pull_compensation_mm,
-                        split_mm: c.split_mm,
-                        ..SatinParams::with_pattern(pattern)
-                    };
+                    *c = column_with(c, pattern);
                 }
             }
         });
@@ -113,42 +141,106 @@ pub fn set_fill(st: &mut AppState, ids: &[ObjectId], pattern: FillPattern) -> us
     fills.len()
 }
 
-/// The selection is one fill and one line: the line becomes the guide of a
-/// Florentine fill, and the line is removed. One undo step.
+/// The fills of `ids`.
+fn fills_of(st: &AppState, ids: &[ObjectId]) -> Vec<ObjectId> {
+    let fill = |id: &ObjectId| {
+        matches!(
+            st.doc.design().object(*id).map(|o| &o.kind),
+            Some(ObjectKind::Fill { .. })
+        )
+    };
+    ids.iter().copied().filter(fill).collect()
+}
+
+/// The selection is one or more fills and one line: the line becomes the
+/// guide of Florentine fills, and the line is removed. One undo step. Fills
+/// with one guide bend as one: a row goes on from one fill to the next.
 pub fn florentine_guide(st: &mut AppState) -> bool {
-    let d = st.doc.design();
-    let ids = st.selection.in_sew_order(d);
-    let find = |want_fill: bool| {
-        ids.iter().copied().find(|id| match d.object(*id).map(|o| &o.kind) {
-            Some(ObjectKind::Fill { .. }) => want_fill,
-            Some(ObjectKind::Running { .. }) => !want_fill,
-            _ => false,
-        })
-    };
-    let (Some(fill), Some(line), 2) = (find(true), find(false), ids.len()) else {
-        st.message = tr("Select one fill and one line: the line becomes the guide of the fill rows.").into();
+    let ids = st.selection.in_sew_order(st.doc.design());
+    let fills = fills_of(st, &ids);
+    let lines = line_points(st, &ids);
+    // (A line of more than one part stays: only one part can be the guide.)
+    let (false, [(line, guide)]) = (fills.is_empty() || ids.len() != fills.len() + 1, lines.as_slice()) else {
+        st.message = tr("Select one or more fills and one line: the line becomes the guide of the fill rows.").into();
         return false;
     };
-    let Some(guide) = d.object(line).and_then(|o| o.kind.paths().next()).and_then(|p| {
-        p.flatten(0.1)
-            .into_iter()
-            .next()
-            .map(|l| l.points)
-            .filter(|pts| pts.len() >= 2)
-    }) else {
-        return false;
-    };
+    let (line, guide) = (*line, guide.clone());
     st.doc.edit(tr("Bend Rows"), |d| {
-        if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(fill).map(|o| &mut o.kind) {
-            if !matches!(params.pattern, FillPattern::Florentine { .. }) {
-                *params = params.with_pattern(FillPattern::Florentine { guide: Vec::new() });
+        for fill in &fills {
+            if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(*fill).map(|o| &mut o.kind) {
+                if !matches!(params.pattern, FillPattern::Florentine { .. }) {
+                    *params = params.with_pattern(FillPattern::Florentine { guide: Vec::new() });
+                }
+                params.pattern = FillPattern::Florentine { guide: guide.clone() };
             }
-            params.pattern = FillPattern::Florentine { guide };
         }
         d.remove_object(line);
     });
-    st.selection.set(fill);
+    st.selection.set_all(fills);
     st.message = tr("The line is now the guide of the fill rows (Florentine).").into();
+    true
+}
+
+/// The selection is two open lines: they become a fill between them, whose
+/// rows flow from the one to the other with even density (P31 Milestone 5,
+/// ADR 0324). The lines are used up. One undo step.
+pub fn flow_fill(st: &mut AppState) -> bool {
+    let d = st.doc.design();
+    let ids = st.selection.in_sew_order(d);
+    let open = |id: &ObjectId| match d.object(*id).filter(|o| !o.locked).map(|o| &o.kind) {
+        Some(ObjectKind::Running { path, .. }) => {
+            let subs = path.subpaths();
+            let ends = path.flatten(0.1);
+            let one = subs.len() == 1 && !subs[0].is_closed() && ends.len() == 1 && ends[0].points.len() >= 2;
+            one.then(|| {
+                (
+                    path.clone(),
+                    ends[0].points[0],
+                    ends[0].points[ends[0].points.len() - 1],
+                )
+            })
+        }
+        _ => None,
+    };
+    let lines: Vec<_> = ids.iter().filter_map(open).collect();
+    let ([(a, a0, a1), (b, b0, b1)], 2) = (lines.as_slice(), ids.len()) else {
+        st.message = tr("Select two open lines: the fill goes from the one to the other.").into();
+        return false;
+    };
+    // The second line goes back to the start of the first one.
+    let ahead = a0.distance(*b0) + a1.distance(*b1) <= a0.distance(*b1) + a1.distance(*b0);
+    let (b, start) = if ahead { (b.reversed(), *b1) } else { (b.clone(), *b0) };
+    let mut outer = a.clone().line_to(start);
+    outer.cmds.extend(b.cmds.into_iter().skip(1));
+    let outer = outer.close();
+    let guides = line_points(st, &ids).into_iter().map(|(_, l)| l).collect();
+    let thread = d.object(ids[0]).map(|o| o.thread);
+    let now = &d.current.fill;
+    let params = emb_model::FillParams {
+        even_density: true,
+        ..now.with_pattern(FillPattern::Guided { guides })
+    };
+    let id = st.doc.edit(tr("Fill Between Lines"), |d| {
+        let t = crate::draw::thread_for_new(d, thread);
+        // At the place of the upper line: what lies on the lines lies on the
+        // fill.
+        let at = d.objects().iter().rposition(|o| ids.contains(&o.id));
+        let id = d.insert_object(
+            at.unwrap_or(usize::MAX),
+            t,
+            ObjectKind::Fill {
+                outer,
+                holes: Vec::new(),
+                params,
+            },
+        );
+        for id in &ids {
+            d.remove_object(*id);
+        }
+        id
+    });
+    st.selection.set(id);
+    st.message = tr("The rows of the fill flow from the one line to the other.").into();
     true
 }
 
@@ -218,41 +310,38 @@ fn line_points(st: &AppState, ids: &[ObjectId]) -> Vec<(ObjectId, Vec<emb_geom::
         .collect()
 }
 
-/// The selection is one fill and one or more lines: the lines become the
-/// guides of a guided fill (P11 Milestone 4), and are removed. One undo step.
+/// The selection is one or more fills and one or more lines: the lines
+/// become the guides of guided fills (P11 Milestone 4), and are removed. One
+/// undo step.
 pub fn guide_lines(st: &mut AppState) -> bool {
-    let d = st.doc.design();
-    let ids = st.selection.in_sew_order(d);
-    let fills: Vec<ObjectId> = ids
-        .iter()
-        .copied()
-        .filter(|id| matches!(d.object(*id).map(|o| &o.kind), Some(ObjectKind::Fill { .. })))
-        .collect();
+    let ids = st.selection.in_sew_order(st.doc.design());
+    let fills = fills_of(st, &ids);
     let lines = line_points(st, &ids);
-    let ([fill], false) = (fills.as_slice(), lines.is_empty()) else {
-        st.message = tr("Select one fill and one or more lines: the fill rows follow the lines.").into();
+    if fills.is_empty() || lines.is_empty() {
+        st.message = tr("Select one or more fills and one or more lines: the fill rows follow the lines.").into();
         return false;
-    };
-    let fill = *fill;
+    }
     let mut line_ids: Vec<ObjectId> = lines.iter().map(|(id, _)| *id).collect();
     line_ids.dedup();
     st.doc.edit(tr("Follow Lines"), |d| {
-        if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(fill).map(|o| &mut o.kind) {
-            let mut all = match &params.pattern {
-                FillPattern::Guided { guides } => guides.clone(),
-                _ => {
-                    *params = params.with_pattern(FillPattern::Guided { guides: Vec::new() });
-                    Vec::new()
-                }
-            };
-            all.extend(lines.into_iter().map(|(_, l)| l));
-            params.pattern = FillPattern::Guided { guides: all };
+        for fill in &fills {
+            if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(*fill).map(|o| &mut o.kind) {
+                let mut all = match &params.pattern {
+                    FillPattern::Guided { guides } => guides.clone(),
+                    _ => {
+                        *params = params.with_pattern(FillPattern::Guided { guides: Vec::new() });
+                        Vec::new()
+                    }
+                };
+                all.extend(lines.iter().map(|(_, l)| l.clone()));
+                params.pattern = FillPattern::Guided { guides: all };
+            }
         }
         for id in &line_ids {
             d.remove_object(*id);
         }
     });
-    st.selection.set(fill);
+    st.selection.set_all(fills);
     st.message = tr("The fill rows now follow the lines (guided fill).").into();
     true
 }
@@ -807,5 +896,93 @@ mod tests {
         let fill_types = FillPattern::all().len() - 1;
         let columns = ColumnPattern::ALL.len();
         assert_eq!(h.st.doc.undo_len(), 1 + columns + (columns - 1) + 1 + fill_types);
+    }
+
+    /// One line shapes several fills, and two lines make a fill between them
+    /// (P31 Milestone 5).
+    #[test]
+    fn one_guide_for_two_fills_and_a_fill_between_two_lines() {
+        let mut h = Harness::empty();
+        let line = |y: f64, flip: bool| {
+            let p = emb_geom::Path::new().move_to(Point::new(0.0, y)).cubic_to(
+                Point::new(10.0, y - 9.0),
+                Point::new(30.0, y + 9.0),
+                Point::new(40.0, y),
+            );
+            ObjectKind::Running {
+                path: if flip { p.reversed() } else { p },
+                params: Default::default(),
+            }
+        };
+        let fill = |x: f64| ObjectKind::Fill {
+            outer: emb_geom::Path::rect(emb_geom::BBox::new(Point::new(x, 0.0), Point::new(x + 15.0, 20.0))),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let add = |h: &mut Harness, kinds: Vec<ObjectKind>| {
+            let ids: Vec<ObjectId> = h.st.doc.edit("Add", |d| {
+                let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+                kinds.into_iter().map(|k| d.add_object(t, k)).collect()
+            });
+            h.st.selection.set_all(ids.clone());
+            ids
+        };
+        for guided in [false, true] {
+            let ids = add(&mut h, vec![fill(0.0), fill(20.0), line(10.0, false)]);
+            assert!(if guided {
+                guide_lines(&mut h.st)
+            } else {
+                florentine_guide(&mut h.st)
+            });
+            let d = h.st.doc.design();
+            let guides: Vec<_> = (ids[..2].iter())
+                .map(|id| match &d.object(*id).unwrap().kind {
+                    ObjectKind::Fill { params, .. } => match &params.pattern {
+                        FillPattern::Guided { guides } => guides[0].clone(),
+                        FillPattern::Florentine { guide } => guide.clone(),
+                        p => panic!("{p:?}"),
+                    },
+                    _ => panic!(),
+                })
+                .collect();
+            assert!(guides[0].len() > 3 && guides[0] == guides[1]);
+            assert!(d.object(ids[2]).is_none());
+        }
+        for flip in [false, true] {
+            let ids = add(&mut h, vec![line(0.0, false), line(25.0, flip)]);
+            let steps = h.st.doc.undo_len();
+            assert!(flow_fill(&mut h.st));
+            assert_eq!(h.st.doc.undo_len(), steps + 1);
+            let d = h.st.doc.design();
+            assert!(ids.iter().all(|i| d.object(*i).is_none()));
+            let ObjectKind::Fill { outer, params, .. } = &d.object(h.st.selection.single().unwrap()).unwrap().kind
+            else {
+                panic!()
+            };
+            assert!(params.even_density);
+            // 40 x 25 mm between the lines, whatever way they go.
+            let area = emb_geom::region::ring_signed_area(&outer.flatten(0.05)[0].points).abs();
+            assert!((area - 1000.0).abs() < 5.0, "{area}");
+        }
+        add(&mut h, vec![line(0.0, false)]);
+        assert!(!flow_fill(&mut h.st));
+        // What lies on the lines stays on top of the fill.
+        let mut h = Harness::empty();
+        let ids = add(&mut h, vec![fill(0.0), line(0.0, false), line(25.0, false), fill(20.0)]);
+        h.st.selection.set_all(vec![ids[1], ids[2]]);
+        assert!(flow_fill(&mut h.st));
+        let order: Vec<ObjectId> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
+        assert_eq!(order, [ids[0], h.st.selection.single().unwrap(), ids[3]]);
+        // A line of two parts is no guide: the second part would be lost.
+        let mut two = line(5.0, false);
+        if let ObjectKind::Running { path, .. } = &mut two {
+            *path = path
+                .clone()
+                .move_to(Point::new(0.0, 9.0))
+                .line_to(Point::new(40.0, 9.0));
+        }
+        let ids = add(&mut h, vec![fill(0.0), two]);
+        assert!(!florentine_guide(&mut h.st));
+        assert!(ids.iter().all(|i| h.st.doc.design().object(*i).is_some()));
     }
 }

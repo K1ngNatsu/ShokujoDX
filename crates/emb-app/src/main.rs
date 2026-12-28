@@ -21,6 +21,7 @@ mod backdrop;
 mod background;
 mod backup;
 mod beside;
+mod blends_ui;
 mod bling;
 mod branching;
 mod buttonholes;
@@ -69,6 +70,7 @@ mod hoops;
 mod i18n;
 mod icons;
 mod import;
+mod incoming;
 mod info;
 mod item_pictures;
 mod jobs;
@@ -89,9 +91,11 @@ mod machine_list;
 mod manipulate;
 mod menus;
 mod monogram;
+mod motif_ui;
 mod motifs;
 mod multi_props;
 mod my_machines;
+mod my_patterns;
 mod needles;
 mod number_field;
 mod one_program;
@@ -111,11 +115,14 @@ mod p29_probe;
 #[cfg(test)]
 mod p30_probe;
 #[cfg(test)]
+mod p31_probe;
+#[cfg(test)]
 mod packaging;
 mod palette;
 mod panels;
 mod parts;
 mod parts_view;
+mod pattern_layout;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pen;
 mod picture;
@@ -155,6 +162,7 @@ mod simplify;
 mod sketch;
 #[cfg(test)]
 mod smoke;
+mod stamps_ui;
 mod start;
 mod startup;
 mod steps;
@@ -179,6 +187,7 @@ mod turntable;
 #[cfg(test)]
 mod tutorial_steps;
 mod update;
+mod user_items;
 mod vectors;
 #[cfg(not(target_arch = "wasm32"))]
 mod view_bench;

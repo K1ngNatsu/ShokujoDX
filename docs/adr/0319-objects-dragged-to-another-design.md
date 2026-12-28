@@ -62,8 +62,9 @@ of fabrics are other ones in each design.
 
 ## Consequences
 
-- The record of a monogram, a blend or a buttonhole does not come along (as
-  with Copy and Paste): the copy is a group.
+- The record of a monogram or a buttonhole does not come along (as with Copy
+  and Paste): the copy is a group. The layers of a blend stay a blend, with a
+  new number (ADR 0329).
 - The link to a sketch and the original shapes of an appliqué (Back to
   Original) do not come along, as with Copy and Paste and with Duplicate.
 - An object that keeps its place (a drop on a tab) is the same to the bit, so

@@ -48,7 +48,11 @@ ajustado. Funciona en líneas, ondas, redwork y ramificación.
 Los tipos de contorno de una línea son también:
 
 - **Hilera de motivos**: un motivo repetido a lo largo de la línea. Defina
-  la **Longitud del motivo**, la **Altura del motivo** y el **Hueco**.
+  la **Longitud del motivo**, la **Altura del motivo** y el **Hueco**. En
+  **Tamaño y curvas**, **Tamaño al final** hace que los motivos crezcan o
+  disminuyan a lo largo de la línea, y **Ajustar a esquinas y curvas** separa
+  cada motivo del siguiente: empiezan en las esquinas, se inclinan con la
+  curva y son más pequeños donde es cerrada.
 - **Onda**: copias de la línea que se hacen más pequeñas alrededor de un
   punto, o que se mueven a lo largo de una línea guía. Defina el número
   de **Líneas**, el **Tamaño de la última línea** y el **Punto**. Para
@@ -112,11 +116,33 @@ así ningún punto de aguja queda fuera de la columna.
 | Malla de encaje | La red del encaje independiente: filas abiertas en dos direcciones, cada una bordada de ida y vuelta. |
 
 Algunos tipos de relleno tienen más ajustes en Propiedades del objeto: el
-**Patrón** y el **Tamaño del patrón** de los tipos de división, el
-**Centro** de los rellenos radiales y circulares, los **Mosaicos** de un
-meandro, la **Deformación 3D (esfera)** de un relleno de motivos, y los
+**Patrón** y el **Tamaño del patrón** de los tipos de división, los
+**Mosaicos** de un
+meandro, la **Deformación 3D** de un relleno de motivos, y los
 **Sellos de tallado** (formas grabadas en un tatami: las filas reciben
 puntos de aguja a lo largo de sus líneas).
+
+## La disposición de un patrón
+
+Los rellenos de desplazamiento, espiral, laberinto, radial y circular tienen
+una disposición: dónde está el centro del patrón y más. Seleccione el relleno
+y use **Puntadas > Dirección > Disposición del patrón** (o 
+**Arrastrar en el lienzo** en Propiedades del objeto):
+
+- La **cruz** es el centro. Arrástrela a donde se juntan las líneas.
+- El **cuadrado** es el tamaño. Desplazamiento, espiral y laberinto: el
+  tamaño del anillo que tiene la forma del objeto. Radial y circular: el
+  agujero del centro.
+- El **tirador redondo** gira el anillo (Mayús: pasos de 15°).
+
+Las puntadas cambian mientras arrastra, y un arrastre es un paso de deshacer.
+Los mismos tiradores mueven, escalan y giran los sellos de tallado y el
+centro de una onda. Esc vuelve a Seleccionar.
+
+En Propiedades del objeto, **Centro**, **Tamaño del anillo**, **Girar** y
+**Agujero central** son los mismos valores en números. Un agujero aleja la
+aguja del punto donde se juntan muchas líneas. **Restablecer disposición**
+devuelve el patrón al centro.
 
 ## Las filas de un relleno
 
@@ -142,6 +168,57 @@ división del usuario):
   en cada extremo). **Otro tiro en el extremo final** da una compensación
   propia al extremo hacia el que apunta el ángulo.
 
+## Patrones de división propios
+
+Una **división de programa** tiene sus puntos de aguja en un patrón de
+mosaicos. En los patrones cuyos nombres empiezan por **Satén**, partes del
+mosaico se bordan como satén con un relleno simple alrededor.
+
+- **Distancia de los mosaicos** en Propiedades del objeto deja espacio entre
+  los mosaicos, a lo largo de las filas y a través de ellas. En el espacio se
+  borda un relleno simple. **Desplazamiento de cada fila de mosaicos** mueve
+  cada fila de mosaicos respecto a la anterior (50 %: como ladrillos).
+- **Puntadas > Patrones y colores > Mis patrones** (o **Propios…** junto a la
+  lista de patrones) crea un patrón a partir de un dibujo. Dibuje un mosaico
+  con líneas, rellenos o formas vectoriales, o impórtelo. Selecciónelo,
+  escriba un nombre y use **Crear de la selección**. Las líneas se convierten
+  en líneas de puntos de aguja. Con **Áreas** en **Satén**, las áreas se
+  bordan como satén; con **Contorno**, las filas reciben puntos de aguja en
+  sus contornos.
+- **Usar para la selección** da el patrón a rellenos y columnas de satén.
+- Sus patrones son archivos. **Archivo > Mis recursos** los exporta e
+  importa, para compartirlos. Un diseño guarda una copia de cada patrón que
+  usa, así que se borda igual en otro ordenador.
+- **Disposición del patrón** mueve, escala y gira los mosaicos de una
+  división de programa (no los de una división flexible, que se dobla con la
+  forma).
+
+Una puntada sobre satén mide como máximo 7 mm: un satén más ancho recibe
+puntos de aguja.
+
+## Sellos de tallado
+
+Un sello de tallado graba un dibujo en las puntadas: reciben puntos de aguja
+a lo largo de sus líneas. Funciona en rellenos tatami y de división de
+programa, y en satén: rellenos de satén, divisiones flexibles, columnas de
+satén y líneas con ancho.
+
+- **Añadir un sello…** en Propiedades del objeto pone un sello en el centro
+  del objeto. Cambie allí su tamaño, su giro y su lugar, o con **Disposición
+  del patrón** en el lienzo.
+- Para crear un sello, dibújelo con líneas, rellenos o formas vectoriales, o
+  seleccione un objeto. Abra **Puntadas > Patrones y colores > Mis
+  patrones**, elija **Sellos de tallado**, escriba un nombre y use **Crear de
+  la selección**.
+- **Tallar en el relleno** graba un dibujo donde está: seleccione el relleno
+  o la columna de satén y el dibujo que tiene encima. Los objetos del dibujo
+  desaparecen; Deshacer los devuelve.
+- Sus sellos son archivos, que **Archivo > Mis recursos** exporta e importa.
+  Un diseño guarda una copia de cada sello que usa.
+
+Una línea de un sello se ve mejor donde las puntadas la cruzan. En un satén
+de menos de unos 2 mm no hay sitio para puntos de aguja.
+
 ## Las partes de un relleno de satén
 
 Un relleno de satén de una forma con un agujero o una entrada se borda por
@@ -156,6 +233,22 @@ objeto tiene sus ajustes:
   puntadas de una parte a la siguiente. Este ajuste existe también para los
   otros rellenos.
 
+## Densidad uniforme en rellenos curvos
+
+Los rellenos de contorno, radiales, guiados y florentinos tienen **Densidad
+uniforme** en Propiedades del objeto. Con ella, las filas tienen la misma
+distancia en toda la forma:
+
+- **Contorno**: las filas son paralelas a la línea central de la forma. En
+  una parte estrecha hay menos filas.
+- **Radial**: cada línea empieza donde el círculo tiene sitio para ella, así
+  las puntadas no se amontonan en el centro.
+- **Curvar filas** y **Seguir líneas**: las filas mantienen su distancia
+  donde la línea es empinada, y hay filas que acaban donde dos líneas se
+  juntan.
+
+**Ver > Mapa de densidad** muestra las capas de hilo.
+
 ## Rellenos con líneas: líneas guía y líneas de división
 
 - **Curvar filas** (Florentino): seleccione un relleno y una línea, y
@@ -164,6 +257,11 @@ objeto tiene sus ajustes:
 - **Seguir líneas** (Guiado): seleccione un relleno y una o más líneas, y
   después **Seguir líneas**. Las filas siguen las líneas y cambian de una a
   la siguiente.
+- Con **Curvar filas** y **Seguir líneas** puede seleccionar varios
+  rellenos: las mismas líneas dan forma a todos, así las filas siguen de un
+  relleno al siguiente.
+- **Relleno entre líneas**: seleccione dos líneas abiertas. Pasan a ser un
+  relleno entre ellas, y sus filas fluyen de una línea a la otra.
 - **Líneas de división** (División del usuario): seleccione un relleno y
   una o más líneas, y después **Líneas de división**. Las filas se dividen
   donde cruzan las líneas, así las líneas se ven en el relleno.
@@ -227,6 +325,21 @@ las bandas** vuelve a hacer la columna de un solo hilo.
   su cuadro son sus puntos de referencia.
 - **Renombrar** y **Eliminar** cambian sus propios motivos. Los diseños
   conservan su copia de un motivo.
+- **Colocar con un clic** (también **Colocar motivo** en la cinta) pone un
+  motivo en el diseño: haga clic donde va su centro, o arrastre de su inicio
+  a su final. La barra de propiedades tiene el motivo, su longitud y su giro.
+
+Un relleno de motivos tiene más ajustes en Propiedades del objeto:
+
+- **Filas de vuelta**: otro motivo para una fila de cada dos.
+- **Ajustar a la forma** agranda o reduce un poco los motivos y las filas,
+  para que quepan enteros de lado a lado. **Solo motivos enteros** omite cada
+  motivo que el borde cortaría.
+- **Deformación 3D**: **Esfera** curva las filas como en una bola.
+  **Perspectiva** hace los motivos más pequeños hacia el lado lejano, como en
+  un suelo; **Otro lado** cambia el lado lejano.
+- **Disposición del patrón** mueve las filas (o el centro de una
+  deformación), cambia el tamaño de los motivos y gira las filas en el lienzo.
 
 ## Familias
 
@@ -247,8 +360,8 @@ usted puede crear un elemento propio.
   seleccionados. **Añadir a los rellenos seleccionados** pone un sello en
   el centro de cada relleno seleccionado. **Insertar** pone un elemento de
   clipart en el centro de la vista.
-- **Guardar en la biblioteca** añade un motivo a sus motivos, o un elemento
-  de clipart a su clipart, con el **Nombre** que usted escribe.
+- **Guardar en la biblioteca** añade un motivo a sus motivos, un elemento
+  de clipart a su clipart, o un patrón o un sello a **Mis patrones**, con el **Nombre** que usted escribe.
 - La **Descripción** es el nombre de la familia y sus números, por ejemplo
   `Waves: 2, 0.3`. La misma descripción da el mismo elemento.
 
@@ -258,11 +371,31 @@ puntadas más pequeñas o más grandes.
 
 ## Mezclas
 
-**Digitalizar > Mezclas** mezcla dos o más colores en un relleno o una
-columna de satén: capas cuya densidad cambia de un lado al otro. Defina
-el **Segundo color**, y después haga clic en **Crear una mezcla de
-colores**. Añada más capas, y defina la densidad de cada capa del inicio
-al final.
+**Digitalizar > Mezclas** mezcla dos o más colores en una columna de satén,
+o en un relleno cuyas puntadas son filas o anillos. Las capas se reparten
+las filas: cada fila tiene un color, y la mezcla no es más gruesa que un
+solo color.
+
+- Seleccione el objeto, haga clic en una de las mezclas preparadas y después
+  en **Crear una mezcla de colores**. **Hilos más parecidos del diseño** usa
+  los hilos que usted tiene; sin esa opción, los colores de la mezcla son
+  hilos nuevos.
+- **Mezclar dos colores** va del color del objeto al **Segundo color**.
+- La ventana muestra las puntadas y los cortes en un color y como mezcla,
+  antes de crearla.
+- En una mezcla ya creada, cada capa tiene su color y su **Densidad** en
+  cinco lugares, del principio al final. **Ajustar al 100 %** cambia las
+  densidades para que ninguna fila quede abierta y ninguna tenga dos
+  colores.
+- Las capas siguen siendo una mezcla en un grupo con otros objetos, en una
+  copia y cuando un corte las divide a todas.
+- **Cuchilla** y **Dividir en la aguja** cortan todas las capas. Cada parte es
+  una mezcla propia, y los colores siguen a través del corte.
+- Un tipo de puntada o un comando que no puede repartir filas (por ejemplo
+  **Laberinto**, **A contorno** o **Soldar**) hace de la mezcla un
+  solo objeto, en el color de su primera capa. Un mensaje lo dice.
+- **Guardar como mezcla propia** guarda la mezcla para otros diseños.
+  **Archivo > Mis recursos** exporta sus mezclas, para compartirlas.
 
 ## Bordes
 

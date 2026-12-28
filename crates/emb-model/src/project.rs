@@ -98,7 +98,7 @@ pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> 
 }
 
 /// The objects that the records of the design keep to put back.
-fn kept_originals(d: &Design) -> impl Iterator<Item = &crate::DesignObject> {
+pub(crate) fn kept_originals(d: &Design) -> impl Iterator<Item = &crate::DesignObject> {
     let origins = d.applique_origins.iter();
     let cuts = (d.border_traces.iter())
         .chain(origins.clone().flat_map(|o| o.traces.iter()))
@@ -151,6 +151,28 @@ pub fn place_is_right(p: &crate::StitchPlace) -> bool {
     in_range(p.at) && p.along.is_finite() && p.along.abs() <= MAX_COORD_MM
 }
 
+/// Carving stamps in range.
+fn stamps_are_right(stamps: &[crate::StampPlacement]) -> bool {
+    stamps
+        .iter()
+        .all(|s| in_range(s.center) && s.size_mm.is_finite() && s.size_mm.abs() <= MAX_COORD_MM)
+}
+
+/// The tile of a pattern from artwork, and the second motif and the warp of
+/// a motif fill, have numbers in their limits.
+fn split_is_right(p: &crate::FillPattern) -> bool {
+    match p {
+        crate::FillPattern::ProgramSplit { pattern, .. } | crate::FillPattern::FlexiSplit { pattern, .. } => {
+            !pattern.has_plain_fill() || pattern.is_sound()
+        }
+        crate::FillPattern::Motif { more, .. } => {
+            more.second.as_ref().is_none_or(crate::Motif::is_sound)
+                && more.warp.is_none_or(|w| w.percent.abs() <= MAX_COORD_MM)
+        }
+        _ => true,
+    }
+}
+
 /// `true` if each point of the object is in range: its paths, its start and
 /// end, and the points of its settings (rungs, the lines of a pattern, the
 /// changes of a letter).
@@ -164,7 +186,11 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
         return false;
     }
     match &o.kind {
-        ObjectKind::Satin { geometry, .. } => geometry.rungs.iter().all(|r| in_range(r.0) && in_range(r.1)),
+        ObjectKind::Satin { geometry, params } => {
+            geometry.rungs.iter().all(|r| in_range(r.0) && in_range(r.1))
+                && stamps_are_right(&params.stamps)
+                && (params.split_pattern.as_ref()).is_none_or(|p| !p.has_plain_fill() || p.is_sound())
+        }
         ObjectKind::Fill { params, .. } => {
             let pattern = match &params.pattern {
                 crate::FillPattern::Radial { center } | crate::FillPattern::Circular { center } => {
@@ -177,16 +203,26 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                 _ => true,
             };
             pattern
-                && params.stamps.iter().all(|s| in_range(s.center) && size(s.size_mm))
+                && split_is_right(&params.pattern)
+                && params.layout.center.is_none_or(in_range)
+                && (params.whole.as_deref()).is_none_or(|(outer, holes)| {
+                    let mut paths = std::iter::once(outer).chain(holes);
+                    paths.all(|p| p.points().all(in_range))
+                })
+                && size(params.layout.hole_mm)
+                && size(params.layout.size_percent)
+                && size(params.layout.turn_deg)
+                && stamps_are_right(&params.stamps)
                 && params
                     .direction
                     .as_ref()
                     .is_none_or(|l| l.points.iter().all(|p| in_range(*p)))
         }
-        ObjectKind::Running { params, .. } => params
-            .ripple
-            .as_ref()
-            .is_none_or(|r| r.target.is_none_or(in_range) && r.guide.iter().all(|p| in_range(*p))),
+        ObjectKind::Running { params, .. } => {
+            (params.border.as_ref()).is_none_or(|b| stamps_are_right(&b.column.stamps))
+                && (params.ripple.as_ref())
+                    .is_none_or(|r| r.target.is_none_or(in_range) && r.guide.iter().all(|p| in_range(*p)))
+        }
         ObjectKind::Lettering(l) => {
             l.edits.iter().all(|e| {
                 in_range(e.offset)
@@ -346,6 +382,7 @@ pub fn from_str(s: &str) -> Result<Design, ModelError> {
     let mut design: Design = serde_json::from_value(design_value)?;
     validate(&design)?;
     design.settle_inserted();
+    design.settle_blends();
     Ok(design)
 }
 

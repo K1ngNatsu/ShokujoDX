@@ -240,6 +240,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                 // A drag of one finger before the second one was the start
                 // of the pinch: take it back.
                 manipulate::cancel_drag(st);
+                st.draw.motif_from = None;
             }
             st.view.pan_by(t.translation_delta);
             if t.zoom_delta != 1.0 {
@@ -361,6 +362,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     } else if by_guides {
     } else if st.tool == Tool::Reshape {
         crate::reshape::handle_input(ui, &response, st, &map);
+    } else if st.tool == Tool::PatternLayout {
+        crate::pattern_layout::tool_input(ui, &response, st, &map);
     } else if drawing {
         draw::handle_input(ui, &response, st, &map);
     } else {
@@ -541,6 +544,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     crate::sketch::draw_objects(&painter, &map, st);
     if st.show_applique_fabric {
         crate::applique::draw_fabric(&painter, rect, st);
+        crate::applique::draw_cords(&painter, rect, st);
     }
     st.paint_plan_in(ui.ctx());
     if st.show_plan {
@@ -618,6 +622,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         crate::workspace::draw_measure(&painter, &map, st, accent, text_bg);
     } else if st.tool == Tool::Zoom {
         manipulate::draw_overlay(&painter, &map, st, accent, text_bg);
+    } else if st.tool == Tool::PatternLayout {
+        crate::pattern_layout::draw_overlay(&painter, &map, st, accent, text_bg);
     } else if drawing {
         draw::draw_preview(&painter, ui, st, &map, accent);
     } else {
@@ -1814,6 +1820,7 @@ mod tests {
         };
         let table = emb_render::thread3d::ShadeTable::new(Default::default());
         let seg = |kind: emb_model::ThreadKind, weight: u16| Segment {
+            cord: None,
             a: Point::new(-4.0, 0.0),
             b: Point::new(4.0, 0.0),
             color: Rgb(120, 60, 60),

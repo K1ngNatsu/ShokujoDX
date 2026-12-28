@@ -518,6 +518,10 @@ pub struct AppState {
     pub team_window: crate::teamnames::TeamNamesWindow,
     pub keyboard_window: crate::keyboard::KeyboardWindow,
     pub motifs_window: crate::motifs::MotifsWindow,
+    pub my_patterns: crate::my_patterns::MyPatternsWindow,
+    /// The Blends window.
+    pub blends: crate::blends_ui::BlendsWindow,
+    pub blend_numbers: crate::blends_ui::Numbers,
     /// The Families window (P17 Milestone 8, ADR 0118).
     pub families_window: crate::families::FamiliesWindow,
     pub decor: crate::decor::DecorWindows,
@@ -1279,6 +1283,9 @@ impl AppState {
             team_window: Default::default(),
             keyboard_window: Default::default(),
             motifs_window: Default::default(),
+            my_patterns: Default::default(),
+            blends: Default::default(),
+            blend_numbers: Default::default(),
             families_window: Default::default(),
             decor: Default::default(),
             color_fills: Default::default(),
@@ -2375,6 +2382,7 @@ impl EmbApp {
         self.state.beside_tick(&ctx);
         self.state.poll_fabric_fill(&ctx);
         self.state.show_refused_change();
+        self.state.show_blend_news();
         // Ctrl+Plus, Ctrl+Minus and Ctrl+0: the text size of the settings
         // (egui's own keyboard zoom is off, so the setting keeps it).
         ctx.options_mut(|o| o.zoom_with_keyboard = false);
@@ -2501,6 +2509,7 @@ impl EmbApp {
         crate::fonts::window(&ctx, st);
         crate::monogram::window(&ctx, st);
         crate::motifs::window(&ctx, st);
+        crate::my_patterns::window(&ctx, st);
         crate::families::window(&ctx, st);
         crate::decor::windows(&ctx, st);
         crate::color_fills::window(&ctx, st);

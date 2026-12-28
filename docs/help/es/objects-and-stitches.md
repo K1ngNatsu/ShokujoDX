@@ -130,11 +130,17 @@ columna de satén:
 
 - **Espaciado de acordeón**: el espaciado cambia del inicio al final, para
   sombrear. **Personalizado**: defina el espaciado en puntos a lo largo
-  del objeto.
-- **Puntada a mano**: los puntos de aguja se mueven un poco al azar, para
-  que las puntadas parezcan cosidas a mano.
+  del objeto. Los rellenos de filas, anillos y motivos también lo tienen.
+- **Puntada a mano**: los puntos de aguja se mueven un poco al azar, así
+  las puntadas parecen cosidas a mano. **Aspecto a mano** tiene un valor para
+  cada tipo de movimiento: a lo largo de las puntadas (largas y cortas), a
+  través de las puntadas (otros ángulos) y puntadas más gruesas (algunas se
+  bordan tres veces). **Variante** da otro aspecto al azar.
 - **Cordón**: una línea, una parada para poner un cordón sobre ella, y
-  después un zigzag abierto que sujeta el cordón.
+  después un zigzag abierto que sujeta el cordón. Ponga el ancho, el color y
+  el nombre del cordón: el zigzag se ajusta al ancho, la vista 3D muestra el
+  cordón, y la hoja de trabajo muestra su longitud. Un cordón no es un hilo,
+  así los colores del diseño no cambian.
 - **Esquinas**: **Inglete** (el borde exterior acaba en punta), **Recto**
   (el borde exterior se corta recto) o **Solapar** (la columna termina y
   una nueva empieza sobre la esquina).
@@ -150,7 +156,8 @@ columna de satén:
 - **Espaciado automático**: las partes estrechas de la columna reciben un
   espaciado más abierto, las partes anchas uno más denso.
 - **Borde dentado**: las puntadas del borde terminan a distancias al azar,
-  para pelo o hierba.
+  para pelo o hierba. **Otro borde dentado para el lado B** da valores
+  distintos a los dos lados, por ejemplo un lado limpio.
 - **Compensación de tiro** en porcentaje, y **Tiro del riel B**: más tiro
   para columnas más anchas, y un tiro propio para el lado B.
 - **Trapunto**: los desplazamientos van por el borde, no a través del

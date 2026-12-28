@@ -62,6 +62,17 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | Status and words of the design, the details of an order, a colorway that is not on the sheets, the part of a thread (P28) | leaves them out; the stitches are the same | 1 |
 | A borer (`Thread::borer`, P33, ADR 0334) | sews the cut lines with a needle and a thread | 2 |
 | A position of a hoop with a half turn, the limits of the recognition, the cut between hoopings, the settings of the machine files (P33) | nothing of them is in the file of a design | 1 |
+| The layout of a pattern: own center, size, turn and hole (`FillParams::layout`, P31, ADR 0320) | sews the pattern in the middle, with no hole | 2, not a setting that the fill type does not use |
+| A split pattern with artwork or distances of the tiles (`SplitPattern`, P31, ADR 0321) | sews the sample rows, with no distances | 2 |
+| Carving stamps on satin (`SatinParams::stamps`, `FillParams::stamps_on_satin`, P31, ADR 0322) | sews the satin with no stamps | 2 |
+| More settings of a motif fill (`MotifMore`, P31, ADR 0323) | sews the motif fill with no such settings | 2 |
+| Motifs of a run that grow or fit the curves (`MotifRun::end_percent`, `fit_curves`, P31, ADR 0323) | sews motifs of one size | 2 |
+| Even density of curved fills (`FillParams::even_density`, P31, ADR 0324) | sews the rows closer together in narrow parts | 2 |
+| The parts of the hand look (`hand_look`, P31, ADR 0325) | does not move or repeat the stitches | 2 |
+| A jagged edge of side B (`jagged_b_mm`, P31, ADR 0325) | sews side B as side A | 2 |
+| The width of a cord and the spacing of its zigzag (`RunningParams::cord`, P31, ADR 0326) | sews the zigzag 2 mm wide | 2 (its color and name: 1) |
+| The rows of a layer of a blend (`share`, P31, ADR 0327) | sews all rows in each layer | 2 |
+| A density profile of a curved fill or a motif fill (`FillParams::curve_profile`, P31, ADR 0327) | sews even rows | 2 (an old profile with no effect: 1) |
 
 - A new setting in **Current Properties** or in a style does not give version
   2: no object sews with it yet. Each of them can be read by 0.9.0.

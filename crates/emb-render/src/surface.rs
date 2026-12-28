@@ -165,6 +165,14 @@ const VARY_WIDTH: f64 = 0.06;
 const VARY_BRIGHTNESS: f64 = 0.04;
 /// The length of one turn of the plies along a thread, mm.
 pub(crate) const PLY_PITCH_MM: f64 = 0.35;
+/// The length of one turn of the strands of a cord: this many times half its
+/// width.
+const CORD_PITCH: f64 = 2.4;
+/// The surface of a cord is lower by this part of its height between its
+/// strands.
+const CORD_TWIST: f64 = 0.12;
+/// A cord lies this high on the stitches before it, mm.
+const CORD_BED_MM: f64 = 0.2;
 /// The gaps: a pixel lower than the mean of the heights round it (in this
 /// radius, mm) is darker, up to `GAP_DARK` at `GAP_DEPTH_MM` lower.
 const GAP_RADIUS_MM: f64 = 0.3;
@@ -751,6 +759,8 @@ struct LaidStrand {
     axis: [i8; 2],
     /// The small changes of its width and its brightness, −1 to 1.
     vary: [f32; 2],
+    /// A part of a cord: the length of the cord before it, mm.
+    cord_at: Option<f64>,
     /// The heights of its middle line: `z[start..start + n]`, `step` mm apart.
     start: usize,
     n: usize,
@@ -783,8 +793,15 @@ impl LaidStrand {
     fn height_at(&self, q: Point, z: &[f32]) -> Option<(f32, bool)> {
         let (rx, ry) = (q.x - self.a.x, q.y - self.a.y);
         let t = rx * self.dir.0 + ry * self.dir.1;
-        if !(0.0..=self.len).contains(&t) {
+        let over = if self.cord_at.is_some() { self.half } else { 0.0 };
+        if !(-over..=self.len + over).contains(&t) {
             return None;
+        }
+        if self.cord_at.is_some() && !(0.0..=self.len).contains(&t) {
+            // The round end of a part of a cord.
+            let e = t - t.clamp(0.0, self.len);
+            let d2 = (e * e + (ry * self.dir.0 - rx * self.dir.1).powi(2)) / (self.half * self.half);
+            return (d2 < 1.0).then(|| (z[self.start] * ((1.0 - d2).sqrt() as f32), false));
         }
         let s = (ry * self.dir.0 - rx * self.dir.1).abs() / self.half;
         if s >= 1.0 {
@@ -792,7 +809,8 @@ impl LaidStrand {
         }
         let zc = self.middle(&z[self.start..self.start + self.n], t);
         let h = zc * ((1.0 - s * s).sqrt() as f32);
-        Some((h, s < 0.7 && f64::from(zc) > 0.5 * self.thick))
+        // (A cord is not a layer of thread.)
+        Some((h, self.cord_at.is_none() && s < 0.7 && f64::from(zc) > 0.5 * self.thick))
     }
 }
 
@@ -1085,7 +1103,7 @@ fn has_length(s: &Strand) -> bool {
 fn strand_box(s: &Strand) -> BBox {
     BBox::from_points([s.a, s.b])
         .expect("two points")
-        .expand(emb_model::thread::width_mm(s.weight) / 2.0)
+        .expand(s.width_mm() / 2.0)
 }
 
 /// A number from all that a strand is, but its record: two strands with
@@ -1105,6 +1123,10 @@ fn key(s: &Strand) -> u64 {
         | (u64::from(s.color.2) << 16)
         | (u64::from(s.weight) << 24)
         | (u64::from(thread_material(s.kind)) << 40));
+    if let Some(c) = s.cord {
+        add(c.width_mm.to_bits());
+        add(c.at_mm.to_bits());
+    }
     h
 }
 
@@ -1162,8 +1184,7 @@ fn lay_one(
     }
     let (dx, dy) = (s.b.x - s.a.x, s.b.y - s.a.y);
     let dir = (dx / len, dy / len);
-    let width = emb_model::thread::width_mm(s.weight);
-    let half = width / 2.0;
+    let width = s.width_mm();
     let n = ((len / cell).ceil() as usize).max(1) + 1;
     let step = len / (n - 1) as f64;
     // What is under the middle line of the stitch; the needle points are on
@@ -1185,6 +1206,13 @@ fn lay_one(
         sc.under.push(if k == 0 || k == n - 1 { 0.0 } else { h });
         layers = layers.max(l);
     }
+    if let Some(c) = s.cord {
+        // A cord is not under tension and has no needle points: it lies on
+        // the stitches before it, at one height.
+        sc.z.clear();
+        sc.z.resize(n, (c.width_mm + CORD_BED_MM) as f32);
+        return Some(laid_strand(s, dir, len, n, step, start, 0.5 * c.width_mm));
+    }
     // Thread under tension: a taut line over what is under it.
     taut(&sc.ts, &sc.under, &mut sc.line);
     // A thread has some stiffness: no fold in the line (the testers of P24).
@@ -1203,11 +1231,18 @@ fn lay_one(
         let t = sc.ts[k];
         sc.z.push((u + thick * along(t.min(len - t), RISE_MM)) as f32);
     }
+    Some(laid_strand(s, dir, len, n, step, start, thick))
+}
+
+/// The strand `s` of the length `len` in the direction `dir`, with `n`
+/// heights from the place `start`, `step` mm apart.
+fn laid_strand(s: &Strand, dir: (f64, f64), len: f64, n: usize, step: f64, start: usize, thick: f64) -> LaidStrand {
+    let half = s.width_mm() / 2.0;
     let axis = {
         let a2 = 2.0 * emb_geom::math::atan2(dir.1, dir.0);
         [emb_geom::math::cos(a2), emb_geom::math::sin(a2)].map(|v| (v * 127.0).round() as i8)
     };
-    Some(LaidStrand {
+    LaidStrand {
         a: s.a,
         dir,
         len,
@@ -1216,7 +1251,9 @@ fn lay_one(
         color: s.color,
         material: thread_material(s.kind),
         axis,
-        vary: vary(s.a, s.b),
+        // The parts of a cord are all the same.
+        vary: if s.cord.is_some() { [0.0; 2] } else { vary(s.a, s.b) },
+        cord_at: s.cord.map(|c| c.at_mm),
         start,
         n,
         step,
@@ -1224,7 +1261,7 @@ fn lay_one(
         key: key(s),
         record: s.record,
         lift: s.lift_mm as f32,
-    })
+    }
 }
 
 /// The height of the foam under a stitch `len` mm long with the foam
@@ -1675,6 +1712,18 @@ impl Laid {
                 }
             }
         }
+        // The cords: thread on them is not a stack of thread.
+        for s in self.strands.iter().filter(|s| s.cord_at.is_some()) {
+            let b = s.bbox;
+            for y in px(b.min.y, area.min.y, h)..(px(b.max.y, area.min.y, h) + 1).min(h) {
+                for x in px(b.min.x, area.min.x, w)..(px(b.max.x, area.min.x, w) + 1).min(w) {
+                    if let Some((z, _)) = s.height_at(center(x, y), &self.z) {
+                        let o = &mut out[y * w + x];
+                        *o = o.max(z);
+                    }
+                }
+            }
+        }
         out
     }
 
@@ -2109,7 +2158,8 @@ impl Laid {
         }
         // The heights of the pieces and the padding, under the strands (if
         // a piece is in the tile).
-        let floor = t.height.iter().any(|h| *h != 0.0).then(|| t.height.clone());
+        let cords = ids.iter().any(|&i| self.strands[i as usize].cord_at.is_some());
+        let mut floor = (cords || t.height.iter().any(|h| *h != 0.0)).then(|| t.height.clone());
         for &i in ids {
             let s = &self.strands[i as usize];
             let z = &self.z[s.start..s.start + s.n];
@@ -2136,7 +2186,18 @@ impl Laid {
             // middle line of the round part is `cap` mm shorter at each end;
             // a stitch shorter than the thread is wide (a lock) is a round
             // spot of the width of the thread.
-            let cap = half.min(s.len / 2.0);
+            // The parts of a cord go on in the next part.
+            let cap = if s.cord_at.is_some() {
+                0.0
+            } else {
+                half.min(s.len / 2.0)
+            };
+            let pitch = if s.cord_at.is_some() {
+                CORD_PITCH * s.half
+            } else {
+                PLY_PITCH_MM
+            };
+            let before = s.cord_at.unwrap_or(0.0);
             for py in py0..py1 {
                 // The pixels of the row that can be that near (the stitch,
                 // longer and wider by `reach`, meets the row there), and one
@@ -2169,7 +2230,17 @@ impl Laid {
                     // Round across the thread, down to what is under it
                     // (the pieces and the padding: `floor`).
                     let f = floor.as_ref().map_or(0.0, |fl| fl[k]);
-                    let hz = f + (zc - f).max(0.0) * ((1.0 - across * across).sqrt() as f32);
+                    let mut hz = f + (zc - f).max(0.0) * ((1.0 - across * across).sqrt() as f32);
+                    let p = wave((before + along) / pitch + 0.6 * side);
+                    if s.cord_at.is_some() {
+                        // The strands of a cord show: its surface is lower
+                        // between them.
+                        hz *= (1.0 - CORD_TWIST * (0.5 - 0.5 * p)) as f32;
+                        // A thread over the cord is round from the cord up.
+                        if let Some(fl) = floor.as_mut() {
+                            fl[k] = fl[k].max(hz);
+                        }
+                    }
                     // The union of the threads in the pixel (each one covers
                     // its part of the part that the others leave open).
                     let open = (1.0 - f64::from(t.cover[k]) / 255.0) * (1.0 - cover);
@@ -2181,7 +2252,6 @@ impl Laid {
                         t.material[k] = s.material;
                         // The twist of the plies: a pattern along the
                         // thread, slanted across it.
-                        let p = wave(along / PLY_PITCH_MM + 0.6 * side);
                         t.ply[k] = (p * 127.0).round() as i8;
                     }
                 }
@@ -2196,6 +2266,10 @@ impl Laid {
             let px = |v: f64, b: f64, o: i64, s: u32| (v - b) * ppm - o as f64 - f64::from(s) - 0.5;
             for &i in ids {
                 let s = &self.strands[i as usize];
+                // No needle goes through a cord.
+                if s.cord_at.is_some() {
+                    continue;
+                }
                 let end = Point::new(s.a.x + s.dir.0 * s.len, s.a.y + s.dir.1 * s.len);
                 for p in [s.a, end] {
                     let (cx, cy) = (px(p.x, base.x, origin.0, x0), px(p.y, base.y, origin.1, y0));
@@ -3061,6 +3135,7 @@ mod tests {
 
     fn strand(a: (f64, f64), b: (f64, f64)) -> Strand {
         Strand {
+            cord: None,
             a: Point::new(a.0, a.1),
             b: Point::new(b.0, b.1),
             color: Rgb(120, 60, 60),

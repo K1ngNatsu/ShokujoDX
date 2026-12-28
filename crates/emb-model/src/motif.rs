@@ -64,6 +64,19 @@ impl Motif {
         })
     }
 
+    /// The most needle points of a motif in a file. (A motif from a
+    /// selection has all its stitches, so an own motif can be large.)
+    pub const MAX_POINTS: usize = 50_000;
+
+    /// The numbers and the counts of the motif are in their limits. A motif
+    /// of a file from another person must be.
+    pub fn is_sound(&self) -> bool {
+        !self.name.trim().is_empty()
+            && self.name.chars().count() <= crate::split::MAX_NAME
+            && (2..=Motif::MAX_POINTS).contains(&self.points.len())
+            && self.points.iter().all(|p| p.x.abs() <= 100.0 && p.y.abs() <= 100.0)
+    }
+
     /// The built-in motif with this name, or the motif of this
     /// description of a family (`Waves: 2, 0.3`, see [`crate::family`]).
     pub fn builtin(name: &str) -> Option<Motif> {
@@ -216,6 +229,23 @@ pub struct MotifRun {
     /// A straight run between repeats, in mm.
     #[serde(default)]
     pub gap_mm: f64,
+    /// The size of the last motif, in percent of the first: the motifs grow
+    /// or shrink along the line (P31 Milestone 4, ADR 0323).
+    #[serde(default = "hundred", skip_serializing_if = "is_hundred")]
+    pub end_percent: f64,
+    /// The motifs start and end at the corners of the line, lean at a curve
+    /// so that two motifs share the line between them, and are smaller where
+    /// the curve has no room. Off in a design of before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fit_curves: bool,
+}
+
+fn hundred() -> f64 {
+    100.0
+}
+
+fn is_hundred(v: &f64) -> bool {
+    *v == 100.0
 }
 
 impl MotifRun {
@@ -225,6 +255,20 @@ impl MotifRun {
             length_mm: 5.0,
             height_mm: 3.0,
             gap_mm: 0.0,
+            end_percent: 100.0,
+            fit_curves: false,
+        }
+    }
+
+    /// The end sizes that sew, in percent.
+    pub const END_SIZES: std::ops::RangeInclusive<f64> = 10.0..=1000.0;
+
+    /// The size of the last motif against the first.
+    pub fn end_size(&self) -> f64 {
+        if self.end_percent.is_finite() {
+            self.end_percent.clamp(*Self::END_SIZES.start(), *Self::END_SIZES.end()) / 100.0
+        } else {
+            1.0
         }
     }
 }

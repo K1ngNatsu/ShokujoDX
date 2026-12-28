@@ -47,7 +47,10 @@ ripples, redwork and branching.
 The outline types of a line are also:
 
 - **Motif run**: a motif repeated along the line. Set the **Motif
-  length**, **Motif height** and **Gap**.
+  length**, **Motif height** and **Gap**. In **Size and Curves**, **Size at
+  the end** makes the motifs grow or shrink along the line, and **Fit
+  corners and curves** keeps each motif off the next one: they start at the
+  corners, lean with the curve and get smaller where it is tight.
 - **Ripple**: copies of the line that get smaller round a point, or move
   along a guide line. Set the number of **Lines**, the **Size of the last
   line** and the **Point**. To add a guide, select the line and a guide
@@ -109,10 +112,31 @@ no needle point goes out of the column.
 | Lace mesh | The net of free-standing lace: open rows in two directions, each sewn there and back. |
 
 Some fill types have more settings in Object Properties: the **Pattern**
-and **Pattern size** of the split types, the **Center** of radial and
-circular fills, the **Tiles** of a meander, **3D warp (ball)** of a motif
+and **Pattern size** of the split types, the **Tiles** of a meander, **3D warp** of a motif
 fill, and **Carving stamps** (shapes pressed into a tatami: the rows get
 needle points along their lines).
+
+## The layout of a pattern
+
+Offset, spiral, maze, radial and circular fills have a layout: where the
+center of the pattern is, and more. Select the fill and use **Stitches >
+Direction > Pattern Layout** (or **Drag on Canvas** in Object Properties):
+
+- The **cross** is the center. Drag it to where the lines meet.
+- The **square** is the size. Offset, spiral and maze: the size of the ring
+  that has the form of the shape. Radial and circular: the hole in the
+  middle.
+- The **round handle** turns the ring (Shift: steps of 15°).
+
+The stitches change while you drag, and a drag is one undo step. The same
+handles move, size and turn carving stamps, the tiles of a split pattern and
+the rows of a motif fill, and the center of a ripple. Esc
+goes back to Select.
+
+In Object Properties, **Center**, **Ring size**, **Turn** and **Center
+hole** are the same values as numbers. A hole keeps the needle away from the
+point where many lines meet. **Reset Layout** puts the pattern back in the
+middle.
 
 ## The rows of a fill
 
@@ -134,6 +158,52 @@ straight rows (tatami, gradient, program split and user split):
   at each end). **Other pull at the far end** gives the end that the angle
   points to a pull compensation of its own.
 
+## Split patterns of your own
+
+A **program split** has its needle points in a pattern of tiles. In the
+patterns whose names start with **Satin**, parts of the tile sew as satin
+with a plain fill round them.
+
+- **Distance of the tiles** in Object Properties puts space between the
+  tiles, along the rows and across them. A plain fill sews in the space.
+  **Shift of each row of tiles** moves each row of tiles against the row
+  before (50 %: like bricks).
+- **Stitches > Patterns and Colors > My Patterns** (or **Mine…** next to the
+  list of the patterns) makes a pattern from artwork. Draw one tile with
+  lines, fills or vector shapes, or import it. Select it, type a name and
+  use **Make from Selection**. Lines become lines of needle points. With
+  **Areas** at **Satin**, the areas sew as satin; with **Outline**, the rows
+  get needle points on their outlines.
+- **Use for the Selection** gives the pattern to fills and satin columns.
+- Your patterns are files. **File > My Assets** exports and imports them, to
+  share them. A design keeps a copy of each pattern that it uses, so it
+  sews the same on another computer.
+- **Pattern Layout** moves, sizes and turns the tiles of a program split
+  (not of a flexi split, which bends with the shape).
+
+A stitch over satin is at most 7 mm long: wider satin gets needle points.
+
+## Carving stamps
+
+A carving stamp presses a drawing into the stitches: they get needle points
+along its lines. It works on tatami and program-split fills, and on satin:
+satin fills, flexi splits, satin columns and lines with a width.
+
+- **Add a stamp…** in Object Properties puts a stamp in the middle of the
+  object. Size it, turn it and move it there, or with **Pattern Layout** on
+  the canvas.
+- To make a stamp, draw it with lines, fills or vector shapes, or select an
+  object. Open **Stitches > Patterns and Colors > My Patterns**, choose
+  **Carving stamps**, type a name and use **Make from Selection**.
+- **Carve into the Fill** presses a drawing in where it is: select the fill
+  or the satin column and the drawing on it. The objects of the drawing go
+  away; Undo brings them back.
+- Your stamps are files, which **File > My Assets** exports and imports. A
+  design keeps a copy of each stamp that it uses.
+
+A line of a stamp shows best where the stitches cross it. On a satin of less
+than about 2 mm there is no room for needle points.
+
 ## The parts of a satin fill
 
 A satin fill of a shape with a hole or a bay sews in parts. The part
@@ -146,6 +216,20 @@ A satin fill of a shape with a hole or a bay sews in parts. The part
 - **Travel from the edge**: how far from the edge the stitches from one part
   to the next go. This setting is there for the other fills too.
 
+## Even density in curved fills
+
+Contour, radial, guided and Florentine fills have **Even density** in Object
+Properties. With it, the rows are one distance apart in all of the shape:
+
+- **Contour**: the rows are parallel to the middle line of the shape. In a
+  narrow part there are fewer rows.
+- **Radial**: each line starts where the circle has room for it, so the
+  center has no needle pile.
+- **Bend Rows** and **Follow Lines**: the rows keep their distance where the
+  line is steep, and rows end where two lines come together.
+
+**View > Density Map** shows the layers of thread.
+
 ## Fills with lines: guide lines and split lines
 
 - **Bend Rows** (Florentine): select a fill and a line, then **Stitches >
@@ -153,6 +237,10 @@ A satin fill of a shape with a hole or a bay sews in parts. The part
 - **Follow Lines** (Guided): select a fill and one or more lines, then
   **Follow Lines**. The rows follow the lines and change from one to the
   next.
+- With **Bend Rows** and **Follow Lines** you can select several fills: the
+  same lines shape all of them, so the rows go on from one fill to the next.
+- **Fill Between Lines**: select two open lines. They become a fill between
+  them, and its rows flow from the one line to the other.
 - **Split Lines** (User split): select a fill and one or more lines, then
   **Split Lines**. The rows are split where they cross the lines, so the
   lines show in the fill.
@@ -213,6 +301,21 @@ thread again.
   points.
 - **Rename** and **Delete** change your own motifs. Designs keep their
   copy of a motif.
+- **Place with a Click** (also **Place Motif** on the ribbon) puts one motif
+  on the design: click where its middle goes, or drag from its start to its
+  end. The property bar has the motif, its length and its turn.
+
+A motif fill has more settings in Object Properties:
+
+- **Return rows**: another motif for each second row.
+- **Fit the shape** makes the motifs and the rows a little larger or
+  smaller, so that whole ones go from side to side. **Whole motifs only**
+  leaves out each motif that the edge would cut.
+- **3D warp**: **Globe** bends the rows as on a ball. **Perspective** makes
+  the motifs smaller to the far side, as on a floor; **Other side** changes
+  the far side.
+- **Pattern Layout** moves the rows (or the middle of a warp), sizes the
+  motifs and turns the rows on the canvas.
 
 ## Families
 
@@ -232,8 +335,8 @@ the program come from families, and you can make an item of your own.
   objects. **Add to the selected fills** puts a stamp in the middle of
   each selected fill. **Insert** puts a clipart item at the center of the
   view.
-- **Keep in the library** adds a motif to your motifs, or a clipart item
-  to your clipart, with the **Name** that you type.
+- **Keep in the library** adds a motif to your motifs, a clipart item to
+  your clipart, or a pattern or a stamp to **My Patterns**, with the **Name** that you type.
 - The **Description** is the name of the family and its numbers, for
   example `Waves: 2, 0.3`. The same description gives the same item.
 
@@ -243,10 +346,29 @@ stitches smaller or larger.
 
 ## Blends
 
-**Digitize > Blends** blends two or more colors in one fill or satin
-column: layers whose density changes from one side to the other. Set the
-**Second color**, then click **Make Color Blend**. Add more layers, and
-set the density of each layer from start to end.
+**Digitize > Blends** blends two or more colors in one satin column, or in
+one fill whose stitches are rows or rings. The layers share the rows, so
+each row has one color and the blend is not thicker than one color.
+
+- Select the object, click one of the ready-made blends, then click **Make
+  Color Blend**. **Nearest threads of the design** uses the threads that
+  you have; without it, the colors of the blend are new threads.
+- **Blend Two Colors** goes from the color of the object to the **Second
+  color**.
+- The window shows the stitches and the trims in one color and as a blend,
+  before you make it.
+- For a blend that is made, each layer has its color and its **Density** at
+  five places, from the start to the end. **Make 100 %** changes the
+  densities so that no row stays open and no row has two colors.
+- The layers stay one blend in a group with other objects, in a copy, and
+  when one cut divides all of them.
+- **Knife** and **Split at Needle** cut all layers. Each piece is a blend of
+  its own, and the colors go on over the cut.
+- A stitch type or a command that cannot share rows (**Maze**, **To Outline**
+  or **Weld**, for example) makes one object of the blend, in the
+  color of its first layer. A message says so.
+- **Save as My Blend** keeps the blend for other designs. **File > My
+  Assets** exports your blends, to share them.
 
 ## Borders
 

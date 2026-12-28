@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use eframe::egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 use emb_geom::{Point, Transform};
 use emb_model::family::{self, Family, Item, Kind};
-use emb_model::{ColumnPattern, DesignObject, FillPattern, ObjectKind, project};
+use emb_model::{ColumnPattern, DesignObject, FillPattern, ObjectKind, SplitPattern, Stamp, project};
 
 use crate::app::AppState;
 use crate::i18n::tr;
@@ -118,14 +118,14 @@ impl AppState {
                         for id in ids {
                             match d.object_mut(id).map(|o| &mut o.kind) {
                                 Some(ObjectKind::Fill { params, .. }) => match &mut params.pattern {
-                                    FillPattern::ProgramSplit { pattern, .. }
-                                    | FillPattern::FlexiSplit { pattern, .. } => *pattern = p.clone(),
-                                    other => {
+                                    // The other settings of a tatami stay.
+                                    other @ FillPattern::Tatami => {
                                         *other = FillPattern::ProgramSplit {
                                             pattern: p.clone(),
                                             scale: 1.0,
                                         }
                                     }
+                                    _ => params.set_split_pattern(&p),
                                 },
                                 Some(ObjectKind::Satin { params, .. }) => params.split_pattern = Some(p.clone()),
                                 _ => {}
@@ -134,38 +134,7 @@ impl AppState {
                     });
                 n
             }
-            Item::Stamp(stamp) => {
-                let d = self.doc.design();
-                let places: Vec<_> = ids
-                    .into_iter()
-                    .filter_map(|id| {
-                        let o = d.object(id)?;
-                        let ObjectKind::Fill { params, .. } = &o.kind else {
-                            return None;
-                        };
-                        let b = o.control_bbox().filter(|_| params.pattern.takes_stamps())?;
-                        Some((id, b.center(), (b.width().min(b.height()) * 0.6).max(5.0)))
-                    })
-                    .collect();
-                if places.is_empty() {
-                    return 0;
-                }
-                let n = places.len();
-                self.doc
-                    .edit(crate::i18n::fill("Stamp {}", &[&crate::i18n::tr(&stamp.name)]), |d| {
-                        for (id, center, size_mm) in places {
-                            if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
-                                params.stamps.push(emb_model::StampPlacement {
-                                    stamp: stamp.clone(),
-                                    center,
-                                    size_mm,
-                                    angle_deg: 0.0,
-                                });
-                            }
-                        }
-                    });
-                n
-            }
+            Item::Stamp(stamp) => self.apply_stamp(&ids, &stamp),
             Item::Clipart(item) => {
                 let objects: Vec<DesignObject> = item.objects().iter().map(|o| (**o).clone()).collect();
                 let inv = self
@@ -188,9 +157,8 @@ impl AppState {
     }
 
     /// Keeps the item of the Families window in the library of the user: a
-    /// motif in the motifs folder, a clipart item in the clipart folder.
-    /// Returns its file. A pattern or a stamp has no library: the object
-    /// that uses it keeps it.
+    /// motif in the motifs folder, a clipart item in the clipart folder, a
+    /// pattern or a stamp in My Patterns. Returns its file.
     pub fn keep_family_item(&mut self) -> Result<PathBuf, String> {
         match self.families_window.item() {
             Item::Motif(m) => {
@@ -206,7 +174,7 @@ impl AppState {
                 let dir = crate::motifs::motifs_dir().ok_or(tr("No folder for motifs."))?;
                 std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
                 let path = dir.join(crate::motifs::file_name(&m.name));
-                emb_geom::file::write(&path, serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?)
+                emb_geom::file::write_new(&path, serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?)
                     .map_err(|e| e.to_string())?;
                 Ok(path)
             }
@@ -227,7 +195,16 @@ impl AppState {
                 self.scan_clipart();
                 Ok(path)
             }
-            Item::Split(_) | Item::Stamp(_) => Err(tr("The object that uses a pattern or a stamp keeps it.").into()),
+            Item::Split(p) => {
+                let dir = crate::user_items::dir::<SplitPattern>().ok_or(tr("There is no folder for your files."))?;
+                let name = p.name.clone();
+                crate::user_items::save_in(&dir, p, &name)
+            }
+            Item::Stamp(s) => {
+                let dir = crate::user_items::dir::<Stamp>().ok_or(tr("There is no folder for your files."))?;
+                let name = s.name.clone();
+                crate::user_items::save_in(&dir, s, &name)
+            }
         }
     }
 }
@@ -404,23 +381,21 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .on_disabled_hover_text(tr("Select objects first."))
                 .clicked();
         });
-        if matches!(w.kind, Kind::Motif | Kind::Clipart) {
-            ui.horizontal(|ui| {
-                ui.label(tr("Name"));
-                let hint = w.description();
-                ui.add(
-                    egui::TextEdit::singleline(&mut w.name)
-                        .hint_text(hint)
-                        .desired_width(160.0),
-                );
-                keep = ui
-                    .button(tr("Keep in the library"))
-                    .on_hover_text(tr(
-                        "A motif goes to your motifs, a clipart item to your clipart. Then it is in the lists.",
-                    ))
-                    .clicked();
-            });
-        }
+        ui.horizontal(|ui| {
+            ui.label(tr("Name"));
+            let hint = w.description();
+            ui.add(
+                egui::TextEdit::singleline(&mut w.name)
+                    .hint_text(hint)
+                    .desired_width(160.0),
+            );
+            keep = ui
+                .button(tr("Keep in the library"))
+                .on_hover_text(tr(
+                    "A motif goes to your motifs, a clipart item to your clipart, a pattern or a stamp to My Patterns. Then it is in the lists.",
+                ))
+                .clicked();
+        });
     });
     w.open = open;
     st.families_window = w;

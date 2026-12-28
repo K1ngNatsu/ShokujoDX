@@ -1042,12 +1042,12 @@ impl<'a> Sewer<'a> {
     /// The length of the travel of [`Sewer::go_to`] that shows on top of the
     /// stitches sewn so far (as in design info: [`crate::shown_travel`]), mm.
     /// `hand`: the hand-stitch effect that the needle paths get after this.
-    pub(crate) fn shown_mm(&self, hand: f64) -> f64 {
+    pub(crate) fn shown_mm(&self, hand: crate::effects::Hand) -> f64 {
         let moved: Vec<Vec<Point>>;
-        let runs = if hand > 0.0 {
+        let runs = if hand.moves() {
             let mut runs = self.runs.clone();
             for (i, r) in runs.iter_mut().enumerate() {
-                crate::effects::hand(r, hand, crate::effects::HAND_SEED + i as u64, false);
+                hand.apply(r, i, false);
             }
             moved = runs;
             &moved
@@ -1245,6 +1245,12 @@ impl<'a> Sewer<'a> {
                 None => self.runs.push(vec![p]),
             }
         }
+    }
+
+    /// The length of the needle path, mm, and how often it started again.
+    pub(crate) fn path_mm(&self) -> (f64, usize) {
+        let long = |r: &Vec<Point>| r.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
+        (self.runs.iter().map(long).sum(), self.runs.len())
     }
 
     pub fn finish(self) -> Vec<Vec<Point>> {

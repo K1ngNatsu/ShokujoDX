@@ -580,6 +580,9 @@ impl Writer<'_> {
             FillPattern::Guided { guides: g } => {
                 params.push(("fill_method", "guided_fill".into()));
                 guides = g;
+                if p.even_density {
+                    params.push(("guided_fill_strategy", "1".into()));
+                }
             }
             FillPattern::Circular { center } => {
                 params.push(("fill_method", "circular_fill".into()));
@@ -674,7 +677,27 @@ impl Writer<'_> {
                 }
             }
         }
-        if let Some(a) = &p.accordion {
+        if let Some(s) = p.active_share() {
+            // The file has no rows of a layer: the spacing goes from the
+            // density at the start to the density at the end, or the layer
+            // has its mean density.
+            self.warn(Warning::Setting(text::tr("Color blend (the rows of a layer)")));
+            let d = s.densities();
+            let row = |percent: f64| num(p.spacing_mm * 100.0 / percent.clamp(5.0, 100.0));
+            let up = d.windows(2).all(|w| w[0] <= w[1]);
+            let down = d.windows(2).all(|w| w[0] >= w[1]);
+            let (from, to) = if !p.has_curve_profile() && (up || down) {
+                (row(d[0]), Some(row(d[4])))
+            } else {
+                (row(emb_model::blend::mean(&d)), None)
+            };
+            if let Some(i) = params.iter().position(|(k, _)| *k == "row_spacing_mm") {
+                params[i].1 = from;
+            }
+            params.extend(to.map(|to| ("end_row_spacing_mm", to)));
+        } else if p.has_curve_profile() && p.active_accordion().is_some() {
+            self.warn(Warning::Setting(text::tr("Accordion spacing")));
+        } else if let Some(a) = &p.accordion {
             match a.points.as_slice() {
                 [(t0, f0), (t1, f1)] if *t0 == 0.0 && *t1 == 1.0 => {
                     // The row spacing goes from the first to the last row.
@@ -686,7 +709,18 @@ impl Writer<'_> {
                 _ => self.warn(Warning::Setting(text::tr("Accordion spacing"))),
             }
         }
-        if !p.stamps.is_empty() {
+        let layout = emb_model::PatternLayout {
+            center: None,
+            ..p.active_layout()
+        };
+        let circular = matches!(p.pattern, FillPattern::Circular { .. });
+        if !layout.is_standard() || (p.center().is_some() && !circular) {
+            self.warn(Warning::Setting(text::tr("Pattern Layout")));
+        }
+        if p.even_density && matches!(p.pattern, FillPattern::Contour | FillPattern::Radial { .. }) {
+            self.warn(Warning::Setting(text::tr("Even density")));
+        }
+        if !p.sewn_stamps().is_empty() {
             self.warn(Warning::Setting(text::tr("Carving stamps")));
         }
         if p.has_part_settings() {
@@ -698,10 +732,10 @@ impl Writer<'_> {
         if p.trapunto {
             self.warn(Warning::Setting(text::tr("Trapunto")));
         }
-        if p.jagged_mm > 0.0 {
+        if p.jagged_sides().0.max(p.jagged_sides().1) > 0.0 {
             self.warn(Warning::Setting(text::tr("Jagged edge")));
         }
-        if p.hand_mm > 0.0 {
+        if p.hand_mm > 0.0 || p.hand_look.is_active(p.hand_mm) {
             self.warn(Warning::Setting(text::tr("Hand-stitch effect")));
         }
         if p.direction.is_some() {
@@ -790,7 +824,10 @@ impl Writer<'_> {
         } else {
             100.0
         };
-        params.push(("zigzag_spacing_mm", num(p.spacing_mm * thread / 100.0)));
+        // A layer of a blend: its mean density.
+        let share = p.share.as_ref().filter(|_| p.pattern.has_shared_rows());
+        let part = share.map_or(1.0, |s| (emb_model::blend::mean(&s.densities()) / 100.0).max(0.05));
+        params.push(("zigzag_spacing_mm", num(p.spacing_mm * thread / 100.0 / part)));
         let pull = p.pull_compensation_mm;
         match p.pull_b_mm {
             Some(b) if (b - pull).abs() > 1e-9 => {
@@ -818,9 +855,20 @@ impl Writer<'_> {
             (p.liquid, text::tr("Liquid effect")),
             (p.repeats > 1, text::tr("Repeat each stitch")),
             (p.auto_spacing, text::tr("Auto spacing")),
+            (share.is_some(), text::tr("Color blend (the rows of a layer)")),
             (p.accordion.is_some(), text::tr("Accordion spacing")),
-            (p.jagged_mm > 0.0, text::tr("Jagged edge")),
-            (p.hand_mm > 0.0, text::tr("Hand-stitch effect")),
+            (
+                p.pattern.takes_stamps() && !p.stamps.is_empty(),
+                text::tr("Carving stamps"),
+            ),
+            (
+                p.jagged_sides().0.max(p.jagged_sides().1) > 0.0,
+                text::tr("Jagged edge"),
+            ),
+            (
+                p.hand_mm > 0.0 || p.hand_look.is_active(p.hand_mm),
+                text::tr("Hand-stitch effect"),
+            ),
             (p.puff, text::tr("Puff")),
             (p.omit_last, text::tr("Omit the last stitch")),
             (p.lean_deg.abs() > 1e-9, text::tr("Lean")),
@@ -1015,7 +1063,7 @@ impl Writer<'_> {
         if p.cut {
             params.push(("cutwork_needle", "1".into()));
         }
-        if p.hand_mm > 0.0 {
+        if p.hand_mm > 0.0 || p.hand_look.is_active(p.hand_mm) {
             self.warn(Warning::Setting(text::tr("Hand-stitch effect")));
         }
         if p.cording {

@@ -109,8 +109,8 @@ propiedades actuales, los estilos, los hilos y las notas.
 ## Mis recursos
 
 **Archivo > Mis recursos** muestra sus propias plantillas, fuentes de
-bordado y alfabetos, motivos, cartas de hilos, cliparts y bastidores, para
-todos los diseños.
+bordado y alfabetos, motivos, patrones de división, sellos, mezclas de colores,
+cartas de hilos, cliparts y bastidores, para todos los diseños.
 
 - **Importar** y **Exportar** cada tipo, o **Abrir carpeta**.
 - **Exportar todo como paquete…** escribe un archivo zip con todos sus
@@ -118,3 +118,9 @@ todos los diseños.
   usuario.
 - **Importar un paquete…** pone los recursos de un paquete en sus
   carpetas.
+- Una importación nunca reemplaza un elemento suyo. Si su nombre ya está en
+  uso, el nuevo recibe un número, por ejemplo **Winter 2**, y usted conserva
+  los dos. El mensaje muestra el nombre. Un elemento que ya tiene no entra
+  otra vez. Sus diseños siguen con sus propias fuentes e hilos.
+- Un paquete de fuentes más nuevo del programa actualiza sus fuentes, pero
+  no una fuente que usted haya cambiado.

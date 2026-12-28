@@ -49,7 +49,11 @@ eingestellte Länge. Es gilt für Linien, Wellen, Redwork und Verzweigung.
 Die Umrissarten einer Linie sind außerdem:
 
 - **Motivlinie**: ein Motiv, das sich entlang der Linie wiederholt. Legen
-  Sie **Motivlänge**, **Motivhöhe** und **Lücke** fest.
+  Sie **Motivlänge**, **Motivhöhe** und **Lücke** fest. In **Größe und
+  Kurven** lässt **Größe am Ende** die Motive entlang der Linie wachsen oder
+  schrumpfen, und **An Ecken und Kurven anpassen** hält jedes Motiv vom
+  nächsten frei: Sie beginnen an den Ecken, neigen sich mit der Kurve und
+  werden kleiner, wo sie eng ist.
 - **Welle**: Kopien der Linie, die um einen Punkt kleiner werden oder
   sich entlang einer Führungslinie bewegen. Legen Sie die Zahl der
   **Linien**, die **Größe der letzten Linie** und den **Punkt** fest. Um
@@ -113,11 +117,33 @@ außerhalb der Säule liegt.
 | Spitzennetz | Das Netz freistehender Spitze: offene Reihen in zwei Richtungen, jede hin und zurück gestickt. |
 
 Manche Füllarten haben weitere Einstellungen in den Objekteigenschaften:
-das **Muster** und die **Mustergröße** der Split-Arten, die **Mitte**
-radialer und kreisförmiger Füllungen, die **Kacheln** eines Mäanders, die
-**3D-Verzerrung (Kugel)** einer Motivfüllung und die **Prägestempel**
+das **Muster** und die **Mustergröße** der Split-Arten, die **Kacheln** eines Mäanders, die
+**3D-Verzerrung** einer Motivfüllung und die **Prägestempel**
 (Formen, die in ein Tatami gedrückt werden: Die Reihen bekommen
 Einstichpunkte entlang ihrer Linien).
+
+## Die Anordnung eines Musters
+
+Versatz-, Spiral-, Labyrinth-, Radial- und Kreisfüllungen haben eine
+Anordnung: wo die Mitte des Musters liegt und mehr. Wählen Sie die Füllung
+aus und verwenden Sie **Stiche > Richtung > Musteranordnung** (oder **Auf der
+Arbeitsfläche ziehen** in den Objekteigenschaften):
+
+- Das **Kreuz** ist die Mitte. Ziehen Sie es dorthin, wo sich die Linien
+  treffen.
+- Das **Quadrat** ist die Größe. Versatz, Spirale und Labyrinth: die Größe
+  des Rings, der die Form des Objekts hat. Radial und kreisförmig: das Loch
+  in der Mitte.
+- Der **runde Griff** dreht den Ring (Umschalt: Schritte von 15°).
+
+Die Stiche ändern sich beim Ziehen, und ein Zug ist ein Schritt zum
+Rückgängigmachen. Dieselben Griffe verschieben, vergrößern und drehen
+Prägestempel und die Mitte einer Wellenfüllung. Esc geht zurück zu Auswählen.
+
+In den Objekteigenschaften sind **Mitte**, **Ringgröße**, **Drehen** und
+**Loch in der Mitte** dieselben Werte als Zahlen. Ein Loch hält die Nadel
+von dem Punkt fern, an dem sich viele Linien treffen. 
+**Anordnung zurücksetzen** legt das Muster wieder in die Mitte.
 
 ## Die Reihen einer Füllung
 
@@ -141,6 +167,58 @@ eigene Teilung):
   jedem Ende). **Anderer Zug am fernen Ende** gibt dem Ende, zu dem der
   Winkel zeigt, einen eigenen Zugausgleich.
 
+## Eigene Splitmuster
+
+Ein **Programmsplit** hat seine Einstichpunkte in einem Muster aus Kacheln.
+In den Mustern, deren Namen mit **Satin** beginnen, sticken Teile der Kachel
+als Satin mit einer einfachen Füllung darum.
+
+- **Abstand der Kacheln** in den Objekteigenschaften legt Platz zwischen die
+  Kacheln, entlang der Reihen und quer dazu. Im Platz stickt eine einfache
+  Füllung. **Versatz jeder Kachelreihe** verschiebt jede Reihe von Kacheln
+  gegen die Reihe davor (50 %: wie Ziegel).
+- **Stiche > Muster und Farben > Meine Muster** (oder **Eigene…** neben der
+  Liste der Muster) macht ein Muster aus Vorlagen. Zeichnen Sie eine Kachel
+  mit Linien, Füllungen oder Vektorformen, oder importieren Sie sie. Wählen
+  Sie sie aus, geben Sie einen Namen ein und verwenden Sie **Aus Auswahl
+  erstellen**. Linien werden zu Linien aus Einstichpunkten. Mit **Flächen**
+  auf **Satin** sticken die Flächen als Satin; mit **Umriss** bekommen die
+  Reihen Einstichpunkte auf ihren Umrissen.
+- **Für die Auswahl verwenden** gibt das Muster an Füllungen und
+  Satinsäulen.
+- Ihre Muster sind Dateien. **Datei > Meine Ressourcen** exportiert und
+  importiert sie, um sie zu teilen. Ein Design behält eine Kopie jedes
+  Musters, das es verwendet, und stickt daher auf einem anderen Computer
+  gleich.
+- **Musteranordnung** verschiebt, vergrößert und dreht die Kacheln eines
+  Programmsplits (nicht die eines Flexi-Splits, der sich mit der Form biegt).
+
+Ein Stich über Satin ist höchstens 7 mm lang: Breiterer Satin bekommt
+Einstichpunkte.
+
+## Prägestempel
+
+Ein Prägestempel drückt eine Zeichnung in die Stiche: Sie bekommen
+Einstichpunkte entlang ihrer Linien. Er wirkt auf Tatami- und
+Programmsplit-Füllungen und auf Satin: Satinfüllungen, Flexi-Splits,
+Satinsäulen und Linien mit einer Breite.
+
+- **Stempel hinzufügen…** in den Objekteigenschaften setzt einen Stempel in
+  die Mitte des Objekts. Ändern Sie dort seine Größe, seine Drehung und
+  seinen Ort, oder mit **Musteranordnung** auf der Arbeitsfläche.
+- Um einen Stempel zu machen, zeichnen Sie ihn mit Linien, Füllungen oder
+  Vektorformen, oder wählen Sie ein Objekt aus. Öffnen Sie **Stiche > Muster
+  und Farben > Meine Muster**, wählen Sie **Prägestempel**, geben Sie einen
+  Namen ein und verwenden Sie **Aus Auswahl erstellen**.
+- **In die Füllung prägen** drückt eine Zeichnung dort ein, wo sie ist:
+  Wählen Sie die Füllung oder die Satinsäule und die Zeichnung darauf aus.
+  Die Objekte der Zeichnung verschwinden; Rückgängig bringt sie zurück.
+- Ihre Stempel sind Dateien, die **Datei > Meine Ressourcen** exportiert und
+  importiert. Ein Design behält eine Kopie jedes Stempels, den es verwendet.
+
+Eine Linie eines Stempels ist am besten zu sehen, wo die Stiche sie kreuzen.
+Auf einem Satin unter etwa 2 mm ist kein Platz für Einstichpunkte.
+
 ## Die Teile einer Satinfüllung
 
 Eine Satinfüllung einer Form mit einem Loch oder einer Bucht wird in Teilen
@@ -154,6 +232,21 @@ ihre Einstellungen:
 - **Verbindung ab Rand**: wie weit vom Rand die Stiche von einem Teil zum
   nächsten liegen. Diese Einstellung gibt es auch für die anderen Füllungen.
 
+## Gleichmäßige Dichte in Kurvenfüllungen
+
+Kontur-, Radial-, geführte und Florentiner Füllungen haben **Gleichmäßige
+Dichte** in den Objekteigenschaften. Damit haben die Reihen in der ganzen
+Form denselben Abstand:
+
+- **Kontur**: Die Reihen sind parallel zur Mittellinie der Form. In einem
+  schmalen Teil gibt es weniger Reihen.
+- **Radial**: Jede Linie beginnt dort, wo der Kreis Platz für sie hat, darum
+  häufen sich in der Mitte keine Einstiche.
+- **Reihen biegen** und **Linien folgen**: Die Reihen behalten ihren Abstand,
+  wo die Linie steil ist, und Reihen enden, wo zwei Linien zusammenkommen.
+
+**Ansicht > Dichtekarte** zeigt die Garnlagen.
+
 ## Füllungen mit Linien: Führungslinien und Teilungslinien
 
 - **Reihen biegen** (Florentiner): Wählen Sie eine Füllung und eine Linie
@@ -162,6 +255,12 @@ ihre Einstellungen:
 - **Linien folgen** (Geführt): Wählen Sie eine Füllung und eine oder mehrere
   Linien aus, dann **Linien folgen**. Die Reihen folgen den Linien und
   wechseln von einer zur nächsten.
+- Mit **Reihen biegen** und **Linien folgen** können Sie mehrere Füllungen
+  auswählen: Dieselben Linien formen sie alle, darum gehen die Reihen von
+  einer Füllung zur nächsten weiter.
+- **Füllung zwischen Linien**: Wählen Sie zwei offene Linien aus. Sie werden
+  eine Füllung dazwischen, deren Reihen von der einen Linie zur anderen
+  fließen.
 - **Teilungslinien** (Eigene Teilung): Wählen Sie eine Füllung und eine
   oder mehrere Linien aus, dann **Teilungslinien**. Die Reihen werden dort
   geteilt, wo sie die Linien kreuzen, darum zeigen sich die Linien in der
@@ -225,6 +324,23 @@ macht die Säule wieder zu einer Säule mit einem Garn.
   Bezugspunkte.
 - **Umbenennen** und **Löschen** ändern Ihre eigenen Motive. Designs
   behalten ihre Kopie eines Motivs.
+- **Mit einem Klick platzieren** (auch **Motiv platzieren** im Menüband)
+  setzt ein Motiv in das Design: Klicken Sie dort, wo seine Mitte sein soll,
+  oder ziehen Sie von seinem Anfang zu seinem Ende. Die Eigenschaftsleiste
+  hat das Motiv, seine Länge und seine Drehung.
+
+Eine Motivfüllung hat weitere Einstellungen in den Objekteigenschaften:
+
+- **Rückreihen**: ein anderes Motiv für jede zweite Reihe.
+- **An die Form anpassen** macht die Motive und die Reihen etwas größer oder
+  kleiner, sodass ganze von Seite zu Seite gehen. **Nur ganze Motive** lässt
+  jedes Motiv weg, das der Rand schneiden würde.
+- **3D-Verzerrung**: **Kugel** biegt die Reihen wie auf einer Kugel.
+  **Perspektive** macht die Motive zur fernen Seite hin kleiner, wie auf
+  einem Boden; **Andere Seite** wechselt die ferne Seite.
+- **Musteranordnung** verschiebt die Reihen (oder die Mitte einer
+  Verzerrung), ändert die Größe der Motive und dreht die Reihen auf der
+  Arbeitsfläche.
 
 ## Familien
 
@@ -244,8 +360,9 @@ Programms kommen aus Familien, und Sie können ein eigenes Element machen.
   ausgewählten Objekte. **Zu den ausgewählten Füllungen hinzufügen** setzt
   einen Stempel in die Mitte jeder ausgewählten Füllung. **Einfügen** setzt
   ein Clipart-Element in die Mitte der Ansicht.
-- **In der Bibliothek behalten** fügt ein Motiv zu Ihren Motiven oder ein
-  Clipart-Element zu Ihrem Clipart hinzu, mit dem **Namen**, den Sie
+- **In der Bibliothek behalten** fügt ein Motiv zu Ihren Motiven, ein
+  Clipart-Element zu Ihrem Clipart oder ein Muster oder einen Stempel zu
+  **Meine Muster** hinzu, mit dem **Namen**, den Sie
   eingeben.
 - Die **Beschreibung** ist der Name der Familie und ihre Zahlen, zum
   Beispiel `Waves: 2, 0.3`. Die gleiche Beschreibung gibt das gleiche
@@ -258,10 +375,31 @@ seine Stiche kleiner oder größer.
 ## Farbverläufe
 
 **Digitalisieren > Farbverläufe** mischt zwei oder mehr Farben in einer
-Füllung oder Satinsäule: Lagen, deren Dichte sich von einer Seite zur
-anderen ändert. Legen Sie die **Zweite Farbe** fest, dann klicken Sie auf
-**Farbverlauf erstellen**. Fügen Sie weitere Lagen hinzu, und legen Sie
-die Dichte jeder Lage vom Anfang bis zum Ende fest.
+Satinsäule oder in einer Füllung, deren Stiche Reihen oder Ringe sind. Die
+Lagen teilen sich die Reihen: Jede Reihe hat eine Farbe, und der Verlauf ist
+nicht dicker als eine Farbe.
+
+- Wählen Sie das Objekt, klicken Sie auf einen der fertigen Farbverläufe,
+  dann auf **Farbverlauf erstellen**. **Nächstliegende Garne des Designs**
+  nimmt die Garne, die Sie haben; sonst sind die Farben des Verlaufs neue
+  Garne.
+- **Zwei Farben mischen** geht von der Farbe des Objekts zu
+  **Zweite Farbe**.
+- Das Fenster zeigt die Stiche und die Schnitte in einer Farbe und als
+  Farbverlauf, bevor Sie ihn erstellen.
+- Bei einem fertigen Farbverlauf hat jede Lage ihre Farbe und ihre
+  **Dichte** an fünf Stellen, vom Anfang bis zum Ende. **Auf 100 % bringen**
+  ändert die Dichten so, dass keine Reihe offen bleibt und keine Reihe zwei
+  Farben hat.
+- Die Lagen bleiben ein Farbverlauf: in einer Gruppe mit anderen Objekten,
+  in einer Kopie und wenn ein Schnitt sie alle teilt.
+- **Messer** und **An Nadel teilen** schneiden alle Lagen. Jedes Teil ist ein
+  eigener Farbverlauf, und die Farben gehen über den Schnitt weiter.
+- Eine Stichart oder ein Befehl, der keine Reihen teilen kann (zum Beispiel
+  **Labyrinth**, **Zu Umriss** oder **Verschmelzen**), macht aus dem
+  Farbverlauf ein Objekt in der Farbe seiner ersten Lage. Eine Meldung sagt es.
+- **Als eigenen Verlauf speichern** behält den Farbverlauf für andere
+  Designs. **Datei > Meine Ressourcen** exportiert Ihre Farbverläufe zum Teilen.
 
 ## Ränder
 

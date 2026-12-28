@@ -80,6 +80,8 @@ pub struct Segment {
     /// The weight of the thread: the views give it its width
     /// (`emb_model::thread::width_factor`).
     pub thread_weight: u16,
+    /// A part of a cord (P31, ADR 0326), not a stitch.
+    pub cord: Option<strand::CordPart>,
 }
 
 impl Default for Segment {
@@ -92,14 +94,20 @@ impl Default for Segment {
             kind: SegmentKind::Stitch,
             thread_kind: ThreadKind::default(),
             thread_weight: emb_model::thread::DEFAULT_WEIGHT,
+            cord: None,
         }
     }
 }
 
 impl Segment {
-    /// The width of the thread, as a part of the width of a 40 weight thread.
+    /// The width of the thread (or of the cord), as a part of the width of a
+    /// 40 weight thread.
     pub fn width_factor(&self) -> f64 {
-        emb_model::thread::width_factor(self.thread_weight)
+        use emb_model::thread::{DEFAULT_WEIGHT, width_factor, width_mm};
+        self.cord.map_or_else(
+            || width_factor(self.thread_weight),
+            |c| c.width_mm / width_mm(DEFAULT_WEIGHT),
+        )
     }
 }
 
@@ -108,6 +116,11 @@ impl Segment {
 /// A segment goes from each needle position to the next one. A trim or a
 /// color change breaks the thread, so the next movement is a jump.
 pub fn segments(design: &StitchDesign) -> Vec<Segment> {
+    segments_at(design).into_iter().map(|(_, s)| s).collect()
+}
+
+/// [`segments`], each with the record at its end.
+pub(crate) fn segments_at(design: &StitchDesign) -> Vec<(usize, Segment)> {
     let mut out = Vec::with_capacity(design.records.len());
     let mut thread_index = 0usize;
     let mut last: Option<Point> = None;
@@ -122,7 +135,7 @@ pub fn segments(design: &StitchDesign) -> Vec<Segment> {
             })
     };
 
-    for r in &design.records {
+    for (i, r) in design.records.iter().enumerate() {
         match r.kind {
             StitchKind::Stitch | StitchKind::Jump => {
                 if let Some(a) = last
@@ -134,14 +147,18 @@ pub fn segments(design: &StitchDesign) -> Vec<Segment> {
                         SegmentKind::Stitch
                     };
                     let (thread_kind, thread_weight) = look_of(thread_index);
-                    out.push(Segment {
-                        a,
-                        b: r.pos,
-                        color: color_of(thread_index),
-                        kind,
-                        thread_kind,
-                        thread_weight,
-                    });
+                    out.push((
+                        i,
+                        Segment {
+                            a,
+                            b: r.pos,
+                            color: color_of(thread_index),
+                            kind,
+                            thread_kind,
+                            thread_weight,
+                            cord: None,
+                        },
+                    ));
                 }
                 if r.kind == StitchKind::Stitch {
                     thread_cut = false;

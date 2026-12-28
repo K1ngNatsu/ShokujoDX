@@ -53,6 +53,38 @@ fn transform_underlay(u: &mut Underlay, from: f64, to: f64, t: &Transform) {
     }
 }
 
+/// Moves, turns, scales and mirrors carving stamps with their object.
+fn transform_stamps(stamps: &mut [crate::StampPlacement], t: &Transform) {
+    if stamps.is_empty() {
+        return;
+    }
+    let (x, y) = (
+        t.apply_vector(Point::new(1.0, 0.0)),
+        t.apply_vector(Point::new(0.0, 1.0)),
+    );
+    for s in stamps {
+        s.center = t.apply(s.center);
+        s.size_mm *= x.length();
+        let (sin, cos) = math::sin_cos_deg(s.angle_deg);
+        let v = t.apply_vector(Point::new(cos, sin));
+        s.angle_deg = math::to_degrees(math::atan2(v.y, v.x));
+        if x.cross(y) < 0.0 {
+            // The drawing is mirrored too (a stamp of the user can be a
+            // letter; the review of P31).
+            for p in s.stamp.lines.iter_mut().flatten() {
+                p.y = -p.y;
+            }
+        }
+    }
+}
+
+/// The two sides of a jagged edge change places.
+pub(crate) fn swap_jagged(a: &mut f64, b: &mut Option<f64>) {
+    if let Some(b) = b {
+        std::mem::swap(a, b);
+    }
+}
+
 /// Turns and mirrors the settings of the rows of a fill that have a
 /// direction: the angle, the row layers of the underlay, the pull of each
 /// end and the offsets of the rows.
@@ -71,13 +103,51 @@ fn transform_rows(p: &mut FillParams, t: &Transform) {
         p.pull_b_mm = Some(p.pull_compensation_mm);
         p.pull_compensation_mm = b;
     }
+    if along {
+        swap_jagged(&mut p.jagged_mm, &mut p.jagged_b_mm);
+    }
+    // The rows are counted at a right angle to the angle.
+    let (x, y) = (
+        t.apply_vector(Point::new(1.0, 0.0)),
+        t.apply_vector(Point::new(0.0, 1.0)),
+    );
+    let mirrored = x.cross(y) < 0.0;
+    let across = along != mirrored;
+    // Rings go from the edge to the middle, or back: no side is the first.
+    let rings = matches!(
+        p.pattern,
+        FillPattern::Offset | FillPattern::Spiral | FillPattern::Circular { .. }
+    );
+    // Rows that follow a line of the user turn with that line, so only a
+    // mirror changes their order. The parts of a fill of columns go along
+    // its direction line, which has a start of its own.
+    let is_line = |g: &[Point]| g.len() >= 2 && g[0].distance(g[g.len() - 1]) > 1e-6;
+    let reversed = match &p.pattern {
+        FillPattern::Guided { guides } if guides.iter().any(|g| is_line(g)) => mirrored,
+        FillPattern::Florentine { guide } if is_line(guide) => mirrored,
+        _ if p.direction.as_ref().is_some_and(|d| d.points.len() >= 2) => false,
+        _ => across,
+    };
+    if reversed && !rings {
+        if let Some(s) = &mut p.share {
+            **s = s.from_the_end();
+        }
+        if let Some(a) = &mut p.accordion {
+            // The shading goes with the shape.
+            a.points.iter_mut().for_each(|q| q.0 = 1.0 - q.0);
+            a.points.reverse();
+        }
+    }
     if let Some(o) = &mut p.row_offsets {
-        // The rows are counted at a right angle to the angle.
-        let (x, y) = (
-            t.apply_vector(Point::new(1.0, 0.0)),
-            t.apply_vector(Point::new(0.0, 1.0)),
-        );
-        o.mirror(along != (x.cross(y) < 0.0), along);
+        o.mirror(across, along);
+    }
+    if across
+        && let FillPattern::Motif { more, .. } = &mut p.pattern
+        && let Some(w) = &mut more.warp
+        && w.kind == crate::WarpKind::Perspective
+    {
+        // The far side goes with the shape.
+        w.flip = !w.flip;
     }
 }
 
@@ -87,6 +157,9 @@ impl ObjectKind {
         match self {
             ObjectKind::Running { path, params } => {
                 *path = path.transformed(t);
+                if let Some(b) = &mut params.border {
+                    transform_stamps(&mut b.column.stamps, t);
+                }
                 if let Some(r) = &mut params.ripple {
                     r.target = r.target.map(|p| t.apply(p));
                     for p in r.guide.iter_mut() {
@@ -94,7 +167,8 @@ impl ObjectKind {
                     }
                 }
             }
-            ObjectKind::Satin { geometry, .. } => {
+            ObjectKind::Satin { geometry, params } => {
+                transform_stamps(&mut params.stamps, t);
                 geometry.rail_a = geometry.rail_a.transformed(t);
                 geometry.rail_b = geometry.rail_b.transformed(t);
                 for (a, b) in &mut geometry.rungs {
@@ -108,6 +182,7 @@ impl ObjectKind {
                     *h = h.transformed(t);
                 }
                 transform_rows(params, t);
+                crate::layout::transform(&mut params.layout, t);
                 match &mut params.pattern {
                     FillPattern::Radial { center: Some(c) } | FillPattern::Circular { center: Some(c) } => {
                         *c = t.apply(*c)
@@ -133,6 +208,13 @@ impl ObjectKind {
                     }
                     _ => {}
                 }
+                if let Some(whole) = &mut params.whole {
+                    let (outer, holes) = std::sync::Arc::make_mut(whole);
+                    *outer = outer.transformed(t);
+                    for h in holes {
+                        *h = h.transformed(t);
+                    }
+                }
                 if let Some(dir) = &mut params.direction {
                     for p in dir.points.iter_mut() {
                         *p = t.apply(*p);
@@ -148,14 +230,7 @@ impl ObjectKind {
                     dir.rest_angle_deg = dir.rest_angle_deg.map(|a| transform_angle(a, t));
                 }
                 // Stamps move, turn and scale with the fill.
-                let scale = t.apply_vector(Point::new(1.0, 0.0)).length();
-                for s in &mut params.stamps {
-                    s.center = t.apply(s.center);
-                    s.size_mm *= scale;
-                    let (sin, cos) = math::sin_cos_deg(s.angle_deg);
-                    let v = t.apply_vector(Point::new(cos, sin));
-                    s.angle_deg = math::to_degrees(math::atan2(v.y, v.x));
-                }
+                transform_stamps(&mut params.stamps, t);
             }
             ObjectKind::Stitches { path, .. } => *path = path.transformed(t),
             ObjectKind::Vector { path, style } => {
@@ -404,11 +479,13 @@ impl Design {
         objects.chain(records).max().map_or(1, |g| g + 1)
     }
 
-    /// Gives the copies `ids` new group numbers, so they do not join the groups of the originals.
+    /// Gives the copies `ids` new group numbers, so they do not join the
+    /// groups of the originals, and new numbers of their blends.
     fn regroup(&mut self, ids: &[ObjectId]) {
         let mut map = std::collections::BTreeMap::new();
         let mut next = self.new_group_id();
         let ids: HashSet<ObjectId> = ids.iter().copied().collect();
+        self.renumber_blends(&ids);
         for arc in self.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
             if let Some(g) = arc.group {
                 let new = *map.entry(g).or_insert_with(|| {

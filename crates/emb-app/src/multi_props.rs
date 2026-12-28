@@ -159,7 +159,16 @@ fn set_params(kind: &mut ObjectKind, v: Value) -> bool {
 /// coordinates). They stay the places of each object. Not "points": the
 /// points of an accordion profile and of a motif are settings (the points
 /// of a direction line are in "direction"; the audit of 2026-12-17).
-const PLACES: [&str; 7] = ["center", "target", "guide", "guides", "stamps", "direction", "rungs"];
+const PLACES: [&str; 8] = [
+    "center",
+    "target",
+    "guide",
+    "guides",
+    "stamps",
+    "direction",
+    "rungs",
+    "whole",
+];
 
 /// A change of the stitch settings: the keys to the value, and the new
 /// value (`None`: the key is not there any more).
@@ -169,6 +178,7 @@ type Change = (Vec<String>, Option<Value>);
 /// have (the places in the design are not changes).
 fn changes(before: &Value, after: &Value) -> Vec<Change> {
     fn walk(a: &Value, b: &Value, path: &mut Vec<String>, out: &mut Vec<Change>) {
+        let no_layout = Value::Object(Default::default());
         match (a, b) {
             (Value::Object(a), Value::Object(b)) => {
                 for (k, vb) in b {
@@ -178,12 +188,20 @@ fn changes(before: &Value, after: &Value) -> Vec<Change> {
                     path.push(k.clone());
                     match a.get(k) {
                         Some(va) => walk(va, vb, path, out),
+                        // A standard layout is not in the settings: its
+                        // values change one by one, so the others keep
+                        // their centers (P31).
+                        None if path.as_slice() == ["layout"] => walk(&no_layout, vb, path, out),
                         None => out.push((path.clone(), Some(without_places(vb)))),
                     }
                     path.pop();
                 }
                 for k in a.keys() {
-                    if !b.contains_key(k) && !PLACES.contains(&k.as_str()) {
+                    if !b.contains_key(k) && k == "layout" && path.is_empty() {
+                        path.push(k.clone());
+                        walk(&a[k], &no_layout, path, out);
+                        path.pop();
+                    } else if !b.contains_key(k) && !PLACES.contains(&k.as_str()) {
                         let mut p = path.clone();
                         p.push(k.clone());
                         out.push((p, None));
@@ -231,6 +249,13 @@ fn apply(target: &mut Value, change: &Change) -> bool {
     }
     let (last, parents) = keys.split_last().expect("keys");
     let mut t = target;
+    // A standard layout is not in the settings (P31).
+    if parents.first().is_some_and(|k| k == "layout")
+        && let Some(map) = t.as_object_mut()
+        && map.contains_key("pattern")
+    {
+        map.entry("layout").or_insert_with(|| Value::Object(Default::default()));
+    }
     for k in parents {
         match t.get_mut(k.as_str()) {
             Some(next) if next.is_object() => t = next,
@@ -473,6 +498,7 @@ mod tests {
             stagger: 0.5,
             gradient: 1.0,
             globe: false,
+            more: Default::default(),
         };
         let before = d.object(a).unwrap().kind.clone();
         if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(a).map(|o| &mut o.kind) {
@@ -495,6 +521,36 @@ mod tests {
 
     /// A new pattern goes to the others with their own places: the center of
     /// a radial fill is not the center of the first object.
+    /// P31: a hole goes to the others, and each keeps its own center.
+    #[test]
+    fn a_layout_goes_to_the_others_without_its_center() {
+        let mut d = Design::new("t");
+        let spiral = || FillParams::default().with_pattern(FillPattern::Spiral);
+        let a = fill(&mut d, 0.0, spiral());
+        let b = fill(&mut d, 20.0, spiral());
+        let c = fill(&mut d, 40.0, spiral());
+        let own = Some(Point::new(22.0, 3.0));
+        if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(b).map(|o| &mut o.kind) {
+            params.layout.center = own;
+        }
+        let before = d.object(a).unwrap().kind.clone();
+        if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(a).map(|o| &mut o.kind) {
+            params.layout.hole_mm = 6.0;
+            params.layout.center = Some(Point::new(1.0, 1.0));
+        }
+        assert_eq!(copy_changes(&mut d, &before, a, &[b, c]), 2);
+        assert_eq!(fill_params(&d, b).layout.hole_mm, 6.0);
+        assert_eq!(fill_params(&d, b).layout.center, own);
+        assert_eq!(fill_params(&d, c).layout.hole_mm, 6.0);
+        assert_eq!(fill_params(&d, c).layout.center, None);
+        // Reset Layout goes to the others too.
+        let before = d.object(a).unwrap().kind.clone();
+        d.object_mut(a).unwrap().kind.reset_layout();
+        copy_changes(&mut d, &before, a, &[b, c]);
+        assert_eq!(fill_params(&d, b).layout.hole_mm, 0.0);
+        assert_eq!(fill_params(&d, b).layout.center, own);
+    }
+
     #[test]
     fn places_in_the_design_stay_the_places_of_each_object() {
         let mut d = Design::new("t");

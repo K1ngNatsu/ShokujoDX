@@ -174,6 +174,89 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of P31 (2026-12-27)
+
+After the seven milestones (ADR 0320 to 0327): the change read again with
+the list of the lessons of the audits before, and probes with random input
+(`crates/emb-cli/tests/p31_probe.rs`). The probes were 600 random old designs
+compared with the program of before the phase (all the same to the bit),
+30,000 random designs with the new settings (sewn, saved, mirrored and cut
+in hoopings), 30,000 files with wrong numbers, and a fill of 400 x 300 mm of
+each type with each new setting.
+
+**Fixed.**
+
+- **Blends** (ADR 0327): the travel of an object below went under a layer of
+  a blend as if the layer covered it, also where the layer has no rows. Such
+  a layer, and the density profile of a curved fill, cover nothing now.
+- The rows of a motif fill that a blend leaves out turned the needle path
+  around: the thread went back through the shape. The needle goes there and
+  back by the rows that sew.
+- Column fills: a layer that starts away from the end of the shape went there
+  with one long stitch.
+- A new blend in the place of an old one removed a locked layer. The program does
+  not make the blend and says why. Linked objects make no blend.
+- A mirror or a half turn of an offset, a spiral or a circular fill turned
+  its blend inside out. The rings keep their order.
+- The accordion spacing of a fill did not go with the shape in a mirror or a
+  half turn (a fault of before P31). It does now; only the command changes,
+  so a design that is opened sews as before.
+- **Damaged files**: the center of a circular fill, an offset or a spiral
+  1 km from the shape, and a motif with a point far away, took up to 80
+  seconds. The center goes at most 3 m away, and only the rings that come to
+  the shape are made. (A circular fill and a motif of before P31 had it too.)
+- **My Assets**: an import wrote over a motif, a pattern, a stamp or a blend
+  of the user with the same file name. The new one gets a number.
+  After the audit, the owner decided the same for templates, fonts, thread
+  charts and clipart, and for a name in the file (ADR 0328).
+- **Windows**: the Blends window with many layers was higher than a small
+  screen. The values of the hand look were cut off in Spanish and Japanese at
+  1366 points.
+
+**Not checked.** No sew-outs. See `open-work.md`, section 5.
+
+**The independent review** (ADR 0329) found more, all fixed:
+
+- Another blend, or **Make 100 %**, changed or deleted other objects of the
+  group of a blend. The layers have an identity of their own now.
+- A turn or a mirror put the density of guided and Florentine fills on the
+  wrong side.
+- **Carve Drawing** deleted objects that gave no lines. They stay, and the
+  message names them. **Bend Rows** took one part of a line with several
+  parts and deleted the rest; it asks for a line of one part now.
+- **Place Motif** kept the start of a drag after a pinch, Escape or another
+  design, and took cording and repeats from the current line.
+- The blend of a column fill started again in each section, and that of a
+  curved fill in each hooping.
+- **Fill Between Lines** had up to three layers in long arcs and where lines
+  cross, and it went on top of what was on the lines.
+- A tatami fill with a density profile got file version 2 with no need.
+- A motif of the user with more than 4,000 points did not show.
+- The knife cut one layer only, and another blend for one piece deleted the
+  other piece. The gradient started again in each piece.
+- **My Patterns** and **Motifs** kept the place in the list, not the file: after
+  Rename, Delete took another item, with no question. They keep the file, and
+  Delete asks with a second click.
+- Copy Properties copied stamps and the rows of a blend from column to column.
+- A linked piece lost its stamps, its center and its rows when the object that
+  cuts it moved (stamps and centers: a fault of before P31).
+- Another stitch type, Convert, Weld and Flatten made two full layers, or a
+  half open one, of a blend.
+- Another blend lost the stops, the trims, the notes and the objects inside the
+  other layers.
+- A new column type lost the stamps, the jagged edge and the hand look.
+- A drag that ends where it began left an undo step (also with Select, before
+  P31).
+- An agent could give a cord 1e300 mm wide, and it could not set the cord, the
+  pattern layout and the hand look of an object that had their standard
+  values.
+- One straight line that is longer than the hoop was not cut by Auto Layout (a
+  fault of before P31).
+- The cord was not in the hoop template, the views of the hoopings and the
+  second design; the flat picture drew the first line on the cord; the
+  worksheet did not count the pieces of each hooping.
+- A quote with no prices had the total -0.00.
+
 ## Audit of P30 (2026-12-27)
 
 After Milestones 1 to 5 of P30 (ADR 0310 to 0317): a read of the change of

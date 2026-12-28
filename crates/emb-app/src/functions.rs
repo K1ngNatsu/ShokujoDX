@@ -128,20 +128,24 @@ impl AppState {
             self.message = tr("Move the stitch cursor into an object first (View > Stitch Cursor).").into();
             return;
         };
-        let Some(obj) = self.doc.design().object(id).cloned() else {
+        // The layers of a blend are cut together, at the same line.
+        let Some(ids) = self.with_all_layers(vec![id]) else {
             return;
         };
-        if self.refuse_linked(&[id]) {
+        if self.refuse_linked(&ids) {
             return;
         }
-        let parts = match &obj.kind {
+        let objs: Vec<emb_model::DesignObject> = (ids.iter())
+            .filter_map(|id| self.doc.design().object(*id).cloned())
+            .collect();
+        let cut = |obj: &emb_model::DesignObject| match &obj.kind {
             ObjectKind::Applique { .. }
             | ObjectKind::Lettering(_)
             | ObjectKind::Vector { .. }
             | ObjectKind::CrossStitch(_)
             | ObjectKind::Bling(_)
             | ObjectKind::Sketch(_) => None,
-            ObjectKind::Running { params, .. } => split_line(&obj, p).map(|pieces| {
+            ObjectKind::Running { params, .. } => split_line(obj, p).map(|pieces| {
                 pieces
                     .iter()
                     .map(|pts| ObjectKind::Running {
@@ -153,24 +157,33 @@ impl AppState {
             // Along the rows of the fill, through the needle.
             ObjectKind::Fill { params, .. } => {
                 let (s, c) = math::sin_cos_deg(params.angle_deg);
-                knife_object(&obj, p, Point::new(c, s), 0.0)
+                knife_object(obj, p, Point::new(c, s), 0.0)
             }
             // Along the stitch direction there: from the nearest point of one
             // side to the nearest point of the other.
             ObjectKind::Satin { geometry, .. } => {
                 let near = |path: &emb_geom::Path| nearest_on(&path.flatten(0.05), p);
                 match (near(&geometry.rail_a), near(&geometry.rail_b)) {
-                    (Some(a), Some(b)) => (b - a).normalized().and_then(|d| knife_object(&obj, a, d, 0.0)),
+                    (Some(a), Some(b)) => (b - a).normalized().and_then(|d| knife_object(obj, a, d, 0.0)),
                     _ => None,
                 }
             }
             ObjectKind::Stitches { path, trims } => split_stitches(path, trims, p),
         };
-        let Some(parts) = parts.filter(|p| p.len() > 1) else {
+        let parts: Option<Vec<Vec<ObjectKind>>> = (objs.iter().map(cut))
+            .map(|p| p.filter(|p: &Vec<ObjectKind>| p.len() > 1))
+            .collect();
+        let Some(parts) = parts else {
             self.message = tr("Cannot split the object here. Move the stitch cursor into the object.").into();
             return;
         };
-        let new = self.doc.edit(tr("Split at Needle"), |d| replace_with(d, id, parts));
+        let new = self.doc.edit(tr("Split at Needle"), |d| {
+            let new: Vec<ObjectId> = (ids.iter().zip(parts))
+                .flat_map(|(id, parts)| replace_with(d, *id, parts))
+                .collect();
+            d.group_blends(&new);
+            new
+        });
         self.message = crate::i18n::fill("Split into {} objects.", &[&(new.len())]);
         self.selection.set_all(new);
     }

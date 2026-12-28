@@ -220,6 +220,25 @@ impl FontsWindow {
     }
 }
 
+/// Writes the font `f`, which the user made, in the folder `dir`. A font that
+/// is converted again takes the place of the one before. Another font of the
+/// user with its name stays, and the new one gets a number (ADR 0328).
+fn save_font(dir: &std::path::Path, mut f: emb_letter::EmbFont) -> Result<PathBuf, String> {
+    f.own = true;
+    let r = FontRef::embroidery(&f.family, &f.style);
+    let other = crate::assets::files_in(crate::assets::AssetKind::Fonts, dir)
+        .iter()
+        .filter_map(|p| emb_letter::EmbFont::load_header(p).ok())
+        .any(|h| FontRef::embroidery(&h.family, &h.style).same(&r) && h.notes != f.notes);
+    if other {
+        let made = crate::incoming::add_font(dir, f)?;
+        return made.path.ok_or_else(|| made.name.clone());
+    }
+    let path = font_file(dir, &f.family, &f.style);
+    f.save(&path)?;
+    Ok(path)
+}
+
 /// A file in `dir` for the embroidery font `family` `style`: the name of
 /// the font, with a number if the file of another font has that name. A font
 /// that is converted again gets its file again.
@@ -992,9 +1011,7 @@ fn start_special(st: &mut AppState, form: &SpecialForm, dir: PathBuf) {
         let run = || -> Result<PathBuf, String> {
             let f = emb_letter::special::make(&font, look, &name)?;
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let path = font_file(&dir, &f.family, &f.style);
-            f.save(&path)?;
-            Ok(path)
+            save_font(&dir, f)
         };
         tx.send(run()).ok();
     });
@@ -1179,9 +1196,12 @@ pub fn start_inkstitch_convert(st: &mut AppState, folder: PathBuf) {
         let run = || -> Result<PathBuf, String> {
             let c = emb_letter::inkstitch::convert_inkstitch_font(&folder)?;
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let path = font_file(&dir, &c.font.family, &c.font.style);
-            c.font.save(&path)?;
-            let mut lines = vec![crate::i18n::fill("License: {}", &[&c.license])];
+            let mut made = crate::incoming::Imported::default();
+            let font = crate::incoming::add_font(&dir, c.font)?;
+            let path = font.path.clone().ok_or_else(|| font.name.clone())?;
+            made.take(Ok(font));
+            let mut lines = made.lines(crate::assets::AssetKind::Fonts);
+            lines.push(crate::i18n::fill("License: {}", &[&c.license]));
             lines.extend(c.warnings);
             ntx.send(lines).ok();
             Ok(path)
@@ -1208,9 +1228,7 @@ fn start_convert(st: &mut AppState, form: ConvertForm, dir: PathBuf) {
             let mut chars = emb_letter::embfont::default_chars();
             chars.extend(form.scripts.iter().filter(|(_, on)| *on).flat_map(|(s, _)| s.chars()));
             let f = convert_font(&font, name, form.stitch, form.route, &chars, &progress)?;
-            let path = font_file(&dir, &f.family, &f.style);
-            f.save(&path)?;
-            Ok(path)
+            save_font(&dir, f)
         };
         tx.send(run()).ok();
     });
@@ -1703,7 +1721,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let bytes = std::fs::read("../../data/font-packages/shokujodx-fonts-serif.zip").unwrap();
         let summary = st.import_package(&bytes, &[(AssetKind::Fonts, dir.clone())]).unwrap();
-        assert!(summary.ends_with(": 3"), "{summary}");
+        assert!(summary[0].contains(": 3 "), "{summary:?}");
         st.fonts.add_user_fonts(&dir);
         let zilla = FontRef::embroidery("Zilla Slab", "");
         assert!(st.fonts.score(&zilla).is_some_and(|s| s >= emb_letter::quality::LIMIT));
@@ -1905,6 +1923,27 @@ mod tests {
         assert!(lib.entries.iter().any(|e| e.font.same(&r)));
         let any = lib.get(&r).unwrap();
         assert!(any.source().letter('A').is_some() && any.source().letter('z').is_none());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The same font converted again takes the place of the one before, and an
+    /// alphabet of the user with this name stays (ADR 0328).
+    #[test]
+    fn a_conversion_keeps_an_alphabet_of_the_user() {
+        let dir = std::env::temp_dir().join(format!("emb-save-font-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let font = emb_letter::bundled::font("Pacifico", "Regular").unwrap();
+        let make = |chars: &[char]| emb_letter::embfont::convert(&font, "Mine", "", LetterStitch::Satin, chars);
+        let first = save_font(&dir, make(&['A'])).unwrap();
+        assert_eq!(save_font(&dir, make(&['A', 'b'])).unwrap(), first);
+        let mut own = emb_letter::EmbFont::empty("Mine", "");
+        own.notes = "By hand".into();
+        own.save(&first).unwrap();
+        let new = save_font(&dir, make(&['A'])).unwrap();
+        assert_ne!(new, first);
+        let name = |p: &std::path::Path| emb_letter::EmbFont::load(p).unwrap().family;
+        assert_eq!((name(&first), name(&new)), ("Mine".to_string(), "Mine 2".to_string()));
         std::fs::remove_dir_all(dir).ok();
     }
 

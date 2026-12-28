@@ -865,8 +865,11 @@ pub fn output(
         data.backing = Some(f.backing);
     }
     data.stop_notes = p.stop_notes(&design);
-    data.fabric_areas = sheet::fabric_areas(&design);
-    (data.stones, data.stone_counts) = sheet::stones_of(&design);
+    data.set_not_thread(&design);
+    if design.hooping.is_some() && !data.cords.is_empty() {
+        let hoopings = design.hoopings_of(&emb_model::HoopCatalog::builtin());
+        data.set_cords_of_hoopings(&hoopings.unwrap_or_default());
+    }
     data.notes = design.notes.clone();
     data.order = design.order.clone();
     data.status = design.status;

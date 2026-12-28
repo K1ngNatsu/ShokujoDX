@@ -1,16 +1,14 @@
-//! Decoration windows (P5 Milestone 7): Blends (two-color blend and multi
-//! blend layers) and Borders (decorative frames round the selection or the
-//! design). The Buttonholes window is in `buttonholes`.
+//! Decoration windows (P5 Milestone 7): Borders (decorative frames round the
+//! selection or the design). The Buttonholes window is in `buttonholes`, the
+//! Blends window in `blends_ui`.
 
 use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::BBox;
-use emb_model::decor::{blend_densities, blend_profile, frame_objects, frames};
-use emb_model::{BlendRecord, ObjectId, ObjectKind, ThreadId};
+use emb_model::decor::{frame_objects, frames};
 
 use crate::app::AppState;
 use crate::i18n::tr;
-use crate::stitch_types::column_params;
 
 /// The kinds of border in the Border window (ADR 0253; before, each had a
 /// command and a window of its own).
@@ -27,13 +25,10 @@ pub enum BorderKind {
 /// The window states.
 #[derive(Debug, Clone)]
 pub struct DecorWindows {
-    pub blends: bool,
     pub buttonholes: bool,
     /// The Border window, and the kind of border that it shows.
     pub borders: bool,
     pub border_kind: BorderKind,
-    /// The thread of the second color of a new blend.
-    pub blend_thread: Option<ThreadId>,
     pub buttonhole: crate::buttonholes::ButtonholeWindow,
     /// The index of the frame in the list.
     pub frame: usize,
@@ -51,11 +46,9 @@ pub struct DecorWindows {
 impl Default for DecorWindows {
     fn default() -> Self {
         DecorWindows {
-            blends: false,
             buttonholes: false,
             borders: false,
             border_kind: BorderKind::Plain,
-            blend_thread: None,
             buttonhole: Default::default(),
             frame: 0,
             frame_margin_mm: 4.0,
@@ -67,21 +60,6 @@ impl Default for DecorWindows {
     }
 }
 
-/// The accordion profile slot of a fill or a satin column.
-fn profile_of(k: &mut ObjectKind) -> Option<&mut Option<emb_model::Accordion>> {
-    if let ObjectKind::Fill { params, .. } = k {
-        return Some(&mut params.accordion);
-    }
-    match k {
-        ObjectKind::Satin { .. } => column_params(k).map(|c| &mut c.accordion),
-        _ => None,
-    }
-}
-
-fn blendable(k: &ObjectKind) -> bool {
-    matches!(k, ObjectKind::Fill { .. } | ObjectKind::Satin { .. })
-}
-
 impl AppState {
     /// Opens the Border window. For objects with a linked border, it shows
     /// that border.
@@ -91,260 +69,6 @@ impl AppState {
             self.decor.border_kind = BorderKind::Linked;
         }
     }
-
-    /// The multi blend that the selection is in: its group and its layers
-    /// in sew order.
-    pub fn selected_blend(&self) -> Option<(u32, Vec<ObjectId>)> {
-        let d = self.doc.design();
-        let g = self
-            .selection
-            .ids()
-            .iter()
-            .filter_map(|id| d.object(*id)?.group)
-            .find(|g| d.blends.iter().any(|b| b.group == *g))?;
-        let layers = d
-            .objects()
-            .iter()
-            .filter(|o| o.group == Some(g))
-            .map(|o| o.id)
-            .collect();
-        Some((g, layers))
-    }
-
-    /// Makes a two-color blend of the selected fill or satin column: the
-    /// object goes from dense to open, and a copy in `second` above it from
-    /// open to dense. The two are one group (a multi blend). One undo step.
-    pub fn make_blend(&mut self, second: ThreadId) -> bool {
-        let d = self.doc.design();
-        let Some(o) = self
-            .selection
-            .single()
-            .and_then(|id| d.object(id))
-            .filter(|o| blendable(&o.kind))
-            .cloned()
-        else {
-            self.message = tr("Select one fill or satin column to blend.").into();
-            return false;
-        };
-        if d.thread(second).is_none() {
-            self.message = tr("Choose the second color.").into();
-            return false;
-        }
-        let ids = self.doc.edit(tr("Color blend"), |d| {
-            let g = d.new_group_id();
-            let i = d.index_of(o.id).unwrap_or(d.objects().len());
-            let mut top = o.kind.clone();
-            if let Some(slot) = profile_of(&mut top) {
-                *slot = Some(blend_profile(10.0, 100.0));
-            }
-            // The top layer has no underlay: the bottom layer has it.
-            match &mut top {
-                ObjectKind::Fill { params, .. } => params.underlay = emb_model::Underlay::None,
-                ObjectKind::Satin { params, .. } => params.underlay = emb_model::Underlay::None,
-                _ => {}
-            }
-            let new = d.insert_object(i + 1, second, top);
-            if let Some(obj) = d.object_mut(o.id) {
-                obj.group = Some(g);
-                if let Some(slot) = profile_of(&mut obj.kind) {
-                    *slot = Some(blend_profile(100.0, 10.0));
-                }
-            }
-            if let Some(obj) = d.object_mut(new) {
-                obj.group = Some(g);
-            }
-            d.replace_inserted(&[o.id], &[o.id, new]);
-            d.blends.push(BlendRecord { group: g });
-            vec![o.id, new]
-        });
-        self.selection.set_all(ids);
-        true
-    }
-
-    /// Adds a layer on top of the selected blend: a copy of its top layer,
-    /// from open to dense. One undo step.
-    pub fn add_blend_layer(&mut self) {
-        let Some((g, layers)) = self.selected_blend() else {
-            return;
-        };
-        let Some(&top) = layers.last() else { return };
-        let Some(o) = self.doc.design().object(top).cloned() else {
-            return;
-        };
-        let new = self.doc.edit(tr("Add blend layer"), |d| {
-            let i = d.index_of(top).map_or(d.objects().len(), |i| i + 1);
-            let mut kind = o.kind.clone();
-            if let Some(slot) = profile_of(&mut kind) {
-                *slot = Some(blend_profile(10.0, 60.0));
-            }
-            let id = d.insert_object(i, o.thread, kind);
-            if let Some(obj) = d.object_mut(id) {
-                obj.group = Some(g);
-            }
-            d.replace_inserted(&[top], &[top, id]);
-            id
-        });
-        self.selection.set(new);
-    }
-}
-
-/// The Blends window: make a two-color blend, or edit the layers of the
-/// selected blend (color, density at the start and the end, order).
-fn blends_window(ctx: &egui::Context, st: &mut AppState) {
-    let mut open = st.decor.blends;
-    let blend = st.selected_blend();
-    let threads = st.doc.design().threads.clone();
-    crate::dock::docked(
-        crate::kit::Window::new(tr("Blends")).id(egui::Id::new("Blends")),
-        ctx,
-        egui::Id::new("Blends"),
-        st.canvas_rect,
-    )
-    .open(&mut open)
-    .resizable(false)
-    .default_width(360.0)
-    .show(ctx, |ui| {
-        let Some((g, layers)) = blend else {
-            ui.label(tr("Select one fill or satin column to blend two colors."))
-                .on_hover_text(tr(crate::words::BLEND_HELP));
-            // A thread of another design, or one that went, is no choice.
-            let mut second = st
-                .decor
-                .blend_thread
-                .filter(|id| threads.iter().any(|t| t.id == *id))
-                .or_else(|| threads.get(1).map(|t| t.id));
-            ui.horizontal(|ui| {
-                crate::kit::field(ui, tr("Second color"));
-                egui::ComboBox::from_id_salt("blend_second")
-                    .selected_text(
-                        second
-                            .and_then(|id| threads.iter().find(|t| t.id == id))
-                            .map_or(tr("(choose)").to_string(), |t| t.name.clone()),
-                    )
-                    .show_ui(ui, |ui| {
-                        for t in &threads {
-                            ui.selectable_value(&mut second, Some(t.id), &t.name);
-                        }
-                    });
-            });
-            st.decor.blend_thread = second;
-            let can = second.is_some()
-                && st
-                    .selection
-                    .single()
-                    .and_then(|id| st.doc.design().object(id))
-                    .is_some_and(|o| blendable(&o.kind));
-            if crate::kit::main_button(ui, can, tr("Make Color Blend")).clicked()
-                && let Some(t) = second
-            {
-                st.make_blend(t);
-            }
-            return;
-        };
-        ui.label(crate::i18n::fill(
-            "Blend with {} layers (first sews first).",
-            &[&(layers.len())],
-        ));
-        let mut action: Option<(usize, &str)> = None;
-        for (i, id) in layers.iter().enumerate() {
-            let Some(o) = st.doc.design().object(*id).cloned() else {
-                continue;
-            };
-            let mut kind = o.kind.clone();
-            let (a0, b0) = blend_densities(profile_of(&mut kind).and_then(|s| s.as_ref()));
-            let (mut a, mut b) = (a0, b0);
-            let mut thread = o.thread;
-            ui.separator();
-            ui.horizontal(|ui| {
-                ui.strong(crate::i18n::fill("Layer {}", &[&(i + 1)]));
-                egui::ComboBox::from_id_salt(("blend_thread", i))
-                    .selected_text(threads.iter().find(|t| t.id == thread).map_or("", |t| t.name.as_str()))
-                    .show_ui(ui, |ui| {
-                        for t in &threads {
-                            ui.selectable_value(&mut thread, t.id, &t.name);
-                        }
-                    });
-                if i > 0 && ui.small_button(tr("Up")).clicked() {
-                    action = Some((i, "up"));
-                }
-                if i + 1 < layers.len() && ui.small_button(tr("Down")).clicked() {
-                    action = Some((i, "down"));
-                }
-                if layers.len() > 2 && ui.small_button(tr("Remove")).clicked() {
-                    action = Some((i, "remove"));
-                }
-            });
-            let (ra, rb) = ui
-                .horizontal(|ui| {
-                    ui.label(tr("Density from"));
-                    let ra = ui.add(
-                        crate::workspace::slider(&mut a, 5.0..=100.0)
-                            .clamping(egui::SliderClamping::Edits)
-                            .suffix(" %")
-                            .fixed_decimals(0),
-                    );
-                    ui.label(tr("to"));
-                    let rb = ui.add(
-                        crate::workspace::slider(&mut b, 5.0..=100.0)
-                            .clamping(egui::SliderClamping::Edits)
-                            .suffix(" %")
-                            .fixed_decimals(0),
-                    );
-                    (ra, rb)
-                })
-                .inner;
-            if thread != o.thread {
-                st.doc.edit(tr("Change blend color"), |d| {
-                    if let Some(obj) = d.object_mut(*id) {
-                        obj.thread = thread;
-                    }
-                });
-            }
-            // Only a real change is an edit (a slider can report a change
-            // when it first shows a value).
-            if (ra.changed() || rb.changed()) && ((a - a0).abs() > 1e-6 || (b - b0).abs() > 1e-6) {
-                st.doc.edit_merged(
-                    tr("Change blend density"),
-                    emb_model::MergeKey::new(format!("{}:blend", id.0)),
-                    |d| {
-                        if let Some(slot) = d.object_mut(*id).and_then(|o| profile_of(&mut o.kind)) {
-                            *slot = Some(blend_profile(a, b));
-                        }
-                    },
-                );
-            }
-            if ra.drag_stopped() || rb.drag_stopped() || ra.lost_focus() || rb.lost_focus() {
-                st.doc.end_merge();
-            }
-        }
-        ui.separator();
-        if ui.button(tr("Add layer")).clicked() {
-            action = Some((0, "add"));
-        }
-        if let Some((i, what)) = action {
-            match what {
-                "add" => st.add_blend_layer(),
-                "remove" => {
-                    let id = layers[i];
-                    st.doc.edit(tr("Remove blend layer"), |d| {
-                        d.remove_object(id);
-                    });
-                }
-                _ => {
-                    let j = if what == "up" { i - 1 } else { i + 1 };
-                    let (a, b) = (layers[i], layers[j]);
-                    st.doc.edit(tr("Move blend layer"), |d| {
-                        // Next to each other: moving one to the other's place swaps them.
-                        if let Some(ib) = d.index_of(b) {
-                            d.move_object(a, ib);
-                        }
-                    });
-                }
-            }
-            let _ = g;
-        }
-    });
-    st.decor.blends = open;
 }
 
 impl AppState {
@@ -548,9 +272,7 @@ fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
 
 /// All decoration windows.
 pub fn windows(ctx: &egui::Context, st: &mut AppState) {
-    if st.decor.blends {
-        blends_window(ctx, st);
-    }
+    crate::blends_ui::window(ctx, st);
     if st.decor.buttonholes {
         crate::buttonholes::window(ctx, st);
     }
@@ -562,7 +284,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
 #[cfg(test)]
 mod tests {
     use emb_geom::{Path, Point};
-    use emb_model::FillParams;
+    use emb_model::{FillParams, ObjectId, ObjectKind, ThreadId};
 
     use super::*;
     use crate::test_util::Harness;
@@ -591,72 +313,6 @@ mod tests {
         let st = &mut h.st;
         let mut out = h.ctx.run_ui(input, |ui| windows(ui.ctx(), st));
         out.textures_delta.clear();
-    }
-
-    /// Puts `guest` into a new fill round it.
-    fn put_inside(h: &mut Harness, guest: ObjectId) -> ObjectId {
-        h.st.doc.edit("in", |d| {
-            let b = d.bbox_of(&[guest]).unwrap().expand(5.0);
-            let host = d.add_object(
-                d.objects()[0].thread,
-                ObjectKind::Fill {
-                    outer: emb_geom::Path::rect(b),
-                    holes: Vec::new(),
-                    params: Default::default(),
-                },
-            );
-            let at = emb_model::StitchPlace::at(b.center());
-            assert_eq!(d.insert_into(host, at, &[guest]), 1);
-            host
-        })
-    }
-
-    #[test]
-    fn a_blend_inside_an_object_stays_there() {
-        let mut h = Harness::empty();
-        let (guest, second) = fill(&mut h);
-        let host = put_inside(&mut h, guest);
-        h.st.selection.set(guest);
-        assert!(h.st.make_blend(second));
-        h.st.add_blend_layer();
-        let inside = h.st.doc.design().inserted();
-        assert_eq!(inside.len(), 3);
-        assert!(inside.values().all(|i| i.host == host));
-    }
-
-    #[test]
-    fn a_two_color_blend_and_more_layers() {
-        let mut h = Harness::empty();
-        let (id, second) = fill(&mut h);
-        h.st.selection.set(id);
-        assert!(h.st.make_blend(second));
-        let (_, layers) = h.st.selected_blend().unwrap();
-        assert_eq!(layers.len(), 2);
-        let d = h.st.doc.design();
-        let dens = |id: ObjectId| {
-            let mut k = d.object(id).unwrap().kind.clone();
-            blend_densities(profile_of(&mut k).and_then(|s| s.as_ref()))
-        };
-        assert_eq!(dens(layers[0]), (100.0, 10.0));
-        assert_eq!(dens(layers[1]), (10.0, 100.0));
-        assert_eq!(d.object(layers[1]).unwrap().thread, second);
-        assert_eq!(d.blends.len(), 1);
-        h.st.add_blend_layer();
-        assert_eq!(h.st.selected_blend().unwrap().1.len(), 3);
-        // The window draws for a blend and for a plain fill, with no edit.
-        h.st.decor.blends = true;
-        let before = h.st.doc.undo_len();
-        draw(&mut h);
-        assert_eq!(h.st.doc.undo_len(), before, "{:?}", h.st.doc.undo_label());
-        h.st.selection.clear();
-        draw(&mut h);
-        assert_eq!(h.st.doc.undo_len(), before);
-        let mut labels = Vec::new();
-        while let Some(l) = h.st.doc.undo_label().map(str::to_string) {
-            labels.push(l);
-            h.st.doc.undo();
-        }
-        assert_eq!(labels.len(), 3, "{labels:?}");
     }
 
     #[test]
@@ -708,15 +364,5 @@ mod tests {
         let run = params.motif.as_ref().unwrap();
         assert_eq!(run.motif.name, "Key");
         assert!((run.length_mm - 9.0).abs() < 1e-9 && (run.height_mm - 4.5).abs() < 1e-9);
-    }
-
-    #[test]
-    fn a_blend_uses_a_thread_of_the_design() {
-        let mut h = Harness::empty();
-        let id = crate::test_util::rect_at(&mut h, 0.0);
-        h.st.selection.set(id);
-        // The window keeps such an id after a tab change and leaves the button on.
-        h.st.make_blend(emb_model::ThreadId(999));
-        assert!(emb_model::project::checked_string(h.st.doc.design()).is_ok());
     }
 }

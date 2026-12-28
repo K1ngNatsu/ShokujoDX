@@ -255,9 +255,9 @@ impl AppState {
 fn copied(src: &ObjectKind, dst: &ObjectKind) -> Option<ObjectKind> {
     let mut k = dst.clone();
     match (src, &mut k) {
-        (ObjectKind::Running { params: a, .. }, ObjectKind::Running { params: b, .. }) => *b = a.clone(),
+        (ObjectKind::Running { params: a, .. }, ObjectKind::Running { params: b, .. }) => *b = a.for_another(b),
         (ObjectKind::Fill { params: a, .. }, ObjectKind::Fill { params: b, .. }) => *b = a.for_another(b),
-        (ObjectKind::Satin { params: a, .. }, ObjectKind::Satin { params: b, .. }) => *b = a.clone(),
+        (ObjectKind::Satin { params: a, .. }, ObjectKind::Satin { params: b, .. }) => *b = a.for_another(b),
         (ObjectKind::Applique { params: a, .. }, ObjectKind::Applique { params: b, .. }) => *b = a.clone(),
         (ObjectKind::Vector { style: a, .. }, ObjectKind::Vector { style: b, .. }) => *b = *a,
         (ObjectKind::Lettering(a), ObjectKind::Lettering(b)) => {
@@ -279,8 +279,8 @@ fn copied(src: &ObjectKind, dst: &ObjectKind) -> Option<ObjectKind> {
             b.trim_over_mm = a.trim_over_mm;
             b.kerning = a.kerning;
             b.stitch = a.stitch;
-            b.satin = a.satin.clone();
-            b.fill = a.fill.clone();
+            b.satin = a.satin.for_another(&b.satin);
+            b.fill = a.fill.for_another(&b.fill);
             // The threads of the colors of the font, and its appliqué steps
             // (P32, ADR 0340).
             let of_font = |p: &emb_model::PartThread| p.color <= emb_model::letter_colors::MAX_FONT_COLOR;

@@ -326,6 +326,9 @@ preview).
    user, and density profiles on more fill types.
    *Done when:* at least 24 blends are in the program.
 
+State: Milestones 1 to 7 are done in software and audited (2026-12-27,
+ADRs 0320 to 0327). Not tested on fabric.
+
 ## P32. Fonts, monograms and names (XL)
 
 Add special fonts, more alphabets, and full monogram and name tools.
@@ -511,20 +514,20 @@ milestone, but CSD files.
 | Stitch types and stitch control | Underlay | Done (2026-12-26) | P25 M2 |
 | Stitch types and stitch control | Underlay by whole shape or by section | Done (2026-12-26) | P25 M2 |
 | Stitch types and stitch control | Pull compensation | Done (2026-12-26) | P25 M3 |
-| Decorative stitching | Pattern fills (program split) | Partly | P31 M2 |
-| Decorative stitching | Make your own split pattern from artwork | Missing | P31 M2 |
-| Decorative stitching | Carving stamps | Partly | P31 M3 |
-| Decorative stitching | Motif fills | Partly | P31 M4 |
-| Decorative stitching | Motif runs | Partly | P31 M4 |
-| Decorative stitching | Place a single motif with a click | Missing | P31 M4 |
+| Decorative stitching | Pattern fills (program split) | Done (2026-12-27) | P31 M2 |
+| Decorative stitching | Make your own split pattern from artwork | Done (2026-12-27) | P31 M2 |
+| Decorative stitching | Carving stamps | Done (2026-12-27) | P31 M3 |
+| Decorative stitching | Motif fills | Done (2026-12-27) | P31 M4 |
+| Decorative stitching | Motif runs | Done (2026-12-27) | P31 M4 |
+| Decorative stitching | Place a single motif with a click | Done (2026-12-27) | P31 M4 |
 | Decorative stitching | 3D warp | Partly | P31 M4 |
-| Decorative stitching | Contour fills | Partly | P31 M5 |
-| Decorative stitching | Offset, spiral, radial and maze fills | Partly | P31 M1 |
-| Decorative stitching | Curved fills (Florentine and liquid) | Partly | P31 M5 |
-| Decorative stitching | Hand-stitch effect | Partly | P31 M6 |
-| Decorative stitching | Jagged edges | Partly | P31 M6 |
-| Decorative stitching | Multi-color blends | Partly | P31 M7 |
-| Decorative stitching | Cording | Partly | P31 M6 |
+| Decorative stitching | Contour fills | Done (2026-12-27) | P31 M5 |
+| Decorative stitching | Offset, spiral, radial and maze fills | Done (2026-12-27) | P31 M1 |
+| Decorative stitching | Curved fills (Florentine and liquid) | Done (2026-12-27) | P31 M5 |
+| Decorative stitching | Hand-stitch effect | Done (2026-12-27) | P31 M6 |
+| Decorative stitching | Jagged edges | Done (2026-12-27) | P31 M6 |
+| Decorative stitching | Multi-color blends | Done (2026-12-27) | P31 M7 |
+| Decorative stitching | Cording | Done (2026-12-27) | P31 M6 |
 | Connectors and stitch editing | Tie-ins and tie-offs | Done (2026-12-26) | P25 M6 |
 | Connectors and stitch editing | How objects connect | Done (2026-12-26) | P25 M6 |
 | Connectors and stitch editing | Automatic branching | Done (2026-12-27) | P26 M5 |

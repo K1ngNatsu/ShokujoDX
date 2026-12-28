@@ -366,6 +366,25 @@ impl AppState {
         self.selection.in_sew_order(self.doc.design())
     }
 
+    /// `ids` with all layers of the blends that they are in: a cut goes
+    /// through all layers, so each piece is a blend again. `None` and a
+    /// message: a layer is locked.
+    pub(crate) fn with_all_layers(&mut self, ids: Vec<ObjectId>) -> Option<Vec<ObjectId>> {
+        let d = self.doc.design();
+        let blends: std::collections::BTreeSet<u32> = ids.iter().filter_map(|id| d.blend_of_object(*id)).collect();
+        let mut all = ids;
+        for id in blends.iter().flat_map(|b| d.blend_layers(*b)) {
+            if !all.contains(&id) {
+                all.push(id);
+            }
+        }
+        if blends.iter().any(|b| self.locked_blend(&d.blend_layers(*b))) {
+            self.message = tr("The object, or a layer of its blend, is locked. Unlock it first.").into();
+            return None;
+        }
+        Some(all)
+    }
+
     /// Knife: cuts the selected objects (or all objects that the line
     /// crosses, if nothing is selected) along the line through `a` and `b`.
     pub fn knife(&mut self, a: Point, b: Point) {
@@ -384,6 +403,8 @@ impl AppState {
             self.message = emb_model::ShapeError::AlreadyLinked.to_string();
             return;
         }
+        let Some(ids) = self.with_all_layers(ids) else { return };
+        let design = self.doc.design();
         let cuts: Vec<(ObjectId, Vec<ObjectKind>)> = ids
             .iter()
             .filter_map(|id| design.object(*id))
@@ -394,9 +415,11 @@ impl AppState {
             return;
         }
         let new = self.doc.edit(tr("Knife"), |d| {
-            cuts.into_iter()
+            let new: Vec<ObjectId> = (cuts.into_iter())
                 .flat_map(|(id, parts)| replace_with(d, id, parts))
-                .collect::<Vec<_>>()
+                .collect();
+            d.group_blends(&new);
+            new
         });
         self.message = crate::i18n::fill("Cut into {} objects.", &[&(new.len())]);
         self.selection.set_all(new);

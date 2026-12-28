@@ -69,6 +69,7 @@ impl AppState {
             }
             Cmd::Tool(Tool::AddHole) => s.n == 1 && s.fills == 1,
             Cmd::Tool(Tool::StitchAngle | Tool::DirectionLine) => s.single_shape,
+            Cmd::Tool(Tool::PatternLayout) => self.layout_object().is_some(),
             Cmd::StartSketch => self.sketch.is_none(),
             Cmd::Sketch(_) => self.sketch.is_some(),
             Cmd::Undo => self.doc.can_undo(),
@@ -119,14 +120,15 @@ impl AppState {
             Cmd::VectorToSketch => s.vectors > 0,
             Cmd::RecognizeOutlines | Cmd::RecognizeObjects => s.stitches > 0,
             Cmd::ExportOutlines | Cmd::ExportInkstitch => !d.objects().is_empty(),
-            Cmd::FlorentineGuide => s.n == 2 && s.fills == 1 && s.lines == 1,
+            Cmd::FlorentineGuide => s.fills > 0 && s.lines == 1 && s.n == s.fills + 1,
+            Cmd::GuideLines => s.fills > 0 && s.lines > 0 && s.n == s.fills + s.lines,
             Cmd::Laydown => !d.objects().is_empty(),
-            Cmd::Motifs | Cmd::Families | Cmd::Borders | Cmd::Buttonholes | Cmd::Blends => true,
-            Cmd::SplitLines | Cmd::GuideLines => s.fills == 1 && s.lines > 0 && s.n == 1 + s.lines,
+            Cmd::Motifs | Cmd::MyPatterns | Cmd::Families | Cmd::Borders | Cmd::Buttonholes | Cmd::Blends => true,
+            Cmd::SplitLines => s.fills == 1 && s.lines > 0 && s.n == 1 + s.lines,
             Cmd::Tartan | Cmd::Gradient | Cmd::ColumnBands => true,
             Cmd::FixStitches => d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Stitches { .. })),
             Cmd::StitchCount => s.stitches > 0 || (s.n == 0 && !self.stitch_objects().is_empty()),
-            Cmd::RippleGuide => s.n == 2 && s.lines == 2,
+            Cmd::RippleGuide | Cmd::FlowFill => s.n == 2 && s.lines == 2,
             Cmd::Redwork => s.lines > 0,
             Cmd::Branching => s.lines > 0 || self.branch_objects().len() > 1,
             Cmd::LetteringFromShapes => {
@@ -265,6 +267,9 @@ impl AppState {
             | Cmd::ClickAs(_) => tr("Import a picture first."),
             Cmd::Tool(Tool::AddHole) => tr("Select one fill first."),
             Cmd::Tool(Tool::StitchAngle | Tool::DirectionLine) => tr("Select one fill or satin first."),
+            Cmd::Tool(Tool::PatternLayout) => {
+                tr("Select one object whose pattern has a center: for example a spiral, radial or offset fill.")
+            }
             Cmd::StartSketch => tr("Finish the open sketch first."),
             Cmd::Sketch(_) => tr("Start or open a sketch first."),
             Cmd::CloseShape(_) => tr("Select an open line first."),
@@ -295,9 +300,10 @@ impl AppState {
             Cmd::ToCenterLine => tr("Select a satin column first."),
             Cmd::VectorToSketch => tr("Select vector artwork first."),
             Cmd::RecognizeOutlines | Cmd::RecognizeObjects => tr("Select the stitches of a machine file first."),
-            Cmd::FlorentineGuide => tr("Select one fill and one line first."),
-            Cmd::SplitLines | Cmd::GuideLines => tr("Select one fill and one or more lines first."),
-            Cmd::RippleGuide => tr("Select two lines first."),
+            Cmd::FlorentineGuide => tr("Select one or more fills and one line first."),
+            Cmd::GuideLines => tr("Select one or more fills and one or more lines first."),
+            Cmd::SplitLines => tr("Select one fill and one or more lines first."),
+            Cmd::RippleGuide | Cmd::FlowFill => tr("Select two lines first."),
             Cmd::Redwork => tr("Select lines first."),
             Cmd::Branching => tr("Select two or more lines, satin columns or fills of the same thread."),
             Cmd::StitchCount if !self.selection.is_empty() => tr("Select the stitches of a machine file first."),
@@ -618,10 +624,11 @@ impl AppState {
                 crate::stitch_types::add_laydown(self);
             }
             Cmd::Motifs => self.motifs_window.open = true,
+            Cmd::MyPatterns => self.my_patterns.open = true,
             Cmd::Families => self.families_window.open = true,
             Cmd::Borders => self.open_borders(),
             Cmd::Buttonholes => self.open_buttonholes(),
-            Cmd::Blends => self.decor.blends = true,
+            Cmd::Blends => self.blends.open = true,
             Cmd::SplitLines => {
                 crate::stitch_types::split_lines(self);
             }
@@ -635,6 +642,9 @@ impl AppState {
             Cmd::ColumnBands => self.column_bands.open = true,
             Cmd::FixStitches => self.fix_stitches.open = true,
             Cmd::StitchCount => self.stitch_count.open = true,
+            Cmd::FlowFill => {
+                crate::stitch_types::flow_fill(self);
+            }
             Cmd::RippleGuide => {
                 crate::stitch_types::ripple_guide(self);
             }

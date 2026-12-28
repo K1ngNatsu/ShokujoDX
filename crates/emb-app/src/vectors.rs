@@ -426,10 +426,26 @@ impl AppState {
             }
             return;
         }
-        let one = move |k: &ObjectKind| one_for_one(k, to, &current, width);
+        let one = move |k: &ObjectKind| {
+            let mut new = one_for_one(k, to, &current, width)?;
+            new.take_share(k);
+            Some(new)
+        };
         let new = self.doc.try_edit(
             fill("Convert to {}", &[&crate::i18n::in_sentence(tr(to.name()))]),
             |d| {
+                let mut work = work;
+                // A blend whose new objects cannot share rows is one object.
+                let full = |(_, kinds): &&(Todo, Vec<ObjectKind>)| !kinds.iter().all(ObjectKind::takes_blend);
+                let blends: Vec<u32> = work.iter().filter(full).filter_map(|w| w.0.object.blend).collect();
+                let of_them = |w: &&(Todo, Vec<ObjectKind>)| w.0.object.blend.is_some_and(|b| blends.contains(&b));
+                let ids: Vec<ObjectId> = work.iter().filter(of_them).map(|w| w.0.object.id).collect();
+                let gone = d.join_blends(&ids);
+                work.retain(|w| !gone.contains(&w.0.object.id));
+                // Else the columns of each layer have its part of the rows.
+                for (t, kinds) in work.iter_mut().filter(|w| !ids.contains(&w.0.object.id)) {
+                    kinds.iter_mut().for_each(|k| k.take_share(&t.object.kind));
+                }
                 let mut new = Vec::new();
                 for (t, kinds) in work {
                     let id = t.object.id;
@@ -548,8 +564,9 @@ impl AppState {
         }
         let linked: Vec<ObjectId> = work.iter().map(|w| w.0).filter(|id| design.is_linked(*id)).collect();
         let new = self.doc.try_edit(tr("Convert to vector"), |d| {
+            let gone = d.join_blends(&work.iter().map(|w| w.0).collect::<Vec<_>>());
             let mut new = Vec::new();
-            for (id, k, color) in work {
+            for (id, k, color) in work.into_iter().filter(|w| !gone.contains(&w.0)) {
                 if linked.contains(&id) {
                     d.convert_linked(id, None, &|k: &ObjectKind| to_vector(k, color))?;
                     new.push(id);

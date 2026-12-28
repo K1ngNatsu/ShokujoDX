@@ -61,10 +61,12 @@ impl Design {
         }
         let first = self.next_object_id();
         let mut next_group = self.new_group_id();
+        let mut next_blend = self.new_blend_id();
         let mut out = Vec::with_capacity(transforms.len());
         for (k, t) in transforms.iter().enumerate() {
             let start = ObjectId(first.0 + (k * base.len()) as u64);
             let mut groups: BTreeMap<u32, u32> = BTreeMap::new();
+            let mut blends: BTreeMap<u32, u32> = BTreeMap::new();
             let copies = base.iter().map(|o| {
                 let mut c = o.transformed(t);
                 if let Some(g) = c.group {
@@ -73,6 +75,12 @@ impl Design {
                         next_group - 1
                     }));
                 }
+                c.blend = c.blend.map(|b| {
+                    *blends.entry(b).or_insert_with(|| {
+                        next_blend += 1;
+                        next_blend - 1
+                    })
+                });
                 c
             });
             let copies: Vec<DesignObject> = copies.collect();
@@ -392,5 +400,52 @@ mod tests {
         assert_eq!(c.copies_from(&a, &[top], &Transform::IDENTITY).len(), 2);
         assert!(c.border_traces.is_empty() && c.threads.len() == 1);
         let _ = under;
+    }
+
+    /// The settings of P31 in another design: a blend stays a blend with a
+    /// number of its own, and the places in the settings go with the shape.
+    #[test]
+    fn a_blend_from_another_design_is_a_blend() {
+        use crate::{FillParams, FillPattern, StampPlacement};
+        let make = |name: &str| {
+            let mut d = Design::new(name);
+            let red = d.add_thread("Red", Rgb(200, 0, 0));
+            let mut kind = rect(0.0, 0.0, 30.0);
+            let ObjectKind::Fill { params, .. } = &mut kind else {
+                unreachable!()
+            };
+            *params = FillParams::default().with_pattern(FillPattern::Spiral);
+            params.set_center(Some(Point::new(5.0, 6.0)));
+            let id = d.add_object(red, kind);
+            let blend = &crate::blend::blends()[0];
+            let layers = d.apply_blend(id, blend, crate::BlendThreads::OfTheBlend).unwrap();
+            (d, layers)
+        };
+        let (mut a, mut ids) = make("a");
+        let stamp = StampPlacement {
+            stamp: crate::Stamp::builtin("Heart").unwrap(),
+            center: Point::new(3.0, 4.0),
+            size_mm: 5.0,
+            angle_deg: 0.0,
+        };
+        let mut kind = rect(40.0, 0.0, 10.0);
+        kind.stamps_mut().unwrap().push(stamp);
+        let red = a.threads[0].id;
+        ids.push(a.add_object(red, kind));
+        let (mut b, old) = make("b");
+        let t = Transform::translate(100.0, 0.0);
+        let new = b.copies_from(&a, &ids, &t);
+        assert_eq!(b.blend_ids().len(), 2);
+        assert_eq!(b.blend_layers(b.blend_of_object(new[0]).unwrap()), new[..2]);
+        assert_eq!(b.blend_layers(b.blend_of_object(old[0]).unwrap()), old);
+        for (x, y) in ids.iter().zip(&new) {
+            let mut want = a.object(*x).unwrap().clone();
+            want.transform(&t);
+            assert_eq!(b.object(*y).unwrap().kind, want.kind);
+        }
+        // One layer alone is in no blend of the other design.
+        let mut c = Design::new("c");
+        c.copies_from(&a, &ids[..1], &t);
+        assert!(c.blend_ids().is_empty());
     }
 }

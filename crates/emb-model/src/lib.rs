@@ -20,12 +20,14 @@ pub mod applique_pieces;
 pub mod arrange;
 pub mod backdrop;
 pub mod baseline;
+pub mod blend;
 pub mod bling;
 pub mod branch;
 pub mod buttonhole;
 pub mod chart;
 pub mod colorway;
 mod copies;
+pub mod cord;
 pub mod cross;
 pub mod cutwork;
 pub mod decor;
@@ -49,6 +51,7 @@ mod keep_order;
 pub mod keyboard;
 pub mod knockout;
 pub mod lace;
+pub mod layout;
 pub mod letter_colors;
 pub mod letter_layout;
 pub mod lettering;
@@ -58,6 +61,7 @@ pub mod machine;
 pub mod mitre;
 pub mod monogram;
 pub mod motif;
+pub mod motif_fill;
 pub mod needles;
 mod new_settings;
 pub mod object;
@@ -94,10 +98,12 @@ pub use applique_from::{AppliqueError, AppliqueOrigin};
 pub use arrange::{Arrangement, ArrayWays, BorderPlace, LineSides, OffsetMake, OffsetSpec, OffsetTogether, WreathWays};
 pub use backdrop::Backdrop;
 pub use baseline::Baseline;
+pub use blend::{Blend, BlendLayer, BlendThreads, RowShare};
 pub use bling::{Bling, BlingFill, BlingLayout, Stone};
 pub use buttonhole::{ButtonholeRecord, ButtonholeShape, ButtonholeSpec};
 pub use chart::{ChartThread, Lab, ThreadChart};
 pub use colorway::{Colorway, ThreadLook};
+pub use cord::{Cord, HandLook, PlacedCord};
 pub use cross::{CrossOrder, CrossParams, CrossStitch};
 pub use decor::{BlendRecord, Frame, FrameShape, FrameStitch};
 pub use design::{
@@ -114,6 +120,7 @@ pub use hoop::{HoopCatalog, HoopPosition, HoopPreset, HoopShape};
 pub use hooping::{Hooping, HoopingLayout, HoopingOut};
 pub use import::{design_from_stitches, objects_from_stitches, records_of_stitch_objects, stitch_subpaths};
 pub use keyboard::{KeyDesign, KeyObject, KeyboardCollection};
+pub use layout::{Handles, LayoutPart, PatternLayout, SetHandle};
 pub use letter_colors::{LetterPiece, PartThread};
 pub use letter_layout::{
     Fit, FitWay, Flourish, FlourishPlace, FlourishShape, LineLook, LineOrder, ShapeStyle, SpacingStep,
@@ -130,6 +137,7 @@ pub use monogram::{
     MoreBorder, Ornament, OrnamentPart, OrnamentPlace, OrnamentShape, OrnamentSpot, OrnamentStitch, Ornaments,
 };
 pub use motif::{Motif, MotifRun};
+pub use motif_fill::{MotifGrid, MotifMore, MotifSizes, Warp, WarpKind};
 pub use needles::{NeedlePin, NeedlePlan, NeedleSetup};
 pub use object::{
     Accordion, ColumnBand, ColumnPattern, Corner, CornerLimits, CrossStyle, DensityStep, DesignObject, DirectionLine,

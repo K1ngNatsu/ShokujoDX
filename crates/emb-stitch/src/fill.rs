@@ -51,15 +51,22 @@ pub struct RowSplit {
     /// A program-split pattern: the rows of the tile (fractions of its
     /// width), and the tile width in mm.
     pub pattern: Option<(Vec<Vec<f64>>, f64)>,
+    /// A pattern with artwork, distances or a place of its own, in place of
+    /// `pattern` (P31, ADR 0321), and the place of its first tile (design
+    /// coordinates).
+    pub tiles: Option<(emb_model::split::Tiles, Point)>,
     /// Lines (design coordinates) where the rows get needle points.
     pub lines: Vec<Vec<Point>>,
     /// Needle points only at the lines (user split).
     pub only_lines: bool,
-    /// Jagged edge: row ends move in at random by up to this much.
-    pub jagged_mm: f64,
+    /// Jagged edge: the ends of the rows (at the start and at the end of
+    /// the angle) move in at random by up to this much.
+    pub jagged_mm: (f64, f64),
     /// Accordion spacing: rows are left out so the spacing grows to this
     /// factor across the rows.
     pub accordion: Option<emb_model::Accordion>,
+    /// Only the rows of one layer of a blend (P31, ADR 0327).
+    pub share: Option<emb_model::RowShare>,
     /// Only some rows are sewn (a tartan stripe or a gradient color).
     pub keep: Option<RowKeep>,
     /// Each row goes there and back on the same needle points (a lace
@@ -236,6 +243,14 @@ fn row_points(seg: &Seg, ua: f64, ub: f64, t: &Tatami, lines: &[Vec<Point>], out
     let mut us: Vec<f64> = Vec::new();
     if lo < hi && !t.split.only_lines {
         match &t.split.pattern {
+            _ if t.split.tiles.is_some() => {
+                if let Some((tiles, at)) = &t.split.tiles {
+                    let k = seg.k - (at.y / t.spacing_mm).round() as i64;
+                    let ends = (lo - at.x, hi - at.x);
+                    tiles.points(k, seg.v - at.y, t.spacing_mm, len, ends, &mut us);
+                    us.iter_mut().for_each(|u| *u += at.x);
+                }
+            }
             Some((rows, w)) if !rows.is_empty() && *w > 0.0 => {
                 let row = &rows[seg.k.rem_euclid(rows.len() as i64) as usize];
                 let (n0, n1) = ((lo / w).floor() as i64 - 1, (hi / w).ceil() as i64);
@@ -408,12 +423,15 @@ pub fn sew_tatami_with<'a>(
     sewer: &mut Sewer<'a>,
     before: Option<&dyn BeforeSection<'a>>,
 ) {
-    let t = Tatami {
+    let mut t = Tatami {
         spacing_mm: t.spacing_mm.max(MIN_SPACING_MM),
         stitch_len_mm: t.stitch_len_mm.max(crate::running::MIN_SETTING_MM),
         ..t.clone()
     };
     let to_rows = Transform::rotate_deg(-t.angle_deg);
+    if let Some((_, at)) = &mut t.split.tiles {
+        *at = to_rows.apply(*at);
+    }
     let from_rows = Transform::rotate_deg(t.angle_deg);
     let rings: Vec<Vec<Point>> = shape
         .rings()
@@ -466,6 +484,23 @@ pub fn sew_tatami_with<'a>(
                 last = v;
             }
             keep
+        });
+    }
+    if let Some(share) = &t.split.share {
+        // The rows have the same numbers in each layer.
+        let ends = rows.iter().flatten().map(|s| (s.k, s.v));
+        let (first, last) = ends.fold(((i64::MAX, 0.0), (i64::MIN, 0.0)), |(a, b), s| {
+            (if s.0 < a.0 { s } else { a }, if s.0 > b.0 { s } else { b })
+        });
+        rows.retain(|row| {
+            row.first().is_some_and(|s| {
+                let tt = if last.1 != first.1 {
+                    (s.v - first.1) / (last.1 - first.1)
+                } else {
+                    0.0
+                };
+                share.sews(s.k - first.0, last.0 - first.0, tt)
+            })
         });
     }
     let mut todo = sections(rows);
@@ -577,11 +612,12 @@ pub fn sew_tatami_with<'a>(
         let mut ready: Vec<Row> = Vec::with_capacity(sec.len());
         for seg in &sec {
             let (mut l, mut r) = row_ends(seg, &t);
-            if t.split.jagged_mm > 0.0 {
-                let j = t.split.jagged_mm.min((r - l) * 0.3);
+            if t.split.jagged_mm.0 > 0.0 || t.split.jagged_mm.1 > 0.0 {
+                let most = (r - l) * 0.3;
+                let (ja, jb) = (t.split.jagged_mm.0.min(most), t.split.jagged_mm.1.min(most));
                 let key = (seg.k as u64).wrapping_mul(2654435761) ^ seg.u0.to_bits();
-                l += j * crate::effects::hash01(JAGGED_SEED, key);
-                r -= j * crate::effects::hash01(JAGGED_SEED, key ^ 1);
+                l += ja * crate::effects::hash01(JAGGED_SEED, key);
+                r -= jb * crate::effects::hash01(JAGGED_SEED, key ^ 1);
             }
             if let RowEnds::Staggered { short_mm } = t.split.ends
                 && seg.k.rem_euclid(2) == 1
@@ -1093,5 +1129,42 @@ mod tests {
             pts.iter()
                 .all(|p| (p.x - 10.0).abs() < 1e-9 || (p.x - 10.0).abs() > CROSS_GAP_MM)
         );
+    }
+
+    /// The rows of a blend are counted from the first row of the shape: the
+    /// same shape at another place has the same rows.
+    #[test]
+    fn the_rows_of_a_layer_do_not_depend_on_the_place() {
+        use emb_model::{Design, FillParams, ObjectKind, Rgb, RowShare, Underlay};
+        let rows = |y: f64| -> Vec<i64> {
+            let mut d = Design::new("blend");
+            let t = d.add_thread("a", Rgb(0, 0, 0));
+            let outer = emb_geom::Path::rect(emb_geom::BBox::new(Point::new(0.0, y), Point::new(30.0, y + 20.0)));
+            let mut kind = ObjectKind::Fill {
+                outer,
+                holes: Vec::new(),
+                params: FillParams {
+                    angle_deg: 0.0,
+                    spacing_mm: 0.5,
+                    underlay: Underlay::None,
+                    ..Default::default()
+                },
+            };
+            kind.set_share(Some(RowShare::of_layers(&[[50.0; 5]])[0]));
+            let id = d.add_object(t, kind);
+            let runs = crate::stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap().runs;
+            // The rows with needle points in the middle of the shape.
+            let inside = |q: &&Point| (5.0..25.0).contains(&q.x);
+            let all = runs.iter().flat_map(|r| &r.points).filter(inside);
+            let mut k: Vec<i64> = all.map(|q| ((q.y - y) / 0.5).floor() as i64).collect();
+            k.sort_unstable();
+            k.dedup();
+            k
+        };
+        let first = rows(0.0);
+        assert!((15..=25).contains(&first.len()), "{first:?}");
+        for y in [0.5, 1.0, 1.5, 40.0] {
+            assert_eq!(rows(y), first, "{y}");
+        }
     }
 }

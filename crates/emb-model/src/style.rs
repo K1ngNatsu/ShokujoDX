@@ -30,9 +30,13 @@ impl CurrentProperties {
     /// object has no stitch settings (stitches from a machine file).
     pub fn take_from(&mut self, kind: &ObjectKind) -> bool {
         match kind {
-            ObjectKind::Running { params, .. } => self.running = params.clone(),
-            ObjectKind::Satin { params, .. } => self.satin = params.clone(),
-            ObjectKind::Fill { params, .. } => self.fill = params.clone(),
+            ObjectKind::Running { params, .. } => {
+                self.running = params.for_another(&RunningParams::default());
+            }
+            // The stamps, the centers and the direction lines are places in
+            // the design: a new object does not get them.
+            ObjectKind::Satin { params, .. } => self.satin = params.for_another(&SatinParams::default()),
+            ObjectKind::Fill { params, .. } => self.fill = params.for_another(&FillParams::default()),
             ObjectKind::Applique { params, .. } => self.applique = params.clone(),
             // Lettering has its own settings (Object Properties).
             ObjectKind::Stitches { .. }
@@ -74,8 +78,15 @@ fn set_params(
         }
     }
     match kind {
-        ObjectKind::Running { params, .. } => set(params, running),
-        ObjectKind::Satin { params, .. } => set(params, satin),
+        ObjectKind::Running { params, .. } => {
+            // The stamps of a line with a width stay, as those of a column.
+            let running = running.map(|r| r.for_another(params));
+            set(params, running.as_ref())
+        }
+        ObjectKind::Satin { params, .. } => {
+            let satin = satin.map(|s| s.for_another(params));
+            set(params, satin.as_ref())
+        }
         ObjectKind::Fill { params, .. } => {
             let fill = fill.map(|f| f.for_another(params));
             set(params, fill.as_ref())
@@ -318,6 +329,24 @@ mod tests {
         );
         assert!(d.apply_style(0, &ids).is_empty(), "a second time changes nothing");
         assert!(d.apply_style(5, &ids).is_empty());
+    }
+
+    /// The rows of a layer of a blend are no part of a style: an object with
+    /// the style sews all its rows, and a layer keeps its own rows.
+    #[test]
+    fn a_style_does_not_take_the_rows_of_a_layer() {
+        let (mut d, ids) = design();
+        let share = crate::RowShare::of_layers(&[[30.0; 5]])[0];
+        let layer = ids[0];
+        d.object_mut(layer).unwrap().kind.set_share(Some(share));
+        let mut current = CurrentProperties::default();
+        assert!(current.take_from(&d.object(layer).unwrap().kind));
+        assert!(current.satin.share.is_none() && current.fill.share.is_none());
+        let mut kind = d.object(layer).unwrap().kind.clone();
+        current.satin.spacing_mm = 0.7;
+        current.fill.spacing_mm = 0.7;
+        assert!(current.apply_to(&mut kind));
+        assert_eq!(kind.blend_densities(), [30.0; 5]);
     }
 
     #[test]

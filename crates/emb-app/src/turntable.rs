@@ -122,15 +122,7 @@ pub(crate) fn make_views(
     let front_kind = v.kind.front();
     let px = view_px(v);
     let fine = px * 2.0;
-    let back = design.from_hoop_transform();
-    let open: Vec<Segment> = emb_render::segments(&plan.stitches)
-        .into_iter()
-        .map(|s| Segment {
-            a: back.apply(s.a),
-            b: back.apply(s.b),
-            ..s
-        })
-        .collect();
+    let open = crate::product::segments_of(design, plan);
     // A side of the product: its picture and the area that it shows.
     let side = |side: Side| -> (Picture, BBox) {
         let two = front_kind.turned().is_some();

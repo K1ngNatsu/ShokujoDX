@@ -10,18 +10,23 @@
 //! - A package is one zip file with a folder for each kind and
 //!   `favorites.json` (the favorite styles and my stones), to move all the
 //!   assets to another computer or to another user. Import a package puts
-//!   each file into its folder (a file with the same name is replaced) and
-//!   adds the favorites and the stones that are not there yet.
+//!   each file into its folder and adds the favorites and the stones that
+//!   are not there yet.
+//! - An import never replaces an item of the user: the new one gets a number
+//!   in its name (`incoming.rs`, ADR 0328).
 
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
+use emb_model::{Blend, SplitPattern, Stamp};
 use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::dock::FitScreen;
 use crate::file::Notice;
 use crate::i18n::tr;
+use crate::incoming::{Imported, Shelf};
+use crate::user_items::UserItem;
 
 /// A kind of asset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,13 +37,19 @@ pub enum AssetKind {
     Charts,
     Clipart,
     Hoops,
+    Patterns,
+    Stamps,
+    Blends,
 }
 
 impl AssetKind {
-    pub const ALL: [AssetKind; 6] = [
+    pub const ALL: [AssetKind; 9] = [
         AssetKind::Templates,
         AssetKind::Fonts,
         AssetKind::Motifs,
+        AssetKind::Patterns,
+        AssetKind::Stamps,
+        AssetKind::Blends,
         AssetKind::Charts,
         AssetKind::Clipart,
         AssetKind::Hoops,
@@ -49,6 +60,9 @@ impl AssetKind {
             AssetKind::Templates => tr("Templates"),
             AssetKind::Fonts => tr("Embroidery fonts and alphabets"),
             AssetKind::Motifs => tr("Motifs"),
+            AssetKind::Patterns => tr("Split patterns"),
+            AssetKind::Stamps => tr("Carving stamps"),
+            AssetKind::Blends => tr("Color blends"),
             AssetKind::Charts => tr("Thread charts"),
             AssetKind::Clipart => tr("Clipart"),
             AssetKind::Hoops => tr("My Hoops"),
@@ -61,6 +75,9 @@ impl AssetKind {
             AssetKind::Templates => "templates",
             AssetKind::Fonts => "fonts",
             AssetKind::Motifs => "motifs",
+            AssetKind::Patterns => SplitPattern::FOLDER,
+            AssetKind::Stamps => Stamp::FOLDER,
+            AssetKind::Blends => Blend::FOLDER,
             AssetKind::Charts => "threads",
             AssetKind::Clipart => "clipart",
             AssetKind::Hoops => "hoops",
@@ -73,6 +90,9 @@ impl AssetKind {
             AssetKind::Templates => &[emb_model::template::FILE_EXTENSION],
             AssetKind::Fonts => &[emb_letter::embfont::FILE_EXTENSION],
             AssetKind::Motifs => &[emb_model::motif::FILE_EXTENSION],
+            AssetKind::Patterns => &[SplitPattern::EXTENSION],
+            AssetKind::Stamps => &[Stamp::EXTENSION],
+            AssetKind::Blends => &[Blend::EXTENSION],
             AssetKind::Charts => &["gpl", "csv"],
             AssetKind::Clipart => &[emb_model::project::FILE_EXTENSION],
             AssetKind::Hoops => &["toml"],
@@ -85,6 +105,9 @@ impl AssetKind {
             AssetKind::Templates => crate::styles::templates_dir(),
             AssetKind::Fonts => crate::lettering::user_fonts_dir(),
             AssetKind::Motifs => crate::motifs::motifs_dir(),
+            AssetKind::Patterns => crate::user_items::dir::<SplitPattern>(),
+            AssetKind::Stamps => crate::user_items::dir::<Stamp>(),
+            AssetKind::Blends => crate::user_items::dir::<Blend>(),
             AssetKind::Charts => crate::threads::user_chart_dir(),
             AssetKind::Clipart => crate::clipart::clipart_dir(),
             AssetKind::Hoops => crate::hoops::user_hoops_path().and_then(|p| p.parent().map(Path::to_path_buf)),
@@ -157,28 +180,29 @@ pub struct AssetsWindow {
 const RECOUNT_S: f64 = 2.0;
 
 impl AppState {
-    /// Reads the assets of a kind again after a change of its folder.
-    fn reload_assets(&mut self, kind: AssetKind) {
+    /// Reads the assets of a kind again after a change of its folder `dir`.
+    fn reload_assets(&mut self, kind: AssetKind, dir: &Path) {
         match kind {
-            AssetKind::Fonts => {
-                if let Some(dir) = kind.dir() {
-                    self.fonts.add_user_fonts(&dir);
-                }
-            }
+            AssetKind::Fonts => self.fonts.add_user_fonts(dir),
             AssetKind::Charts => {
                 // The chart that shows stays, and the chart of the stock comes
                 // back (it is in no file).
                 let shown = self.chart().map(|c| c.name.clone());
-                self.charts = crate::threads::load_charts().0;
+                self.charts = crate::threads::load_charts_of(Some(dir)).0;
                 self.refresh_stock_chart();
                 self.chart_index = shown
                     .and_then(|n| self.charts.iter().position(|c| c.name == n))
                     .unwrap_or(0);
             }
             AssetKind::Clipart => self.scan_clipart(),
-            // Templates and motifs are read when their windows show; hoops
-            // go in when they are imported.
-            AssetKind::Templates | AssetKind::Motifs | AssetKind::Hoops => {}
+            // These are read when their windows show; hoops go in when they
+            // are imported.
+            AssetKind::Templates
+            | AssetKind::Motifs
+            | AssetKind::Patterns
+            | AssetKind::Stamps
+            | AssetKind::Blends
+            | AssetKind::Hoops => {}
         }
     }
 
@@ -201,33 +225,41 @@ impl AppState {
         Ok(n)
     }
 
-    /// Puts files of a kind into its folder (`dir`). Returns how many went in.
+    /// Puts files of a kind into its folder (`dir`): an item that is there
+    /// stays, and the new one gets a number (ADR 0328). `package`: the files
+    /// are a font package of the program.
     pub fn import_assets_into(
         &mut self,
         kind: AssetKind,
         dir: &Path,
         files: &[(String, Vec<u8>)],
-    ) -> Result<usize, String> {
-        let mut n = 0;
-        for (name, bytes) in files {
-            if !kind.takes(Path::new(name)) {
-                continue;
+        package: bool,
+    ) -> Imported {
+        let mut out = Imported::default();
+        let files: Vec<_> = files.iter().filter(|(n, _)| kind.takes(Path::new(n))).collect();
+        if kind == AssetKind::Hoops {
+            for (_, bytes) in files {
+                match self.merge_hoops(&String::from_utf8_lossy(bytes)) {
+                    Ok(n) => out.hoops += n,
+                    Err(e) => out.errors.push(e),
+                }
             }
-            if kind == AssetKind::Hoops {
-                n += self.merge_hoops(&String::from_utf8_lossy(bytes))?;
-                continue;
-            }
-            // Only the file name: never a path out of the folder.
-            let Some(file) = Path::new(name).file_name() else {
-                continue;
-            };
-            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let to = dir.join(file);
-            emb_geom::file::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
-            n += 1;
+            return out;
         }
-        self.reload_assets(kind);
-        Ok(n)
+        if files.is_empty() {
+            return out;
+        }
+        let charts: &[_] = if kind == AssetKind::Charts { &self.charts } else { &[] };
+        match Shelf::open(kind, dir, charts) {
+            Ok(mut shelf) => {
+                for (name, bytes) in files {
+                    out.take(shelf.add(name, bytes, package));
+                }
+            }
+            Err(e) => out.errors.push(e),
+        }
+        self.reload_assets(kind, dir);
+        out
     }
 
     /// The favorites that go in a package.
@@ -238,9 +270,10 @@ impl AppState {
         }
     }
 
-    /// Imports a package (see the module notes). Returns a summary.
-    pub fn import_package(&mut self, bytes: &[u8], dirs: &[(AssetKind, PathBuf)]) -> Result<String, String> {
+    /// Imports a package (see the module notes). Returns what it did.
+    pub fn import_package(&mut self, bytes: &[u8], dirs: &[(AssetKind, PathBuf)]) -> Result<Vec<String>, String> {
         let files = crate::share::unzip(bytes)?;
+        let of_program = crate::incoming::is_font_package(&files);
         let mut lines = Vec::new();
         for (kind, dir) in dirs {
             let prefix = format!("{}/", kind.package_folder());
@@ -249,8 +282,7 @@ impl AppState {
                 .filter_map(|(n, b)| n.strip_prefix(&prefix).map(|rest| (rest.to_string(), b.clone())))
                 .collect();
             if !mine.is_empty() {
-                let n = self.import_assets_into(*kind, dir, &mine)?;
-                lines.push(format!("{}: {n}", kind.label()));
+                lines.extend(self.import_assets_into(*kind, dir, &mine, of_program).lines(*kind));
             }
         }
         if let Some((_, b)) = files.iter().find(|(n, _)| n == FAVORITES_FILE) {
@@ -277,7 +309,7 @@ impl AppState {
                 &[&styles, &stones],
             ));
         }
-        Ok(lines.join("; "))
+        Ok(lines)
     }
 
     /// The folders of the kinds on this computer.
@@ -286,7 +318,12 @@ impl AppState {
     }
 
     fn import_assets_dialog(&mut self, kind: AssetKind) {
-        let Some(dir) = kind.dir() else { return };
+        let Some(dir) = kind.dir() else {
+            // A browser has no folder for the files of the user.
+            #[cfg(target_arch = "wasm32")]
+            crate::web::not_in_the_browser();
+            return;
+        };
         let Some(paths) = crate::dialog::FileDialog::new()
             .set_title(crate::i18n::fill(
                 "Import {}",
@@ -297,14 +334,16 @@ impl AppState {
         else {
             return;
         };
-        let files: Vec<(String, Vec<u8>)> = paths
-            .iter()
-            .filter_map(|p| Some((p.file_name()?.to_string_lossy().into_owned(), std::fs::read(p).ok()?)))
-            .collect();
-        match self.import_assets_into(kind, &dir, &files) {
-            Ok(n) => self.message = crate::i18n::fill("{}: {} imported", &[&(kind.label()), &n]),
-            Err(e) => self.message = e,
+        let (mut files, mut errors) = (Vec::new(), Vec::new());
+        for p in &paths {
+            match std::fs::read(p) {
+                Ok(b) => files.push((p.file_name().unwrap_or_default().to_string_lossy().into_owned(), b)),
+                Err(e) => errors.push(format!("{}: {e}", p.display())),
+            }
         }
+        let mut done = self.import_assets_into(kind, &dir, &files, false);
+        done.errors.extend(errors);
+        self.message = done.lines(kind).join("; ");
     }
 
     fn export_assets_dialog(&mut self, kinds: &[AssetKind], name: &str) {
@@ -352,10 +391,10 @@ impl AppState {
             .map_err(|e| e.to_string())
             .and_then(|b| self.import_package(&b, &Self::asset_dirs()));
         match r {
-            Ok(summary) => {
+            Ok(lines) => {
                 self.notice = Some(Notice {
                     title: "Package imported".into(),
-                    lines: vec![summary],
+                    lines,
                 })
             }
             Err(e) => {
@@ -396,7 +435,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .fit_screen(ctx)
         .show(ctx, |ui| {
             ui.label(tr(
-                "Your own templates, fonts, motifs, thread charts, clipart and hoops, for all designs.",
+                "Your own templates, fonts, motifs, split patterns, stamps, thread charts, clipart and hoops, for all designs.",
             ));
             egui::Grid::new("assets")
                 .num_columns(5)
@@ -531,7 +570,12 @@ mod tests {
         for (k, d) in &a {
             std::fs::create_dir_all(d).unwrap();
             match k {
-                AssetKind::Motifs => std::fs::write(d.join("leaf.embmotif"), "{}").unwrap(),
+                AssetKind::Motifs => {
+                    let leaf = &emb_model::motif::builtin()[0];
+                    let mut leaf = leaf.clone();
+                    leaf.name = "Leaf of mine".into();
+                    std::fs::write(d.join("leaf.embmotif"), serde_json::to_string(&leaf).unwrap()).unwrap()
+                },
                 AssetKind::Charts => std::fs::write(d.join("mine.gpl"), "GIMP Palette\n0 0 0 Black\n").unwrap(),
                 AssetKind::Hoops => emb_geom::file::write(
                     &d.join("hoops.toml"),
@@ -558,6 +602,7 @@ mod tests {
         let mut h = Harness::empty();
         h.st.save_settings = false;
         let summary = h.st.import_package(&crate::share::zip(&files), &dirs(&to)).unwrap();
+        let summary = summary.join("; ");
         assert!(to.join("motifs/leaf.embmotif").is_file(), "{summary}");
         assert!(to.join("threads/mine.gpl").is_file());
         assert!(h.st.hoops.get("my_150").is_some(), "the hoop is there: {summary}");

@@ -277,14 +277,9 @@ impl AppState {
                     .into_iter()
                     .map(|out| {
                         let plan = emb_stitch::build_plan(&out.design, &opts, &mut Default::default());
-                        let back = out.design.from_hoop_transform();
-                        let segments = emb_render::segments(&plan.stitches)
+                        let segments = crate::product::segments_of(&out.design, &plan)
                             .into_iter()
-                            .map(|mut s| {
-                                s.a = back.apply(s.a);
-                                s.b = back.apply(s.b);
-                                (s, color32(s.color))
-                            })
+                            .map(|s| (s, color32(s.color)))
                             .collect();
                         HoopingView { out, plan, segments }
                     })

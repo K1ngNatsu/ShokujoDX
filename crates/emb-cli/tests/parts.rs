@@ -239,6 +239,7 @@ fn source_column(d: &Design, kind: &ObjectKind) -> Option<(Source, SatinParams)>
         matches!(p.pattern, ColumnPattern::Satin | ColumnPattern::Zigzag)
             && !p.auto_spacing
             && p.accordion.is_none()
+            && p.share.is_none()
             && p.jagged_mm == 0.0
             && p.hand_mm == 0.0
             && !p.puff

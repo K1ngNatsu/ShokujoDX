@@ -100,17 +100,17 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
             Underlay::None,
         ),
     );
-    add(
-        &mut d,
-        Rgb(0, 0, 200),
-        fill(
-            FillPattern::Guided {
-                guides: vec![vec![Point::new(0.0, 2.0), Point::new(20.0, 8.0)]],
-            },
-            0.0,
-            Underlay::None,
-        ),
+    let mut guided = fill(
+        FillPattern::Guided {
+            guides: vec![vec![Point::new(0.0, 2.0), Point::new(20.0, 8.0)]],
+        },
+        0.0,
+        Underlay::None,
     );
+    if let ObjectKind::Fill { params, .. } = &mut guided {
+        params.even_density = true;
+    }
+    add(&mut d, Rgb(0, 0, 200), guided);
     add(&mut d, Rgb(0, 0, 200), fill(FillPattern::String, 0.0, Underlay::None));
     let mut acc = fill(FillPattern::Tatami, 0.0, Underlay::None);
     if let ObjectKind::Fill { params, .. } = &mut acc {
@@ -160,6 +160,7 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
         panic!("{:?}", p(4).0.pattern)
     };
     assert_eq!(guides.len(), 1);
+    assert!(p(4).0.even_density && !p(2).0.even_density);
     assert_eq!(p(5).0.pattern, FillPattern::Tatami, "String is tatami");
     let acc = p(6).0;
     assert!(close(acc.spacing_mm, 0.35));
@@ -692,4 +693,37 @@ fn stitch_control_that_is_lost_gives_a_message() {
     assert!(spaced(ColumnPattern::Satin).contains("zigzag_spacing_mm=\"1.5\""));
     assert!(spaced(ColumnPattern::Zigzag).contains("zigzag_spacing_mm=\"1\""));
     assert!(spaced(ColumnPattern::EStitch).contains("zigzag_spacing_mm=\"1\""));
+}
+
+/// A layer of a blend: the spacing of its densities, with a warning, so the
+/// file has no full layers one over the other.
+#[test]
+fn a_layer_of_a_blend_has_the_spacing_of_its_density() {
+    let mut d = Design::new("blend");
+    let mut kind = ObjectKind::Fill {
+        outer: square(0.0, 0.0, 20.0),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let shares = emb_model::RowShare::of_layers(&[[100.0, 75.0, 50.0, 40.0, 25.0], [0.0, 25.0, 50.0, 25.0, 0.0]]);
+    let spacing = match &kind {
+        ObjectKind::Fill { params, .. } => params.spacing_mm,
+        k => panic!("{k:?}"),
+    };
+    kind.set_share(Some(shares[0]));
+    add(&mut d, Rgb(200, 0, 0), kind.clone());
+    kind.set_share(Some(shares[1]));
+    add(&mut d, Rgb(0, 0, 200), kind);
+    let (w, back) = round_trip(&d);
+    assert!(w.warnings.iter().any(|t| t.contains("Color blend")), "{:?}", w.warnings);
+    let p = |k: usize| match &back.objects[k].kind {
+        ObjectKind::Fill { params, .. } => params.clone(),
+        k => panic!("{k:?}"),
+    };
+    let first = p(0);
+    let end = first.accordion.as_ref().unwrap().factor(1.0);
+    assert!(close(first.spacing_mm, spacing) && (end - 4.0).abs() < 0.01, "{end}");
+    // Up and down again: the mean density (25 %).
+    let second = p(1);
+    assert!(second.accordion.is_none() && (second.spacing_mm - spacing * 4.0).abs() < 0.01);
 }

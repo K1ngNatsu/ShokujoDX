@@ -319,6 +319,10 @@ impl AppState {
                 .map(|p| p.flatten(0.2).into_iter().map(|pl| pl.points).collect())
                 .unwrap_or_default()
         };
+        let plan = self.plan_view().plan.clone();
+        let spans = plan.spans.iter().map(|s| (s.object, s.records.clone()));
+        let marks = emb_render::strand::marks(self.doc.design(), spans);
+        let segments = emb_render::strand::segments_with_cords(&plan.stitches, &marks);
         let spec = emb_render::template::TemplateSpec {
             name,
             hoop_name: format!(
@@ -328,7 +332,7 @@ impl AppState {
             ),
             field: rings(0.0),
             safe: rings(self.margin_mm),
-            segments: emb_render::segments(&self.plan_view().plan.stitches),
+            segments,
             paper: self.settings.output.paper,
         };
         Some(emb_render::template::hoop_template(&spec))

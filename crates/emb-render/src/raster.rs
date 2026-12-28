@@ -367,6 +367,7 @@ mod tests {
     /// A horizontal stitch from (0, 0) to (10, 0).
     fn across(color: Rgb, kind: emb_model::ThreadKind, weight: u16) -> Segment {
         Segment {
+            cord: None,
             a: Point::new(0.0, 0.0),
             b: Point::new(10.0, 0.0),
             color,
