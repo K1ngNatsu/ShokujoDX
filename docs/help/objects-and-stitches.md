@@ -119,6 +119,12 @@ objects that have automatic underlay.
 
 ## Effects of columns
 
+![Auto spacing](sample:try-auto-spacing)
+
+![Jagged edge](sample:try-jagged)
+
+![Fade out](sample:try-fade)
+
 The **Effects** part of Object Properties changes how a satin column
 sews:
 
@@ -157,6 +163,8 @@ sews:
   inside can be padded.
 
 ## Corners of a line with a width
+
+![Corners](sample:try-corners)
 
 Below **Corners** there are more settings for the kind of corner:
 

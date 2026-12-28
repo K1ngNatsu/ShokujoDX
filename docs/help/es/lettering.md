@@ -11,6 +11,8 @@ arco](tutorial-lettering) muestra los primeros pasos.
 
 ## Añadir letras
 
+![Letras](sample:try-lettering)
+
 1. Haga clic en **Letras > Letras**. Se abre la ventana Letras.
 2. Escriba el texto. **Intro** empieza una línea nueva. El lienzo muestra
    las letras mientras escribe, en el centro del bastidor. Para ponerlas en
@@ -290,6 +292,10 @@ más pequeñas que el rango de tamaños de la fuente.
 
 ## Texto alrededor de un óvalo e insignias
 
+![Texto en arco](sample:try-arc)
+
+![Texto de insignia](sample:try-badge-text)
+
 **Línea base** tiene dos óvalos. Ajuste **Ancho del óvalo**, **Alto del
 óvalo** e **Inclinación**. La herramienta Remodelar tiene controles para
 los lados y la inclinación. En una curva o una pendiente, las letras
@@ -470,6 +476,8 @@ de su carpeta de fuentes (**Mostrar archivo**). Una versión nueva del
 programa las conserva.
 
 ## Monogramas
+
+![Monograma](sample:try-monogram)
 
 **Letras > Monograma** crea de una a tres iniciales en un estilo, con un
 borde y adornos.

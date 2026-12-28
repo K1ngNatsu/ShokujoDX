@@ -219,6 +219,8 @@ un valor solo da la vuelta a la forma (por ejemplo un lado más corto que
 el redondeo que sostiene), el programa lo rechaza y nombra las
 restricciones.
 
+![El boceto con sus dos cotas](sketch-dimensions)
+
 ## Parámetros
 
 Un parámetro es un valor con nombre, por ejemplo `width = 80 mm`, o una
@@ -375,6 +377,8 @@ Cuando hay restricciones en conflicto (rojo, en un boceto de una versión
 anterior), **Relajar** las quita,
 primero las cotas, hasta que no queda conflicto. El mensaje y el panel
 Propiedades listan lo que quitó. Deshacer las devuelve.
+
+![La insignia después del cambio, con el aspecto de hilo 3D](sketch-stitches)
 
 ## Cotas automáticas
 

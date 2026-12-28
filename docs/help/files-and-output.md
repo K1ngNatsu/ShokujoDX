@@ -62,6 +62,8 @@ trims and stops, the colorway and the sew time.
 | HUS | Husqvarna Viking (a test) |
 | SEW | Janome (a test) |
 
+![The Export Machine File window](to-machine-export)
+
 ## Send to USB
 
 - **Output > Send to USB** writes the design in the format of the
@@ -145,6 +147,8 @@ has a second page with the design on the product: one side, or the
 front over the back if **Both sides in the picture** is set. To make the
 approval sheet with no product page, clear **With the product** in
 Output design.
+
+![The product page of the approval sheet](quote-approval)
 
 ## Your company on the sheets
 

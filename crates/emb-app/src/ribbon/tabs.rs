@@ -1008,12 +1008,14 @@ pub(super) const HELP: &[Panel] = &[
         items: &[
             Large(Cmd::HelpContents),
             Large(Cmd::FindCommand),
+            Large(Cmd::Samples),
             Large(Cmd::StartPage),
             Small(&[
                 Cmd::KeyboardShortcuts,
                 Cmd::ChangeShortcuts,
                 Cmd::HelpTopic("troubleshooting"),
             ]),
+            Large(Cmd::SewOutProblem),
             Small(&[Cmd::HelpTopic("whats-new"), Cmd::CheckUpdates, Cmd::About]),
         ],
     },

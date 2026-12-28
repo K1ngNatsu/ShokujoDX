@@ -33,6 +33,7 @@ mod auto;
 mod eyes;
 pub mod keep;
 mod mend;
+pub mod shared;
 
 pub use eyes::Eyes;
 use eyes::{Aim, Guide, Input, Slip};
@@ -96,7 +97,7 @@ const SETTLE_S: f64 = 0.4;
 const WINDOW_W: f32 = 360.0;
 
 /// The color of the marks.
-const MARK: Color32 = Color32::from_rgb(255, 136, 0);
+pub(crate) const MARK: Color32 = Color32::from_rgb(255, 136, 0);
 
 /// One stage of a lesson: an item of the topic and its steps.
 #[derive(Debug, Clone)]
@@ -180,9 +181,14 @@ pub(crate) enum Mark {
     Drag(Pos2, Pos2),
 }
 
+/// Where a marked button is: its step, its place and its parents.
+type MarkPlace = (At, Rect, std::sync::Arc<[u64]>);
+
 /// A lesson that shows.
 #[derive(Debug)]
 pub struct Lesson {
+    /// The topic of a lesson of the user: it only marks and checks.
+    own_topic: Option<help::Topic>,
     /// The id of the tutorial.
     pub id: String,
     stages: Vec<Stage>,
@@ -200,6 +206,10 @@ pub struct Lesson {
     mark: Option<Mark>,
     /// The marked widget is off (a step before it is not done).
     mark_off: bool,
+    /// Where the marked button was in the last frames, with its step and its
+    /// parents: the click itself can move the button (the number of a page
+    /// before it gets wider).
+    mark_was: std::collections::VecDeque<Option<MarkPlace>>,
     /// The mark is the search field of a long list.
     search: bool,
     /// A list or a menu is open.
@@ -294,8 +304,20 @@ pub struct Lesson {
 impl Lesson {
     /// The lesson of the tutorial `id`, at the stage `at`.
     pub fn new(id: &str, at: usize) -> Result<Lesson, String> {
+        if let Some(s) = shared::find(id) {
+            return Lesson::of_shared(&s, at);
+        }
         let text = steps::file(id).ok_or_else(|| fill("The tutorial {} has no lesson.", &[&id]))?;
         let all = steps::parse(text).map_err(|e| format!("{id}: {e}"))?;
+        Lesson::of(id, all, None, at)
+    }
+
+    /// The lesson of a user (P19 Part 1 Milestone 3).
+    fn of_shared(s: &shared::Shared, at: usize) -> Result<Lesson, String> {
+        Lesson::of(&s.topic.id, s.steps(), Some(s.topic.clone()), at)
+    }
+
+    fn of(id: &str, all: steps::Steps, own_topic: Option<help::Topic>, at: usize) -> Result<Lesson, String> {
         let machine_back = all.machine_back;
         let mut stages: Vec<Stage> = Vec::new();
         for s in all.step {
@@ -313,6 +335,7 @@ impl Lesson {
         }
         let mut lesson = Lesson {
             id: id.to_string(),
+            own_topic,
             at: at.min(stages.len().saturating_sub(1)),
             stages,
             step: 0,
@@ -321,6 +344,7 @@ impl Lesson {
             hits: Default::default(),
             mark: None,
             mark_off: false,
+            mark_was: Default::default(),
             search: false,
             list_open: false,
             done_at: None,
@@ -411,7 +435,10 @@ impl Lesson {
     /// topic in that language (a translation has the blocks of the English
     /// topic, ADR 0084, so a section has the same place).
     fn make_texts(&self, lang: &str) -> Result<Texts, String> {
-        let find = |code: &str| help::file_topics(code).into_iter().find(|t| t.id == self.id);
+        let find = |code: &str| match &self.own_topic {
+            Some(t) => Some(t.clone()),
+            None => help::file_topics(code).into_iter().find(|t| t.id == self.id),
+        };
         let en = find("en").ok_or_else(|| format!("no topic {}", self.id))?;
         let here = find(lang).unwrap_or_else(|| en.clone());
         let heads = |body: &str| -> Vec<String> {
@@ -584,8 +611,8 @@ impl Lesson {
             match i {
                 Input::Click(p, layer, button) => {
                     // A window or a menu over the widget takes its click.
+                    let front = layer.filter(|l| l.order >= egui::Order::Middle);
                     let on = |r: Rect| {
-                        let front = layer.filter(|l| l.order >= egui::Order::Middle);
                         let node = screen.nodes.iter().find(|n| n.rect == r);
                         front.is_none_or(|l| node.is_none_or(|n| n.parents.contains(&l.id.value())))
                     };
@@ -598,7 +625,12 @@ impl Lesson {
                     let hit = self.ahead().into_iter().filter(|_| left).find(|a| {
                         let s = self.step_at(*a);
                         if *a == here {
-                            !self.mark_off
+                            let was = self.mark_was.iter().flatten().any(|(at, r, parents)| {
+                                *at == here
+                                    && r.expand(2.0).contains(p)
+                                    && front.is_none_or(|l| parents.contains(&l.id.value()))
+                            });
+                            was || !self.mark_off
                                 && matches!(self.mark, Some(Mark::Widget(r, true)) if r.expand(2.0).contains(p) && on(r))
                         } else {
                             s.button.is_some()
@@ -783,7 +815,7 @@ impl Lesson {
         }
         // Done when the part is open, also if it was open before the step.
         if let Some(title) = &s.unfold {
-            done &= screen.button_node(tr(title)).is_ok_and(|n| n.expanded == Some(true));
+            done &= screen.part_node(tr(title)).is_ok_and(|n| n.expanded == Some(true));
         }
         if let Some(text) = &s.text {
             // In a field, or typed where no field shows it (the value of a
@@ -876,6 +908,9 @@ impl Lesson {
             && s.click.is_none()
             && s.clicks.is_empty()
             && s.expect.as_ref().is_some_and(steps::Expect::says_much)
+            // The text of an open Lettering window is in the design before
+            // the user adds it.
+            && (st.lettering_dialog.is_none() || s.expect.as_ref().is_some_and(|e| e.window.is_some()))
             && !self.agreed.contains(&at)
             && self.agrees(at, st, screen)
     }
@@ -930,7 +965,7 @@ impl Lesson {
                 .filter(|(at, _)| *at < here)
                 .filter_map(|(_, s)| s.unfold.as_ref());
             let part = s.part.as_ref().or(before.next_back())?;
-            let n = screen.button_node(tr(part)).ok()?;
+            let n = screen.part_node(tr(part)).ok()?;
             (n.expanded != Some(true)).then_some(Mark::Widget(n.rect, false))
         })
     }
@@ -1000,8 +1035,11 @@ impl Lesson {
         if let Some(k) = &s.key {
             return key_button(k, st, screen).map(|n| Mark::Widget(n.rect, true));
         }
-        if let Some(text) = s.button.as_ref().or(s.unfold.as_ref()) {
+        if let Some(text) = &s.button {
             return widget(screen.button_node(tr(text)));
+        }
+        if let Some(title) = &s.unfold {
+            return widget(screen.part_node(tr(title)));
         }
         if let Some(hint) = &s.field {
             return widget(screen.text_field(tr(hint)));
@@ -1642,6 +1680,12 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
         _ => None,
     };
     l.mark_off = matches!(l.mark, Some(Mark::Widget(_, true))) && node.is_some_and(|n| !n.enabled);
+    let on = matches!(l.mark, Some(Mark::Widget(_, true))) && !l.mark_off;
+    let was = node.filter(|_| on).map(|n| (l.here(), n.rect, n.parents.clone()));
+    l.mark_was.push_back(was);
+    if l.mark_was.len() > 3 {
+        l.mark_was.pop_front();
+    }
     l.scroll_to_mark(ctx, node, now);
     l.look_at_window(ctx);
     l.look_for_trouble(st, now);
@@ -1791,10 +1835,22 @@ fn visible_part(ctx: &egui::Context, id: u64) -> Option<Rect> {
     .map(|r| r.intersect(ctx.content_rect()))
 }
 
+/// The painter of the marks, over the program.
+fn marks_painter(ctx: &egui::Context) -> egui::Painter {
+    ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("lesson marks")))
+}
+
+/// The mark round a widget (a lesson, Show Me).
+pub(crate) fn mark_widget(ctx: &egui::Context, r: Rect) {
+    let p = marks_painter(ctx);
+    p.rect_stroke(r.expand(4.0), 5.0, Stroke::new(3.0, MARK), egui::StrokeKind::Outside);
+    p.rect_filled(r.expand(4.0), 5.0, MARK.gamma_multiply(0.12));
+}
+
 /// Draws the mark over the program.
 fn draw_marks(ctx: &egui::Context, mark: Option<&Mark>, touch: bool) {
     let Some(mark) = mark else { return };
-    let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("lesson marks")));
+    let p = marks_painter(ctx);
     let stroke = Stroke::new(3.0, MARK);
     let ring = |c: Pos2, filled: bool, strong: bool| {
         let color = if strong { MARK } else { MARK.gamma_multiply(0.35) };
@@ -1807,10 +1863,7 @@ fn draw_marks(ctx: &egui::Context, mark: Option<&Mark>, touch: bool) {
         }
     };
     match mark {
-        Mark::Widget(r, _) => {
-            p.rect_stroke(r.expand(4.0), 5.0, stroke, egui::StrokeKind::Outside);
-            p.rect_filled(r.expand(4.0), 5.0, MARK.gamma_multiply(0.12));
-        }
+        Mark::Widget(r, _) => mark_widget(ctx, *r),
         Mark::Points(points, done) => {
             // The points that wait are dim, and the points that are done go.
             for (i, (c, right)) in points.iter().enumerate().skip(*done) {
@@ -2250,6 +2303,8 @@ fn do_asked(ctx: &egui::Context, st: &mut AppState, l: &mut Lesson, mut ask: Ask
             // A lesson link in the lesson: that lesson in place of this one.
             let (tutorial, at) = rest.split_once('@').unwrap_or((rest, "0"));
             st.start_lesson(tutorial, at.parse().unwrap_or(0));
+        } else if let Some(text) = to.strip_prefix(crate::show_me::LINK) {
+            st.show_link(text);
         } else {
             st.open_help(&to, None);
         }

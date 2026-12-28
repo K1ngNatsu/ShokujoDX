@@ -73,6 +73,8 @@ das, nach dem sich die anderen richten.
 - **Spiegeln**: Klicken Sie zwei Punkte einer Linie; eine gespiegelte
   Kopie der Auswahl wird hinzugefügt.
 
+![Der Kranz](wreath)
+
 ## Gruppieren und sperren
 
 - **Gruppieren**: Ein Klick auf ein Objekt wählt die ganze Gruppe aus. Ein
@@ -107,6 +109,8 @@ beim Ziehen weiter.
   Objekte einer Farbe hinweg.
 - **Nach Klickreihenfolge**: Klicken Sie mit Strg die Objekte in der
   gewünschten Reihenfolge an, dann klicken Sie hierauf.
+
+![Die Punkte in der kürzesten Reihenfolge](sew-order-after)
 
 ## Weniger Farbwechsel und Fadenschnitte
 

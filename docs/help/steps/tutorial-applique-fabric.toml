@@ -1,0 +1,60 @@
+# The steps of "Tutorial: an appliqué with your own fabric" (tutorial-applique-fabric.md). The test
+# each_tutorial_runs_in_each_language (crates/emb-app/src/
+# tutorial_steps.rs) does them in each language; write_tutorial_pictures
+# makes the pictures. A change of a step needs the same change in the topic
+# and its translations.
+
+[[step]]
+item = ["Put the fabric on the piece", 1]
+open = "fabric-heart"
+expect = { objects = 1, kinds = ["Appliqué"] }
+
+[[step]]
+item = ["Put the fabric on the piece", 2]
+command = "Digitize > Select > Select"
+
+[[step]]
+click = [0.0, 0.0]
+expect = { selected = 1 }
+
+[[step]]
+item = ["Put the fabric on the piece", 3]
+command = "Digitize > Appliqué > Fabric Pictures"
+expect = { window = "Fabric Pictures" }
+
+[[step]]
+item = ["Put the fabric on the piece", 4]
+button = "On the Selection"
+
+[[step]]
+item = ["Put the fabric on the piece", 5]
+close = "Fabric Pictures"
+
+[[step]]
+test_only = true
+key = "Escape"
+
+[[step]]
+test_only = true
+command = "View > Show > Thread Look"
+
+[[step]]
+test_only = true
+button = "Thread Look"
+
+[[step]]
+test_only = true
+key = "Escape"
+
+[[step]]
+picture = "applique-fabric"
+around = [[-34.0, -32.0], [34.0, 30.0]]
+
+# A part of the lesson that you only read (no step of the test).
+[[step]]
+item = ["Use your own fabric", 0]
+
+[[step]]
+item = ["Print the pieces", 1]
+command = "Digitize > Appliqué > Pattern Sheet"
+check_only = true

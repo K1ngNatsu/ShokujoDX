@@ -12,6 +12,8 @@ darum werden sie schnell gestickt und der Quilt bleibt weich.
 
 ## Echo
 
+![Quilten](sample:try-quilting)
+
 Linien um die ausgewählten Formen, in einem Abstand, als eine Linie:
 
 - **Entfernung**: die Entfernung der ersten Linie von den Formen.

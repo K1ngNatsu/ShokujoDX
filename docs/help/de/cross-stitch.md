@@ -12,6 +12,8 @@ einer Linie.
 
 ## Kreuze zeichnen
 
+![Kreuzstich](sample:try-cross-stitch)
+
 - **Spezial > Kreuzstich**: Klicken oder ziehen Sie über die Zellen des
   Rasters, um Kreuze hineinzusetzen, in der aktuellen Farbe.
   **Shift+Ziehen** löscht.

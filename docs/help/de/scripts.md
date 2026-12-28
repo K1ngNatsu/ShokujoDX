@@ -28,6 +28,8 @@ Ein Skript kann nur das Design ändern. Es kann keine Dateien öffnen oder
 speichern, nicht das Netzwerk benutzen und keine Programme starten. Ein
 Skript, das länger als 5 Sekunden läuft, stoppt.
 
+![Das Fenster Skripte nach dem Skript](script-window)
+
 ## Ihre eigenen Skripte
 
 Skripte sind Textdateien mit der Endung `.rhai`, in der Sprache Rhai

@@ -23,6 +23,8 @@ Free-standing lace is a fabric setting and a fill type; it is below too.
 
 ## Puff (3D foam)
 
+![Puff (3D foam)](sample:try-puff)
+
 Puff letters and columns sew over foam, so they stand up from the fabric.
 Select satin columns or lettering, then click **Specialty > Puff** (or
 the **Puff (3D foam)** box in Object Properties). Click again to turn it
@@ -39,6 +41,8 @@ off.
 
 ## Laydown
 
+![Laydown](sample:try-laydown)
+
 On towels, fleece and fur, the pile pushes up through the stitches.
 **Specialty > Laydown** adds a light fill under the selected objects (or
 the whole design): it holds down the pile. It sews first, in a thread of
@@ -48,6 +52,8 @@ With the fabric **Towel (terry)** (Hoop > Fabric), use a topping too.
 See [Tutorial: a monogram on a towel](tutorial-towel).
 
 ## Free-standing lace
+
+![Free-standing lace](sample:try-lace)
 
 Free-standing lace has no fabric. You sew it on water-soluble
 stabilizer, then wash the stabilizer away. The lace must hold together:

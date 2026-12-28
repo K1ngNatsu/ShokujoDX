@@ -25,6 +25,8 @@ auch unten.
 
 ## Puff (3D-Schaum)
 
+![Puff (3D-Schaum)](sample:try-puff)
+
 Puff-Buchstaben und -Säulen werden über Schaum gestickt, damit sie vom
 Stoff abstehen. Wählen Sie Satinsäulen oder Schrift aus und klicken Sie
 dann auf **Spezial > Puff** (oder das Kästchen **Puff (3D-Schaum)** in
@@ -42,6 +44,8 @@ den Objekteigenschaften). Klicken Sie noch einmal, um es auszuschalten.
 
 ## Grundlage
 
+![Grundlage](sample:try-laydown)
+
 Auf Handtüchern, Fleece und Fell drückt der Flor durch die Stiche nach
 oben. **Spezial > Grundlage** fügt eine leichte Füllung unter den
 ausgewählten Objekten (oder dem ganzen Design) hinzu: Sie hält den Flor
@@ -53,6 +57,8 @@ Deckvlies. Siehe [Anleitung: ein Monogramm auf einem
 Handtuch](tutorial-towel).
 
 ## Freistehende Spitze
+
+![Freistehende Spitze](sample:try-lace)
 
 Freistehende Spitze hat keinen Stoff. Sie sticken sie auf wasserlösliches
 Stickvlies und waschen das Vlies dann aus. Die Spitze muss zusammenhalten:

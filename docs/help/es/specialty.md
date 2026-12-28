@@ -24,6 +24,8 @@ está más abajo.
 
 ## Relieve (espuma 3D)
 
+![Relieve (espuma 3D)](sample:try-puff)
+
 Las letras y columnas en relieve se bordan sobre espuma, para que se
 levanten de la tela. Seleccione columnas de satén o letras, y luego haga
 clic en **Especial > Relieve** (o en la casilla **Relieve (espuma 3D)** de
@@ -41,6 +43,8 @@ Propiedades del objeto). Haga clic otra vez para desactivarlo.
 
 ## Capa base
 
+![Capa base](sample:try-laydown)
+
 En toallas, forro polar y pelo, el pelo sube a través de las puntadas.
 **Especial > Capa base** añade un relleno ligero debajo de los objetos
 seleccionados (o de todo el diseño): sujeta el pelo. Se borda primero, con
@@ -52,6 +56,8 @@ recubrimiento. Vea [Tutorial: un monograma en una
 toalla](tutorial-towel).
 
 ## Encaje independiente
+
+![Encaje libre](sample:try-lace)
 
 El encaje independiente no tiene tela. Se borda sobre entretela
 hidrosoluble y luego se lava la entretela. El encaje debe mantenerse

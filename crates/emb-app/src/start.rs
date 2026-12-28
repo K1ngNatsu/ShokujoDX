@@ -279,6 +279,110 @@ fn action(ui: &mut egui::Ui, icon: &str, name: &str, about: &str, tip: &str, mai
     resp.clicked()
 }
 
+/// What the user wants to do with the program (P19 Part 1 Milestone 6, ADR
+/// 0383): the start page asks one time, and then shows the first topics and
+/// lessons for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Way {
+    /// A home machine.
+    Home,
+    /// A shop with orders.
+    Shop,
+    /// The user knows another embroidery program.
+    Knows,
+    /// The user did not want to say.
+    Any,
+}
+
+impl Way {
+    fn label(self) -> &'static str {
+        match self {
+            Way::Home => tr("I sew at home"),
+            Way::Shop => tr("I have a shop"),
+            Way::Knows => tr("I know another embroidery program"),
+            Way::Any => tr("Not Now"),
+        }
+    }
+
+    /// The topics and the tutorials of the way, in order.
+    fn topics(self) -> &'static [&'static str] {
+        match self {
+            Way::Home => &[
+                "embroidery-basics",
+                "tutorial-to-machine",
+                "tutorial-lettering",
+                "tutorial-patch",
+                "tutorial-sew-well",
+            ],
+            Way::Shop => &[
+                "tutorial-customer-file",
+                "tutorial-multi-needle",
+                "tutorial-team-names",
+                "tutorial-quote",
+                "tutorial-output",
+            ],
+            Way::Knows => &[
+                "other-programs",
+                "tutorial-logo-by-hand",
+                "tutorial-columns",
+                "tutorial-customer-file",
+                crate::help::KEYBOARD_ID,
+            ],
+            Way::Any => &["getting-started", "tutorial-to-machine", crate::help::KEYBOARD_ID],
+        }
+    }
+}
+
+/// The Learn part of the start page: the question, or the topics of the way
+/// of the user.
+fn learn_ui(ui: &mut egui::Ui, st: &mut AppState) {
+    let mut choose: Option<Option<Way>> = None;
+    match st.settings.start_way {
+        None => {
+            ui.label(tr(
+                "What do you want to do? The page then shows the first topics for you.",
+            ));
+            for way in [Way::Home, Way::Shop, Way::Knows, Way::Any] {
+                let b = if way == Way::Any {
+                    egui::Button::new(way.label()).frame(false)
+                } else {
+                    egui::Button::new(way.label()).wrap()
+                };
+                if ui.add(b).clicked() {
+                    choose = Some(Some(way));
+                }
+            }
+        }
+        Some(way) => {
+            st.help.ensure(ui.ctx());
+            for id in way.topics() {
+                let title = st.help.title(id).unwrap_or_default();
+                if ui.link(title).clicked() {
+                    st.open_help(id, None);
+                }
+            }
+            if ui.link(tr("All tutorials")).clicked() {
+                st.open_help(crate::help::TUTORIALS_ID, None);
+            }
+            if ui
+                .add(egui::Button::new(tr("Show Other Topics")).small())
+                .on_hover_text(tr(
+                    "Choose again: at home, in a shop, or with the knowledge of another program.",
+                ))
+                .clicked()
+            {
+                choose = Some(None);
+            }
+        }
+    }
+    if let Some(way) = choose {
+        let mut s = st.settings.clone();
+        s.start_way = way;
+        st.set_settings(s);
+    }
+}
+
 /// The start page.
 pub fn page(ui: &mut egui::Ui, st: &mut AppState) {
     let ctx = ui.ctx().clone();
@@ -365,18 +469,7 @@ pub fn page(ui: &mut egui::Ui, st: &mut AppState) {
                     }
                     let ui = &mut cols[1];
                     ui.label(RichText::new(tr("Learn")).size(16.0).strong());
-                    // The first path of the tutorials, and all paths (P19
-                    // Part 2).
-                    for (id, title) in [
-                        ("getting-started", tr("Getting started")),
-                        ("tutorial-to-machine", tr("Tutorial: from the computer to the machine")),
-                        (crate::help::TUTORIALS_ID, tr("All tutorials")),
-                        (crate::help::KEYBOARD_ID, tr("Keyboard Shortcuts")),
-                    ] {
-                        if ui.link(title).clicked() {
-                            st.open_help(id, None);
-                        }
-                    }
+                    learn_ui(ui, st);
                     ui.add_space(8.0);
                     ui.label(tr("Ask a question:"));
                     ui.horizontal(|ui| {

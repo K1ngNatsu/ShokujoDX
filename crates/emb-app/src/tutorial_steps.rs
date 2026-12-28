@@ -48,10 +48,27 @@ const SCREEN: Vec2 = Vec2::new(3840.0, 1600.0);
 
 /// The step files (built into the program): the id of the tutorial and
 /// the text of its steps.
-fn step_files() -> Vec<(String, String)> {
+pub(crate) fn step_files() -> Vec<(String, String)> {
     crate::steps::HELP_STEPS
         .iter()
         .map(|(id, text)| (id.to_string(), text.to_string()))
+        .collect()
+}
+
+/// The steps that make the pictures of a topic that is no tutorial
+/// (`docs/help/scenes`, ADR 0381): the id of the topic and the text. They
+/// are not in the program.
+#[cfg(test)]
+fn scene_files() -> Vec<(String, String)> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/help/scenes");
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).collect();
+    files.sort();
+    files
+        .into_iter()
+        .map(|f| {
+            let id = f.file_stem().unwrap().to_string_lossy().into_owned();
+            (id, std::fs::read_to_string(&f).unwrap())
+        })
         .collect()
 }
 
@@ -513,11 +530,11 @@ impl Runner {
             self.click_at(n.rect.center(), Modifiers::NONE);
         }
         if let Some(title) = &s.unfold {
-            let n = self.screen().button_node(tr(title))?;
+            let n = self.screen().part_node(tr(title))?;
             if n.expanded != Some(true) {
                 self.click_at(n.rect.center(), Modifiers::NONE);
             }
-            if self.screen().button_node(tr(title))?.expanded != Some(true) {
+            if self.screen().part_node(tr(title))?.expanded != Some(true) {
                 return Err(format!("the part \"{title}\" does not open"));
             }
         }
@@ -607,6 +624,7 @@ impl Runner {
                 }
                 (all.ok_or("a picture of widgets needs \"widgets\"")?.expand(8.0), true)
             }
+            "screen" => (Rect::from_min_size(Pos2::ZERO, self.size), true),
             _ => return Err(format!("no area \"{area}\"")),
         };
         let rect = rect.intersect(Rect::from_min_size(Pos2::ZERO, self.size));
@@ -727,7 +745,12 @@ fn run(id: &str, text: &str, lang: &str, paint: bool) -> Result<Vec<Made>, Strin
         .iter()
         .map(|v| v.to_string().replace('\n', " "))
         .collect();
-    let mut r = Runner::new(lang, paint);
+    // A scene has the size of a small screen, a tutorial has room for all
+    // panels.
+    let mut r = match crate::steps::has(id) {
+        true => Runner::new(lang, paint),
+        false => Runner::sized(lang, paint, LAPTOP),
+    };
     for (i, s) in steps.step.iter().enumerate() {
         let shown = written.get(i).map_or("", String::as_str);
         r.step(s)
@@ -1005,6 +1028,8 @@ struct Way<'a> {
     slips: Option<usize>,
     machine: Option<(&'a str, &'a str)>,
     stops: bool,
+    /// Keep the pictures of the lesson (its movie).
+    movie: bool,
 }
 
 impl Default for Way<'_> {
@@ -1016,11 +1041,23 @@ impl Default for Way<'_> {
             slips: None,
             machine: None,
             stops: false,
+            movie: false,
         }
     }
 }
 
-fn run_itself(id: &str, text: &str, way: Way) -> Result<(), String> {
+/// The pictures of the lesson of the tutorial `id` that does itself: the
+/// marks of each step, and the end (the website of the help shows them).
+pub(crate) fn shots(id: &str, text: &str, lang: &str) -> Result<Vec<emb_render::raster::Picture>, String> {
+    let way = Way {
+        lang,
+        movie: true,
+        ..Default::default()
+    };
+    run_itself(id, text, way)
+}
+
+fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::Picture>, String> {
     let Way {
         lang,
         size,
@@ -1028,7 +1065,9 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<(), String> {
         slips,
         machine,
         stops,
+        movie,
     } = way;
+    let mut shots = Vec::new();
     let steps = crate::steps::parse(text).map_err(|e| format!("{id}: {e}"))?;
     // The steps of the test that make what the user makes in a longer way
     // (a font that takes a minute), by their place in the lesson.
@@ -1090,10 +1129,21 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<(), String> {
             return Err(r.stopped(id, e));
         }
         if l.finished {
+            if movie {
+                shots.push(r.studio.shot(&mut r.app, size).picture.flat());
+            }
             crate::i18n::set_language("en");
-            return Ok(());
+            return Ok(shots);
         }
         last = if last.0 == at { (at, last.1 + 1) } else { (at, 0) };
+        if movie && last.1 == 0 {
+            // (A few frames: the mark finds its widget.)
+            for _ in 0..4 {
+                r.frame(Vec::new());
+            }
+            shots.push(r.studio.shot(&mut r.app, size).picture.flat());
+            continue;
+        }
         if at > furthest.0 {
             furthest = (at, std::time::Instant::now());
         }
@@ -1362,7 +1412,10 @@ mod tests {
     }
 
     tutorials! {
+        applique_fabric = "tutorial-applique-fabric",
         applique = "tutorial-applique",
+        badge = "tutorial-badge",
+        blend = "tutorial-blend",
         borders = "tutorial-borders",
         buttonholes = "tutorial-buttonholes",
         columns = "tutorial-columns",
@@ -1387,12 +1440,15 @@ mod tests {
         rhinestones = "tutorial-rhinestones",
         script = "tutorial-script",
         sew_order = "tutorial-sew-order",
+        sew_out_problem = "tutorial-sew-out-problem",
         sew_well = "tutorial-sew-well",
         sketch = "tutorial-sketch",
+        stitch_control = "tutorial-stitch-control",
         team_names = "tutorial-team-names",
         to_machine = "tutorial-to-machine",
         towel = "tutorial-towel",
         vector_logo = "tutorial-vector-logo",
+        wreath = "tutorial-wreath",
     }
 
     /// The lessons on other machines than the one of the tests: the hoop and
@@ -1820,6 +1876,44 @@ mod tests {
         );
     }
 
+    /// Each scene makes the pictures of its topic that are not of a
+    /// tutorial.
+    #[test]
+    fn each_scene_makes_its_pictures() {
+        let of_tutorials: std::collections::BTreeSet<String> = step_files()
+            .iter()
+            .flat_map(|(_, t)| crate::steps::parse(t).unwrap().step)
+            .filter_map(|s| s.picture)
+            .collect();
+        let scenes = scene_files();
+        assert!(!scenes.is_empty());
+        for (id, text) in &scenes {
+            let own: Vec<String> = (topic_pictures(id).into_iter())
+                .filter(|p| !p.starts_with(crate::samples::LINK) && !of_tutorials.contains(p))
+                .collect();
+            for lang in LANGUAGES {
+                let made = run(id, text, lang, false).unwrap_or_else(|e| panic!("{e}"));
+                let made: Vec<String> = made.into_iter().map(|m| m.name).collect();
+                assert_eq!(made, own, "{id} in {lang}");
+            }
+        }
+    }
+
+    /// A click on the marked button counts when the click itself moves the
+    /// button (the audit of P19: in Japanese on a laptop, the number of the
+    /// page before **Next page** gets wider, and the lesson did not go on).
+    /// The pictures of the movie are part of the case.
+    #[test]
+    fn a_button_that_moves_at_its_click_counts() {
+        let text = step_files()
+            .into_iter()
+            .find(|(id, _)| id == "tutorial-quote")
+            .unwrap()
+            .1;
+        let shots = shots("tutorial-quote", &text, "ja").unwrap();
+        assert!(shots.len() > 10);
+    }
+
     /// Writes the pictures of the tutorials to `docs/help/pictures` (the
     /// canvas from the English run, the windows in each language).
     #[test]
@@ -1828,8 +1922,8 @@ mod tests {
         let dir = pictures_dir();
         let mut written = 0;
         let only = std::env::var("EMB_TUTORIAL").unwrap_or_default();
-        for (id, text) in step_files()
-            .into_iter()
+        for (id, text) in (step_files().into_iter())
+            .chain(scene_files())
             .filter(|(id, _)| only.is_empty() || *id == only)
         {
             for lang in LANGUAGES {

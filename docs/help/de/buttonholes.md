@@ -12,6 +12,8 @@ Knopflöcher** öffnet das Fenster Knopflöcher.
 
 ## Die Formen
 
+![Knopfloch](sample:try-buttonhole)
+
 | Form | Verwendung |
 |---|---|
 | Gerade Enden | Das übliche Knopfloch: Hemden, Blusen und die meisten gewebten Stoffe. |

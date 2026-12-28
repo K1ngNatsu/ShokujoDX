@@ -13,6 +13,8 @@ Schnittlinien.
 
 ## Schnittlinien machen
 
+![Cutwork](sample:try-cutwork)
+
 1. Zeichnen Sie die Linien, wo der Stoff geschnitten wird (Digitalisieren
    > Linie).
 2. Wählen Sie sie aus und klicken Sie dann auf **Spezial > Cutwork**.

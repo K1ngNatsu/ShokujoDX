@@ -353,6 +353,7 @@ fn cmd_menu(resp: &egui::Response, st: &mut AppState, s: &SelInfo, cmds: &[Cmd])
                 .add_enabled(st.can(cmd, s), egui::Button::new(text))
                 .on_hover_text(tip)
                 .on_disabled_hover_text(st.why_not(cmd, s).unwrap_or(tip));
+            note_rect(label, r.rect);
             if r.hovered() {
                 st.hover_cmd = Some(cmd);
             }
@@ -389,6 +390,9 @@ pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
 
 /// View > Panels: open and close each panel.
 pub(super) fn panels_menu(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
+    // The way to the command in the menu (a lesson, Show Me).
+    let row = egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width().min(90.0), SMALL_H));
+    note_rect(&format!("{MORE_KEY}{}", Cmd::ResetPanels.meta().1), row);
     dropdown(
         ui,
         ph::SIDEBAR_SIMPLE,

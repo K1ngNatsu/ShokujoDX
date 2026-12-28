@@ -22,9 +22,21 @@ use crate::i18n::tr;
 use crate::workspace::{Length, drag};
 
 /// A part of the panel that is closed at the start.
-pub fn folded(ui: &egui::Ui, title: &str, salt: &str) -> egui::CollapsingHeader {
+pub fn folded(ui: &egui::Ui, title: &str, salt: &str) -> Folded {
     let open = ui.ctx().data(|d| d.get_temp(egui::Id::new(OPEN)).unwrap_or(false));
-    egui::CollapsingHeader::new(title).id_salt(salt).default_open(open)
+    Folded(egui::CollapsingHeader::new(title).id_salt(salt).default_open(open))
+}
+
+/// A part of [`folded`]. The screen reader and a lesson see if it is open.
+#[must_use = "call show"]
+pub struct Folded(egui::CollapsingHeader);
+
+impl Folded {
+    pub fn show<R>(self, ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui) -> R) -> egui::CollapsingResponse<R> {
+        let r = self.0.show(ui, body);
+        crate::kit::tell_open(ui, &r.header_response);
+        r
+    }
 }
 
 const OPEN: &str = "stitch_control_open";

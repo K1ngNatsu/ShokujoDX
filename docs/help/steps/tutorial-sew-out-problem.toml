@@ -1,0 +1,32 @@
+# The steps of "Tutorial: correct a bad sew-out" (tutorial-sew-out-problem.md). The test
+# each_tutorial_runs_in_each_language (crates/emb-app/src/
+# tutorial_steps.rs) does them in each language; write_tutorial_pictures
+# makes the pictures. A change of a step needs the same change in the topic
+# and its translations.
+
+[[step]]
+item = ["Find the cause", 1]
+open = "sew-well"
+expect = { objects = 3, warnings = 1 }
+
+[[step]]
+item = ["Find the cause", 2]
+command = "Help > Help > Sew-out Problem"
+expect = { window = "Sew-out Problem" }
+
+[[step]]
+item = ["Find the cause", 3]
+button = "The design is stiff, or needles break"
+
+[[step]]
+picture = "sew-out-problem"
+area = "windows"
+
+[[step]]
+item = ["Correct it", 1]
+button = "Use the normal density"
+expect = { objects = 3, warnings = 0 }
+
+[[step]]
+item = ["Correct it", 2]
+button = "← All Problems"

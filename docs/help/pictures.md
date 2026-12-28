@@ -45,6 +45,8 @@ from the web) and push **Ctrl+V** on the canvas, or click **Artwork >
 Picture > Paste Picture**. A new picture over other ones is not locked:
 drag it to its place, then lock it.
 
+![The leaf logo as a backdrop picture](logo-by-hand-start)
+
 ## Picture tools
 
 **Artwork > Picture Tools** has:
@@ -235,6 +237,8 @@ long, click **Stop**. Change a setting to make the preview again.
 **Cut out subject**, the marks and **Remove the edge color** also work in
 the background. The picture shows **Working…** until the change is done,
 and the other tools of the Background step wait.
+
+![The Background step of the wizard](patch-background)
 
 ## Tips
 

@@ -32,6 +32,12 @@ conserva el archivo de proyecto de este programa.
 
 ## Qué es digitalizar
 
+![Recta](sample:try-run)
+
+![Satén](sample:try-satin)
+
+![Tatami](sample:try-tatami)
+
 Digitalizar es el trabajo de crear un diseño a partir de formas: usted
 decide el tipo de puntada de cada forma, la dirección de las puntadas, el
 orden de las formas y los ajustes. Después el programa crea los puntos de

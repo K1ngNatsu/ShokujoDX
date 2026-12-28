@@ -143,6 +143,8 @@ Vea [Tipos de puntada](stitch-types) para los ajustes.
 
 ## Aplique
 
+![Aplique](sample:try-applique)
+
 **Aplique** dibuja el contorno de una pieza de tela. Haga clic en el
 contorno, Intro; después en los agujeros, si los hay; después Intro otra
 vez. El programa borda una línea de colocación, se detiene, borda una

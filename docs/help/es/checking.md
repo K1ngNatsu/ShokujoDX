@@ -99,6 +99,8 @@ rojo donde objetos superpuestos acumulan más capas que el límite
 (**Opciones > Límite de densidad**, 5 capas al principio). La información
 del diseño lista esos lugares. Quite las partes ocultas con **Arte > Combinar formas > Aplanar**, o haga la densidad más abierta.
 
+![El mapa de densidad de la hoja](sew-well-density)
+
 ## El aspecto de hilo
 
 **Ver > Aspecto de hilo** muestra las puntadas como hilos, como se ven en
@@ -301,3 +303,5 @@ continuo) o de diseños que se superponen.
 
 **Producción > Vista previa de impresión** muestra la hoja de trabajo de
 producción y la hoja de aprobación. Vea [Archivos y salida](files-and-output).
+
+![La hoja de trabajo en la vista previa de impresión](output-worksheet)

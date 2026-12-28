@@ -1,0 +1,142 @@
+# Other words for the help search (P19 Part 1 Milestone 9, ADR 0384).
+# `same`: groups of words that mean the same in a question. A question with
+# one word of a group finds the topics with the other words too.
+# `asks`: more words for one section of a topic, as users say it: the key is
+# the id of the topic (its first part) or "topic#n" (its n-th heading, also
+# the ### headings). Use lower case. The words of English work in each
+# language. A test checks the keys and asks questions of users.
+
+[en]
+same = [
+    ["large", "big", "bigger", "larger", "size", "scale", "resize", "height", "small", "smaller"],
+    ["color", "colour", "thread"],
+    ["delete", "remove", "erase"],
+    ["jump", "travel", "trim"],
+    ["text", "letter", "lettering", "font", "name", "word"],
+    ["picture", "image", "photo", "png", "jpeg", "jpg", "bitmap", "logo"],
+    ["hoop", "frame"],
+    ["export", "save", "write", "output"],
+    ["machine", "format"],
+    ["pucker", "wrinkle", "pull"],
+    ["rotate", "turn"],
+    ["mirror", "flip"],
+    ["move", "drag", "shift"],
+    ["undo", "back"],
+    ["print", "worksheet", "sheet"],
+    ["stone", "rhinestone", "bling"],
+    ["fill", "tatami", "area"],
+    ["satin", "column"],
+    ["outline", "border"],
+    ["dense", "density", "spacing"],
+    ["shortcut", "key", "keyboard"],
+    ["break", "broken", "stiff"],
+    ["applique", "appliqué", "patch"],
+    ["monogram", "initial", "initials"],
+    ["quilt", "quilting", "stipple", "echo"],
+    ["lace", "fsl", "ornament"],
+    ["usb", "stick", "drive"],
+    ["stabilizer", "backing", "topping"],
+    ["towel", "pile", "terry", "fleece", "laydown"],
+    ["cap", "hat"],
+    ["shirt", "garment", "product"],
+    ["outline", "contour", "trace"],
+    ["weld", "merge", "combine", "unite"],
+    ["birdnest", "loop", "tension"],
+    ["gap", "registration", "shift"],
+]
+
+[de]
+stop = ["ich", "wie", "was", "warum", "wo", "wann", "kann", "man", "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "in", "im", "auf", "an", "am", "zu", "zum", "zur", "von", "vom", "mit", "für", "und", "oder", "ist", "sind", "mein", "meine", "meinen", "meiner", "meinem", "es", "sie", "er", "nicht", "mache", "machen", "macht", "bekomme", "so", "dass", "aus", "bei", "nach"]
+same = [
+    ["groß", "größer", "größe", "skalieren", "klein", "kleiner", "vergrößern", "verkleinern"],
+    ["farbe", "garn", "faden"],
+    ["löschen", "entfernen", "wegmachen"],
+    ["text", "schrift", "buchstaben", "name", "wort"],
+    ["bild", "foto", "logo", "png", "jpg"],
+    ["speichern", "exportieren", "schreiben", "ausgeben"],
+    ["maschine", "stickmaschine"],
+    ["falten", "wellen", "zieht"],
+    ["drehen", "gedreht"],
+    ["spiegeln", "spiegel"],
+    ["verschieben", "bewegen", "ziehen"],
+    ["reißt", "fadenriss", "bricht"],
+    ["handtuch", "frottee", "flor", "fleece"],
+    ["kappe", "mütze", "cap"],
+    ["stick", "usb"],
+    ["vlies", "stickvlies", "deckvlies"],
+    ["füllung", "tatami", "fläche"],
+    ["umriss", "rand", "kontur"],
+]
+
+[es]
+stop = ["cómo", "como", "qué", "que", "por", "para", "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "al", "en", "con", "y", "o", "mi", "mis", "se", "es", "son", "no", "puedo", "hago", "hacer", "yo", "lo", "su", "sus", "dónde", "cuándo", "sin", "más"]
+same = [
+    ["grande", "grandes", "tamaño", "agrandar", "escalar", "pequeño", "pequeña"],
+    ["color", "hilo"],
+    ["borrar", "eliminar", "quitar"],
+    ["texto", "letra", "letras", "nombre", "fuente", "palabra"],
+    ["imagen", "foto", "logotipo", "logo", "png", "jpg"],
+    ["guardar", "exportar", "escribir"],
+    ["máquina", "bordadora"],
+    ["arruga", "arrugas", "pliegues", "frunce", "encoge"],
+    ["girar", "rotar"],
+    ["mover", "arrastrar"],
+    ["rompe", "rotura"],
+    ["toalla", "felpa", "pelo", "polar"],
+    ["gorra", "gorro"],
+    ["usb", "memoria"],
+    ["entretela", "estabilizador", "recubrimiento"],
+    ["relleno", "tatami", "área"],
+    ["contorno", "borde"],
+]
+
+[ja]
+same = [
+    ["大きく", "サイズ", "拡大", "縮小", "小さく"],
+    ["文字", "テキスト", "名前", "フォント"],
+    ["画像", "写真", "ロゴ"],
+    ["保存", "書き出し", "書き出す"],
+    ["しわ", "波打つ", "縮む"],
+    ["タオル", "パイル", "毛足", "フリース"],
+    ["帽子", "キャップ"],
+    ["消す", "削除"],
+    ["裏打ち", "接着芯", "芯"],
+    ["縁取り", "輪郭", "アウトライン"],
+]
+
+[en.asks]
+"options#4" = "own my keyboard shortcuts change keys shortcut"
+"arranging#3" = "copy object while drag copies copying dragging"
+"stitch-types#5" = "brick pattern tatami rows offset"
+"lettering#25" = "customers type name themselves shop kiosk customer"
+"checking#9" = "change density dst file stitch file stitches number"
+"files-and-output#9" = "company logo worksheet address letterhead"
+"options#7" = "turn warning off switch warnings hide"
+"stitch-types#9" = "stitches crowd crowded inside curved fill curve"
+"troubleshooting#20" = "panel gone where did panel go lost"
+"canvas#3" = "two designs next to each other side by side drag between"
+
+[de.asks]
+"options#4" = "eigene tastenkürzel tasten ändern"
+"lettering#25" = "kunden kunde tippen namen selbst laden geschäft"
+"troubleshooting#20" = "panel weg verschwunden wo ist"
+"canvas#3" = "zwei designs nebeneinander"
+"options#7" = "warnung warnungen ausschalten abschalten"
+"files-and-output#9" = "firmenlogo logo firma arbeitsblatt"
+
+[es.asks]
+"options#4" = "cambiar teclas atajos teclado propios"
+"lettering#25" = "clientes cliente escriban nombre tienda"
+"troubleshooting#20" = "panel desapareció perdido dónde"
+"canvas#3" = "dos diseños lado a lado juntos"
+"options#7" = "desactivar aviso avisos advertencia quitar"
+"files-and-output#9" = "logotipo empresa hoja de trabajo"
+
+[ja.asks]
+"lettering#9" = "丸いバッジ 周りに文字 円に沿って文字 丸く並べる"
+"options#4" = "キーを変える ショートカットを変更 自分のキー"
+"lettering#25" = "お客様が名前を入力 店"
+"troubleshooting#20" = "パネルが消えた パネルがない"
+"canvas#3" = "2つのデザインを並べる 横に並べて"
+"options#7" = "警告を消す 警告をオフ"
+"files-and-output#9" = "会社のロゴ 作業シート"

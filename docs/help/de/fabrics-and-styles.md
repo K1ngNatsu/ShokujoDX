@@ -34,6 +34,8 @@ Wenn Sie den Stoff ändern:
   3D-Garnansicht dann dünne Stiche, die in den Flor sinken. Ein Deckvlies
   oder eine Unterlagefüllung unter den Stichen hält sie oben.
 
+![Das Fenster Stoff mit dem T-Shirt-Jersey](sew-well-fabric)
+
 ## Testmuster
 
 Jeder Stoff nimmt die Stiche auf seine eigene Weise auf. Um die beste

@@ -85,6 +85,8 @@ add up to the total.
 The thread cost of each piece (from Options) shows under the price. It is
 for you: it is not on the quote sheet.
 
+![The Quote window](quote-window)
+
 ## Run time
 
 The run time is the time to sew the whole order. It uses the times of

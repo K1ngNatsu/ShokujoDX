@@ -75,6 +75,8 @@ picture becomes the backdrop.
 
 ## Where to find the commands
 
+![The window: the ribbon, the canvas and the panels](main-window)
+
 Each ribbon tab has the commands of one kind of work:
 
 | Tab | What it has |
@@ -115,6 +117,9 @@ to hide the ribbon and get more space; click a tab to show it again.
   canvas.
 - A screen reader (for example Narrator or NVDA) reads the buttons and
   the canvas.
+- **Show Me** (the button with the cross hair at the end of a line of the
+  search) opens the ribbon tab of a command and marks its button. If the
+  command cannot run now, it says why.
 
 ## Text size, contrast and language
 
@@ -181,3 +186,11 @@ templates](fabrics-and-styles).
   topic before.
 - [Questions and problems](troubleshooting) has the answers to common
   problems.
+- The name of a command in a topic is a link: click it, and the program
+  shows where the command is on the ribbon. **Show Me** under an answer does
+  the same.
+- **Help > Samples** has a small design for each stitch type, to try its
+  settings.
+- **Help > Sew-out Problem** looks for the cause of a bad sew-out in your
+  design, and can correct it. See [Questions and
+  problems](troubleshooting).

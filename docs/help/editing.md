@@ -128,6 +128,8 @@ See [The design library and clipart](library).
 - **Swap Sides**: the two sides of the selected satin columns change
   places, with the settings of each side.
 
+![The four columns with the thread look](columns-stitches)
+
 ## Stitch types
 
 The **Stitches** tab has the stitch types. Its panel **Stitch Types** sets

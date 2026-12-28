@@ -1,0 +1,14 @@
+# The picture of "If you know another embroidery program"
+# (other-programs.md): the search with a word of the user. The test
+# each_scene_makes_its_pictures (crates/emb-app/src/tutorial_steps.rs) does
+# the steps; write_tutorial_pictures makes the picture in each language.
+
+[[step]]
+command = "Help > Help > Find a Command"
+
+[[step]]
+type = "foam"
+
+[[step]]
+picture = "find-command"
+area = "windows"

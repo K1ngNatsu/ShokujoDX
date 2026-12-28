@@ -6,6 +6,19 @@ keywords: problem, question, faq, pucker, gap, trim, jump, break, stiff, small t
 ---
 # Questions and problems
 
+If something is wrong with a sew-out, open the design and click **Help >
+Sew-out Problem**. Choose what you see on the fabric:
+
+- **In the design** lists the causes that the program finds in the open
+  design. **Show** selects their objects. A button with a correction
+  changes them as one undo step; locked and hidden objects do not change.
+- **Not in the design** lists the causes at the machine: the backing, the
+  hoop, the needle, the thread and the tension.
+
+Correct one cause, then sew a test again.
+
+![The Sew-out Problem window](sew-out-problem)
+
 ## The program does not start
 
 The program needs a graphics driver. If the graphics card does not start,

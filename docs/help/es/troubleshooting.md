@@ -6,6 +6,20 @@ keywords: problema, pregunta, preguntas frecuentes, fruncido, hueco, corte, salt
 ---
 # Preguntas y problemas
 
+Si algo falla en un bordado, abra el diseño y haga clic en **Ayuda >
+Problema del bordado**. Elija lo que ve en la tela:
+
+- **En el diseño** enumera las causas que el programa encuentra en el diseño
+  abierto. **Mostrar** selecciona sus objetos. Un botón con una corrección
+  los cambia en un solo paso que se puede deshacer; los objetos bloqueados
+  y ocultos no cambian.
+- **Fuera del diseño** enumera las causas en la máquina: la entretela, el
+  bastidor, la aguja, el hilo y la tensión.
+
+Corrija una causa y borde otra prueba.
+
+![La ventana Problema del bordado](sew-out-problem)
+
 ## El programa no se inicia
 
 El programa necesita un controlador de gráficos. Si la tarjeta gráfica no

@@ -35,6 +35,8 @@ und die Miniaturbilder im Dateimanager), haben die gleiche Ansicht.
 - **Was kein Garn ist**: Applikationsstoff, Strasssteine, die Löcher von
   Cutwork, Spitze ohne Stoff, Polster und das Vlies eines Quilts.
 
+![Puff-Buchstaben auf der Vorderseite einer Kappe](puff-cap-stitches)
+
 ## Die Garnarten
 
 Jedes Garn hat eine **Art** und eine **Stärke** (das Garnfeld, siehe

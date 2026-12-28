@@ -71,6 +71,8 @@ wählen Sie zuerst die Marke, dann das Modell.
   Stücke einspannen, während die Maschine stickt**: für die Laufzeit eines
   Auftrags. Siehe [Aufträge, Angebote und Laufzeiten](quotes).
 
+![Die Gruppe Maschine und Rahmen](to-machine-machine-hoop)
+
 ## Die Maschinenbibliothek und Ihre eigenen Maschinen
 
 Die Liste **Maschine** hat Maschinen von Brother, Baby Lock, Janome, Elna,
@@ -142,6 +144,8 @@ Designinfo zeigt eine Warnung.
 Das Produktions-Arbeitsblatt hat eine Spalte **Nadel**, die **Nadeln am
 Anfang**, die Nadelfolge und die Garnwechsel. Eine geöffnete TBF- oder
 U01-Datei behält ihre Nadeln.
+
+![Das Fenster Nadeln](multi-needle-needles)
 
 ## Der Rahmen
 

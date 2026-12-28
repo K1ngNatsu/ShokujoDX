@@ -64,6 +64,8 @@ modo que la unión no se vea:
 Ponga las líneas de división donde un corte no se ve, por ejemplo entre dos
 objetos, o a través de un relleno o una columna y no a lo largo de ellos.
 
+![La ventana Vista previa de colocaciones](hooping-preview)
+
 ## Opciones
 
 El panel **Bastidor > Opciones de bastidores** tiene:

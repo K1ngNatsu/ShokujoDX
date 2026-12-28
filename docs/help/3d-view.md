@@ -33,6 +33,8 @@ library and the thumbnails of the file manager) have the same look.
 - **What is not thread**: appliqué fabric, rhinestones, the holes of
   cutwork, lace with no fabric, padding and the batting of a quilt.
 
+![Puff letters on a cap front](puff-cap-stitches)
+
 ## The kinds of thread
 
 Each thread has a **Kind** and a **Weight** (the Threads panel, see

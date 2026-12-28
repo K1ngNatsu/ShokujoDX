@@ -50,6 +50,8 @@ Sie es dann.
 
 Das Hintergrundbild wird nicht gestickt.
 
+![Das Blattlogo als Hintergrundbild](logo-by-hand-start)
+
 ## Bildwerkzeuge
 
 **Grafik > Bildwerkzeuge** hat:
@@ -262,6 +264,8 @@ Einstellungen. Wenn eine Vorschau zu lange dauert, klicken Sie auf
 arbeiten auch im Hintergrund. Das Bild zeigt **In Arbeit …**, bis die
 Änderung fertig ist, und die anderen Werkzeuge des Schritts Hintergrund
 warten.
+
+![Der Schritt Hintergrund des Assistenten](patch-background)
 
 ## Tipps
 

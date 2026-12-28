@@ -27,6 +27,8 @@ Un script solo puede cambiar el diseño. No puede abrir ni guardar
 archivos, usar la red ni iniciar programas. Un script que dura más de 5
 segundos se detiene.
 
+![La ventana Scripts después del script](script-window)
+
 ## Sus propios scripts
 
 Los scripts son archivos de texto con la extensión `.rhai`, en el lenguaje

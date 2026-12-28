@@ -81,6 +81,8 @@ oder PDF-Datei kommt in das Design, und ein Bild wird zum Hintergrundbild.
 
 ## Wo die Befehle sind
 
+![Das Fenster: das Menüband, die Arbeitsfläche und die Bedienfelder](main-window)
+
 Jeder Tab des Menübands hat die Befehle einer Art von Arbeit:
 
 | Tab | Was er hat |
@@ -123,6 +125,9 @@ einen Tab, um es wieder zu zeigen.
   **Esc** geht zurück zur Arbeitsfläche.
 - Ein Bildschirmleser (zum Beispiel die Sprachausgabe von Windows oder
   NVDA) liest die Schaltflächen und die Arbeitsfläche vor.
+- **Zeig es mir** (die Schaltfläche mit dem Fadenkreuz am Ende einer Zeile
+  der Suche) öffnet den Tab eines Befehls im Menüband und markiert seine
+  Schaltfläche. Wenn der Befehl jetzt nicht geht, sagt es, warum.
 
 ## Textgröße, Kontrast und Sprache
 
@@ -198,3 +203,11 @@ Vorlagen](fabrics-and-styles).
   gehen. **Zurück** geht zum Thema davor.
 - [Fragen und Probleme](troubleshooting) hat die Antworten auf häufige
   Probleme.
+- Der Name eines Befehls in einem Thema ist ein Link: Klicken Sie darauf,
+  und das Programm zeigt, wo der Befehl im Menüband ist. **Zeig es mir**
+  unter einer Antwort tut dasselbe.
+- **Hilfe > Beispiele** hat ein kleines Design für jede Stichart, um ihre
+  Einstellungen auszuprobieren.
+- **Hilfe > Problem beim Sticken** sucht die Ursache für ein schlechtes
+  Stickergebnis in Ihrem Design und kann sie korrigieren. Siehe [Fragen und
+  Probleme](troubleshooting).

@@ -30,6 +30,12 @@ That is why you keep the project file of this program.
 
 ## What digitizing is
 
+![Run](sample:try-run)
+
+![Satin](sample:try-satin)
+
+![Tatami](sample:try-tatami)
+
 Digitizing is the work of making a design from shapes: you decide the
 kind of stitch of each shape, the direction of the stitches, the order
 of the shapes and the settings. The program then makes the needle

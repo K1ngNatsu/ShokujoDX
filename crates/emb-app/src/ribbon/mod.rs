@@ -44,7 +44,7 @@ mod widgets;
 
 pub use commands::*;
 use controls::*;
-pub use file_menu::{FILE_GROUPS, file_commands};
+pub use file_menu::{FILE_GROUPS, file_commands, show_file_group};
 #[cfg(test)]
 pub use file_menu::{FilePage, open_file_menu};
 pub use run::*;
@@ -178,6 +178,23 @@ impl RibbonTab {
     }
 }
 
+/// The commands and the panels (English titles) of `tab` in simple mode.
+pub fn simple_commands(tab: RibbonTab) -> Vec<Cmd> {
+    let items = tab.panels_in(true).iter().flat_map(|p| p.items);
+    items
+        .flat_map(|item| match item {
+            Large(c) => std::slice::from_ref(c),
+            Small(cs) | Custom(_, cs) => cs,
+        })
+        .copied()
+        .collect()
+}
+
+/// See [`simple_commands`].
+pub fn simple_panels(tab: RibbonTab) -> Vec<&'static str> {
+    tab.panels_in(true).iter().map(|p| p.title).collect()
+}
+
 // ---- The ribbon ----
 
 /// What the right end of the top row shows: the commands that users look
@@ -277,13 +294,15 @@ impl Right {
 
 /// Shows the ribbon: the tab row and the panels of the current tab.
 pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
-    // The places of the buttons, for a lesson (ADR 0177) and the tests.
-    RECORD.with(|r| r.set(cfg!(test) || st.lesson.is_some()));
+    // The places of the buttons, for a lesson (ADR 0177), Show Me (ADR
+    // 0380) and the tests.
+    RECORD.with(|r| r.set(cfg!(test) || st.lesson.is_some() || st.shown.is_some()));
     RECTS.with(|r| r.borrow_mut().clear());
     let s = SelInfo::of(st);
     let ctx = ui.ctx().clone();
     // The command under the pointer, for F1 (set again while the buttons draw).
     st.hover_cmd = None;
+    let wanted = crate::show_me::wanted(st, ctx.input(|i| i.time));
     let mut settings = st.settings.clone();
     let (tab_before, collapsed_before) = (settings.ribbon_tab, settings.ribbon_collapsed);
     ui.horizontal(|ui| {
@@ -351,6 +370,12 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                             settings.ribbon_collapsed = false;
                         }
                     }
+                    // Show Me brings its tab into view (a narrow window).
+                    if let Some(r) = wanted
+                        && r.y_range().intersects(ui.max_rect().y_range())
+                    {
+                        ui.scroll_to_rect(r, None);
+                    }
                 });
             });
         ctx.data_mut(|d| d.insert_temp(tabs_key, tabs_shown.content_size.x));
@@ -394,6 +419,11 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                         }
                     }
                 });
+                if let Some(r) = wanted
+                    && r.y_range().intersects(ui.max_rect().y_range())
+                {
+                    ui.scroll_to_rect(r, None);
+                }
                 #[cfg(test)]
                 PANELS_W.with(|w| w.set(_row.response.rect.width()));
             });
