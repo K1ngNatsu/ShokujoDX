@@ -266,10 +266,10 @@ impl AppState {
     /// Opens an empty tab after the others and makes it active. A blank
     /// active design is used again instead.
     pub fn open_tab(&mut self) {
-        self.end_design_windows();
         if self.is_blank() {
             return;
         }
+        self.end_design_windows();
         let cur = self.take_slot();
         self.tabs[self.active_tab] = Some(cur);
         self.tabs.push(None);

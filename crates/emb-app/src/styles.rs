@@ -333,6 +333,7 @@ impl AppState {
     /// in a new tab.
     pub fn start_design(&mut self, mut d: emb_model::Design) {
         crate::backdrop::upright(&mut d);
+        self.end_design_windows();
         self.open_tab();
         // A blank tab stays and gets the design: it is another design for
         // the windows and the jobs of the old one.

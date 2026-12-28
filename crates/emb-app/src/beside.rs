@@ -526,7 +526,7 @@ impl AppState {
         }
         let Some(tab) = (0..self.tab_count()).find(|i| *i != self.active_tab) else {
             self.message = tr(
-                "Open a second design first (File > Open or New). For two views of one design, use View > Views > New View.",
+                "Open a second design first (File > Open or New). For two views of one design, use View > Zoom > Views > New View.",
             )
             .into();
             return;
@@ -613,7 +613,7 @@ impl AppState {
         let in_other_view = if active { other } else { self.doc_id };
         if id == in_other_view {
             self.message = fill(
-                "{} shows in the other view already. For two views of one design, use View > Views > New View.",
+                "{} shows in the other view already. For two views of one design, use View > Zoom > Views > New View.",
                 &[&self.tab_title(i).0],
             );
         } else if active {
@@ -735,7 +735,9 @@ fn canvas(ui: &mut egui::Ui, st: &mut AppState) {
 pub fn pane(ui: &mut egui::Ui, st: &mut AppState, second: bool) {
     let Some(p) = &st.beside.pair else {
         if second {
-            ui.weak(tr("Use View > Views > Other Design to show a second design here."));
+            ui.weak(tr(
+                "Use View > Zoom > Views > Other Design to show a second design here.",
+            ));
         } else {
             canvas(ui, st);
         }

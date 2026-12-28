@@ -89,6 +89,8 @@ against 42 ms.
   a copy of it; the checks, the density and the parts of the stitches are in
   `ViewState`; Fill with Fabric keeps the state of its design. State ids are
   unique in the process, so a cache by state cannot mix two designs.
+- A script runs to its end while the program waits, on the design that was
+  active at the click. An agent (MCP) has a document of its own.
 - A test runs each command of the ribbon with two designs that have the same
   numbers, changes the active design with the window open, and compares the
   other design to the bit.
@@ -102,3 +104,6 @@ against 42 ms.
 - The result of a job for the design in the other view comes when that design
   is the active one.
 - The last View options in the settings are those of the active view.
+- The Fabric window ends at a change of the design now. A lesson that came
+  back from another tab looked for the fabric in the list of the machines, so
+  Put It Right goes back to the step that opens the window.
