@@ -376,10 +376,12 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         }
         if response.dragged_by(egui::PointerButton::Primary)
             && let Some(pos) = response.interact_pointer_pos()
+            // Over another design, the objects hang on the pointer (ADR 0319).
+            && !st.carry_over(ui.ctx(), pos, mods)
         {
             manipulate::update_drag(st, &map, pos, mods);
         }
-        if response.drag_stopped_by(egui::PointerButton::Primary) {
+        if response.drag_stopped_by(egui::PointerButton::Primary) && !st.drop_carried() {
             manipulate::end_drag(st, &map);
         }
         if st.drag.is_none()

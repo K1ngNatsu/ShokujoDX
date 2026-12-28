@@ -1302,6 +1302,7 @@ impl AppState {
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
+            self.tell_half_move(&label);
         }
     }
 
@@ -1324,6 +1325,7 @@ impl AppState {
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
+            self.tell_half_move(&label);
         }
     }
 
@@ -1762,6 +1764,12 @@ impl AppState {
         // are not of a command.
         let commands = shortcuts::presses(ctx);
         let mut none = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        // Esc ends a drag over another design: nothing changes.
+        if none && self.beside.carrying.now.is_some() {
+            crate::manipulate::cancel_drag(self);
+            self.message = tr("Canceled.").into();
+            none = false;
+        }
         // Esc first cancels a command that waits for a click.
         if none && self.pick.take().is_some() {
             self.message = tr("Canceled.").into();
@@ -2624,6 +2632,8 @@ impl EmbApp {
         if !kiosk {
             crate::side_bars::flyout(&ctx, st);
         }
+        // The objects of a drag to another design, over both views.
+        crate::carry::show(&ctx, st);
         // The lesson: its window and its marks over all the rest (the
         // canvas and the windows have their places of this frame).
         crate::lesson::frame(&ctx, st);

@@ -452,7 +452,7 @@ impl Design {
 
     /// The thread of this design for thread `id` of another palette: the one
     /// with its color and its name, else a copy of it.
-    fn thread_like(&mut self, id: ThreadId, palette: &[crate::Thread]) -> ThreadId {
+    pub(crate) fn thread_like(&mut self, id: ThreadId, palette: &[crate::Thread]) -> ThreadId {
         let src = palette.iter().find(|t| t.id == id);
         let same =
             |t: &crate::Thread| src.is_some_and(|s| s.color == t.color && s.name == t.name && s.borer == t.borer);

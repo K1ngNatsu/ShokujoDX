@@ -22,6 +22,7 @@ mod branching;
 mod buttonholes;
 mod canvas;
 mod canvas_options;
+mod carry;
 mod characters;
 mod checks;
 mod cleanup;

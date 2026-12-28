@@ -42,6 +42,8 @@ pub struct Beside {
     pub watching: bool,
     /// The view that is drawn now (`true`: the second one).
     drawing: Option<bool>,
+    /// Objects that a drag takes to another design.
+    pub carrying: crate::carry::Carrying,
     /// A clipart item that was dropped on the other view, and the place on
     /// the screen: it goes in when that view is the active one.
     clipart: Option<(std::path::PathBuf, Pos2)>,
@@ -571,6 +573,7 @@ impl AppState {
         if let Some(i) = self.tab_of_doc(want) {
             self.switch_tab(i);
         }
+        self.landed();
         if let Some((path, pos)) = self.beside.clipart.take()
             && let Some(rect) = self.canvas_rect
         {
@@ -824,7 +827,7 @@ pub(crate) fn take_clipart(st: &mut AppState, path: &std::path::Path, pos: Pos2)
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Each field of `AppState` has a place in one of these lists. A new
@@ -1110,6 +1113,11 @@ mod tests {
     use crate::app::EmbApp;
     use crate::manipulate::ViewMap;
 
+    /// The number of the objects of a design from [`Two::designs`].
+    pub(crate) fn objects(d: &serde_json::Value) -> usize {
+        d["objects"].as_array().map_or(0, Vec::len)
+    }
+
     /// The program with two designs side by side. Both have the same sample
     /// objects with the same numbers; the first one is the active one.
     pub(crate) struct Two {
@@ -1151,7 +1159,50 @@ mod tests {
             self.app.state()
         }
 
+        /// The modifier keys that are down in the frames from now on.
+        pub fn mods(&mut self, mods: Modifiers) {
+            self.frame(vec![Event::ModifiersChanged(mods)]);
+        }
+
+        /// Changes the second design before the test.
+        pub fn second(&mut self, f: impl FnOnce(&mut emb_model::Design)) {
+            let st = self.st();
+            let mut d = st.tabs[1].as_ref().unwrap().doc.design().clone();
+            f(&mut d);
+            st.tabs[1].as_mut().unwrap().doc = emb_model::Document::new(d);
+            self.frame(vec![]);
+            self.frame(vec![]);
+        }
+
+        /// The place in a design under `pos` in its view.
+        pub fn view_point(&mut self, second: bool, pos: Pos2) -> emb_geom::Point {
+            let rect = self.rect(second);
+            let of = |st: &AppState| ViewMap::new(rect, st.view, st.doc.design()).to_design(pos);
+            let st = self.st();
+            if st.beside.pair.as_ref().unwrap().second == second {
+                of(st)
+            } else {
+                st.with_other(|st| of(st)).unwrap()
+            }
+        }
+
+        /// The place of the widget with this name.
+        pub fn widget(&mut self, name: &str) -> Rect {
+            self.ctx.enable_accesskit();
+            let out = self.run(vec![]);
+            let nodes = crate::test_util::reader_nodes(&out);
+            nodes
+                .into_iter()
+                .find(|n| n.0 == name)
+                .unwrap_or_else(|| panic!("no {name}"))
+                .1
+        }
+
         pub fn frame(&mut self, events: Vec<Event>) {
+            self.run(events);
+        }
+
+        fn run(&mut self, events: Vec<Event>) -> egui::FullOutput {
             self.time += 0.05;
             let input = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
@@ -1162,6 +1213,7 @@ mod tests {
             let app = &mut self.app;
             let mut out = self.ctx.run_ui(input, |ui| app.draw(ui));
             out.textures_delta.clear();
+            out
         }
 
         /// The place of a view.
@@ -1615,12 +1667,13 @@ mod tests {
             };
             (json, steps, view)
         };
-        let (mut changed, mut ran) = ([0, 0], 0);
+        let (mut changed, mut ran, mut dropped) = ([0, 0], 0, 0);
         for seed in 1..=6 {
             let mut rng = Rng::new(seed);
             let mut t = Two::new();
             for step in 0..160 {
-                if t.st().beside.pair.is_none() || t.st().tab_count() != 2 || t.st().asks() {
+                // (New windows cover the views after a time.)
+                if step % 40 == 39 || t.st().beside.pair.is_none() || t.st().tab_count() != 2 || t.st().asks() {
                     t = Two::new();
                 }
                 // The view of the action: for a key or a command, the active one.
@@ -1655,23 +1708,48 @@ mod tests {
                     }
                     place(rng)
                 };
-                // A window can lie over the place: it is of the active design.
+                // A window can lie over the place: it is of the active design,
+                // and a button of it could open a file dialog of the system.
                 let free = |t: &Two, p: Pos2| t.ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background);
                 let mut what = format!("seed {seed} step {step} kind {kind}");
+                // A drag to the other view: only it gets objects, in one step.
+                if kind == 4 {
+                    t.st().set_tool(crate::draw::Tool::Select);
+                    let (p, to) = (at(&mut t, &mut rng), t.rect(!second).center());
+                    if !free(&t, p) || !free(&t, to) {
+                        continue;
+                    }
+                    t.drag(p, to);
+                    let (now, own) = (state(&mut t, other), state(&mut t, view));
+                    let old = |j: &serde_json::Value| j["objects"].as_array().cloned().unwrap_or_default();
+                    let (was, is) = (old(&before.0.0), old(&now.0));
+                    assert!(is.starts_with(&was), "{what}: the objects that were there changed");
+                    assert_eq!(
+                        now.1,
+                        before.0.1 + usize::from(is.len() > was.len()),
+                        "{what}: undo steps"
+                    );
+                    assert!(own.0 == before.1.0, "{what}: a copy changed its own design");
+                    dropped += usize::from(is.len() > was.len());
+                    continue;
+                }
                 match kind {
                     0 | 1 => {
                         let p = at(&mut t, &mut rng);
-                        if view == active || free(&t, p) {
+                        if free(&t, p) {
                             t.click(p);
                         }
                     }
-                    2..=4 => {
+                    2 | 3 => {
                         let (p, q) = (at(&mut t, &mut rng), place(&mut rng));
-                        if view == active || free(&t, p) {
+                        if free(&t, p) {
                             t.drag(p, q);
                         }
                     }
                     5 => {
+                        if t.ctx.memory(|m| m.focused()).is_some() {
+                            continue;
+                        }
                         let key = [Key::ArrowLeft, Key::ArrowDown, Key::Delete, Key::Escape, Key::Enter][rng.below(5)];
                         t.frame(vec![Event::Key {
                             key,
@@ -1708,6 +1786,9 @@ mod tests {
                 changed[view] += usize::from(state(&mut t, view).0 != before.1.0);
             }
         }
-        assert!(changed[0] > 40 && changed[1] > 40 && ran > 60, "{changed:?} {ran}");
+        assert!(
+            changed[0] > 25 && changed[1] > 25 && ran > 60 && dropped > 10,
+            "{changed:?} {ran} {dropped}"
+        );
     }
 }

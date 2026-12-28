@@ -119,6 +119,8 @@ impl AppState {
         // A drag ends here, with what it did until now.
         self.drag = None;
         self.drag_ended();
+        self.beside.carrying.now = None;
+        self.beside.carrying.ask = None;
         // Copy Again in another design has the way as it is now.
         self.keep_copy_way();
         // The Picture to Design wizard is for the picture of this tab.
@@ -411,6 +413,7 @@ pub fn canvas_with(ui: &mut egui::Ui, st: &mut AppState, v: &mut SplitView) {
 pub fn strip(ui: &mut egui::Ui, st: &mut AppState) {
     let mut switch = None;
     let mut close = None;
+    let mut rects = Vec::new();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         for i in 0..st.tab_count() {
@@ -422,7 +425,9 @@ pub fn strip(ui: &mut egui::Ui, st: &mut AppState) {
             } else {
                 RichText::new(text)
             };
-            if ui.selectable_label(active, label).clicked() {
+            let tab = ui.selectable_label(active, label);
+            rects.push(tab.rect);
+            if tab.clicked() {
                 switch = Some(i);
             }
             if ui
@@ -444,6 +449,7 @@ pub fn strip(ui: &mut egui::Ui, st: &mut AppState) {
             st.request(Pending::New);
         }
     });
+    st.beside.carrying.tabs = rects;
     if let Some(i) = switch {
         st.press_tab(&ui.ctx().clone(), i);
     }
