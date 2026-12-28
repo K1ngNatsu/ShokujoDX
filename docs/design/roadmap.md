@@ -258,6 +258,14 @@ damage work comes first.
   of the site of the page open.
 - The workflows take one version of Playwright, and CI can only read.
 
+What the second look tried and found right: the settings of the trial stay; the
+DST and PES files of the 98 designs of the test corpus have the same stitches as
+those of `emb-cli`, asked for in the first moment after the design opens (95 of
+them; three are in hoopings, one zip file, not compared); 125 of the 128
+commands that the table has as "off", with designs that fit them (not tried:
+Back to Original, Combine Appliqué, Split Lines); the pictures at three sizes, in
+3D and flat, and in Japanese.
+
 **For the owner, on real devices** (WebKit on Windows is not Safari).
 
 - iPhone and iPad (Safari, and from the Home Screen): a design is there after

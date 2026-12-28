@@ -189,7 +189,9 @@ the roadmap.
 - The 3D surface and its tiles are made on the page, in steps. On a large
   design (120,000 stitches) some frames take 100 to 250 ms while the picture
   gets sharp. The first frames after the page starts are the longest: the
-  browser compiles the program again to make it quick.
+  browser compiles the program again to make it quick. Measured again in the
+  review: 350 to 550 ms one time when a large design opens, 260 to 420 ms after
+  a move in it, 390 ms for Recognize Objects in a large stitch file.
 - All files that the browser keeps are in the memory of the page (ADR 0390).
   Some very large font files of the user take that memory at each start.
 - A file that two tabs change in the same second: the last change stays.
@@ -206,6 +208,10 @@ the roadmap.
   long work itself and does not answer while it goes on.
 - The library shows the designs of the browser, not the folders of the
   computer.
+- The test "copy and paste of objects" can fail in the WebKit of Playwright on
+  Windows: its paste reads the clipboard of the computer, and it fails while a
+  picture is there. The program gives the text to the browser in the copy event,
+  as Safari wants it; copy and paste on a Mac is in the list of the owner.
 - Playwright has no Safari. WebKit on Windows has no WebGPU, and its text input
   and touch are not those of an iPhone.
 
