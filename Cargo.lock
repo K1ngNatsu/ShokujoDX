@@ -1250,6 +1250,7 @@ dependencies = [
  "sha2",
  "sysinfo",
  "toml",
+ "ttf-parser",
  "winresource",
 ]
 

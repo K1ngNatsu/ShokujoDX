@@ -71,6 +71,13 @@ pub fn install(ctx: &egui::Context) {
 /// that they do not have (P10 Milestone 7: the Japanese language). Returns
 /// `false` if `cjk` is asked and the computer has no such font.
 pub fn install_with(ctx: &egui::Context, cjk: bool) -> bool {
+    let (fonts, found) = definitions(cjk);
+    ctx.set_fonts(fonts);
+    found
+}
+
+/// The fonts of [`install_with`], and what it returns.
+fn definitions(cjk: bool) -> (egui::FontDefinitions, bool) {
     let mut fonts = egui::FontDefinitions::default();
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
     // The bundled fonts for Arabic and Devanagari (ADR 0114) come after
@@ -104,8 +111,14 @@ pub fn install_with(ctx: &egui::Context, cjk: bool) -> bool {
         }
         found = true;
     }
-    ctx.set_fonts(fonts);
-    found
+    // Last: the text font has no arrows, but the font for code has them. A
+    // browser and a small Linux have no font of the computer with them.
+    let code = "Hack".to_string();
+    let text = fonts.families.entry(egui::FontFamily::Proportional).or_default();
+    if fonts.font_data.contains_key(&code) && !text.contains(&code) {
+        text.push(code);
+    }
+    (fonts, found)
 }
 
 /// Yu Gothic (Windows): its characters go down by this part of the text size.
@@ -473,6 +486,28 @@ fn fill(painter: &Painter, rings: &[Vec<Pos2>], outline: Stroke, hatch: Stroke, 
 #[cfg(test)]
 mod cjk_tests {
     use super::*;
+
+    /// A browser and a small Linux have only the fonts of the program: each
+    /// text of the program shows with them (but Japanese).
+    #[test]
+    fn each_text_has_glyphs_with_the_fonts_of_the_program() {
+        // (`Fonts::has_glyph` of egui says no for each character of the font
+        // that has the replacement character.)
+        let (fonts, _) = definitions(false);
+        let faces: Vec<ttf_parser::Face> = (fonts.families[&egui::FontFamily::Proportional].iter())
+            .map(|n| ttf_parser::Face::parse(&fonts.font_data[n].font, fonts.font_data[n].index).unwrap())
+            .collect();
+        let mut chars = std::collections::BTreeSet::new();
+        for file in ["template", "de", "es"] {
+            let path = format!("{}/../../data/lang/{file}.toml", env!("CARGO_MANIFEST_DIR"));
+            let text = std::fs::read_to_string(path).unwrap();
+            chars.extend(text.chars().filter(|c| !c.is_control()));
+        }
+        let missing: Vec<char> = (chars.into_iter())
+            .filter(|c| !faces.iter().any(|f| f.glyph_index(*c).is_some()))
+            .collect();
+        assert!(missing.is_empty(), "no glyph: {missing:?}");
+    }
 
     #[test]
     fn japanese_text_has_glyphs_when_the_computer_has_a_font() {

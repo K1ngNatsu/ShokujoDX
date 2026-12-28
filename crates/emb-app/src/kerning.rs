@@ -68,7 +68,7 @@ impl AppState {
         })
     }
 
-    fn show_kerning_of(&mut self, font: &FontRef) {
+    pub fn show_kerning_of(&mut self, font: &FontRef) {
         let dir = self.kerning_dir().ok();
         let w = &mut self.kerning_window;
         w.table = Some(

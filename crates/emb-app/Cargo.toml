@@ -44,4 +44,5 @@ winresource.workspace = true
 workspace = true
 
 [dev-dependencies]
+ttf-parser.workspace = true
 emb-cli.workspace = true

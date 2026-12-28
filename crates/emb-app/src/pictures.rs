@@ -1861,6 +1861,11 @@ fn scenes() -> Vec<Scene> {
             st.open_lettering_dialog(dialog);
         },
     ));
+    // A font with styles has two lists in its row.
+    v.push(Scene::new("kerning window styles", View::Windows, |st, _| {
+        st.show_kerning_of(&emb_model::FontRef::new("Lato", "Bold"));
+        st.kerning_window.open = true;
+    }));
     // The Fonts window with the quality score of a font (ADR 0115), in the
     // order of the scores.
     v.push(Scene::new("fonts window quality", View::Windows, |st, _| {
@@ -2820,6 +2825,12 @@ mod tests {
             bad.retain(|l| l.contains("| window ") || l.contains("scrolls x"));
             assert!(bad.is_empty(), "{}", bad.join("\n"));
         }
+        // The list of the styles of a font is not cut at the edge.
+        let cut = on_phones("en", "kerning window styles", PHONES[1], None);
+        assert!(
+            !cut.iter().any(|l| l.contains("Bold") || l.contains("letters")),
+            "{cut:?}"
+        );
     }
 
     /// The windows on a phone. `EMB_PICTURES_ONLY` and `EMB_PICTURES_LANGS`
