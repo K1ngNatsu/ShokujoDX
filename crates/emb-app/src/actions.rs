@@ -1168,6 +1168,9 @@ impl AppState {
     /// entered (a double-click), the objects stay one at a time while all
     /// the selected objects are in that group.
     pub fn apply_groups_and_locks(&mut self) {
+        // (Before the layers that went leave the selection: the canvas can
+        // draw before the news of the blends show.)
+        self.select_joined_blends();
         let ids = self.selection.ids();
         if ids.is_empty() && self.selection.entered_group().is_none() {
             return;

@@ -204,6 +204,20 @@ fn split_at_needle_cuts_all_layers() {
     }
 }
 
+/// A blend becomes one object: that object is selected, also when the canvas
+/// draws before the news of the blend show.
+#[test]
+fn the_joined_object_of_a_blend_stays_selected() {
+    let (mut h, layers) = blended(fill(0.0, bare_fill()), 0);
+    h.st.doc.take_blend_news();
+    h.st.selection.set(layers[1]);
+    crate::stitch_types::set_fill(&mut h.st, &[layers[1]], FillPattern::Maze);
+    assert!(h.st.doc.design().object(layers[1]).is_none());
+    h.st.apply_groups_and_locks();
+    h.st.show_blend_news();
+    assert_eq!(h.st.selection.ids(), [layers[0]]);
+}
+
 /// A new stitch type for a whole blend: the layers share the rows of the new
 /// type, or they become one object. There is never thread for two objects.
 #[test]
