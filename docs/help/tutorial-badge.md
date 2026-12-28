@@ -21,16 +21,16 @@ are one object, so you can change each text later.
 2. Click **Navy** in the **Threads** strip.
 3. Click **Lettering > Lettering > Badge Lettering**. A window with
    three lines opens.
-4. Type the **Top text**, for example `RIVER CLUB`.
+4. Type the **Top text**, for example `RIVER`.
 5. Type the **Middle text**, for example `FC`.
-6. Type the **Bottom text**, for example `SINCE 2026`.
+6. Type the **Bottom text**, for example `2026`.
 
 ## Set the size
 
-1. Set the **Height** to 6 mm.
+1. Set the **Height** to 8 mm.
 2. Click **Add Lettering**. The text is on the badge, and it is selected.
-3. In Object Properties, set the **Oval width** to 40 mm, and the **Oval
-   height** to 40 mm. This is the ring inside the letters. The disc is 60 mm
+3. In Object Properties, set the **Oval width** to 38 mm, and the **Oval
+   height** to 38 mm. This is the ring inside the letters. The disc is 60 mm
    wide, so the letters stay inside its border.
 
 ![The badge with its text](badge-text)

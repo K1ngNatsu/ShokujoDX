@@ -280,6 +280,7 @@ pub(super) fn look_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
     cmd_button(ui, st, s, Cmd::Toggle(Flag::Stitches), false);
     let (icon, label, tip) = Cmd::Toggle(Flag::ThreadLook).meta();
     let resp = small(ui, icon, label, st.show_thread_look, true, true).on_hover_text(tip);
+    note_command(Cmd::Toggle(Flag::ThreadLook), resp.rect);
     egui::Popup::menu(&resp).show(|ui| crate::viewtools::look_ui(ui, st));
 }
 
@@ -339,7 +340,7 @@ pub(super) fn pointer_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) 
 fn cmd_menu(resp: &egui::Response, st: &mut AppState, s: &SelInfo, cmds: &[Cmd]) {
     let ctx = resp.ctx.clone();
     for cmd in cmds {
-        note_rect(&format!("{MORE_KEY}{}", cmd.meta().1), resp.rect);
+        note_way(*cmd, resp.rect);
     }
     egui::Popup::menu(resp).show(|ui| {
         for &cmd in cmds {
@@ -354,6 +355,7 @@ fn cmd_menu(resp: &egui::Response, st: &mut AppState, s: &SelInfo, cmds: &[Cmd])
                 .on_hover_text(tip)
                 .on_disabled_hover_text(st.why_not(cmd, s).unwrap_or(tip));
             note_rect(label, r.rect);
+            note_command(cmd, r.rect);
             if r.hovered() {
                 st.hover_cmd = Some(cmd);
             }
@@ -392,7 +394,7 @@ pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
 pub(super) fn panels_menu(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
     // The way to the command in the menu (a lesson, Show Me).
     let row = egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width().min(90.0), SMALL_H));
-    note_rect(&format!("{MORE_KEY}{}", Cmd::ResetPanels.meta().1), row);
+    note_way(Cmd::ResetPanels, row);
     dropdown(
         ui,
         ph::SIDEBAR_SIMPLE,
@@ -539,6 +541,7 @@ pub(super) fn zoom_factor(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
                 let (_, label, tip) = cmd.meta();
                 let r = ui.small_button(text).on_hover_text(tip);
                 note_rect(label, r.rect);
+                note_command(cmd, r.rect);
                 if r.clicked() && st.can(cmd, s) {
                     st.run(cmd, &ui.ctx().clone());
                 }

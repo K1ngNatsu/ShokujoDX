@@ -423,6 +423,9 @@ turns the check on (the installer and the first start ask) or clicks
 designs. The
 [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 applies to that request. The program has no other network code.
+The help keeps the questions that it has no answer for in the settings on
+your computer. It does not send them, and you can clear the list in the
+Help window.
 
 ## Trademarks
 

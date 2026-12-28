@@ -223,6 +223,7 @@ pub(super) fn icon_cmd(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, cmd: C
     let resp = crate::a11y::named_toggle(resp, label, on);
     note_focus(ui, &resp);
     note_rect(label, rect);
+    note_command(cmd, rect);
     frame(ui, rect, &resp, on, enabled);
     let (fg, bg) = colors(ui, enabled);
     icons::paint(ui.painter(), rect.shrink(3.0), icon, fg, bg);

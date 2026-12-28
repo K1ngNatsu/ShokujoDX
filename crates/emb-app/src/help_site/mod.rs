@@ -58,6 +58,8 @@ pub struct Words {
     about: &'static str,
     /// The page of a link in the manual: before and after the number.
     pub page: (&'static str, &'static str),
+    /// The help can have more than the program of the reader.
+    pub newer: &'static str,
 }
 
 pub fn words(code: &str) -> Words {
@@ -72,6 +74,7 @@ pub fn words(code: &str) -> Words {
             movie: "Die Schritte als Animation zeigen",
             about: "Die Hilfe von ShokujoDX, dem Programm zum Digitalisieren von Stickereien: Anleitungen, Sticharten, Schrift, Maschinen und Rahmen.",
             page: ("S. ", ""),
+            newer: "Diese Hilfe kann neuer sein als Ihr Programm. Ein Befehl, den Sie nicht finden, kommt mit der nächsten Version.",
         },
         "es" => Words {
             help: "Ayuda de ShokujoDX",
@@ -83,6 +86,7 @@ pub fn words(code: &str) -> Words {
             movie: "Mostrar los pasos como animación",
             about: "La ayuda de ShokujoDX, el programa para digitalizar bordados: tutoriales, tipos de puntada, letras, máquinas y bastidores.",
             page: ("pág. ", ""),
+            newer: "Esta ayuda puede ser más nueva que su programa. Un comando que no encuentra llega con la próxima versión.",
         },
         "ja" => Words {
             help: "ShokujoDX ヘルプ",
@@ -94,6 +98,7 @@ pub fn words(code: &str) -> Words {
             movie: "手順をアニメーションで見る",
             about: "刺しゅうデジタイズソフト ShokujoDX のヘルプです。チュートリアル、ステッチの種類、文字、ミシンと枠について説明します。",
             page: ("", " ページ"),
+            newer: "このヘルプは、お使いのソフトより新しいことがあります。見つからないコマンドは、次のバージョンで使えるようになります。",
         },
         _ => Words {
             help: "ShokujoDX Help",
@@ -105,6 +110,7 @@ pub fn words(code: &str) -> Words {
             movie: "Show the steps as an animation",
             about: "The help of ShokujoDX, the embroidery digitizing program: tutorials, stitch types, lettering, machines and hoops.",
             page: ("p. ", ""),
+            newer: "This help can be newer than your program. A command that you do not find comes with the next version.",
         },
     }
 }
@@ -127,11 +133,12 @@ fn json(v: &impl serde::Serialize) -> String {
 }
 
 /// Where the picture `name` of the help is on the site, from the folder of a
-/// language, and its bytes. `None`: no such picture.
-fn picture(name: &str, code: &str) -> Option<(String, Vec<u8>)> {
+/// language, and its bytes. `None`: no such picture. `small`: a picture in a
+/// line or in a table (a table of 30 stitch types is 1 MB, not 15 MB).
+fn picture(name: &str, code: &str, small: bool) -> Option<(String, Vec<u8>)> {
     if let Some(sample) = name.strip_prefix(crate::samples::LINK) {
-        let png = sample_png(sample)?;
-        return Some((format!("samples/{sample}.png"), png));
+        let folder = if small { "samples/small" } else { "samples" };
+        return Some((format!("{folder}/{sample}.jpg"), sample_jpeg(sample, small)?));
     }
     let bytes = help::picture_bytes(name, code)?;
     let own = help::HELP_PICTURES.iter().any(|(l, n, _)| *l == code && *n == name);
@@ -148,20 +155,33 @@ pub fn sample_picture(name: &str) -> Option<emb_render::raster::Picture> {
     crate::try_it::picture_of(&crate::samples::design(name)?, crate::try_it::PICTURE[0] * 2)
 }
 
-/// The PNG bytes of [`sample_picture`], made one time.
-fn sample_png(name: &str) -> Option<Vec<u8>> {
-    static MADE: std::sync::Mutex<BTreeMap<String, Option<Vec<u8>>>> = std::sync::Mutex::new(BTreeMap::new());
+/// The width of a small picture, in pixels: two times its width on the page
+/// (`td img` in `site.css`).
+const SMALL_W: u32 = 256;
+
+/// The large and the small picture of a sample, as JPEG.
+type Made = Option<[Vec<u8>; 2]>;
+
+/// The JPEG bytes of [`sample_picture`], made one time. (Thread is as a
+/// photo: a PNG of it is six times as large.)
+fn sample_jpeg(name: &str, small: bool) -> Option<Vec<u8>> {
+    static MADE: std::sync::Mutex<BTreeMap<String, Made>> = std::sync::Mutex::new(BTreeMap::new());
     let mut made = MADE.lock().unwrap();
-    made.entry(name.to_string())
-        .or_insert_with(|| {
-            let p = sample_picture(name)?;
-            let img = image::RgbaImage::from_raw(p.width, p.height, p.rgba)?;
-            let img = image::DynamicImage::ImageRgba8(img).to_rgb8();
-            let mut out = std::io::Cursor::new(Vec::new());
-            img.write_to(&mut out, image::ImageFormat::Png).ok()?;
-            Some(out.into_inner())
-        })
-        .clone()
+    let both = made.entry(name.to_string()).or_insert_with(|| {
+        let p = sample_picture(name)?;
+        let img = image::RgbaImage::from_raw(p.width, p.height, p.rgba)?;
+        let img = image::DynamicImage::ImageRgba8(img).to_rgb8();
+        let filter = image::imageops::FilterType::CatmullRom;
+        let little = image::imageops::resize(&img, SMALL_W, SMALL_W * img.height() / img.width(), filter);
+        let jpeg = |img: &image::RgbImage| {
+            let mut out = Vec::new();
+            let mut to = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88);
+            to.encode_image(img).ok()?;
+            Some(out)
+        };
+        Some([jpeg(&img)?, jpeg(&little)?])
+    });
+    both.as_ref().map(|b| b[usize::from(small)].clone())
 }
 
 /// The files of the site: the path from its folder, and the bytes.
@@ -182,8 +202,8 @@ struct Site<'a> {
 
 impl Site<'_> {
     /// A picture as HTML; its file goes on the site.
-    fn image(&mut self, text: &str, name: &str) -> String {
-        let Some((path, bytes)) = picture(name, self.code) else {
+    fn image(&mut self, text: &str, name: &str, small: bool) -> String {
+        let Some((path, bytes)) = picture(name, self.code, small) else {
             panic!("{}: no picture {name}", self.code);
         };
         let size = image::ImageReader::new(std::io::Cursor::new(&bytes))
@@ -219,7 +239,9 @@ impl Site<'_> {
                 Span::Link(t, _) => {
                     let _ = write!(out, "<strong>{}</strong>", escape(&t));
                 }
-                Span::Picture(t, name) => out.push_str(&self.image(&t, &name)),
+                // (Its name is in the text next to it: a screen reader does
+                // not say it two times.)
+                Span::Picture(_, name) => out.push_str(&self.image("", &name, true)),
             }
         }
         out
@@ -309,7 +331,7 @@ impl Site<'_> {
                     out.push_str("</table></div>\n");
                 }
                 Block::Picture(text, name) => {
-                    let img = self.image(&text, &name);
+                    let img = self.image(&text, &name, false);
                     let _ = writeln!(out, "<figure>{img}<figcaption>{}</figcaption></figure>", escape(&text));
                 }
                 Block::Code(c) => {
@@ -382,15 +404,16 @@ impl Site<'_> {
 <nav>{other}</nav>
 </header>
 <div class="page">
-<div class="side">
-{side}<p><a href="../manual-{code}.pdf">{manual} (PDF)</a></p>
-<p><a href="{repo}">{program}</a></p>
-</div>
-<div id="found" data-none="{none}" aria-live="polite"></div>
+<div id="found"></div>
+<p id="count" class="hidden" role="status" data-none="{none}"></p>
 <main>
 {body}</main>
+<nav class="side" aria-label="{contents}">
+{side}<p><a href="../manual-{code}.pdf">{manual} (PDF)</a></p>
+<p><a href="{repo}">{program}</a></p>
+<p class="soft">{newer}</p>
+</nav>
 </div>
-<script src="search.js"></script>
 <script src="../site.js"></script>
 </body>
 </html>
@@ -405,6 +428,8 @@ impl Site<'_> {
             repo = REPOSITORY,
             program = escape(w.program),
             none = escape(w.none),
+            contents = escape(w.contents),
+            newer = escape(w.newer),
         )
     }
 
@@ -528,6 +553,7 @@ fn first_page() -> String {
 <main>
 <h1>ShokujoDX Help</h1>
 <ul>{links}</ul>
+<p class="soft">{}</p>
 </main>
 <script>
 const own = (navigator.languages || [navigator.language || "en"]).map((l) => l.slice(0, 2));
@@ -537,7 +563,8 @@ if (code && location.hash !== '#languages') location.replace(code + "/index.html
 </body>
 </html>
 "#,
-        escape(words("en").about)
+        escape(words("en").about),
+        escape(words("en").newer)
     )
 }
 
@@ -663,6 +690,21 @@ mod tests {
         assert!(map.contains("<loc>https://example.org/x/help/ja/lettering.html</loc>"));
         // With no address, no page names one.
         assert!(!first_page().contains("canonical"));
+        // The page with a picture in each row of its tables is small enough
+        // for a phone, and the index of the search (over 1 MB) comes only
+        // when the reader searches.
+        let page = std::str::from_utf8(&files["en/stitch-types.html"]).unwrap();
+        let small: usize = files
+            .iter()
+            .filter(|(p, _)| p.starts_with("samples/small/") && page.contains(p.as_str()))
+            .map(|(_, b)| b.len())
+            .sum();
+        assert!(small > 100_000 && small < 1_500_000, "{small}");
+        assert!(!page.contains("search.js"));
+        // The text is before the list of the topics: for the keyboard and for
+        // a screen reader, and as a phone shows it.
+        assert!(page.find("<main>") < page.find("class=\"side\""));
+        assert!(page.contains(&escape(words("en").newer)));
     }
 
     #[test]
@@ -724,6 +766,13 @@ mod tests {
             files.insert(format!("manual-{code}.pdf"), pdf);
         }
         check(&files, &|p| p.ends_with(".gif") && out.join(p).is_file());
+        // The samples of before (PNG files) go.
+        let samples = out.join("samples");
+        for f in std::fs::read_dir(samples).into_iter().flatten().flatten() {
+            if f.path().is_file() && !files.contains_key(&format!("samples/{}", f.file_name().to_string_lossy())) {
+                std::fs::remove_file(f.path()).unwrap();
+            }
+        }
         // The pages of topics that are not there any more go.
         for (code, _) in LANGUAGES {
             for f in std::fs::read_dir(out.join(code)).into_iter().flatten().flatten() {

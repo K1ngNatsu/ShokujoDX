@@ -36,7 +36,7 @@ Wählen Sie zwei oder mehr Objekte aus. Das zuerst ausgewählte Objekt ist
 das, nach dem sich die anderen richten.
 
 - **Ausrichten**: Kanten **Links**, **Mitte**, **Rechts**, **Oben**,
-  **Mitte** und **Unten**.
+  **Mitte senkrecht** und **Unten**.
 - **Verteilen und Größe**: **Quer** und **Nach unten** verteilen drei oder
   mehr Objekte gleichmäßig. **Gleiche Breite**, **Gleiche Höhe** und
   **Gleiche Größe** geben der Auswahl die Größe des zuerst ausgewählten

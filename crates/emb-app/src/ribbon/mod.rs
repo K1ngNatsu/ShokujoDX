@@ -255,6 +255,7 @@ impl Right {
             let (rect, resp) = ui.allocate_exact_size(vec2(SEARCH_W, SMALL_H), Sense::click());
             let resp = crate::a11y::named(resp, Cmd::FindCommand.meta().1);
             note_rect(Cmd::FindCommand.meta().1, rect);
+            note_command(Cmd::FindCommand, rect);
             let v = ui.visuals();
             let line = if resp.hovered() {
                 v.widgets.hovered.bg_stroke
@@ -336,6 +337,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                     for cmd in QUICK {
                         let (icon, label, _) = cmd.meta();
                         let r = icon_button(ui, icon, label, st.can(cmd, &s));
+                        note_quick(cmd, r.rect);
                         if tooltip(r, &ctx, cmd, st.why_not(cmd, &s)).clicked() {
                             st.run(cmd, &ctx);
                         }

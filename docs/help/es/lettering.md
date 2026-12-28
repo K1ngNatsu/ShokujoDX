@@ -206,7 +206,7 @@ letra para cada carácter y no dan forma al texto.
 fuentes) crea un diseño nuevo con las letras de una fuente, para bordarlo y
 verlo:
 
-- **Menor**, **Medio** y **Mayor**: los tamaños del rango de tamaños de la
+- **Menor**, **Mediano** y **Mayor**: los tamaños del rango de tamaños de la
   fuente. Desactive un tamaño que no quiera, o escriba otra altura.
 - **Caracteres**: las letras, cifras y signos, todos los caracteres de la
   fuente, una parte de ellos, o **Mi texto**.

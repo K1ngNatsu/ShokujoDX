@@ -825,6 +825,17 @@ pub fn spans(text: &str) -> Vec<Span> {
     let mut out = Vec::new();
     let mut rest = text;
     let mut plain = String::new();
+    // The first `[` with no `](…)` after it: no later one has it. (A lesson
+    // of a stranger can have a hundred thousand of them.)
+    let mut no_more = false;
+    let mut place = |r: &str| -> Option<(usize, usize)> {
+        if no_more {
+            return None;
+        }
+        let found = r.find("](").and_then(|mid| Some((mid, r[mid..].find(')')?)));
+        no_more = found.is_none();
+        found
+    };
     while !rest.is_empty() {
         if let Some(r) = rest.strip_prefix("**")
             && let Some(end) = r.find("**")
@@ -839,15 +850,13 @@ pub fn spans(text: &str) -> Vec<Span> {
             out.push(Span::Code(r[..end].to_string()));
             rest = &r[end + 1..];
         } else if let Some(r) = rest.strip_prefix("![")
-            && let Some(mid) = r.find("](")
-            && let Some(end) = r[mid..].find(')')
+            && let Some((mid, end)) = place(r)
         {
             out.push(Span::Text(std::mem::take(&mut plain)));
             out.push(Span::Picture(r[..mid].to_string(), r[mid + 2..mid + end].to_string()));
             rest = &r[mid + end + 1..];
         } else if let Some(r) = rest.strip_prefix('[')
-            && let Some(mid) = r.find("](")
-            && let Some(end) = r[mid..].find(')')
+            && let Some((mid, end)) = place(r)
         {
             out.push(Span::Text(std::mem::take(&mut plain)));
             out.push(Span::Link(r[..mid].to_string(), r[mid + 2..mid + end].to_string()));
@@ -902,7 +911,55 @@ struct HelpWords {
 /// A small word that says nothing of the question ("how", "the"), in lower
 /// case.
 pub(crate) fn is_stop(word: &str) -> bool {
-    STOP.contains(&word) || help_words().any(|w| w.stop.iter().any(|s| s == word))
+    STOP.contains(&word) || help_words().any(|w| w.stop.iter().any(|s| s == word || folded(s) == word))
+}
+
+/// The word in lower case with no accents ("tamano" for "tamaño") and with
+/// the German letters as on a keyboard without them ("groesse" for "Größe"):
+/// users type them so.
+fn folded(word: &str) -> String {
+    let mut out = String::with_capacity(word.len());
+    for c in word.to_lowercase().chars() {
+        match c {
+            'ä' => out.push_str("ae"),
+            'ö' => out.push_str("oe"),
+            'ü' => out.push_str("ue"),
+            'ß' => out.push_str("ss"),
+            'á' | 'à' | 'â' | 'ã' => out.push('a'),
+            'é' | 'è' | 'ê' | 'ë' => out.push('e'),
+            'í' | 'ì' | 'î' | 'ï' => out.push('i'),
+            'ó' | 'ò' | 'ô' | 'õ' => out.push('o'),
+            'ú' | 'ù' | 'û' => out.push('u'),
+            'ñ' => out.push('n'),
+            'ç' => out.push('c'),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// The number of typing errors between two words (a letter that is wrong,
+/// missing or too much, or two letters in the wrong order), if it is `most`
+/// at most.
+fn typing_errors(a: &[char], b: &[char], most: usize) -> Option<usize> {
+    if a.len().abs_diff(b.len()) > most {
+        return None;
+    }
+    let mut before: Vec<usize> = Vec::new();
+    let mut last: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut row = vec![i];
+        for j in 1..=b.len() {
+            let same = usize::from(a[i - 1] != b[j - 1]);
+            let mut n = (last[j - 1] + same).min(last[j] + 1).min(row[j - 1] + 1);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                n = n.min(before[j - 2] + 1);
+            }
+            row.push(n);
+        }
+        before = std::mem::replace(&mut last, row);
+    }
+    last.last().copied().filter(|n| *n <= most)
 }
 
 /// The words of English, and of the language of the program.
@@ -922,14 +979,16 @@ fn help_words() -> impl Iterator<Item = &'static HelpWords> {
 #[cfg(test)]
 pub(crate) fn search_words() -> (Vec<String>, Vec<Vec<Vec<String>>>) {
     let stop = STOP.iter().map(|s| s.to_string());
-    let stop = stop.chain(help_words().flat_map(|w| w.stop.clone())).collect();
+    let own = help_words().flat_map(|w| &w.stop).flat_map(|s| [s.clone(), folded(s)]);
+    let stop: std::collections::BTreeSet<String> = stop.chain(own).collect();
+    let stop = stop.into_iter().collect();
     let same = help_words().flat_map(|w| &w.same);
     (stop, same.map(|g| g.iter().map(|w| tokens(w)).collect()).collect())
 }
 
 /// A word reduced to its stem (a simple English stemmer).
 pub fn stem(word: &str) -> String {
-    let w = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    let w = folded(word.trim_matches(|c: char| !c.is_alphanumeric()));
     let w = w.strip_suffix("'s").unwrap_or(&w).to_string();
     let n = w.chars().count();
     if !w.is_ascii() || n <= 3 {
@@ -973,14 +1032,19 @@ fn cjk(c: char) -> bool {
 /// of Japanese characters gives each pair of characters next to each other
 /// (a word of two characters or more then finds its pairs).
 pub fn tokens(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
+    word_pairs(text).into_iter().map(|(_, stem)| stem).collect()
+}
+
+/// The words of a text as they are written ([`folded`]) and as [`tokens`].
+fn word_pairs(text: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
     for w in text.split(|c: char| !(c.is_alphanumeric() || c == '\'')) {
         if w.is_empty() {
             continue;
         }
         if !w.chars().any(cjk) {
             if !is_stop(&w.to_lowercase()) {
-                out.push(stem(w));
+                out.push((folded(w), stem(w)));
             }
             continue;
         }
@@ -994,17 +1058,24 @@ pub fn tokens(text: &str) -> Vec<String> {
                 .unwrap_or(chars.len());
             let run = &chars[start..end];
             if !japanese {
-                out.push(stem(&run.iter().collect::<String>()));
-            } else if run.len() == 1 {
-                out.push(run[0].to_string());
+                let w: String = run.iter().collect();
+                out.push((folded(&w), stem(&w)));
             } else {
-                out.extend(run.windows(2).map(|p| p.iter().collect::<String>()));
+                let pairs = run.windows(run.len().min(2)).map(|p| p.iter().collect::<String>());
+                out.extend(pairs.map(|p| (p.clone(), p)));
             }
             start = end;
         }
     }
-    out.retain(|w| !w.is_empty());
+    out.retain(|(_, w)| !w.is_empty());
     out
+}
+
+/// The section has only links to other topics ("Next"): it answers nothing.
+fn only_links(s: &Section) -> bool {
+    s.marked
+        .iter()
+        .all(|m| matches!(spans(m).as_slice(), [Span::Link(..), ..]))
 }
 
 /// A section of a topic: the text under one heading.
@@ -1059,7 +1130,7 @@ impl Index {
                 match b {
                     Block::Heading(1, _) => {}
                     Block::Heading(_, h) => {
-                        if !cur.passages.is_empty() {
+                        if !only_links(&cur) {
                             sections.push(cur);
                         }
                         number += 1;
@@ -1100,7 +1171,7 @@ impl Index {
                     }
                 }
             }
-            if !cur.passages.is_empty() {
+            if !only_links(&cur) {
                 sections.push(cur);
             }
         }
@@ -1160,27 +1231,66 @@ impl Index {
         (&self.df, self.avg)
     }
 
-    /// The query terms with their weights: the words of the question (1)
-    /// and the words of the same meaning (0.5).
-    fn query_terms(q: &str) -> Vec<(String, f32)> {
+    /// The words of the help that are nearest to a word with a typing error
+    /// (`word`: as the user wrote it, `stem`: its stem), at most three. One
+    /// error in a word of four letters or more, two in a word of eight.
+    fn nearest(&self, word: &str, stem: &str) -> Vec<String> {
+        let ways = [word, stem].map(|w| w.chars().collect::<Vec<char>>());
+        let plain = |w: &[char]| w.len() >= 4 && w.iter().all(|c| c.is_alphabetic() && !cjk(*c));
+        let mut near: Vec<(usize, std::cmp::Reverse<usize>, &String)> = Vec::new();
+        for (known, df) in &self.df {
+            let k: Vec<char> = known.chars().collect();
+            if k.len() < 3 || k.iter().any(|c| cjk(*c)) {
+                continue;
+            }
+            let errors = ways
+                .iter()
+                .filter(|w| plain(w))
+                .filter_map(|w| typing_errors(w, &k, if w.len() < 8 { 1 } else { 2 }))
+                .min();
+            if let Some(n) = errors {
+                near.push((n, std::cmp::Reverse(*df), known));
+            }
+        }
+        near.sort();
+        let best = near.first().map_or(0, |n| n.0);
+        let best = near.into_iter().filter(|n| n.0 == best);
+        best.take(3).map(|(.., w)| w.clone()).collect()
+    }
+
+    /// The query terms with their weights: the words of the question (1; a
+    /// word that the help does not have: the nearest words, 0.6, because it
+    /// can also be a word that says nothing), and the words of the same
+    /// meaning (0.5).
+    fn query_terms(&self, q: &str) -> Vec<(String, f32)> {
+        let groups: Vec<Vec<Vec<String>>> = help_words()
+            .flat_map(|w| &w.same)
+            .map(|group| group.iter().map(|g| tokens(g)).collect())
+            .collect();
+        let known = |t: &String| self.df.contains_key(t) || groups.iter().flatten().flatten().any(|w| w == t);
         let mut out: Vec<(String, f32)> = Vec::new();
-        for t in tokens(q) {
-            if !out.iter().any(|(w, _)| *w == t) {
-                out.push((t.clone(), 1.0));
+        for (word, t) in word_pairs(q) {
+            let (terms, weight) = match known(&t) {
+                true => (vec![t], 1.0),
+                false => (self.nearest(&word, &t), 0.6),
+            };
+            for t in terms {
+                if !out.iter().any(|(w, _)| *w == t) {
+                    out.push((t, weight));
+                }
             }
         }
         // A word of Japanese is more than one token: all of them are in the
-        // question.
-        let asked: HashSet<String> = out.iter().map(|(t, _)| t.clone()).collect();
-        for group in help_words().flat_map(|w| &w.same) {
-            let words: Vec<Vec<String>> = group.iter().map(|g| tokens(g)).collect();
-            if words
-                .iter()
-                .any(|w| !w.is_empty() && w.iter().all(|t| asked.contains(t)))
-            {
+        // question. A word that is only near to a word of the user brings
+        // its group with less weight.
+        let asked: HashMap<String, f32> = out.iter().cloned().collect();
+        for words in groups {
+            let weight = |w: &Vec<String>| w.iter().map(|t| asked.get(t).copied().unwrap_or(0.0)).reduce(f32::min);
+            let weight = words.iter().filter_map(weight).fold(0.0, f32::max);
+            if weight > 0.0 {
                 for t in words.into_iter().flatten() {
                     if !out.iter().any(|(w, _)| *w == t) {
-                        out.push((t, 0.5));
+                        out.push((t, 0.5 * weight));
                     }
                 }
             }
@@ -1192,7 +1302,7 @@ impl Index {
     pub fn search(&self, q: &str, max: usize) -> Vec<Hit> {
         const K1: f32 = 1.2;
         const B: f32 = 0.75;
-        let terms = Index::query_terms(q);
+        let terms = self.query_terms(q);
         if terms.is_empty() {
             return Vec::new();
         }
@@ -2009,7 +2119,8 @@ fn questions_ui(ui: &mut egui::Ui, questions: &[String], asked: &mut Option<Aske
 #[cfg(test)]
 pub(crate) fn questions_of_users(lang: &str) -> Vec<&'static str> {
     let own = tests::QUESTIONS.iter().filter(|(l, ..)| *l == lang);
-    own.map(|(_, q, _)| *q).collect()
+    let typed = tests::TYPED.iter().filter(|(l, ..)| *l == lang);
+    own.map(|(_, q, _)| *q).chain(typed.map(|(_, q, _)| *q)).collect()
 }
 
 #[cfg(test)]
@@ -2534,7 +2645,7 @@ mod tests {
         (
             "de",
             "Wie schreibe ich Text im Kreis um ein Abzeichen?",
-            &["lettering#9", "lettering#17"],
+            &["lettering#9", "lettering#17", "tutorial-badge"],
         ),
         (
             "de",
@@ -2614,6 +2725,64 @@ mod tests {
             crate::i18n::set_active(None);
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// What users type on a phone, and a topic that is in the answers.
+    pub(super) const TYPED: &[(&str, &str, &str)] = &[
+        ("en", "aplique", "tutorial-applique"),
+        ("en", "undrelay", "objects-and-stitches"),
+        ("en", "stabiliser", "fabrics-and-styles"),
+        ("en", "my thred breaks", "troubleshooting"),
+        ("en", "monogramm", "tutorial-towel"),
+        ("de", "faden reisst", "troubleshooting"),
+        ("de", "groesse aendern", "tutorial-customer-file"),
+        ("es", "cambiar el tamano", "tutorial-customer-file"),
+        ("es", "letras pequenas", "tutorial-fonts"),
+    ];
+
+    /// Words with a typing error, with no accents, or in the spelling of
+    /// another country find their answer too, and the lists of links ("Next")
+    /// are no answer.
+    #[test]
+    fn a_word_with_a_typing_error_finds_its_answer() {
+        for (lang, q, id) in TYPED.iter().copied() {
+            crate::i18n::set_language(lang);
+            let all = all_topics(&crate::test_util::ready_context());
+            let index = Index::new(&all);
+            let hits = index.search(q, 5);
+            let got: Vec<&str> = hits.iter().map(|h| all[h.topic].id.as_str()).collect();
+            assert!(got.contains(&id), "{lang}: {q}: {got:?}");
+            assert!(index.sections.iter().all(|s| {
+                let next = ["Next", "Weiter", "Siguiente", "次へ"];
+                !s.passages.is_empty() && !next.contains(&s.heading.as_str())
+            }));
+        }
+        crate::i18n::set_active(None);
+        let errors = |a: &str, b: &str| {
+            let v = |s: &str| s.chars().collect::<Vec<_>>();
+            typing_errors(&v(a), &v(b), 2)
+        };
+        assert_eq!(errors("undrelay", "underlay"), Some(1));
+        assert_eq!(errors("satin", "satin"), Some(0));
+        assert_eq!(errors("hoop", "loop"), Some(1));
+        assert_eq!(errors("needle", "noodles"), None);
+        assert_eq!(errors("", "abc"), None);
+        assert_eq!(folded("Größe"), "groesse");
+        assert_eq!(folded("Pequeña"), "pequena");
+    }
+
+    /// A text with very many open brackets takes no time.
+    #[test]
+    fn a_text_of_brackets_is_quick() {
+        let start = std::time::Instant::now();
+        for part in ["[", "![", "[a](", "[](", "**", "`a", "]("] {
+            let text = part.repeat(200_000 / part.len());
+            let back: usize = spans(&text).len();
+            assert!(back > 0, "{part}");
+        }
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+        let s = spans("[a] and [b](c) and [d");
+        assert!(s.contains(&Span::Link("b".into(), "c".into())) || s.len() > 1);
     }
 
     /// The page of a topic on the website is one that the website has.

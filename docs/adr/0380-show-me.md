@@ -20,7 +20,12 @@ must then find it on the ribbon. The lessons already mark a button.
    command.
 3. When the command cannot run now, the message says why. It is the text that
    the tooltip of the gray button has: there is one source for it.
-4. A lesson that runs keeps its own mark: Show Me does not take it.
+4. The place of a button is kept by its command, not by its name
+   (`ribbon::command_rect`). In German, Spanish and Japanese, and on a phone,
+   two things can have one name: a tab and a button ("View"), or two buttons.
+   The menu items, the small icons next to **File** and the way to a button
+   under an arrow have places of their own too.
+5. A lesson that runs keeps its own mark: Show Me does not take it.
 
 ## Consequences
 

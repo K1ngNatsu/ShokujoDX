@@ -20,19 +20,22 @@ expect = { window = "Badge Lettering" }
 
 [[step]]
 item = ["Add the text", 4]
-set = ["Top text", "RIVER CLUB"]
+set = ["Top text", "RIVER"]
+any = true
 
 [[step]]
 item = ["Add the text", 5]
 set = ["Middle text", "FC"]
+any = true
 
 [[step]]
 item = ["Add the text", 6]
-set = ["Bottom text", "SINCE 2026"]
+set = ["Bottom text", "2026"]
+any = true
 
 [[step]]
 item = ["Set the size", 1]
-set = ["Height", "6 mm"]
+set = ["Height", "8 mm"]
 
 [[step]]
 item = ["Set the size", 2]
@@ -41,15 +44,15 @@ expect = { objects = 3, selected = 1 }
 
 [[step]]
 item = ["Set the size", 3]
-set = ["Oval width", "40 mm"]
+set = ["Oval width", "38 mm"]
 
 [[step]]
-set = ["Oval height", "40 mm"]
+set = ["Oval height", "38 mm"]
 
 [[step]]
 item = ["Check it", 1]
 key = "Escape"
-expect = { objects = 3, colors = 2 }
+expect = { objects = 3, colors = 2, warnings = 0 }
 
 [[step]]
 test_only = true

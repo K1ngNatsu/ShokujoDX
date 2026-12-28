@@ -46,7 +46,7 @@ same = [
 ]
 
 [de]
-stop = ["ich", "wie", "was", "warum", "wo", "wann", "kann", "man", "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "in", "im", "auf", "an", "am", "zu", "zum", "zur", "von", "vom", "mit", "für", "und", "oder", "ist", "sind", "mein", "meine", "meinen", "meiner", "meinem", "es", "sie", "er", "nicht", "mache", "machen", "macht", "bekomme", "so", "dass", "aus", "bei", "nach"]
+stop = ["ich", "wie", "was", "warum", "wo", "wann", "kann", "man", "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "in", "im", "auf", "an", "am", "zu", "zum", "zur", "von", "vom", "mit", "für", "und", "oder", "ist", "sind", "mein", "meine", "meinen", "meiner", "meinem", "es", "sie", "er", "nicht", "mache", "machen", "macht", "bekomme", "so", "dass", "aus", "bei", "nach", "will", "möchte"]
 same = [
     ["groß", "größer", "größe", "skalieren", "klein", "kleiner", "vergrößern", "verkleinern"],
     ["farbe", "garn", "faden"],
@@ -69,7 +69,7 @@ same = [
 ]
 
 [es]
-stop = ["cómo", "como", "qué", "que", "por", "para", "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "al", "en", "con", "y", "o", "mi", "mis", "se", "es", "son", "no", "puedo", "hago", "hacer", "yo", "lo", "su", "sus", "dónde", "cuándo", "sin", "más"]
+stop = ["cómo", "como", "qué", "que", "por", "para", "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "al", "en", "con", "y", "o", "mi", "mis", "se", "es", "son", "no", "puedo", "hago", "hacer", "yo", "lo", "su", "sus", "dónde", "cuándo", "sin", "más", "pongo", "poner", "quiero"]
 same = [
     ["grande", "grandes", "tamaño", "agrandar", "escalar", "pequeño", "pequeña"],
     ["color", "hilo"],
@@ -105,6 +105,8 @@ same = [
 ]
 
 [en.asks]
+"hooping" = "sew design than hoop"
+"tutorial-applique-fabric#2" = "show photo picture of my own fabric in an appliqué"
 "options#4" = "own my keyboard shortcuts change keys shortcut"
 "arranging#3" = "copy object while drag copies copying dragging"
 "stitch-types#5" = "brick pattern tatami rows offset"

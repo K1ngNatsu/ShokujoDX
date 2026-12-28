@@ -248,14 +248,27 @@ impl Normal {
     }
 }
 
+/// The parts of a text that sew: columns, and fills. (A text has the settings
+/// of both, but most fonts have no fills.)
+fn sews(l: &emb_model::Lettering) -> (bool, bool) {
+    let any = |f: fn(&ObjectKind) -> bool| l.parts().any(f);
+    (
+        any(|p| matches!(p, ObjectKind::Satin { .. })),
+        any(|p| matches!(p, ObjectKind::Fill { .. })),
+    )
+}
+
 /// The settings of an object that the checks read: of its columns and of
-/// its fills.
+/// its fills, if it has them.
 fn params(kind: &ObjectKind) -> (Option<&SatinParams>, Option<&FillParams>) {
     match kind {
         ObjectKind::Satin { params, .. } => (Some(params), None),
         ObjectKind::Fill { params, .. } => (None, Some(params)),
         ObjectKind::Applique { params, .. } => (Some(&params.cover_satin), None),
-        ObjectKind::Lettering(l) => (Some(&l.satin), Some(&l.fill)),
+        ObjectKind::Lettering(l) => {
+            let (satin, fill) = sews(l);
+            (satin.then_some(&l.satin), fill.then_some(&l.fill))
+        }
         _ => (None, None),
     }
 }
@@ -265,7 +278,10 @@ fn params_mut(kind: &mut ObjectKind) -> (Option<&mut SatinParams>, Option<&mut F
         ObjectKind::Satin { params, .. } => (Some(params), None),
         ObjectKind::Fill { params, .. } => (None, Some(params)),
         ObjectKind::Applique { params, .. } => (Some(&mut params.cover_satin), None),
-        ObjectKind::Lettering(l) => (Some(&mut l.satin), Some(&mut l.fill)),
+        ObjectKind::Lettering(l) => {
+            let (satin, fill) = sews(l);
+            (satin.then_some(&mut l.satin), fill.then_some(&mut l.fill))
+        }
         _ => (None, None),
     }
 }
@@ -295,6 +311,22 @@ fn strength(u: &Underlay) -> Option<u8> {
     }
 }
 
+/// The spacing `now` is much less than the `normal` one.
+fn dense(now: f64, normal: f64) -> bool {
+    now < 0.75 * normal
+}
+
+/// The spacing `now` is clearly more than the `normal` one.
+fn open(now: f64, normal: f64) -> bool {
+    now > 1.2 * normal
+}
+
+/// Letters that sew well with a light underlay or with none: more of it
+/// makes them thick.
+fn small_letters(kind: &ObjectKind) -> bool {
+    matches!(kind, ObjectKind::Lettering(l) if l.height_mm < SMALL_LETTERS_MM)
+}
+
 /// The objects whose settings are `bad`.
 fn objects_with(
     d: &Design,
@@ -304,13 +336,6 @@ fn objects_with(
         .iter()
         .filter(|o| {
             let (s, f) = params(&o.kind);
-            // Lettering has both kinds of settings: the ones of its fills
-            // only count if a letter sews as a fill, and most do not.
-            let f = if matches!(o.kind, ObjectKind::Lettering(_)) {
-                None
-            } else {
-                f
-            };
             bad(o, s, f)
         })
         .map(|o| o.id)
@@ -319,8 +344,8 @@ fn objects_with(
 
 fn too_dense(d: &Design, n: &Normal) -> Option<Finding> {
     let ids = objects_with(d, |_, s, f| {
-        s.is_some_and(|p| solid_satin(p) && p.spacing_mm < 0.75 * n.satin.spacing_mm)
-            || f.is_some_and(|p| solid_fill(p) && p.spacing_mm < 0.75 * n.fill.spacing_mm)
+        s.is_some_and(|p| solid_satin(p) && dense(p.spacing_mm, n.satin.spacing_mm))
+            || f.is_some_and(|p| solid_fill(p) && dense(p.spacing_mm, n.fill.spacing_mm))
     });
     let normal = units().fmt_dec(n.fill.spacing_mm, 2);
     (!ids.is_empty()).then(|| {
@@ -339,8 +364,8 @@ fn too_dense(d: &Design, n: &Normal) -> Option<Finding> {
 
 fn too_open(d: &Design, n: &Normal) -> Option<Finding> {
     let ids = objects_with(d, |_, s, f| {
-        s.is_some_and(|p| solid_satin(p) && p.spacing_mm > 1.2 * n.satin.spacing_mm)
-            || f.is_some_and(|p| solid_fill(p) && p.spacing_mm > 1.2 * n.fill.spacing_mm)
+        s.is_some_and(|p| solid_satin(p) && open(p.spacing_mm, n.satin.spacing_mm))
+            || f.is_some_and(|p| solid_fill(p) && open(p.spacing_mm, n.fill.spacing_mm))
     });
     let normal = units().fmt_dec(n.fill.spacing_mm, 2);
     (!ids.is_empty()).then(|| {
@@ -371,9 +396,10 @@ fn some(n: usize, one: &'static str, many: &'static str, value: &str) -> String 
 fn underlay(d: &Design, n: &Normal, more: bool) -> Option<Finding> {
     let want = strength(&n.fabric.underlay.underlay())?;
     let off = |u: &Underlay| strength(u).is_some_and(|s| if more { s > want } else { s < want });
-    let ids = objects_with(d, |_, s, f| {
-        s.is_some_and(|p| p.pattern.has_satin_top() && !p.puff && off(&p.underlay))
-            || f.is_some_and(|p| solid_fill(p) && off(&p.underlay))
+    let ids = objects_with(d, |o, s, f| {
+        (more || !small_letters(&o.kind))
+            && (s.is_some_and(|p| p.pattern.has_satin_top() && !p.puff && off(&p.underlay))
+                || f.is_some_and(|p| solid_fill(p) && off(&p.underlay)))
     });
     let text = if more {
         crate::kit::count(
@@ -393,8 +419,12 @@ fn underlay(d: &Design, n: &Normal, more: bool) -> Option<Finding> {
 
 fn low_pull(d: &Design, n: &Normal) -> Option<Finding> {
     let ids = objects_with(d, |_, s, f| {
-        s.is_some_and(|p| p.pattern.has_satin_top() && p.pull_compensation_mm < n.satin.pull_compensation_mm - 0.01)
-            || f.is_some_and(|p| solid_fill(p) && p.pull_compensation_mm < n.fill.pull_compensation_mm - 0.01)
+        s.is_some_and(|p| {
+            // (A percent of the width is pull compensation too.)
+            p.pattern.has_satin_top()
+                && p.pull_percent <= 0.0
+                && p.pull_compensation_mm < n.satin.pull_compensation_mm - 0.01
+        }) || f.is_some_and(|p| solid_fill(p) && p.pull_compensation_mm < n.fill.pull_compensation_mm - 0.01)
     });
     (!ids.is_empty()).then(|| {
         found(
@@ -418,9 +448,10 @@ fn more_pull(d: &Design, fills_only: bool) -> Option<Finding> {
     });
     (!ids.is_empty()).then(|| {
         found(
-            fill(
+            crate::kit::count(
+                ids.len(),
+                "The stitches pull the fabric in: 1 object can be a little wider.",
                 "The stitches pull the fabric in: {} objects can be a little wider.",
-                &[&ids.len()],
             ),
             ids,
         )
@@ -429,7 +460,9 @@ fn more_pull(d: &Design, fills_only: bool) -> Option<Finding> {
 }
 
 fn no_fabric(d: &Design) -> Option<Finding> {
-    d.fabric.is_none().then(|| {
+    // (The stitches of a machine file do not follow the fabric.)
+    let follows = |o: &std::sync::Arc<DesignObject>| params(&o.kind) != (None, None);
+    (d.fabric.is_none() && d.objects().iter().any(follows)).then(|| {
         found(
             tr("The design has no fabric: its density, underlay and pull are for cotton.").into(),
             Vec::new(),
@@ -487,6 +520,32 @@ fn far_outlines(d: &Design, stitches: &HashMap<ObjectId, usize>) -> Vec<Finding>
     out
 }
 
+/// The needle goes from one place of a color to another one, farther than
+/// `near` mm, with no trim, and the trim distance can change that (it does not
+/// change the stitches of a machine file).
+fn has_open_gap(d: &Design, plan: &emb_stitch::StitchPlan, near: f64) -> bool {
+    let own = |i: usize| {
+        let span = plan.spans.iter().find(|s| s.records.contains(&i));
+        let kind = span.and_then(|s| d.object(s.object)).map(|o| &o.kind);
+        kind.is_some_and(|k| !matches!(k, ObjectKind::Stitches { .. }))
+    };
+    let mut from: Option<Point> = None;
+    let mut jumps = false;
+    for (i, r) in plan.stitches.records.iter().enumerate() {
+        match r.kind {
+            StitchKind::Stitch => {
+                if jumps && from.is_some_and(|p| p.distance(r.pos) > near) && own(i) {
+                    return true;
+                }
+                (from, jumps) = (Some(r.pos), false);
+            }
+            StitchKind::Jump => jumps = true,
+            _ => (from, jumps) = (None, false),
+        }
+    }
+    false
+}
+
 /// The causes of `problem` in the open design.
 pub fn findings(st: &mut AppState, problem: Problem) -> Vec<Finding> {
     let info = st.design_info();
@@ -518,12 +577,15 @@ pub fn findings(st: &mut AppState, problem: Problem) -> Vec<Finding> {
             })
             .collect::<Vec<_>>()
     };
+    // Fix Stitches is for the stitches of a machine file only.
     let has_stitch_objects = d
         .objects()
         .iter()
         .any(|o| matches!(o.kind, ObjectKind::Stitches { .. }));
     let with = |mut v: Vec<Finding>, go: Cmd| {
-        v.iter_mut().for_each(|f| f.go = Some(go));
+        if has_stitch_objects {
+            v.iter_mut().for_each(|f| f.go = Some(go));
+        }
         v
     };
     let mut out: Vec<Finding> = Vec::new();
@@ -570,12 +632,7 @@ pub fn findings(st: &mut AppState, problem: Problem) -> Vec<Finding> {
             out.extend(underlay(d, &n, true));
         }
         Problem::ThreadBreaks => {
-            let short = of_check(Check::ShortStitches);
-            out.extend(if has_stitch_objects {
-                with(short, Cmd::FixStitches)
-            } else {
-                short
-            });
+            out.extend(with(of_check(Check::ShortStitches), Cmd::FixStitches));
             out.extend(too_dense(d, &n));
             out.extend(of_check(Check::BuildUp));
         }
@@ -587,7 +644,7 @@ pub fn findings(st: &mut AppState, problem: Problem) -> Vec<Finding> {
             if !loose.is_empty() {
                 let split = |id: &ObjectId| {
                     let of = d.object(*id).map(|o| params(&o.kind).0);
-                    matches!(of, Some(Some(p)) if p.auto_jump || p.split_mm > emb_model::object::SATIN_SPLIT_MM)
+                    matches!(of, Some(Some(p)) if !p.puff && (p.auto_jump || p.split_mm > emb_model::object::SATIN_SPLIT_MM))
                 };
                 let text = some(
                     loose.len(),
@@ -603,7 +660,7 @@ pub fn findings(st: &mut AppState, problem: Problem) -> Vec<Finding> {
         }
         Problem::Threads => {
             const NEAR_MM: f64 = 2.0;
-            if trim_mm > NEAR_MM + 0.1 && !d.objects().is_empty() {
+            if trim_mm > NEAR_MM + 0.1 && has_open_gap(d, &plan, NEAR_MM) {
                 let text = fill(
                     "Gaps up to {} have no trim: a thread goes across them.",
                     &[&units().fmt_dec(trim_mm, 1)],
@@ -695,7 +752,12 @@ fn apply(d: &mut Design, fix: Fix, ids: &[ObjectId], n: &Normal) -> bool {
         let (satin, fill) = params_mut(&mut o.kind);
         if let Some(p) = satin {
             match fix {
-                Fix::Spacing if solid_satin(p) => p.spacing_mm = n.satin.spacing_mm,
+                Fix::Spacing
+                    if solid_satin(p)
+                        && (dense(p.spacing_mm, n.satin.spacing_mm) || open(p.spacing_mm, n.satin.spacing_mm)) =>
+                {
+                    p.spacing_mm = n.satin.spacing_mm;
+                }
                 Fix::Underlay if strength(&p.underlay).is_some() => p.underlay = normal.clone(),
                 Fix::LightUnderlay => p.underlay = Underlay::Light,
                 Fix::Pull => p.pull_compensation_mm = p.pull_compensation_mm.max(n.satin.pull_compensation_mm),
@@ -709,7 +771,12 @@ fn apply(d: &mut Design, fix: Fix, ids: &[ObjectId], n: &Normal) -> bool {
         }
         if let Some(p) = fill {
             match fix {
-                Fix::Spacing if solid_fill(p) => p.spacing_mm = n.fill.spacing_mm,
+                Fix::Spacing
+                    if solid_fill(p)
+                        && (dense(p.spacing_mm, n.fill.spacing_mm) || open(p.spacing_mm, n.fill.spacing_mm)) =>
+                {
+                    p.spacing_mm = n.fill.spacing_mm;
+                }
                 Fix::Underlay if strength(&p.underlay).is_some() => p.underlay = normal.clone(),
                 Fix::LightUnderlay => p.underlay = Underlay::Light,
                 Fix::Pull => p.pull_compensation_mm = p.pull_compensation_mm.max(n.fill.pull_compensation_mm),
@@ -742,8 +809,9 @@ pub struct Doctor {
     pub problem: Option<Problem>,
     list: Option<Listed>,
     /// The corrections that were made on this page, with the design that
-    /// they changed (`AppState::doc_id`).
-    done: Vec<(u64, String)>,
+    /// they changed (`AppState::doc_id`) and its number of undo steps after
+    /// them.
+    done: Vec<(u64, usize, String)>,
 }
 
 #[derive(Debug, Clone)]
@@ -755,10 +823,11 @@ struct Listed {
 }
 
 impl Doctor {
-    /// The corrections of this page in the design `doc`.
-    fn done_in(&self, doc: u64) -> Vec<String> {
-        let of_it = self.done.iter().filter(|(d, _)| *d == doc);
-        of_it.map(|(_, label)| label.clone()).collect()
+    /// The corrections of this page in the design `doc` with `steps` undo
+    /// steps: not the ones that Undo took back.
+    fn done_in(&self, doc: u64, steps: usize) -> Vec<String> {
+        let of_it = self.done.iter().filter(|(d, at, _)| *d == doc && *at <= steps);
+        of_it.map(|(.., label)| label.clone()).collect()
     }
 }
 
@@ -785,7 +854,10 @@ impl AppState {
             self.doc.edit(tr("Sew-out Problem"), |d| {
                 apply(d, fix, &ids, &n);
             });
-            self.doctor.done.push((self.doc_id, fix.label()));
+            let steps = self.doc.undo_len();
+            // (What Undo took back does not come back with this step.)
+            self.doctor.done.retain(|(d, at, _)| *d != self.doc_id || *at < steps);
+            self.doctor.done.push((self.doc_id, steps, fix.label()));
         }
         self.message = match (changed, kept) {
             (true, 0) => tr("The design is corrected. Undo takes it back.").into(),
@@ -846,7 +918,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let empty = st.doc.design().objects().is_empty();
     let problem = st.doctor.problem;
     let list = problem.filter(|_| !empty).map(|p| st.doctor_list(p));
-    let done = st.doctor.done_in(st.doc_id);
+    let done = st.doctor.done_in(st.doc_id, st.doc.undo_len());
     crate::kit::Window::new(tr("Sew-out Problem"))
         .id(egui::Id::new("Sew-out Problem"))
         .open(&mut open)
@@ -1036,9 +1108,12 @@ mod tests {
         h.st.doc.undo();
         assert_eq!(spacing(&h, dense), 0.2);
         // Another tab has no corrections of this design.
-        assert_eq!(h.st.doctor.done_in(h.st.doc_id).len(), 1);
+        let done = |h: &Harness| h.st.doctor.done_in(h.st.doc_id, h.st.doc.undo_len()).len();
+        assert_eq!(done(&h), 0, "undone");
+        h.st.doc.redo();
+        assert_eq!(done(&h), 1);
         h.st.new_design();
-        assert!(h.st.doctor.done_in(h.st.doc_id).is_empty());
+        assert_eq!(done(&h), 0);
     }
 
     /// A locked object stays, and a correction that changes nothing makes no
@@ -1151,6 +1226,120 @@ mod tests {
                 assert_eq!(left, None, "{} {p:?}", s.name);
             }
         }
+    }
+
+    /// The stitches of a machine file do not follow the fabric or the trim
+    /// distance: each correction and each command that the window offers can
+    /// do something.
+    #[test]
+    fn a_machine_file_gets_no_empty_advice() {
+        let mut d = Design::new("t");
+        let t = d.add_thread("Red", emb_model::Rgb(200, 30, 30));
+        let path = Path::new()
+            .move_to(Point::new(0.0, 0.0))
+            .line_to(Point::new(3.0, 0.0))
+            .line_to(Point::new(16.0, 0.0))
+            .move_to(Point::new(19.0, 0.0))
+            .line_to(Point::new(22.0, 0.0));
+        let trims = Vec::new();
+        d.add_object(t, ObjectKind::Stitches { path, trims });
+        let mut h = harness(d);
+        for p in Problem::ALL {
+            for f in findings(&mut h.st, p) {
+                assert_ne!(f.go, Some(Cmd::Fabric), "{p:?}");
+                if f.fix.is_some() {
+                    let plan = |h: &mut Harness| h.st.shown_plan().plan.stitches.clone();
+                    let before = plan(&mut h);
+                    h.st.doctor_fix(&f);
+                    assert_ne!(plan(&mut h), before, "{p:?} {f:?}");
+                    h.st.doc.undo();
+                }
+            }
+        }
+        // And a design with no machine file has no way to Fix Stitches.
+        let mut h = harness(crate::try_it::design("try-satin").unwrap());
+        for p in Problem::ALL {
+            assert!(findings(&mut h.st, p).iter().all(|f| f.go != Some(Cmd::FixStitches)));
+        }
+    }
+
+    /// Small letters need a light underlay also on a fabric that needs a
+    /// heavy one: no page takes back the correction of another page.
+    #[test]
+    fn small_letters_keep_their_light_underlay() {
+        let mut d = crate::try_it::design("try-lettering").unwrap();
+        d.set_fabric(&emb_model::FabricCatalog::builtin(), Some("knit"), true);
+        let id = d.objects()[0].id;
+        if let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind {
+            l.height_mm = 5.0;
+        }
+        let mut h = harness(d);
+        let f = with_fix(&mut h, Problem::SmallText, Fix::LightUnderlay).unwrap();
+        h.st.doctor_fix(&f);
+        for p in Problem::ALL {
+            assert_eq!(with_fix(&mut h, p, Fix::Underlay), None, "{p:?}");
+        }
+    }
+
+    /// Letters that sew as fills: their fills count, and the settings of the
+    /// columns, which they do not have, stay.
+    #[test]
+    fn letters_with_fills_are_checked_by_their_fills() {
+        let mut d = crate::try_it::design("try-lettering").unwrap();
+        let id = d.objects()[0].id;
+        let set = |d: &mut Design, satin: f64, fill: f64| {
+            if let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind {
+                (l.satin.spacing_mm, l.fill.spacing_mm) = (satin, fill);
+                l.apply_params();
+            }
+        };
+        let spacing = |h: &Harness| match &h.st.doc.design().objects()[0].kind {
+            ObjectKind::Lettering(l) => (l.satin.spacing_mm, l.fill.spacing_mm),
+            _ => unreachable!(),
+        };
+        // Columns only: the fill settings do not count and do not change.
+        set(&mut d, 0.4, 0.2);
+        let mut h = harness(d.clone());
+        assert_eq!(with_fix(&mut h, Problem::Stiff, Fix::Spacing), None);
+        set(&mut d, 0.2, 0.2);
+        let mut h = harness(d.clone());
+        let f = with_fix(&mut h, Problem::Stiff, Fix::Spacing).unwrap();
+        h.st.doctor_fix(&f);
+        assert_eq!(spacing(&h), (0.4, 0.2));
+        // Fills in place of the columns.
+        if let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind {
+            for p in l.parts_mut() {
+                *p = ObjectKind::Fill {
+                    outer: rect(0.0, 0.0, 10.0, 10.0),
+                    holes: Vec::new(),
+                    params: FillParams::default(),
+                };
+            }
+        }
+        let mut h = harness(d);
+        let f = with_fix(&mut h, Problem::Stiff, Fix::Spacing).unwrap();
+        h.st.doctor_fix(&f);
+        assert_eq!(spacing(&h), (0.2, 0.4));
+    }
+
+    /// A raised column over foam stays whole: a split presses the foam down.
+    #[test]
+    fn puff_is_not_split() {
+        let mut d = Design::new("t");
+        let t = d.add_thread("Red", emb_model::Rgb(200, 30, 30));
+        let line = Path::new()
+            .move_to(Point::new(-20.0, 0.0))
+            .line_to(Point::new(20.0, 0.0));
+        let params = SatinParams {
+            split_mm: 12.0,
+            puff: true,
+            ..Default::default()
+        };
+        let geometry = SatinGeometry::from_centerline(&line, 10.0);
+        d.add_object(t, ObjectKind::Satin { geometry, params });
+        let mut h = harness(d);
+        assert!(!findings(&mut h.st, Problem::Snags).is_empty());
+        assert_eq!(with_fix(&mut h, Problem::Snags, Fix::Split), None);
     }
 
     /// The window: a click on a problem shows its page with the causes at

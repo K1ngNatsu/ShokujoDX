@@ -290,7 +290,16 @@ struct Book<'a> {
 
 fn load(name: &str, code: &str) -> Option<Picture> {
     if let Some(sample) = name.strip_prefix(crate::samples::LINK) {
-        return super::sample_picture(sample);
+        // At most 64 mm wide on paper: 400 pixels are enough.
+        let p = super::sample_picture(sample)?;
+        let img = image::RgbaImage::from_raw(p.width, p.height, p.rgba)?;
+        let filter = image::imageops::FilterType::CatmullRom;
+        let img = image::imageops::resize(&img, 400, 400 * p.height / p.width, filter);
+        return Some(Picture {
+            width: img.width(),
+            height: img.height(),
+            rgba: img.into_raw(),
+        });
     }
     let img = image::load_from_memory(help::picture_bytes(name, code)?)
         .ok()?
@@ -627,6 +636,17 @@ fn cover(book: &mut Book) {
         &mut all,
     );
     book.text(all, 12.0, 0.0, width);
+    let mut all = Vec::new();
+    pieces(
+        book.words.newer,
+        Face {
+            bold: false,
+            color: SOFT,
+        },
+        &mut all,
+    );
+    book.flow.y += 4.0;
+    book.text(all, 10.0, 0.0, width);
     book.flow.break_page();
 }
 

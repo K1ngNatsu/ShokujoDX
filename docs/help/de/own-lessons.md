@@ -23,7 +23,9 @@ anklicken, und prüft das Design.
 ## Ein Beispiel
 
 Schreiben Sie diesen Text mit einem Texteditor (zum Beispiel dem Editor von
-Windows), und speichern Sie ihn als `gold-dot.emblesson`:
+Windows), und speichern Sie ihn als `gold-dot.emblesson`. (Wählen Sie im
+Editor vorher bei **Dateityp** die Zeile **Alle Dateien**: Dann bekommt der
+Name kein `.txt` am Ende.)
 
 ```
 title = "A gold dot with a border"

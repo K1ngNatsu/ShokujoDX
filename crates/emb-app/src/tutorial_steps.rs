@@ -1028,6 +1028,8 @@ struct Way<'a> {
     slips: Option<usize>,
     machine: Option<(&'a str, &'a str)>,
     stops: bool,
+    /// Lengths show in inches.
+    inches: bool,
     /// Keep the pictures of the lesson (its movie).
     movie: bool,
 }
@@ -1041,6 +1043,7 @@ impl Default for Way<'_> {
             slips: None,
             machine: None,
             stops: false,
+            inches: false,
             movie: false,
         }
     }
@@ -1065,6 +1068,7 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::
         slips,
         machine,
         stops,
+        inches,
         movie,
     } = way;
     let mut shots = Vec::new();
@@ -1087,6 +1091,11 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::
     let mut helpers = all_helpers.clone().into_iter().peekable();
     let mut r = Runner::sized(lang, false, size);
     r.app.state().touch_seen = touch;
+    if inches {
+        let mut s = r.app.state().settings.clone();
+        s.units = crate::workspace::Units::Inch;
+        r.app.state().set_settings(s);
+    }
     if let Some((m, h)) = machine {
         let st = r.app.state();
         st.pick_machine(m.into());
@@ -1348,6 +1357,26 @@ mod tests {
         e.unwrap_or_else(|e| panic!("{e}"));
     }
 
+    /// "Type the text, for example `X`": the lesson also goes on with a text
+    /// of the user.
+    #[test]
+    fn a_step_with_an_example_takes_another_value() {
+        for (id, text) in step_files() {
+            let topics = crate::help::file_topics("en");
+            let Some(topic) = topics.iter().find(|t| t.id == id) else {
+                continue;
+            };
+            let words = topic.body.split_whitespace().collect::<Vec<_>>().join(" ");
+            let steps: crate::steps::Steps = toml::from_str(&text).unwrap();
+            for s in steps.step.iter().filter(|s| !s.any) {
+                if let Some([label, value]) = &s.set {
+                    let example = words.contains(&format!("for example `{value}`"));
+                    assert!(!example, "{id}: {label} = {value} is an example: any = true");
+                }
+            }
+        }
+    }
+
     /// The lesson of the tutorial `id` with the hand of a new user.
     fn lesson_with(id: &str, hand: Hand) {
         let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
@@ -1467,6 +1496,59 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The lessons of P19 on small screens with the finger, in inches, with
+    /// other machines, in each language.
+    #[test]
+    #[ignore = "takes long; run it by hand after a change of these lessons"]
+    fn new_lessons_on_other_screens_and_machines() {
+        let ids = [
+            "tutorial-badge",
+            "tutorial-blend",
+            "tutorial-stitch-control",
+            "tutorial-wreath",
+            "tutorial-applique-fabric",
+            "tutorial-sew-out-problem",
+        ];
+        let mut ways = Vec::new();
+        for lang in LANGUAGES {
+            for (w, h, touch) in [(390.0, 800.0, true), (360.0, 740.0, true), (1366.0, 768.0, false)] {
+                ways.push(Way {
+                    lang,
+                    size: Vec2::new(w, h),
+                    touch,
+                    inches: h == 768.0,
+                    ..Default::default()
+                });
+            }
+        }
+        for m in MACHINES {
+            ways.push(Way {
+                machine: Some(m),
+                size: Vec2::new(1366.0, 768.0),
+                ..Default::default()
+            });
+        }
+        let all: Vec<_> = ids.iter().flat_map(|id| ways.iter().map(move |w| (*id, *w))).collect();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let bad = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|s| {
+            for _ in 0..7 {
+                s.spawn(|| {
+                    while let Some((id, way)) = all.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).unwrap();
+                        let e = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_itself(id, &text, *way)));
+                        if !matches!(e, Ok(Ok(_))) {
+                            let place = format!("{id} {} {:?} {:?}", way.lang, way.size, way.machine);
+                            bad.lock().unwrap().push(format!("{place}: {:?}", e.map(|e| e.err())));
+                        }
+                    }
+                });
+            }
+        });
+        let bad = bad.into_inner().unwrap();
+        assert!(bad.is_empty(), "{bad:#?}");
     }
 
     /// A lesson that chooses a machine as an example gives the machine of

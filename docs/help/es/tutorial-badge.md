@@ -17,17 +17,17 @@ objeto, así que puede cambiar cada texto más tarde.
 2. Haga clic en **Azul marino** en la tira **Hilos**.
 3. Haga clic en **Letras > Letras > Rótulo de insignia**. Se abre una
    ventana con tres líneas.
-4. Escriba el **Texto superior**, por ejemplo `RIVER CLUB`.
+4. Escriba el **Texto superior**, por ejemplo `RIVER`.
 5. Escriba el **Texto central**, por ejemplo `FC`.
-6. Escriba el **Texto inferior**, por ejemplo `SINCE 2026`.
+6. Escriba el **Texto inferior**, por ejemplo `2026`.
 
 ## Ajustar el tamaño
 
-1. Ponga la **Altura** en 6 mm.
+1. Ponga la **Altura** en 8 mm.
 2. Haga clic en **Añadir letras**. El texto está en la insignia y queda
    seleccionado.
-3. En Propiedades del objeto, ponga el **Ancho del óvalo** en 40 mm y el
-   **Alto del óvalo** en 40 mm. Es el anillo por dentro de las letras. El disco
+3. En Propiedades del objeto, ponga el **Ancho del óvalo** en 38 mm y el
+   **Alto del óvalo** en 38 mm. Es el anillo por dentro de las letras. El disco
    mide 60 mm de ancho, así que las letras quedan dentro de su borde.
 
 ![La insignia con su texto](badge-text)

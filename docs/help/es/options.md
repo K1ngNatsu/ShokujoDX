@@ -159,6 +159,11 @@ El programa puede buscar una versión nueva al iniciar.
 - El instalador de Windows y el primer inicio preguntan si quiere la
   comprobación. Sin la comprobación, el programa no usa la red.
 
+La ayuda guarda las preguntas para las que no tiene respuesta, 100 como
+máximo, en su configuración en este equipo. No las envía. **Preguntas sin
+respuesta** en la ventana de ayuda (**Ayuda > Ayuda**) muestra la lista, y
+allí puede copiarla o vaciarla.
+
 ## Ajustes en otros lugares
 
 - Los tiempos de la máquina, los cortes DST y los archivos de máquina: **Bastidor > Ajustes de la máquina**. Vea [Máquinas y bastidores](machines-and-hoops).

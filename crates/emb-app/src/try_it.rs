@@ -350,7 +350,14 @@ pub fn design(name: &str) -> Option<Design> {
             };
             (TEAL, area(leaf(), params))
         }
-        "try-string" => (TEAL, area(leaf(), pattern(FillPattern::String))),
+        "try-string" => {
+            // (At the usual 1.5 mm, 7 layers of thread meet in the curves.)
+            let params = FillParams {
+                spacing_mm: 2.0,
+                ..pattern(FillPattern::String)
+            };
+            (TEAL, area(leaf(), params))
+        }
         "try-cross-fill" => {
             let cross = FillPattern::CrossStitch {
                 cell_mm: 2.5,
@@ -566,10 +573,13 @@ pub fn design(name: &str) -> Option<Design> {
                     .move_to(p(x, 9.0))
                     .line_to(p(x, -7.0))
                     .line_to(p(x + 9.0, -7.0));
-                let border = LineBorder {
+                let mut border = LineBorder {
                     corner,
                     ..LineBorder::new(4.0, ColumnPattern::Satin)
                 };
+                // (Two columns meet at a corner: with the usual underlay the
+                // thread builds up there.)
+                border.column.underlay = emb_model::Underlay::Light;
                 let params = RunningParams {
                     border: Some(border),
                     ..Default::default()
@@ -617,11 +627,11 @@ pub fn design(name: &str) -> Option<Design> {
         }
         "try-badge-text" => {
             let badge = emb_model::Baseline::Badge {
-                rx_mm: 20.0,
-                ry_mm: 20.0,
+                rx_mm: 24.0,
+                ry_mm: 24.0,
                 middle_percent: 100.0,
             };
-            let kind = text("RIVER CLUB\nFC\n2026", "Block Sans", 6.0, 0.0, |l| l.baseline = badge)?;
+            let kind = text("RIVER CLUB\nFC\n2026", "Block Sans", 8.0, 0.0, |l| l.baseline = badge)?;
             (NAVY, kind)
         }
         "try-monogram" => {
@@ -1047,12 +1057,10 @@ mod tests {
             h.st.try_it(s.name);
             assert!(!h.st.selection.is_empty(), "{}", s.name);
             assert!(h.st.focus_properties && !h.st.help.open && h.st.help.again);
-            let bad =
-                h.st.design_info()
-                    .issues
-                    .iter()
-                    .any(|i| i.severity == crate::info::Severity::Error);
-            assert!(!bad, "{}: {:?}", s.name, h.st.design_info().issues);
+            // A sample is an example of good work: the check finds nothing.
+            // (A tartan has a trim at each of its lines, by design.)
+            let issues = h.st.design_info().issues.clone();
+            assert!(issues.is_empty() || s.name == "try-tartan", "{}: {issues:?}", s.name);
             h.st.close_tab();
         }
         for (name, _) in crate::samples::SAMPLES {

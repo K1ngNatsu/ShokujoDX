@@ -19,11 +19,12 @@ user does not know must not do harm.
 2. The reader takes only the keys that it knows, and only commands of the
    work on the design (`shared::allowed`): none of the File menu, of
    **Output** and of **Help**, and none that writes or sends a file, runs a
-   script or changes the options. Else the file does not read, with a message
+   script or changes the options, the keys or the layout of the panels. Else the file does not read, with a message
    that says the step.
 3. **Do It for Me** is off for a lesson of a user. So no click comes from the
    file: it only shows and marks.
-4. Limits: 200 kB, 300 steps, 1000 points in a step, and limits for each text
+4. Limits: 200 kB, 300 steps, a text of 60,000 characters with 3000 parts,
+   1000 points in a step, and limits for each text
    and number. A larger file does not read.
 5. A lesson opens only start designs and samples of the program, and it names
    no file.

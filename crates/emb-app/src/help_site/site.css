@@ -14,6 +14,9 @@ header .name { font-weight: 700; color: var(--ink); text-decoration: none; }
 header input { flex: 1 1 220px; max-width: 520px; min-width: 0; padding: 7px 10px; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
 header nav { display: flex; gap: 12px; margin-left: auto; }
 .page { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
+.page > * { grid-column: 2; grid-row: 1; }
+.page > .side { grid-column: 1; }
+.hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .side { padding: 16px 20px 40px; border-right: 1px solid var(--line); font-size: 14px; line-height: 1.45; }
 .side ul { list-style: none; margin: 4px 0 12px; padding: 0 0 0 10px; }
 .side li { margin: 5px 0; }
@@ -46,7 +49,7 @@ details.movie img { margin-top: 10px; border: 1px solid var(--line); }
 #found a { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
 #found span { display: block; color: var(--ink); }
 @media (max-width: 800px) {
-  .page { display: flex; flex-direction: column-reverse; }
+  .page { display: block; }
   .side { border-right: 0; border-top: 1px solid var(--line); }
   main, #found { padding: 8px 16px 32px; max-width: none; }
   header nav { margin-left: 0; }

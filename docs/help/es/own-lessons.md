@@ -22,7 +22,8 @@ muestra un paso cada vez, marca dónde hacer clic y comprueba el diseño.
 ## Un ejemplo
 
 Escriba este texto con un editor de texto (por ejemplo el Bloc de notas) y
-guárdelo como `gold-dot.emblesson`:
+guárdelo como `gold-dot.emblesson`. (En el Bloc de notas, elija antes **Todos
+los archivos** en **Tipo**: así el nombre no recibe `.txt` al final.)
 
 ```
 title = "A gold dot with a border"

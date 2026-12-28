@@ -21,7 +21,9 @@ use eframe::egui::{self, Color32, FontId, Pos2, Rect, Vec2};
 
 use crate::app::AppState;
 use crate::i18n::tr;
-use crate::ribbon::{Cmd, MORE_KEY, PANEL_KEY, RibbonTab, SelInfo, button_rect};
+use crate::ribbon::{
+    Cmd, PANEL_KEY, RibbonTab, SelInfo, button_rect, command_rect, file_item_rect, quick_rect, way_rect,
+};
 use crate::steps;
 
 /// The start of a link that shows a command: then its place or its name in
@@ -48,6 +50,8 @@ pub enum Target {
     Command(Cmd, RibbonTab, &'static str),
     /// An item of the File menu: the command, its group and its text there.
     File(Cmd, &'static str, &'static str),
+    /// A command that is only next to the File button (Undo, Redo).
+    Quick(Cmd),
     /// A panel of the ribbon (its English title).
     Panel(RibbonTab, &'static str),
 }
@@ -56,14 +60,14 @@ impl Target {
     #[cfg(test)]
     pub fn command(self) -> Option<Cmd> {
         match self {
-            Target::Command(c, ..) | Target::File(c, ..) => Some(c),
+            Target::Command(c, ..) | Target::File(c, ..) | Target::Quick(c) => Some(c),
             Target::Panel(..) => None,
         }
     }
 }
 
 /// The target of a command: its place on the ribbon (the tab `open` first),
-/// else in the File menu.
+/// else in the File menu, else next to the File button.
 pub fn target_of_command(cmd: Cmd, open: RibbonTab) -> Option<Target> {
     let all = crate::ribbon::all_commands();
     let on = |tab: Option<RibbonTab>| {
@@ -71,12 +75,14 @@ pub fn target_of_command(cmd: Cmd, open: RibbonTab) -> Option<Target> {
             .find(|(c, t, p)| *c == cmd && tab.is_none_or(|x| x == *t) && *p != tr("Quick access"))
             .map(|(c, t, p)| Target::Command(*c, *t, p))
     };
-    on(Some(open)).or_else(|| on(None)).or_else(|| {
+    let in_file = || {
         crate::ribbon::FILE_GROUPS.iter().find_map(|g| {
             let (cmd, item) = (g.items)().into_iter().find(|(c, _)| *c == cmd)?;
             Some(Target::File(cmd, (g.name)(), item))
         })
-    })
+    };
+    let quick = || all.iter().any(|(c, ..)| *c == cmd).then_some(Target::Quick(cmd));
+    on(Some(open)).or_else(|| on(None)).or_else(in_file).or_else(quick)
 }
 
 /// The target of a bold text with " > ", in the language of now.
@@ -276,7 +282,7 @@ fn simple_has(target: Target) -> bool {
         Target::Panel(tab, panel) => {
             RibbonTab::visible(true).contains(&tab) && crate::ribbon::simple_panels(tab).contains(&panel)
         }
-        Target::File(..) => true,
+        Target::File(..) | Target::Quick(_) => true,
     }
 }
 
@@ -292,10 +298,11 @@ pub fn wanted(st: &AppState, now: f64) -> Option<Rect> {
 fn find(st: &AppState, target: Target) -> Option<(Rect, bool)> {
     let folded = |panel: &str| button_rect(&steps::folded_name(panel), true).map(|r| (r, false));
     match target {
-        Target::File(_, group, item) => button_rect(item, true)
+        Target::File(cmd, group, _) => file_item_rect(cmd)
             .map(|r| (r, true))
             .or_else(|| button_rect(&format!("File > {group}"), true).map(|r| (r, false)))
             .or_else(|| button_rect("File", false).map(|r| (r, false))),
+        Target::Quick(cmd) => quick_rect(cmd).map(|r| (r, true)),
         Target::Panel(tab, panel) => button_rect(&format!("{PANEL_KEY}{}", tr(panel)), true)
             .map(|r| (r, true))
             .or_else(|| folded(panel).map(|(r, _)| (r, true)))
@@ -304,24 +311,15 @@ fn find(st: &AppState, target: Target) -> Option<(Rect, bool)> {
             if st.settings.ribbon_tab != tab {
                 return button_rect(tab.label(), false).map(|r| (r, false));
             }
-            let label = cmd.meta().1;
             // (The menu of a drop-down button notes its items while it is
-            // open; the command can also be next to the File button.)
-            let quick = button_rect(label, false);
-            let last = button_rect(label, true).filter(|r| Some(*r) != quick || !is_quick(cmd));
-            last.map(|r| (r, true))
-                .or_else(|| button_rect(&format!("{MORE_KEY}{label}"), true).map(|r| (r, false)))
+            // open.)
+            command_rect(cmd)
+                .map(|r| (r, true))
+                .or_else(|| way_rect(cmd).map(|r| (r, false)))
                 .or_else(|| folded(panel))
                 .or_else(|| button_rect(tab.label(), false).map(|r| (r, false)))
         }
     }
-}
-
-/// The command is one of the buttons next to the File button.
-fn is_quick(cmd: Cmd) -> bool {
-    crate::ribbon::all_commands()
-        .iter()
-        .any(|(c, _, p)| *c == cmd && *p == tr("Quick access"))
 }
 
 /// The mark of the frame. Call it at the end of the frame, when the ribbon
@@ -398,7 +396,7 @@ fn end(st: &mut AppState, s: &Shown, used: bool) {
 fn texts(st: &AppState, s: &Shown, itself: bool) -> (String, String, Option<String>) {
     match s.target {
         Target::Panel(_, panel) => (tr(panel).to_string(), String::new(), None),
-        Target::Command(cmd, ..) | Target::File(cmd, ..) => {
+        Target::Command(cmd, ..) | Target::File(cmd, ..) | Target::Quick(cmd) => {
             let (_, name, tip) = cmd.meta();
             if !itself {
                 let way = crate::i18n::fill("Click here: \"{}\" is in this list.", &[&name]);
@@ -513,7 +511,11 @@ mod tests {
 
     impl Screen {
         fn new(size: Vec2) -> Screen {
-            let mut st = base("en");
+            Screen::in_language(size, "en")
+        }
+
+        fn in_language(size: Vec2, lang: &str) -> Screen {
+            let mut st = base(lang);
             st.save_settings = false;
             let mut s = Screen {
                 studio: Studio::new(),
@@ -574,8 +576,7 @@ mod tests {
                 }
                 seen.push(cmd);
                 let target = target_of_command(cmd, RibbonTab::Digitize);
-                // (Some commands are only next to the File button.)
-                let Some(target) = target else { continue };
+                let target = target.unwrap_or_else(|| panic!("{cmd:?} has no target"));
                 let Some((at, itself)) = s.show(target) else {
                     bad.push(format!("{cmd:?} has no mark"));
                     continue;
@@ -583,16 +584,70 @@ mod tests {
                 if !screen.contains_rect(at) {
                     bad.push(format!("{cmd:?}: the mark {at:?} is not on the screen"));
                 }
-                if size.x > 3000.0 {
-                    let more = button_rect(&format!("{MORE_KEY}{}", cmd.meta().1), true).is_some();
-                    if !itself && !more {
-                        bad.push(format!("{cmd:?}: the mark is not on its button"));
-                    }
+                if size.x > 3000.0 && !itself && way_rect(cmd).is_none() {
+                    bad.push(format!("{cmd:?}: the mark is not on its button"));
                 }
             }
             assert!(bad.is_empty(), "at {size:?}: {bad:#?}");
             assert!(seen.len() > 250);
         }
+    }
+
+    /// A command with the name of a tab or of another command (also only in
+    /// a translation: Center and Middle are one word in German) has the mark
+    /// on its own button, and an item of the File menu has it in the menu,
+    /// not on the small button next to File.
+    #[test]
+    fn the_mark_is_on_the_command_and_not_on_a_thing_of_its_name() {
+        let mut tried = 0;
+        for lang in ["en", "de", "es", "ja"] {
+            crate::i18n::set_language(lang);
+            for size in [Vec2::new(1366.0, 768.0), Vec2::new(360.0, 740.0)] {
+                let mut s = Screen::in_language(size, lang);
+                let ribbon = crate::ribbon::all_commands();
+                let file = crate::ribbon::file_commands();
+                let names: Vec<(Cmd, &str)> = ribbon.iter().map(|(c, ..)| (*c, c.meta().1)).collect();
+                let double = |c: Cmd| {
+                    let name = c.meta().1;
+                    RibbonTab::ALL.iter().any(|t| t.label() == name)
+                        || names.iter().any(|(o, n)| *o != c && *n == name)
+                        || c == Cmd::New
+                        || c == Cmd::Save
+                };
+                let mut marks: Vec<(Cmd, Rect)> = Vec::new();
+                let all = ribbon.iter().map(|(c, ..)| *c).chain(file.iter().map(|(c, _)| *c));
+                for cmd in all.filter(|c| double(*c) && !matches!(c, Cmd::Sketch(_))) {
+                    if marks.iter().any(|(c, _)| *c == cmd) {
+                        continue;
+                    }
+                    let target = target_of_command(cmd, RibbonTab::Digitize).unwrap();
+                    let (at, itself) = s.show(target).unwrap();
+                    if !itself {
+                        continue;
+                    }
+                    tried += 1;
+                    let what = format!("{lang} {size:?} {cmd:?} {at:?}");
+                    let screen = Rect::from_min_size(Pos2::ZERO, size);
+                    assert!(screen.contains_rect(at), "{what}");
+                    for t in RibbonTab::ALL {
+                        assert_ne!(button_rect(t.label(), false), Some(at), "{what}: the tab");
+                    }
+                    if matches!(target, Target::File(..)) {
+                        assert!(at.width() > 100.0, "{what}: not in the menu");
+                    }
+                    let tab = s.app.state().settings.ribbon_tab;
+                    let other = marks.iter().find(|(c, r)| {
+                        *r == at
+                            && !matches!(target, Target::File(..))
+                            && ribbon.iter().any(|(o, t, _)| o == c && *t == tab)
+                    });
+                    assert_eq!(other, None, "{what}");
+                    marks.push((cmd, at));
+                }
+            }
+        }
+        crate::i18n::set_language("en");
+        assert!(tried > 40, "{tried}");
     }
 
     /// A folded panel has the mark until the user opens it; then the button

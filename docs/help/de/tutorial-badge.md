@@ -17,17 +17,17 @@ drei Zeilen sind ein Objekt, deshalb können Sie jeden Text später ändern.
 2. Klicken Sie auf **Marineblau** im Streifen **Garne**.
 3. Klicken Sie auf **Schrift > Schrift > Abzeichen-Schriftzug**. Ein Fenster
    mit drei Zeilen öffnet sich.
-4. Tippen Sie den **Text oben**, zum Beispiel `RIVER CLUB`.
+4. Tippen Sie den **Text oben**, zum Beispiel `RIVER`.
 5. Tippen Sie den **Text in der Mitte**, zum Beispiel `FC`.
-6. Tippen Sie den **Text unten**, zum Beispiel `SINCE 2026`.
+6. Tippen Sie den **Text unten**, zum Beispiel `2026`.
 
 ## Die Größe einstellen
 
-1. Setzen Sie die **Höhe** auf 6 mm.
+1. Setzen Sie die **Höhe** auf 8 mm.
 2. Klicken Sie auf **Schrift hinzufügen**. Der Text ist auf dem Abzeichen und ist
    ausgewählt.
-3. Setzen Sie in den Objekteigenschaften die **Breite des Ovals** auf 40 mm und die
-   **Höhe des Ovals** auf 40 mm. Das ist der Ring innerhalb der Buchstaben. Die
+3. Setzen Sie in den Objekteigenschaften die **Breite des Ovals** auf 38 mm und die
+   **Höhe des Ovals** auf 38 mm. Das ist der Ring innerhalb der Buchstaben. Die
    Scheibe ist 60 mm breit, die Buchstaben bleiben also innerhalb ihres
    Rands.
 
@@ -58,7 +58,7 @@ Abzeichen und sticken Sie nur den Rand und den Text.
 - **Die Buchstaben stehen zu nah beieinander.** Machen Sie das Oval größer
   oder den **Zeichenabstand** breiter.
 - **Der Text ist nicht in der Mitte der Scheibe.** Wählen Sie beide aus, und
-  verwenden Sie **Anordnen > Ausrichten > Mitte** und **Mitte**.
+  verwenden Sie **Anordnen > Ausrichten > Mitte** und **Mitte senkrecht**.
 
 ## Weiter
 

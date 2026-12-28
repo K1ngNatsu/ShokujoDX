@@ -43,7 +43,7 @@ use crate::app::AppState;
 use crate::draw::Tool;
 use crate::help::{self, Block};
 use crate::i18n::{fill, tr};
-use crate::ribbon::{Cmd, MORE_KEY, button_rect};
+use crate::ribbon::{Cmd, button_rect, command_rect, way_rect};
 use crate::steps::{self, Miss, Node, Screen, Step};
 
 /// The id and the English title of the lesson window.
@@ -996,16 +996,19 @@ impl Lesson {
                 return button_rect(tab.label(), false).map(|r| Mark::Widget(r, false));
             }
             // In the menu of a drop-down button that is open.
-            if button_rect(&format!("{MORE_KEY}{label}"), true).is_some()
+            if way_rect(cmd).is_some()
                 && let Some(n) = screen.in_window(label)
                 && n.role != egui::accesskit::Role::Window
             {
                 return Some(Mark::Widget(n.rect, true));
             }
             let folded = steps::folded_name(panel);
-            return button_rect(label, true)
+            // (A command next to the File button has only its name.)
+            let alone = || (english.len() == 1).then(|| button_rect(label, true)).flatten();
+            return command_rect(cmd)
+                .or_else(alone)
                 .map(|r| Mark::Widget(r, true))
-                .or_else(|| button_rect(&format!("{MORE_KEY}{label}"), true).map(|r| Mark::Widget(r, false)))
+                .or_else(|| way_rect(cmd).map(|r| Mark::Widget(r, false)))
                 .or_else(|| button_rect(&folded, true).map(|r| Mark::Widget(r, false)))
                 // The ribbon is folded: its tab opens it.
                 .or_else(|| button_rect(tab.label(), false).map(|r| Mark::Widget(r, false)));

@@ -38,6 +38,10 @@ const PREFIX: &str = "my-lesson-";
 const MAX_BYTES: usize = 200_000;
 const MAX_LESSONS: usize = 200;
 const MAX_STEPS: usize = 300;
+/// The text of a lesson: the longest topic of the program has less.
+const MAX_BODY: usize = 60_000;
+/// The parts (bold, links, code) of its text: the window draws all of them.
+const MAX_SPANS: usize = 3000;
 const MAX_POINTS: usize = 1000;
 const MAX_TEXT: usize = 400;
 const MAX_MM: f64 = 1000.0;
@@ -198,6 +202,11 @@ fn allowed(cmd: Cmd, tab: RibbonTab) -> bool {
             | Cmd::HoopTemplate
             | Cmd::FontTestSheet
             | Cmd::Turntable
+            // The settings and the files of the user.
+            | Cmd::ImportChart
+            | Cmd::Toggle(crate::ribbon::Flag::DarkMode)
+            | Cmd::ResetPanels
+            | Cmd::Sketch(crate::ribbon::SketchCmd::Keys)
     );
     of_the_design
         && !never
@@ -320,6 +329,9 @@ fn check_step(s: &Step) -> Result<(), String> {
 /// The links of the text go to topics, and its pictures are samples of the
 /// program.
 fn check_text(body: &str) -> Result<(), String> {
+    if body.chars().count() > MAX_BODY {
+        return Err(tr("The lesson is too large.").into());
+    }
     let mut texts = Vec::new();
     for b in crate::help::blocks(body) {
         match b {
@@ -335,7 +347,11 @@ fn check_text(body: &str) -> Result<(), String> {
             Block::Code(_) => {}
         }
     }
-    for s in texts.iter().flat_map(|t| crate::help::spans(t)) {
+    let spans: Vec<Span> = texts.iter().flat_map(|t| crate::help::spans(t)).collect();
+    if spans.len() > MAX_SPANS {
+        return Err(tr("The lesson is too large.").into());
+    }
+    for s in spans {
         if let Span::Picture(_, id) | Span::Link(_, id) = s
             && let Some(name) = id.strip_prefix(crate::samples::LINK)
             && crate::samples::design(name).is_none()
@@ -410,6 +426,8 @@ mod tests {
             ("click = [nan, 0.0]", "1000 mm"),
             ("key = \"F4\"", "F4"),
             ("shell = \"rm\"", "shell"),
+            ("command = \"View > Workspace > Dark Mode\"", ""),
+            ("command = \"Color > Thread Chart > Import Chart\"", "cannot use"),
         ] {
             let e = error(&format!("{good}\n[[step]]\n{add}\n"));
             assert!(!e.is_empty() && e.contains(why), "{add}: {e:?}");
@@ -419,6 +437,12 @@ mod tests {
         let long = format!("{good}\n[[step]]\ntype = \"{}\"\n", "x".repeat(MAX_TEXT + 1));
         assert!(error(&long).contains("too long"));
         assert!(!error(&"x".repeat(MAX_BYTES + 1)).is_empty());
+        // A text that would hold the window at each frame.
+        for part in ["![", "[[", "**a**", "word "] {
+            let body = part.repeat(100_000 / part.len());
+            let e = error(&good.replacen("## Draw the dot", &format!("{body}\n\n## Draw the dot"), 1));
+            assert_eq!(e, "The lesson is too large.", "{part}");
+        }
         assert!(!error("title = \"\"\ntext = \"\"\nstep = []").is_empty());
     }
 

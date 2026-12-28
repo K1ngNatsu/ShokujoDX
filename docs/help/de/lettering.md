@@ -213,7 +213,7 @@ nicht.
 erstellt ein neues Design mit den Buchstaben einer Schrift, zum Sticken und
 Ansehen:
 
-- **Kleinste**, **Mitte** und **Größte**: die Größen des Größenbereichs der
+- **Kleinste**, **Mittlere** und **Größte**: die Größen des Größenbereichs der
   Schrift. Schalten Sie eine Größe aus, die Sie nicht möchten, oder geben
   Sie eine andere Höhe ein.
 - **Zeichen**: die Buchstaben, Ziffern und Zeichen, alle Zeichen der

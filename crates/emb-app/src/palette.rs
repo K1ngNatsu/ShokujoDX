@@ -530,8 +530,6 @@ mod tests {
         assert!(search(&all, "zzqx").is_empty());
     }
 
-    /// What users type (the review of 2026-12-23): 21 of these words found
-    /// nothing, and "hat" found each tooltip with "that".
     /// The names that users of other programs know (the topic "If you know
     /// another embroidery program") find the command of the topic, in each
     /// language (P19 Part 1 Milestone 6).
@@ -573,6 +571,8 @@ mod tests {
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
+    /// What users type (the review of 2026-12-23): 21 of these words found
+    /// nothing, and "hat" found each tooltip with "that".
     #[test]
     fn everyday_words_find_their_command() {
         use crate::draw::Tool;

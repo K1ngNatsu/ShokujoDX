@@ -18,6 +18,10 @@ This file has the notes of one area of the project. Translations, the help topic
 - Show Me (ADR 0380, `show_me.rs`): a bold place or command name of a topic is a link that opens the tab and marks the button. The reason why a command cannot run comes from the same function as the tooltip of the gray button.
 - Samples (ADR 0381, `try_it.rs`): `![text](sample:<name>)` is a picture that the program draws from a sample design (a line of its own, with **Try It**, or a cell of a table). It adds no bytes. A new stitch type gets a sample in `try_it::ALL` and its picture in the topic. `cargo test --release -p emb-app -- --ignored write_sample_pictures` writes all of them to `target/samples` to look at.
 - A sample can be the start design of a tutorial too; a start design with nothing to select goes in `try_it::EMPTY`.
+- A place of a button is `ribbon::command_rect(cmd)` (also `way_rect`, `file_item_rect`, `quick_rect`), not its text: two buttons, or a button and a tab, can have one text in a language or on a phone. `the_mark_is_on_the_command_and_not_on_a_thing_of_its_name` checks it.
+- A step where the user types a text of their own ("for example `X`") has `any = true`; a test looks for it.
+- A sample of Try It has no finding in Design Info (the tartan has its trims by design).
+- The search of the help and `help_site/site.js` have the same steps for typing errors: change both.
 - Sew-out Problem (ADR 0382, `doctor.rs`): a new problem gets its text, its checks and its causes outside the design. The checks use the settings of the fabric and Design Info; do not put other limits there.
 - The words of the help search are in `data/help-words.toml` (ADR 0384): `stop`, `same` and `asks`. The key of `asks` is `topic#n`, where n counts all `##` and `###` headings: when a topic gets a new section, the keys after it move, and `the_first_answer_is_right` finds that. A new area of work gets a question in `help::tests::QUESTIONS`.
 - The words of the command search are in `data/search-words.toml`. The topic `other-programs` has the usual words for a tool (never a word that only one maker uses); a test looks for each of them.

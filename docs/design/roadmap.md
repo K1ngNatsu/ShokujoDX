@@ -213,6 +213,53 @@ to 247 pages) and 40 MB of sample pictures.
 **Not proved here:** what needs people (`open-work.md`, section 3), and the
 CI job of the website, which did not run yet.
 
+**The independent review** found more, all fixed:
+
+- **Show Me** marked the wrong thing when two things have one name. On a
+  phone, Help, Show Stitches and Show Artwork got the mark on their tab. **New**
+  and **Save** got it on the small icon beside File, off the screen of a
+  phone. In German, Spanish and Japanese, Center, Middle, Bottom and Down
+  changed places. The place of a button is kept by its command now (ADR 0380).
+  Undo and Redo did nothing with Show Me.
+- German and Japanese had one word for the alignments Center and Middle, so
+  the help said "Mitte und Mitte". They have two words now.
+- **Sew-out Problem**: letters of fills were checked as columns; small letters
+  got the advice to use more underlay, which makes them worse; a stitch file
+  got advice that it cannot follow (its fabric, Fix Stitches with no stitches
+  to fix); a correction changed values that were right; puff got the advice to
+  split its stitches, which cuts the foam wrong; the list of corrections kept
+  one that Undo took back.
+- **The badge tutorial** did not go on when the user typed a text of their own.
+  It also asked for letters of 6 mm in a font for 8 mm and more, so its result
+  had a warning. The monogram and the correction of a letter had the first
+  fault too. A test looks for both now.
+- **A badge**: a push of Enter after the middle text moved that text up
+  (a fault of P27). Empty lines at its ends do not count now.
+- **Samples**: String, Corners and Badge text had warnings in Design Info. A
+  sample has none now (Tartan has its trims by design).
+- **The search of the help** had no answer for a typing error ("aplique",
+  "undrelay"), for a text with no accents ("tamano", "groesse") or for the
+  spelling "stabiliser", and "Next", a list of links, was often the first
+  answer (ADR 0384). The website has the same.
+- **A lesson of a stranger** with 200 kB of brackets took more than three
+  seconds to read, in a test build. The reader takes linear time, and the text has a
+  limit. Such a lesson could also ask for Dark Mode, Import Chart, the keys of
+  the sketch and Reset Panels, which change the settings (ADR 0385).
+- **The website**: the page of the stitch types loaded up to 15 MB of pictures
+  for a phone, and each page loaded the index of the search (1 to 3 MB). The
+  keyboard and a screen reader came through the list of all topics before the
+  text. Nothing said that the help can be newer than the program of the
+  reader (ADR 0387). The website has 165 MB now, not 218 MB, and a manual
+  9 MB, not 14 MB.
+- The privacy text and the topic of the options did not say that the questions
+  with no answer stay in the settings. The topic "Write your own lesson" did
+  not say how Notepad saves the ending.
+
+The website was opened in Chromium, Firefox and WebKit, 1280 and 390 points
+wide, light and dark, in four languages: 72 pages with no error, no request to
+another server, and a movie only after a click. Its 37,781 links have no dead
+one.
+
 ## Audit of P31 (2026-12-27)
 
 After the seven milestones (ADR 0320 to 0327): the change read again with

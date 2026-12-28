@@ -474,6 +474,7 @@ fn show_page(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, page: FilePage, 
             let enabled = st.can(cmd, s);
             let keys = cmd.keys(&ctx).unwrap_or_default();
             let mut r = page_item(ui, glyph, text, tip, &keys, enabled);
+            note_file_item(cmd, r.rect);
             if let Some(why) = st.why_not(cmd, s) {
                 r = r.on_hover_text(why).on_disabled_hover_text(why);
             }

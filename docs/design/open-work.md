@@ -200,8 +200,15 @@ the roadmap.
   computer; bold Japanese text shows in blue, because that font has one
   weight. The manual has the numbers of pages, not links to click.
 - A lesson of a user has no pictures of its own and no Do It for Me.
-- The website of the help is not published; its search is checked with
-  Node.js, and its pages in one browser.
+- The website of the help is not published. Its search is checked with
+  Node.js, and its pages in three browser engines, but not with a screen
+  reader.
+- The search corrects a typing error only in words with letters: a Japanese
+  word needs its right characters. In a short word (three letters) it corrects
+  nothing.
+- The start design of the club crest has 5.6 layers of thread in one place
+  (the limit is 5.0): it is of before P19, and three tutorials use
+  it.
 
 ### Lettering control (P27)
 

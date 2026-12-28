@@ -21,7 +21,8 @@ time, marks what to click and checks the design.
 ## An example
 
 Make this text with a text editor (for example Notepad), and save it as
-`gold-dot.emblesson`:
+`gold-dot.emblesson`. (In Notepad, first set **Save as type** to **All
+files**: the name then gets no `.txt` at its end.)
 
 ```
 title = "A gold dot with a border"

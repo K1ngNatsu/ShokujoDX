@@ -194,7 +194,7 @@ for each character and do not shape the text.
 **Lettering > Font Test Sheet** (or **Test Sheet** in the font list) makes
 a new design with the letters of a font, to sew and to look at:
 
-- **Smallest**, **Middle** and **Largest**: the sizes of the size range of
+- **Smallest**, **Medium** and **Largest**: the sizes of the size range of
   the font. Clear a size that you do not want, or type another height.
 - **Characters**: the letters, digits and marks, all characters of the
   font, a part of them, or **My text**.

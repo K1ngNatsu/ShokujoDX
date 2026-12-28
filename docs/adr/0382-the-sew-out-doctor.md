@@ -17,6 +17,10 @@ them in the design.
 2. The checks are those of the program: the settings of the fabric, Design
    Info, the density map, the locks and the trims. The doctor has no limits
    of its own that say something else than these.
+   Lettering is checked by the parts that sew: letters of columns by their
+   columns, letters of fills by their fills. Small letters keep their light
+   underlay, and puff is not split. A design with no objects (a stitch file)
+   gets only advice that it can follow.
 3. **Show** selects the objects. A correction is one undo step. It changes
    only the objects of the cause, and no locked or hidden object. If the
    program cannot correct the cause alone, the row has a button for the

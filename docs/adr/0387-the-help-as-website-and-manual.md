@@ -17,10 +17,16 @@ tutorials that remain not done yet"). P19 Part 1 Milestone 7.
 3. The search is the search of the program: the program writes its index, and
    `site.js` has the same steps. When Node.js is there, the command asks the
    questions of the help test in both and wants the same first answers.
-4. The manual is a PDF by `emb_render::pdf`, which gets marks (the list of the
+   The index has more than 1 MB: it loads with the first use of the search
+   field, not with each page.
+4. The pictures of the samples are JPEG files, and a table has small ones: the
+   page of the stitch types is 1 MB, not 15 MB.
+5. The site and the manual say that they can be newer than the program of the
+   reader.
+6. The manual is a PDF by `emb_render::pdf`, which gets marks (the list of the
    topics at the side of a reader). A link has the number of its page. The
    ribbon tabs and the list of changes are not in the manual.
-5. Nothing is published. The CI has a job that makes the site by hand
+7. Nothing is published. The CI has a job that makes the site by hand
    (`workflow_dispatch`) and keeps it as a file to download. To publish it,
    the owner puts the folder on the branch of GitHub Pages and sets
    `help::WEB_HELP` to its address. Then the Help window shows **On the Web**
