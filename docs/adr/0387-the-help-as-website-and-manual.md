@@ -1,0 +1,32 @@
+# ADR 0387: The help as a website and a manual
+
+Date: 2026-12-28 · Status: Accepted (the owner: "finish out the Help and
+tutorials that remain not done yet"). P19 Part 1 Milestone 7.
+
+## Decision
+
+1. One command writes both from the topics of the program, in the four
+   languages, to `target/help-site`:
+   `cargo test --release -p emb-app -- --ignored write_help_site --nocapture`.
+   It is test code (`help_site/`), as the pictures of the windows are, so the
+   program does not get larger and there is no second reader of the Markdown.
+2. The site is plain HTML, one style file and one script. All links are
+   relative: it works in a folder beside the web version of the program, and
+   from a folder on a disk. It loads nothing from another server and has no
+   cookies and no counters.
+3. The search is the search of the program: the program writes its index, and
+   `site.js` has the same steps. When Node.js is there, the command asks the
+   questions of the help test in both and wants the same first answers.
+4. The manual is a PDF by `emb_render::pdf`, which gets marks (the list of the
+   topics at the side of a reader). A link has the number of its page. The
+   ribbon tabs and the list of changes are not in the manual.
+5. Nothing is published. The CI has a job that makes the site by hand
+   (`workflow_dispatch`) and keeps it as a file to download. To publish it,
+   the owner puts the folder on the branch of GitHub Pages and sets
+   `help::WEB_HELP` to its address. Then the Help window shows **On the Web**
+   for each topic. Until then the constant is `None` and there is no link.
+
+## Consequences
+
+The Japanese text of the manual uses a standard font of the PDF reader that
+is not in the file (ADR 0111).

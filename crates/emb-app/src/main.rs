@@ -62,6 +62,8 @@ mod gaps;
 mod ghost;
 mod guides;
 mod help;
+#[cfg(test)]
+mod help_site;
 mod hooping;
 mod hoops;
 mod i18n;
