@@ -261,6 +261,121 @@ wide, light and dark, in four languages: 72 pages with no error, no request to
 another server, and a movie only after a click. Its 37,781 links have no dead
 one.
 
+## Audit of P35, Milestone 2 (2026-12-28)
+
+The moving tilt view on the graphics card (ADR 0371): the picture of the card
+against the picture of the processor (10 designs, up to 7 lights, 3 points of
+view), the change to the picture at rest for all designs of the view bench, forced
+faults, the mouse in the drawn view, and a read of the changes. All of it ran on
+four adapters (NVIDIA with Vulkan and with OpenGL, an integrated AMD adapter, and
+the software adapter for the compare).
+
+**Measures** (a view of 1600 x 1000 pixels, a turn, the median in ms; before is the
+light and the picture with half of the pixels on each side):
+
+| Design | Before | NVIDIA | AMD, integrated |
+| --- | --- | --- | --- |
+| Letters, all | 38 to 64 | 0.7 | 24 |
+| Letters, near | 64 to 93 | 1.6 | 25 (one ray) |
+| High foam, all | 42 to 67 | 2.4 | 38 (one ray) |
+| High foam, near | 88 to 161 | 10 | 38 (one ray, half of the pixels) |
+| 147,000 threads, all | 44 to 52 | 0.5 | 7 |
+| 920,000 threads, all | 51 to 72 | 0.4 | 7 |
+
+At the moment of the change, the mean light differs by less than 0.6 % in each
+design, and areas of 16 pixels by less than 3 %. The limits of the test are 1 %
+and 4 %.
+
+**Fixed.**
+
+- **Lace.** A thread with no fabric under it was dark in the picture of the card.
+- **The mean of the rays** was in the colors of the screen, so the moving view
+  was up to 4.7 % darker. It is in linear light now.
+- **High designs.** The limit of the steps of a picture left foam from near to the
+  processor, also with a fast card. The time of the first pictures gives the
+  limit now, and a card that is not fast enough draws a smaller picture.
+- **Large designs** were a fault of the card: after three of them, no other
+  design was drawn. They are no fault now.
+- **Close** in the tilt view took the picture away that the same frame showed.
+- **The second view** (two designs side by side) kept the memory of the card.
+- **The setting** was gray with the thread look off, but the tilt view works then too.
+
+**The program itself** (its window, NVIDIA, a design of two colors, Turn by itself): the
+picture of the card from 0.23 seconds after the first move, 17 ms between two
+frames (the speed of the screen) and 19 ms at most, the picture of the processor 0.4
+seconds after the stop, and nothing on the card after Close.
+
+**Found, and not a part of P35.** The heights of the 3D look grow with no limit
+where rows of stitches lie nearer than about 0.1 mm to each other (more than four
+times the usual density) over a large area. `open-work.md` (section 5) has it.
+
+### The independent review (2026-12-28)
+
+A second reviewer looked for faults with frames drawn as the program draws them
+(starts and stops, another size of the window, the zooms 1, 1.25, 1.5 and 2 of the
+system, lace, another tab), with forced slow pictures, and with 53 changes of the
+program of the card, one at a time, to see if the tests fail.
+
+**Fixed.**
+
+- **The view stopped at the last picture of the card** when the light, the design
+  or the size of the window changed in each frame just after a move (a drag of the
+  light, for example). Each frame also started a thread for a picture that no frame
+  showed. The processor draws now at once.
+- **A good card went off for ever.** One picture of more than 250 ms was an error
+  of the card, and three of them (or three busy moments in a day) put the card off
+  until the next start. Such a picture is a slow one now, a surface gets a new try
+  after 20 seconds, good pictures take the slow ones away, and the card draws all
+  rays again when it has time.
+- **Another tab.** After a change of the tab in a turn, the card drew the design of
+  the tab before for a moment, and its memory stayed.
+- **Lace** was brighter at its edges in the last frame of the change to the picture
+  at rest: the clear pixels showed the last picture of the card.
+- **The test that ties the two programs** did not fail for 17 of the 53 changes (the
+  highlight and the shadow of the second light, the glints, the second color of a
+  fabric and others): the limits were means over the whole picture. It has the worst
+  area, narrow limits, and fabrics with a second color now, and fails for 14 of
+  those 17. The three others change nothing that shows: the start of the tone curve
+  (its knee is at 1), and two small parts of the light where threads cross.
+- **No adapter in the CI** was not visible. The tests write "NOT TESTED" now, as a
+  warning on the page of the run.
+- **The heights of a very dense design** had no limit (7e20 mm at 70,000 stitches of
+  the synthetic design, infinity at 100,000). The cause: the lift of
+  `surface::bend` can be higher than the highest point under the stitch, and each row
+  got it again. A stitch over 8 mm does not get it now. All snapshots are the same.
+- **Texts.** The help says what the Turntable of a product is, its topic is found with
+  the new words in all languages, and ADR 0371 does not name the view filter and the
+  player (the tilt view has never used them).
+
+**Right.** The place, the size and the light at each moment, no work at the start and
+at rest, errors in their scopes, the loss of the device, the setting with the
+Thread Look menu in four languages, no code of the trial. On the small AMD adapter the
+longest picture was 130 ms (high foam, heights ×10, 75°, 2560 x 1400 pixels).
+
+## Audit of P35, Milestone 1 (2026-12-28)
+
+The trial of the 3D view on the graphics card (ADR 0370,
+`p35-trial-report.md`): the look against the view of today on four adapters
+(NVIDIA with Vulkan and with OpenGL in the limits of WebGL2, an integrated AMD
+adapter, and the software adapter), an empty design and a design of 1 km, the
+window with each renderer, and a read of the changes.
+
+**Fixed.**
+
+- **OpenGL.** The program read a depth texture, and OpenGL does not permit it.
+  The height is also a color now.
+- **Tilt view.** The fabric had a thick edge, and the foot of high parts was
+  gray.
+- **Quilting.** The loft at 4 pixels for each mm made lines. It has 8 now.
+- **The window.** The light of the fabric did not change with the height of the
+  light. A slow adapter made seconds of work for each turn: it has less
+  detail while the view moves. A design with no fabric color showed no fabric.
+  After a design that is too large for the card, no other design was drawn.
+
+**Known limits** are in `open-work.md` (section 5).
+
+**The standard view** has no change: the snapshots of `view_bench` are the same.
+
 ## Audit of P31 (2026-12-27)
 
 After the seven milestones (ADR 0320 to 0327): the change read again with

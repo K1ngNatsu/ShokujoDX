@@ -90,6 +90,10 @@ pub const BEND_MM: f64 = 0.3;
 /// A rounded stitch can press into the threads under it by this part of
 /// its thickness; where it would go deeper, it is lifted (with no corner).
 pub const SINK: f64 = 0.5;
+/// A stitch that is higher than this (and two times its foam) is not lifted
+/// over the highest point under it, mm. No usual design is so high: real
+/// thread on foam of 3 mm has less.
+const PILE_MM: f64 = 8.0;
 /// The foam of puff is under a stitch from this far after its needle
 /// points (the needle cuts the foam at the edge of the column), mm.
 pub const FOAM_EDGE_MM: f64 = 0.3;
@@ -1225,6 +1229,13 @@ fn lay_one(
         &mut sc.lift,
         &mut sc.sums,
     );
+    // The lift of `bend` can be higher than the highest point under the stitch.
+    // Where rows lie nearer than about 0.12 mm, each stitch gets that on the one
+    // before, and the heights would grow without limit.
+    let most = sc.under.iter().copied().fold(PILE_MM + 2.0 * s.lift_mm, f64::max);
+    for v in &mut sc.line {
+        *v = v.min(most);
+    }
     let thick = THICKNESS * width / (1.0 + PRESS * f64::from(layers));
     sc.z.clear();
     for (k, u) in sc.line.iter().enumerate() {
@@ -2277,7 +2288,7 @@ fn wave(t: f64) -> f64 {
 }
 
 /// How long a shadow can be, mm.
-const SHADOW_MAX_MM: f64 = 4.0;
+pub(crate) const SHADOW_MAX_MM: f64 = 4.0;
 
 /// How much threads press a pile down where they cover the part `cover` of
 /// the area round a place (0 to 1): a wide area of thread holds the loops
@@ -2312,7 +2323,7 @@ fn shadow_reach(l: &Lighting, top: f64) -> f64 {
 }
 /// A part this far above the line to the light makes a full shadow, mm (a
 /// softer shadow for less).
-const SHADOW_SOFT_MM: f64 = 0.08;
+pub(crate) const SHADOW_SOFT_MM: f64 = 0.08;
 
 /// The side of the squares of [`Tops`], pixels.
 const TOP_SQUARE: usize = 16;
@@ -3351,6 +3362,21 @@ mod tests {
             .map(|k| strand((40.0 + k as f64, 40.0), (41.0 + k as f64, 40.5)))
             .collect();
         (fill, satin, far)
+    }
+
+    /// Rows nearer than about 0.12 mm over a large area: the heights had no
+    /// limit (7e20 mm at 70,000 stitches, no number at 100,000).
+    #[test]
+    fn the_heights_of_a_very_dense_design_have_a_limit() {
+        let d = crate::stress::make(100_000);
+        let strands = crate::strand::strands(&d, &Default::default());
+        let laid = lay(&strands, &[]);
+        assert!(laid.top() < PILE_MM + 1.0, "{}", laid.top());
+        assert!(laid.z.iter().all(|z| z.is_finite()));
+        // A design of the usual density is far from the limit.
+        let d = crate::stress::make(40_000);
+        let strands = crate::strand::strands(&d, &Default::default());
+        assert!(lay(&strands, &[]).top() < 1.0);
     }
 
     #[test]

@@ -75,6 +75,8 @@ pub struct AppState {
     pub check_cache: crate::checks::CheckCache,
     /// The tilt view (ADR 0129).
     pub tilt: crate::tilt::TiltView,
+    /// The graphics card for the tilt view while it moves (ADR 0371).
+    pub tilt_card: crate::tilt_card::Shared,
     /// The magnifier of the canvas (ADR 0129).
     pub magnifier: crate::viewer::Magnifier,
     /// Before and After: the stitches of the design before (ADR 0129).
@@ -867,6 +869,7 @@ impl EmbApp {
         }
         // The program does not use the graphics card (v0.3 plan, Stage 1).
         let adapter = cc.wgpu_render_state.as_ref().map(|r| r.adapter.get_info());
+        state.tilt_card = crate::tilt_card::Shared::of(cc.wgpu_render_state.as_ref());
         // The quality of the 3D look: chosen one time, from a short measure
         // (Fast with the software renderer; ADR 0130).
         if !state.settings.look.measured {
@@ -1050,6 +1053,7 @@ impl AppState {
             show_travel: false,
             check_cache: Default::default(),
             tilt: Default::default(),
+            tilt_card: Default::default(),
             magnifier: Default::default(),
             before_after: None,
             parts_view: Default::default(),
