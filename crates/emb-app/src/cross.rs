@@ -40,6 +40,13 @@ pub struct CrossUi {
     strokes: u64,
 }
 
+impl CrossUi {
+    /// Another design comes in front: its cells are not of this stroke.
+    pub fn end_stroke(&mut self) {
+        self.stroke = None;
+    }
+}
+
 fn cross_of(o: &DesignObject) -> Option<&CrossStitch> {
     match &o.kind {
         ObjectKind::CrossStitch(x) => Some(x),

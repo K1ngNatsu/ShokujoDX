@@ -39,6 +39,8 @@ pub struct DocSlot {
     /// own, so a job of one tab does not stop Convert on another (the audit
     /// of 2026-12-11).
     pub convert_job: Option<crate::vectors::ConvertJob>,
+    /// Before and After of this design.
+    pub before_after: Option<crate::viewer::BeforeAfter>,
 }
 
 /// A view of the design next to the main one (View > Split view), with its
@@ -119,10 +121,34 @@ impl AppState {
         // (Also the start of a drag of Place Motif.)
         self.draw.motif_from = None;
         self.drag_ended();
+        self.beside.carrying.now = None;
+        self.beside.carrying.ask = None;
+        self.beside.carrying.dropped = None;
         // Copy Again in another design has the way as it is now.
         self.keep_copy_way();
         // The Picture to Design wizard is for the picture of this tab.
         self.wizard = None;
+        // A row number that the user types, and threads that a window keeps
+        // for its next object: the numbers are of this design (ADR 0318).
+        self.seq_place = None;
+        self.seq_scroll_to = None;
+        self.fabric_dialog = None;
+        if matches!(self.template_dialog, Some(crate::styles::TemplateDialog::Save { .. })) {
+            self.template_dialog = None;
+        }
+        self.artwork.trace_thread = None;
+        self.blends.design_changed();
+        self.column_bands.threads.fill(None);
+        for (thread, _) in &mut self.color_fills.colors {
+            *thread = None;
+        }
+        self.cross.end_stroke();
+        self.photo_editor.design_changed();
+        // The area that Save Picture saves, and a drag that sets it.
+        if self.save_picture.drawing.is_some() {
+            self.end_picture_area(None);
+        }
+        self.save_picture.rect = None;
         self.doc.end_merge();
     }
 
@@ -143,6 +169,7 @@ impl AppState {
             cursor: self.cursor.take(),
             doc_id: std::mem::replace(&mut self.doc_id, fresh_doc_id()),
             convert_job: self.convert_job.take(),
+            before_after: self.before_after.take(),
         }
     }
 
@@ -178,6 +205,7 @@ impl AppState {
         self.info_cache = None;
         self.doc_id = s.doc_id;
         self.convert_job = s.convert_job;
+        self.before_after = s.before_after;
         self.reset_transient();
         // Lettering of this design can be laid out before its routes came.
         self.fonts.recheck_routes();
@@ -199,6 +227,11 @@ impl AppState {
         self.export = None;
         self.output = None;
         self.preview = None;
+        // Send to USB for the design that was in front (the files of the
+        // library are of no tab).
+        if self.send_dialog.as_ref().is_some_and(|d| d.library.is_none()) {
+            self.send_dialog = None;
+        }
         self.player.playing = false;
         self.hoopings_ui = Default::default();
     }
@@ -219,21 +252,27 @@ impl AppState {
         }
         self.end_design_windows();
         let cur = self.take_slot();
+        let left = cur.doc_id;
         self.tabs[self.active_tab] = Some(cur);
         if let Some(s) = self.tabs[i].take() {
             self.put_slot(s);
         }
         self.active_tab = i;
         self.split.fit_requested = true;
+        // The design shows in the other view: that view is the active one
+        // now, and the design does not show two times (ADR 0318).
+        if self.other_doc() == Some(self.doc_id) {
+            self.entered_other(left);
+        }
     }
 
     /// Opens an empty tab after the others and makes it active. A blank
     /// active design is used again instead.
     pub fn open_tab(&mut self) {
-        self.end_design_windows();
         if self.is_blank() {
             return;
         }
+        self.end_design_windows();
         let cur = self.take_slot();
         self.tabs[self.active_tab] = Some(cur);
         self.tabs.push(None);
@@ -261,9 +300,20 @@ impl AppState {
             return;
         }
         self.tabs.remove(self.active_tab);
-        self.active_tab = self.active_tab.min(self.tabs.len() - 1);
+        let near = self.active_tab.min(self.tabs.len() - 1);
+        // With two views, the view of the closed design gets another design,
+        // not the one of the other view; with no other design, the other
+        // view stays alone.
+        let other = self.other_doc();
+        let free = |i: &usize| self.tabs[*i].as_ref().is_some_and(|s| Some(s.doc_id) != other);
+        let next = (0..self.tabs.len()).filter(free).min_by_key(|i| i.abs_diff(near));
+        self.active_tab = next.unwrap_or(near);
         if let Some(s) = self.tabs[self.active_tab].take() {
             self.put_slot(s);
+        }
+        if other == Some(self.doc_id) {
+            self.entered_other(self.doc_id);
+            self.close_pair();
         }
         self.split.fit_requested = true;
     }
@@ -366,6 +416,7 @@ pub fn canvas_with(ui: &mut egui::Ui, st: &mut AppState, v: &mut SplitView) {
 pub fn strip(ui: &mut egui::Ui, st: &mut AppState) {
     let mut switch = None;
     let mut close = None;
+    let mut rects = Vec::new();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         for i in 0..st.tab_count() {
@@ -377,7 +428,9 @@ pub fn strip(ui: &mut egui::Ui, st: &mut AppState) {
             } else {
                 RichText::new(text)
             };
-            if ui.selectable_label(active, label).clicked() {
+            let tab = ui.selectable_label(active, label);
+            rects.push(tab.rect);
+            if tab.clicked() {
                 switch = Some(i);
             }
             if ui
@@ -399,8 +452,13 @@ pub fn strip(ui: &mut egui::Ui, st: &mut AppState) {
             st.request(Pending::New);
         }
     });
+    st.beside.carrying.tabs = rects;
+    st.beside.carrying.strip = Some(egui::Rect::from_x_y_ranges(
+        ui.max_rect().x_range(),
+        ui.min_rect().y_range(),
+    ));
     if let Some(i) = switch {
-        st.switch_tab(i);
+        st.press_tab(&ui.ctx().clone(), i);
     }
     if let Some(i) = close {
         st.switch_tab(i);

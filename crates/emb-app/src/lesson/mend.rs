@@ -433,6 +433,17 @@ impl Lesson {
             if let Some(i) = self.doc.and_then(|d| tab_of(st, d)) {
                 st.switch_tab(i);
             }
+            // The other tab came before the marked step began, and a window
+            // ends at a change of the design (ADR 0318): its command again.
+            let in_window = self.current().is_some_and(|s| {
+                s.choose.is_some() || s.set.is_some() || s.field.is_some() || s.button.is_some() || s.unfold.is_some()
+            });
+            if in_window
+                && self.place().is_none()
+                && let Some(to) = self.opener()
+            {
+                self.go_back_to(st, to);
+            }
             return;
         }
         if trouble == Trouble::NoCanvas {

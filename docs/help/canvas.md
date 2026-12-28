@@ -2,7 +2,7 @@
 id: canvas
 title: The canvas and the selection
 group: design
-keywords: dock, docked, command window, corner, canvas, zoom, pan, move, view, select, selection, crossing, box, lasso, nudge, arrow, handles, scale, hide, grid, guides, ruler marker, construction line, construction point, dashed, lock guide, guide color, intersection, rulers, snap, measure, views, split view, overview, other design, compare, side by side, panels, dark mode
+keywords: dock, docked, command window, corner, canvas, zoom, pan, move, view, select, selection, crossing, box, lasso, nudge, arrow, handles, scale, hide, grid, guides, ruler marker, construction line, construction point, dashed, lock guide, guide color, intersection, rulers, snap, measure, views, split view, overview, other design, compare, side by side, panels, dark mode, two designs, both designs, copy to another design, move to another design, drag to a tab
 ---
 # The canvas and the selection
 
@@ -32,13 +32,39 @@ back of the machine.
 
 - **View > Overview** shows a small window with all of the design. Drag
   in it to move the view.
-- **View > Views** has:
+- **View > Zoom > Views** has:
   - **Split View**: a second view next to the first, with its own zoom
     and the thread look. Use it to see the real size and a detail at the
     same time.
   - **New View**: up to three more views of the design.
-  - **Other Design**: another open design next to this one. Click **Edit
-    this design** to work on it.
+  - **Other Design**: another open design next to this one (see below).
+
+## Two designs side by side
+
+**View > Zoom > Views > Other Design** shows a second open design, and you can work
+on both. The same command, or the × over a view, goes back to one view.
+
+- The active design has a frame in color, a pencil and its name in bold. The
+  panels, the windows, the keys and Undo work on this design only.
+- Click in the other view to make its design the active one. This first click
+  does nothing else, but a drag of an object works at once. The mouse wheel
+  zooms the view under the pointer.
+- Each view has its own zoom, View options and stitch player, and each design
+  its own hoop and machine. The list over a view shows another open design
+  there. For two views of one design, use **New View**.
+- Drag objects to the other view: they are **copied** there. Hold **Shift** to
+  **move** them. A mark at the pointer says which. On a touch screen, buttons
+  ask after the drop. **Esc** ends the drag. A drop beside the views takes the
+  move back.
+- Drag objects to the tab of a design: they go there at the same place, also
+  when only one design shows.
+- The copies keep their size, and their thread colors come with them. As
+  with Paste, the link to a sketch and the original shapes of an appliqué do
+  not come along. The drag
+  is one undo step in each design that changes. To take back a move, use Undo
+  in both designs.
+- On a tall screen one view is over the other. On a small screen each view is
+  a tab. Drag the line between the views to change their size.
 
 ## Select objects
 

@@ -128,10 +128,10 @@ from one design to the other, and the full work in two designs side by side.
   Save works on the active design. The backups already go through all tabs;
   the pair of views is in the session file, so a restart opens it again.
 - **Small screens and touch**: side by side on a wide canvas, one over the
-  other on a high one, and only the active one below 600 points. A long press
-  and a drag moves objects over.
+  other on a high one, and one view at a time below 600 points. After a
+  drop with a finger, buttons ask: copy or move.
 - **The kiosk and the lessons** have one view: they close the second one.
-- **Speed**: a view with no change draws from its tiles. A probe measures the
+- **Speed**: the stitches of the other view stay from frame to frame. A probe measures the
   frame with two designs of 100,000 stitches; the aim is less than 16 ms.
 
 The order: the state and the focus (ADR 0318), the checks of each window, the
@@ -142,4 +142,4 @@ drag between designs (ADR 0319), then the session, touch and help.
 The phase started on 2026-12-27. Milestones 1 to 5 are done in software, and
 the phase has its audit ("Audit of P30" in the roadmap).
 
-Open: Milestone 6, after Milestones 1 to 5 are in main.
+Milestone 6 is done in software and reviewed (ADR 0318, 0319).

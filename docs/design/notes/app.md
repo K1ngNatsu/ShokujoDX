@@ -87,3 +87,15 @@ This file has the notes of one area of the project. The program window: the star
 - `doc_id` is the number of a design, not of a tab: `start_design` gives a new one also when a blank tab stays. A window or a job that keeps it (the kiosk, Convert, lettering from shapes) stops when it changed.
 - The locked kiosk (`kiosk_lock.rs`, ADR 0347) has a frame of its own: `EmbApp::draw_locked_kiosk` draws only `kiosk::screen`. A new step of `EmbApp::background` or a new way to open a file from outside must ask `kiosk_locked` (`open_from_outside` does it). The test is `a_visitor_cannot_leave_the_locked_kiosk`.
 - A folded part of a window uses `kit::folded`, so the pictures of the windows can open it (`kit::OPEN_PARTS`).
+
+## Two designs side by side
+
+- One design is the active one; the other one waits in its tab (`DocSlot`) and in `beside::ViewState` (ADR 0318). Only `AppState::switch_tab` makes another design the active one. A press or a field that must do it asks with `AppState::ask_design(doc_id)`, because a field writes its text first (`beside_tick`).
+- `AppState::with_other` puts the other design and its view in `AppState` for a time, to draw it or to ask it something. `beside.watching` is on then: the canvas takes no input for the tools.
+- A new field of `AppState` does not compile in the tests until it is in a list of `beside::tests::each_field_has_its_place`. The list says what the field must do at a change of the design. A new field of `DocSlot` or `ViewState` needs its exchange.
+- `carry.rs` (ADR 0319) is the only code that changes a design that is not the active one. The copies come from `Design::copies_from` in `emb-model`; a new kind of link or a new place with a thread number needs its line there (or in `paste_objects_with`).
+- What is under the pointer comes from `Pair::shown` (the last frame that was drawn), and the layout from the dock (`beside::placed`). Do not keep a place or a layout of the views in another field. `AppState::check_views` checks both in each frame of the tests.
+- A mesh of stitches on a canvas takes `AppState::mesh_limit` as its limit.
+- The stitches of the other view stay in `beside.mesh` (`plan_mesh`). Something new that changes the stitches on the canvas needs its part in `MeshKey`.
+- The session file has the pair of views (`backup::BesideEntry`).
+- The time of a frame with two large designs: `cargo test --release -p emb-app --bin emb-app -- --ignored --nocapture time_of_two`.

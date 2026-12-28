@@ -58,7 +58,7 @@ use emb_render::thread3d::Lighting;
 use emb_stitch::StitchPlan;
 
 use crate::app::AppState;
-use crate::canvas::{CanvasView, MeshLook, fitted_mesh, stitch_mesh};
+use crate::canvas::{CanvasView, MeshLook, stitch_mesh};
 use crate::viewing::ViewFilter;
 
 /// The memory of the lays of the designs that the views showed last: a
@@ -1727,7 +1727,7 @@ pub fn paint(
 ) {
     let view = st.view;
     if let Some(missing) = frame.missing.iter().copied().reduce(|a, b| a.union(b)) {
-        let mesh = fitted_mesh(rect, &view, segs, false, look, table).0;
+        let mesh = crate::canvas::fitted_mesh_with(rect, &view, segs, false, look, table, st.mesh_limit()).0;
         painter
             .with_clip_rect(missing.intersect(painter.clip_rect()))
             .add(Shape::mesh(mesh));
@@ -1742,7 +1742,9 @@ pub fn paint(
             .map(|from| crate::viewing::segments_where(st, from, None))
     };
     if let Some(over) = over {
-        painter.add(Shape::mesh(fitted_mesh(rect, &view, &over, false, look, table).0));
+        painter.add(Shape::mesh(
+            crate::canvas::fitted_mesh_with(rect, &view, &over, false, look, table, st.mesh_limit()).0,
+        ));
     }
     if st.show_jumps {
         let jumps: Vec<(emb_render::Segment, Color32)> = segs

@@ -6,6 +6,7 @@ use eframe::egui::{Event, PointerButton, Pos2, Vec2};
 use emb_geom::{BBox, Path, Point, Transform};
 use emb_model::*;
 
+use crate::manipulate::DragOp;
 use crate::test_util::Harness;
 
 fn p(x: f64, y: f64) -> Point {
@@ -693,8 +694,8 @@ fn cord(length: f64) -> ObjectKind {
 }
 
 /// The cord shows in each picture where its line shows: the flat picture of
-/// Save Picture (over the line that shows its place), the hoop template, the
-/// second design, the approval sheet.
+/// Save Picture (over the line that shows its place), the hoop template and the
+/// approval sheet. (The view of a second design is a canvas as the first one.)
 #[test]
 fn the_cord_shows_in_all_pictures() {
     let (mut h, _) = start(vec![cord(60.0)]);
@@ -729,12 +730,6 @@ fn the_cord_shows_in_all_pictures() {
         .filter(|c| c[1] > 100 && c[0] < 90 && c[2] < 130)
         .count();
     assert!(green > 200, "the approval sheet: {green}");
-
-    let n = h.st.tab_count();
-    h.st.open_tab();
-    assert_eq!(h.st.tab_count(), n + 1);
-    let (segments, _) = h.st.other_stitches(n - 1).unwrap();
-    assert!(segments.iter().any(|(s, _)| s.cord.is_some()));
 }
 
 /// A cord over the cut of two hoopings: a piece in each of them, on the
@@ -864,4 +859,53 @@ fn a_reshaped_layer_stays_in_its_blend() {
     let d = h.st.doc.design();
     let boxes: Vec<_> = d.objects().iter().map(|o| o.control_bbox().unwrap().height()).collect();
     assert_eq!(boxes, [36.0, 36.0]);
+}
+
+/// Two views: the tools of P31 end with their design. A drag of Pattern
+/// Layout or of Place Motif that another design interrupts changes nothing
+/// there.
+#[test]
+fn the_tools_end_with_their_design() {
+    use crate::beside::tests::Two;
+    for motif in [true, false] {
+        let mut t = Two::new();
+        let round = |d: &mut emb_model::Design| {
+            let id = d.objects()[0].id;
+            let o = d.object_mut(id).unwrap();
+            let ObjectKind::Fill { params, .. } = &mut o.kind else {
+                panic!("the first sample is a fill")
+            };
+            *params = params.with_pattern(FillPattern::Spiral);
+        };
+        t.second(round);
+        t.st().doc.edit("Spiral", round);
+        let id = t.st().doc.design().objects()[0].id;
+        let from = t.at(false, 0);
+        if motif {
+            t.st().place_motif(&Motif::builtin("Wave").unwrap());
+        } else {
+            t.st().selection.set(id);
+            t.st().set_tool(crate::draw::Tool::PatternLayout);
+        }
+        t.frame(vec![]);
+        let before = t.designs();
+        t.frame(vec![Event::PointerMoved(from)]);
+        t.button(from, true);
+        for k in 1..4 {
+            t.frame(vec![Event::PointerMoved(from + Vec2::new(12.0 * k as f32, 0.0))]);
+        }
+        let started = t.st().draw.motif_from.is_some() || matches!(t.st().drag, Some(DragOp::Layout(_)));
+        assert!(started, "{motif}");
+        t.st().switch_tab(1);
+        assert!(t.st().drag.is_none() && t.st().draw.motif_from.is_none());
+        for k in 4..8 {
+            t.frame(vec![Event::PointerMoved(from + Vec2::new(12.0 * k as f32, 0.0))]);
+        }
+        t.button(from + Vec2::new(84.0, 0.0), false);
+        t.frame(vec![]);
+        assert_eq!(t.designs()[1], before[1], "{motif}");
+        if motif {
+            assert_eq!(t.designs()[0], before[0]);
+        }
+    }
 }

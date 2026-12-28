@@ -371,7 +371,7 @@ pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
         ui,
         Icon::Glyph(ph::COLUMNS),
         tr("Views"),
-        st.show_split || st.other_design.is_some(),
+        st.show_split || st.beside.pair.is_some(),
         true,
         true,
     )

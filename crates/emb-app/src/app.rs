@@ -338,8 +338,8 @@ pub struct AppState {
     pub assets_window: crate::assets::AssetsWindow,
     /// The views of View > New view (`None`: closed).
     pub views: Vec<Option<crate::tabs::SplitView>>,
-    /// The other design view (View > Other design).
-    pub other_design: Option<crate::views::OtherDesign>,
+    /// Two designs side by side (View > Zoom > Views > Other Design, ADR 0318).
+    pub beside: crate::beside::Beside,
     /// The Clipart tab.
     pub clipart: crate::clipart::ClipartUi,
     /// The measured widths of the ribbon panels (open and folded), so the
@@ -1171,7 +1171,7 @@ impl AppState {
             file_watch: Default::default(),
             assets_window: Default::default(),
             views: Vec::new(),
-            other_design: None,
+            beside: Default::default(),
             clipart: Default::default(),
             ribbon_widths: Default::default(),
             library_drawn: None,
@@ -1305,10 +1305,11 @@ impl AppState {
     pub fn undo(&mut self) {
         let letter = self.reshape_letter_key();
         if let Some(label) = self.doc.undo() {
-            self.message = crate::i18n::fill("Undo: {}", &[&label]);
+            self.message = self.with_design_name(crate::i18n::fill("Undo: {}", &[&label]));
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
+            self.tell_half_move(&label);
         }
     }
 
@@ -1327,10 +1328,11 @@ impl AppState {
     pub fn redo(&mut self) {
         let letter = self.reshape_letter_key();
         if let Some(label) = self.doc.redo() {
-            self.message = crate::i18n::fill("Redo: {}", &[&label]);
+            self.message = self.with_design_name(crate::i18n::fill("Redo: {}", &[&label]));
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
+            self.tell_half_move(&label);
         }
     }
 
@@ -1769,6 +1771,12 @@ impl AppState {
         // are not of a command.
         let commands = shortcuts::presses(ctx);
         let mut none = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        // Esc ends a drag over another design: nothing changes.
+        if none && self.beside.carrying.now.is_some() {
+            crate::manipulate::cancel_drag(self);
+            self.message = tr("Canceled.").into();
+            none = false;
+        }
         // Esc first cancels a command that waits for a click.
         if none && self.pick.take().is_some() {
             self.message = tr("Canceled.").into();
@@ -1971,6 +1979,11 @@ impl AppState {
         let mut open_info = false;
         self.help_line(ui);
         ui.horizontal(|ui| {
+            // With two designs side by side, the one of this line.
+            if self.beside.pair.is_some() {
+                ui.strong(self.tab_title(self.active_tab).0);
+                ui.separator();
+            }
             let d = self.doc.design();
             // The size of the stitches, as Export and Design Info show it.
             let size = info.size.or_else(|| d.extents().map(|b| (b.width(), b.height())));
@@ -2065,12 +2078,7 @@ impl AppState {
             Tab::Clipart => tr("Clipart"),
             Tab::Start => tr("Start"),
             Tab::View(i) => return crate::i18n::fill("View {}", &[&(i + 3)]).into(),
-            Tab::Other => {
-                return match &self.other_design {
-                    Some(o) => crate::i18n::fill("Other: {}", &[&self.tab_title(o.tab).0]).into(),
-                    None => tr("Other Design").into(),
-                };
-            }
+            Tab::Other => tr("Other Design"),
             Tab::Exports => {
                 return match self.jobs.active() {
                     0 => tr("Exports").into(),
@@ -2106,14 +2114,17 @@ impl TabViewer for AppState {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
+        // With two designs side by side, the panels say which one they show.
+        if matches!(
+            tab,
+            Tab::Properties | Tab::Sequence | Tab::StitchList | Tab::DesignInfo | Tab::Styles
+        ) {
+            crate::beside::name_line(ui, self);
+        }
         match tab {
             Tab::Canvas => {
                 self.library_drawn = Some(false);
-                if self.tilt.on_canvas {
-                    crate::tilt::canvas(ui, self)
-                } else {
-                    canvas::show(ui, self)
-                }
+                crate::beside::pane(ui, self, false)
             }
             Tab::Properties => panels::properties(ui, self),
             Tab::Sequence => sequence_panel::show(ui, self),
@@ -2130,7 +2141,7 @@ impl TabViewer for AppState {
             Tab::Clipart => crate::clipart::panel(ui, self),
             Tab::Start => crate::start::page(ui, self),
             Tab::View(i) => crate::views::view_canvas(ui, self, *i as usize),
-            Tab::Other => crate::views::other_design(ui, self),
+            Tab::Other => crate::beside::pane(ui, self, true),
         }
     }
 
@@ -2151,7 +2162,7 @@ impl TabViewer for AppState {
                     *v = None;
                 }
             }
-            Tab::Other => self.other_design = None,
+            Tab::Other => self.close_view(true),
             Tab::Split => self.close_split(),
             // The × of a side panel puts it back on its icon bar (ADR 0246).
             t if is_side_panel(*t) && !self.panels_below => {
@@ -2177,6 +2188,12 @@ impl TabViewer for AppState {
             Tab::Library | Tab::Sequence => [false, true],
             _ => [true, true],
         }
+    }
+
+    /// The other design stays in the main window: a drag of objects goes to a
+    /// view of the window only (ADR 0319).
+    fn allowed_in_windows(&self, tab: &mut Tab) -> bool {
+        *tab != Tab::Other
     }
 
     fn clear_background(&self, tab: &Tab) -> bool {
@@ -2322,6 +2339,9 @@ impl EmbApp {
             self.draw_locked_kiosk(ui);
             return;
         }
+        #[cfg(test)]
+        self.state.check_views_begin(&ctx);
+        self.state.beside_tick(&ctx);
         self.state.poll_fabric_fill(&ctx);
         self.state.show_refused_change();
         self.state.show_blend_news();
@@ -2371,9 +2391,8 @@ impl EmbApp {
         }
         self.state.handle_shortcuts(&ctx);
         // Files dragged onto the window open as on the command line.
-        for f in ctx.input(|i| i.raw.dropped_files.clone()) {
-            self.state.open_from_outside(f.path());
-        }
+        let files = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        self.state.drop_files(&ctx, files);
         crate::color_pick::publish(&ctx, &self.state);
         crate::backup::recovery_window(&ctx, &mut self.state);
         crate::file::dialogs(&ctx, &mut self.state);
@@ -2567,6 +2586,7 @@ impl EmbApp {
                 let _ = self.dock.set_active_tab(p);
             }
         }
+        crate::beside::sync(&mut self.dock, st);
         if !kiosk {
             st.open_tabs = self
                 .dock
@@ -2589,6 +2609,7 @@ impl EmbApp {
                     .show_leaf_close_all_buttons(false)
                     .show_leaf_collapse_buttons(false)
                     .show_inside(ui, st);
+                crate::beside::dock_done(&self.dock, st, ui.ctx());
                 crate::side_bars::fit_column(&mut self.dock, st, ui.ctx());
                 crate::side_bars::short_titles(&self.dock, st, ui.ctx());
             });
@@ -2609,7 +2630,7 @@ impl EmbApp {
             (std::mem::take(&mut st.focus_stitch_list), Tab::StitchList),
             (std::mem::take(&mut st.focus_info), Tab::DesignInfo),
             (std::mem::take(&mut st.focus_styles), Tab::Styles),
-            (std::mem::take(&mut st.focus_canvas), Tab::Canvas),
+            (std::mem::take(&mut st.focus_canvas), crate::beside::active_tab(st)),
             (std::mem::take(&mut st.focus_library), Tab::Library),
             (std::mem::take(&mut st.focus_clipart), Tab::Clipart),
         ];
@@ -2628,9 +2649,13 @@ impl EmbApp {
         if !kiosk {
             crate::side_bars::flyout(&ctx, st);
         }
+        // The objects of a drag to another design, over both views.
+        crate::carry::show(&ctx, st);
         // The lesson: its window and its marks over all the rest (the
         // canvas and the windows have their places of this frame).
         crate::lesson::frame(&ctx, st);
+        #[cfg(test)]
+        st.check_views(&self.dock);
     }
 }
 

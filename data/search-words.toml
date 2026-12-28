@@ -5,6 +5,7 @@
 
 [en]
 "MyPatterns" = "own custom program split tile satin artwork make share"
+"OtherDesign" = "two designs both side by side compare drag copy between second"
 "Tool(LibraryShape)" = "heart arrow badge symbol cloud leaf moon crown gear basic shapes"
 "Tool(PatternLayout)" = "center middle spiral radial hole move turn size pattern handles stamp"
 "Tool(PlaceMotif)" = "single one click insert stamp decoration"
@@ -170,6 +171,7 @@
 "MyPatterns" = "eigene splitmuster kachel satin vorlage teilen"
 "Tool(PatternLayout)" = "mitte loch drehen verschieben muster griffe strahlen spirale"
 "Tool(PlaceMotif)" = "einzelnes ein klick einfügen schmuck"
+"OtherDesign" = "zwei designs beide nebeneinander vergleichen ziehen kopieren zweites"
 "Tool(LibraryShape)" = "herz pfeil abzeichen symbol wolke blatt mond krone zahnrad grundformen"
 "Tool(Sections)" = "gemischt sticharten steppstich satin eine linie wechseln"
 "CopyAgain" = "wiederholen duplizieren reihe letzte kopie"
@@ -238,6 +240,7 @@
 "MyPatterns" = "propio división mosaico satén dibujo compartir"
 "Tool(PatternLayout)" = "centro agujero girar mover patrón tiradores rayos espiral"
 "Tool(PlaceMotif)" = "uno solo clic insertar adorno"
+"OtherDesign" = "dos diseños ambos lado a lado comparar arrastrar copiar segundo"
 "Tool(LibraryShape)" = "corazón flecha insignia símbolo nube hoja luna corona engranaje"
 "Tool(Sections)" = "mixta tipos de puntada recta satén una línea cambiar"
 "CopyAgain" = "repetir duplicar fila última copia"
@@ -306,6 +309,7 @@
 "MyPatterns" = "自分 分割 タイル サテン 絵 共有"
 "Tool(PatternLayout)" = "中心 穴 回転 移動 模様 ハンドル スパイラル"
 "Tool(PlaceMotif)" = "一つ クリック 配置 飾り"
+"OtherDesign" = "2つのデザイン 両方 並べる 比較 ドラッグ コピー"
 "Tool(LibraryShape)" = "ハート 矢印 バッジ 雲 葉 月 王冠 歯車 図形"
 "Tool(Sections)" = "混合 ステッチの種類 ラン サテン 切り替え"
 "CopyAgain" = "繰り返し 複製 列"

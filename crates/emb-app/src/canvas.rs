@@ -254,6 +254,15 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         None => {}
     }
 
+    // The view that is not the active one pans and zooms, and takes no input
+    // for the tools (ADR 0318).
+    let watching = st.beside.watching;
+    // The press that made this view the active one is still down: a click
+    // does no more, and a drag of the Select tool works.
+    if !watching && !st.other_view {
+        st.see_design(ui.input(|i| i.pointer.any_down()));
+    }
+    let entering = st.beside.entering && !watching && !st.other_view;
     if let Some(pos) = response.hover_pos() {
         // A pinch on a touch screen zooms above (the pinch of a touchpad
         // comes here).
@@ -315,13 +324,19 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         }
     }
 
-    st.scroll_at_edge(ui, &response);
+    if !watching {
+        st.scroll_at_edge(ui, &response);
+    }
     let map = ViewMap::new(rect, st.view, st.doc.design());
     // A clipart item dropped from the Clipart tab goes where it is dropped.
     if let Some(drag) = response.dnd_release_payload::<crate::clipart::ClipartDrag>()
         && let Some(pos) = ui.input(|i| i.pointer.interact_pos())
     {
-        st.insert_clipart(&drag.0, Some(map.to_design(pos)));
+        if watching {
+            crate::beside::take_clipart(st, &drag.0, pos);
+        } else {
+            st.insert_clipart(&drag.0, Some(map.to_design(pos)));
+        }
     }
     let mods = ui.input(|i| i.modifiers);
     st.mods = mods;
@@ -330,7 +345,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     // Two fingers on a touch screen pan and zoom (above): no tool input,
     // also in the frame where the last finger goes up (its release would be
     // a click of the first finger).
-    let gesture = st.touch_gesture || ended;
+    let gesture = st.touch_gesture || ended || watching || (entering && st.tool != Tool::Select);
     // L held: a drag moves the light (ADR 0129), not a tool.
     let lighting = !gesture && crate::viewer::light_drag(ui, &response, rect, st);
     // Rulers and guides first: a drag from a ruler or on a guide is not for the tool.
@@ -353,18 +368,35 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         draw::handle_input(ui, &response, st, &map);
     } else {
         // Select tool. Left drag: move, scale, rotate or box-select (see `manipulate`).
-        if response.drag_started_by(egui::PointerButton::Primary)
+        // A drag that began in the frames before this view was the active
+        // one starts now.
+        let late = entering && !st.beside.entered_drag && response.dragged_by(egui::PointerButton::Primary);
+        if (response.drag_started_by(egui::PointerButton::Primary) || late)
             && let Some(origin) = ui.input(|i| i.pointer.press_origin())
         {
+            st.beside.entered_drag = true;
             manipulate::begin_drag(st, &map, origin, mods);
         }
         if response.dragged_by(egui::PointerButton::Primary)
             && let Some(pos) = response.interact_pointer_pos()
+            // Over another design, the objects hang on the pointer (ADR 0319).
+            && !st.carry_over(ui.ctx(), pos, mods)
         {
             manipulate::update_drag(st, &map, pos, mods);
         }
         if response.drag_stopped_by(egui::PointerButton::Primary) {
-            manipulate::end_drag(st, &map);
+            let pos = response.interact_pointer_pos();
+            // The button can go up at another place than in the last frame.
+            let hung = st.beside.carrying.now.is_some();
+            if let Some(pos) = pos
+                && !st.carry_over(ui.ctx(), pos, mods)
+                && hung
+            {
+                manipulate::update_drag(st, &map, pos, mods);
+            }
+            if !st.drop_carried(pos) {
+                manipulate::end_drag(st, &map);
+            }
         }
         if st.drag.is_none()
             && let Some(pos) = response.hover_pos()
@@ -467,6 +499,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             .interact_pointer_pos()
             .is_some_and(|p| manipulate::hit_handle(st, &map, p).is_some());
         if response.clicked()
+            && !entering
             && !picked
             && !on_handle
             && let Some(pos) = response.interact_pointer_pos()
@@ -546,8 +579,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         match tiles {
             Some(frame) => crate::stitch_tiles::paint(&now, rect, st, frame, &segs, look, &table),
             None => {
-                let mesh = fitted_mesh(rect, &st.view, &segs, st.show_jumps, look, &table).0;
-                now.add(Shape::mesh(mesh));
+                now.add(Shape::Mesh(crate::beside::plan_mesh(st, rect, &segs, look, &table)));
             }
         }
         // The stitches before a change, on the left of the line (ADR 0129).
@@ -622,8 +654,11 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     if st.sketch.is_some() {
         crate::sketch::touch_bar(ui, rect, st);
     }
-    if !st.other_view {
+    if st.has_side_handle() {
         side_handle(ui, rect, st);
+    }
+    if entering && !ui.input(|i| i.pointer.any_down()) {
+        st.entering_done();
     }
 }
 
@@ -1172,7 +1207,7 @@ pub fn fitted_mesh(
 }
 
 /// As [`fitted_mesh`], with a limit of `max` vertices.
-fn fitted_mesh_with(
+pub(crate) fn fitted_mesh_with(
     rect: Rect,
     view: &CanvasView,
     segments: &[(Segment, Color32)],

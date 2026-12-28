@@ -31,7 +31,7 @@ pub struct Numbers {
 pub struct BlendsWindow {
     pub open: bool,
     /// The thread of the second color of a blend of two colors.
-    second: Option<ThreadId>,
+    pub(crate) second: Option<ThreadId>,
     /// The blend of the list that is chosen.
     pick: Option<Blend>,
     /// The file of `pick`, for a blend of the user.
@@ -44,6 +44,11 @@ pub struct BlendsWindow {
 }
 
 impl BlendsWindow {
+    /// Another design is in front: its threads have other numbers.
+    pub(crate) fn design_changed(&mut self) {
+        self.second = None;
+    }
+
     fn threads(&self) -> BlendThreads {
         if self.of_design {
             BlendThreads::OfTheDesign

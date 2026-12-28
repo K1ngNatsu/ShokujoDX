@@ -556,6 +556,7 @@ impl DragOp {
 /// drag of the first finger was not meant (the audit of 2026-12-08: the
 /// move stayed).
 pub fn cancel_drag(st: &mut AppState) {
+    st.beside.carrying.now = None;
     let Some(op) = st.drag.take() else { return };
     if let Some(key) = op.key() {
         st.doc.cancel_merge(key);

@@ -32,7 +32,7 @@ is.
 When you quit, the program keeps the open designs with their changes
 that are not saved, and asks nothing. At the next start, the tabs open
 again, with the same tab in front and the same view (**Options > Open
-tabs**). After a crash, the **Recover Designs** window shows the backups
+tabs**). Two designs side by side come back side by side. After a crash, the **Recover Designs** window shows the backups
 as before.
 
 A file that you open while the program runs (a double-click, **Open
