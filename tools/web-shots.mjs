@@ -85,8 +85,10 @@ const CASES = [
       ["phone-ruler-closed", () => key("Escape")],
       // File: the menu with Check for Updates.
       ["phone-file-menu", () => finger(34, 13, 34, 13)],
-      // Check for Updates…: the window with the build of the page.
-      ["phone-update-window", () => finger(95, 646, 95, 646)],
+      // Manage, then Check for Updates…: the window with the build of the
+      // page.
+      ["phone-manage-menu", () => finger(66, 286, 66, 286)],
+      ["phone-update-window", () => finger(95, 143, 95, 143)],
     ],
   ],
 ];
