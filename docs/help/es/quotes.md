@@ -93,6 +93,8 @@ así las líneas suman el total.
 El costo del hilo de cada pieza (de Opciones) aparece debajo del precio.
 Es para usted: no está en la hoja de presupuesto.
 
+![La ventana Presupuesto](quote-window)
+
 ## Tiempo de producción
 
 El tiempo de producción es el tiempo para bordar todo el pedido. Usa los

@@ -46,6 +46,8 @@ bloqueada: arrástrela a su lugar y luego bloquéela.
 
 La imagen de fondo no se borda.
 
+![El logotipo de la hoja como imagen de fondo](logo-by-hand-start)
+
 ## Herramientas de imagen
 
 **Arte > Herramientas de imagen** tiene:
@@ -248,6 +250,8 @@ Cambie un ajuste para crear de nuevo la vista previa.
 **Recortar el motivo**, las marcas y **Quitar el color del borde** también
 trabajan en segundo plano. La imagen muestra **Trabajando…** hasta que el
 cambio termina, y las demás herramientas del paso Fondo esperan.
+
+![El paso Fondo del asistente](patch-background)
 
 ## Consejos
 

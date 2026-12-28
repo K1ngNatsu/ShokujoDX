@@ -30,6 +30,8 @@ In the list, set for each thread:
 - **Lowest**: the lowest number of spools to keep. Under it, the thread
   goes on the list of threads to buy.
 
+![The threads to buy](multi-needle-stock)
+
 ## Only threads in stock
 
 **Only threads in stock** (in the Thread Stock window and in the Threads

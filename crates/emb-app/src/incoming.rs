@@ -272,6 +272,7 @@ fn name_in(kind: AssetKind, file: &str, bytes: &[u8]) -> Option<Name> {
         AssetKind::Motifs | AssetKind::Patterns | AssetKind::Stamps | AssetKind::Blends => {
             Name::new(&serde_json::from_slice::<Named>(bytes).ok()?.name)
         }
+        AssetKind::Lessons => Name::new(&crate::lesson::shared::title(bytes)?),
     };
     (!name.name.trim().is_empty()).then_some(name)
 }
@@ -299,6 +300,10 @@ fn check(kind: AssetKind, file: &str, bytes: &[u8]) -> Result<(), String> {
         AssetKind::Patterns => item::<SplitPattern>(bytes),
         AssetKind::Stamps => item::<Stamp>(bytes),
         AssetKind::Blends => item::<Blend>(bytes),
+        AssetKind::Lessons => {
+            crate::lesson::shared::read(bytes).map_err(|e| format!("{file}: {e}"))?;
+            true
+        }
     };
     if sound { Ok(()) } else { Err(wrong()) }
 }
@@ -328,6 +333,7 @@ fn with_name(kind: AssetKind, file: &str, bytes: &[u8], name: &str) -> Option<Ve
         }
         AssetKind::Templates | AssetKind::Clipart => json(&["design", "name"]),
         AssetKind::Motifs | AssetKind::Patterns | AssetKind::Stamps | AssetKind::Blends => json(&["name"]),
+        AssetKind::Lessons => crate::lesson::shared::with_title(bytes, name),
     }
 }
 
@@ -360,7 +366,9 @@ fn builtin_names(kind: AssetKind) -> Vec<String> {
         AssetKind::Patterns => SplitPattern::builtin_names(),
         AssetKind::Stamps => Stamp::builtin_names(),
         AssetKind::Blends => Blend::builtin_names(),
-        AssetKind::Templates | AssetKind::Clipart | AssetKind::Charts | AssetKind::Hoops => Vec::new(),
+        AssetKind::Templates | AssetKind::Clipart | AssetKind::Charts | AssetKind::Hoops | AssetKind::Lessons => {
+            Vec::new()
+        }
     }
 }
 
@@ -663,7 +671,7 @@ mod tests {
             AssetKind::Patterns => ("mine.embpattern", json(emb_model::split::split_patterns())),
             AssetKind::Stamps => ("mine.embstamp", json(emb_model::split::stamps())),
             AssetKind::Blends => ("mine.embblend", json(emb_model::blend::blends())),
-            AssetKind::Hoops => return None,
+            AssetKind::Hoops | AssetKind::Lessons => return None,
         })
     }
 

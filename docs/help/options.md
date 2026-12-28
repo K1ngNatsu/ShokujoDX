@@ -149,6 +149,11 @@ The program can look for a new version when it starts.
 - The Windows installer and the first start ask if you want the check.
   With the check off, the program does not use the network.
 
+The help keeps the questions that it has no answer for, at most 100, in
+your settings on this computer. It does not send them. **Questions with No
+Answer** in the Help window (**Help > Help**) shows the list, and you can
+copy or clear it there.
+
 ## Settings in other places
 
 - The machine times, the DST trims and the machine files: **Hoop > Machine Settings**. See

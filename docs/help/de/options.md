@@ -164,6 +164,11 @@ Das Programm kann beim Start nach einer neuen Version suchen.
   die Prüfung möchten. Ohne die Prüfung verwendet das Programm das
   Netzwerk nicht.
 
+Die Hilfe merkt sich die Fragen, auf die sie keine Antwort hat, höchstens
+100, in Ihren Einstellungen auf diesem Computer. Sie sendet sie nicht.
+**Fragen ohne Antwort** im Hilfefenster (**Hilfe > Hilfe**) zeigt die Liste.
+Dort können Sie sie kopieren oder leeren.
+
 ## Einstellungen an anderen Stellen
 
 - Die Maschinenzeiten, die DST-Fadenschnitte und die Maschinendateien: **Rahmen > Maschineneinstellungen**. Siehe [Maschinen und

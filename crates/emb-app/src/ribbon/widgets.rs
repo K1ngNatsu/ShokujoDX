@@ -46,6 +46,58 @@ pub fn button_rect(label: &str, last: bool) -> Option<Rect> {
     })
 }
 
+/// The place of the button (or the item of an open menu) of `cmd` on the
+/// ribbon in the last frame. Not by its name: a tab, and in a translation
+/// also another command, can have the same name.
+pub fn command_rect(cmd: Cmd) -> Option<Rect> {
+    button_rect(&format!("cmd: {cmd:?}"), true)
+}
+
+/// The place of the arrow or the button that has `cmd` in its menu.
+pub fn way_rect(cmd: Cmd) -> Option<Rect> {
+    button_rect(&format!("way: {cmd:?}"), true)
+}
+
+/// The place of `cmd` in the open File menu (not of the button next to the
+/// File button).
+pub fn file_item_rect(cmd: Cmd) -> Option<Rect> {
+    button_rect(&format!("item: {cmd:?}"), true)
+}
+
+/// The place of the small button of `cmd` next to the File button.
+pub fn quick_rect(cmd: Cmd) -> Option<Rect> {
+    button_rect(&format!("quick: {cmd:?}"), true)
+}
+
+/// Keeps the place for [`quick_rect`].
+pub(super) fn note_quick(cmd: Cmd, rect: Rect) {
+    if RECORD.with(std::cell::Cell::get) {
+        note_rect(&format!("quick: {cmd:?}"), rect);
+    }
+}
+
+/// Keeps the place for [`command_rect`].
+pub(super) fn note_command(cmd: Cmd, rect: Rect) {
+    if RECORD.with(std::cell::Cell::get) {
+        note_rect(&format!("cmd: {cmd:?}"), rect);
+    }
+}
+
+/// Keeps the place for [`way_rect`].
+pub(super) fn note_way(cmd: Cmd, rect: Rect) {
+    if RECORD.with(std::cell::Cell::get) {
+        note_rect(&format!("way: {cmd:?}"), rect);
+        note_rect(&format!("{MORE_KEY}{}", cmd.meta().1), rect);
+    }
+}
+
+/// Keeps the place for [`file_item_rect`].
+pub(super) fn note_file_item(cmd: Cmd, rect: Rect) {
+    if RECORD.with(std::cell::Cell::get) {
+        note_rect(&format!("item: {cmd:?}"), rect);
+    }
+}
+
 pub(super) fn note_rect(label: &str, rect: Rect) {
     if RECORD.with(std::cell::Cell::get) {
         RECTS.with(|r| r.borrow_mut().push((label.to_string(), rect)));
@@ -267,6 +319,7 @@ pub(super) fn cmd_button(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, cmd:
     } else {
         small_text(ui, icon, label, &cmd.button_text(), on, enabled, false)
     };
+    note_command(cmd, resp.rect);
     let ctx = ui.ctx().clone();
     let resp = tooltip(resp, &ctx, cmd, st.why_not(cmd, s));
     if resp.hovered() {
@@ -302,7 +355,7 @@ pub(super) fn split_large(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, key
         let more = crate::i18n::fill("More: {}", &[&cmd.meta().1]);
         let resp = crate::a11y::named(resp, &more).on_hover_text(&more);
         for c in cmds.iter().filter(|c| **c != cmd) {
-            note_rect(&format!("{MORE_KEY}{}", c.meta().1), rect);
+            note_way(*c, rect);
         }
         note_focus(ui, &resp);
         frame(ui, rect, &resp, false, enabled);
@@ -318,6 +371,7 @@ pub(super) fn split_large(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, key
             for (i, c) in cmds.iter().enumerate() {
                 let (icon, label, _) = c.meta();
                 let r = small(ui, icon, label, st.is_on(*c), st.can(*c, s), false);
+                note_command(*c, r.rect);
                 let r = tooltip(r, &ctx, *c, st.why_not(*c, s));
                 if r.clicked() {
                     ui.data_mut(|d| d.insert_temp(id, i));

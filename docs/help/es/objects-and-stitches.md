@@ -125,6 +125,12 @@ tienen base automática.
 
 ## Efectos de las columnas
 
+![Espaciado automático](sample:try-auto-spacing)
+
+![Borde dentado](sample:try-jagged)
+
+![Desvanecer al final](sample:try-fade)
+
 La parte **Efectos** de Propiedades del objeto cambia cómo se borda una
 columna de satén:
 
@@ -164,6 +170,8 @@ columna de satén:
   interior, para que el interior se pueda acolchar.
 
 ## Esquinas de una línea con ancho
+
+![Esquinas](sample:try-corners)
 
 Debajo de **Esquinas** hay más ajustes para el tipo de esquina:
 

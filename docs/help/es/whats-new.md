@@ -26,7 +26,7 @@ a la derecha en cada pestaña.
 **¿No encuentra un comando?** La búsqueda de arriba a la derecha conoce
 palabras de todos los días, los nombres anteriores de los comandos, las
 máquinas, los bastidores y los ajustes. La ayuda emergente de un botón gris
-dice qué hacer primero.
+dice qué hacer primero. Vea [Preguntas y problemas](troubleshooting).
 
 **Nombres nuevos.** Forma es **Forma rellena**, Columna C es **Columna de
 ancho fijo**, Manual es **Puntadas sueltas**, Relleno complejo es **Relleno
@@ -39,7 +39,8 @@ lejos de ella no cambia nada. Si usted va más rápido que la lección, ella
 le sigue. **Hacerlo por mí** hace un paso y muestra dónde hace clic,
 **Corregirlo** arregla un error, y **◀ Atrás** también devuelve el diseño.
 Las lecciones cambian solo sus propios diseños, su máquina y su bastidor
-vuelven al final, y los textos están en alemán, español y japonés.
+vuelven al final, y los textos están en alemán, español y japonés. Vea
+[Todos los tutoriales](tutorials).
 
 **Clics que hacen lo que espera.** Un clic en un color abre un cuadro de
 color con los hilos del diseño, una búsqueda en la carta de hilos y un
@@ -204,7 +205,8 @@ lista se desplaza en sus bordes superior e inferior.
 que antes: Brother, Baby Lock, Janome, Elna, Bernina, bernette, Husqvarna
 Viking, Pfaff, Singer, Tajima (la SAI y la TMEX-C1201) y Ricoma. Los
 valores vienen de las páginas de los fabricantes. Los campos de las
-máquinas de varias agujas son anchos, como los dan los fabricantes.
+máquinas de varias agujas son anchos, como los dan los fabricantes. Vea
+[Máquinas y bastidores](machines-and-hoops).
 
 **La lista de máquinas encuentra la máquina.** Escriba una parte de la
 marca o del nombre en el campo **Buscar** arriba de la lista **Máquina**,
@@ -228,7 +230,8 @@ bordes de la ventana: un clic abre un panel sobre el lienzo, y su
 chincheta lo deja junto al lienzo. Propiedades del objeto muestra primero
 los ajustes de puntada. Cada parte se pliega, y Posición y tamaño está
 plegada al principio (la barra de propiedades tiene los mismos campos).
-El panel Secuencia tiene filas compactas para listas largas.
+El panel Secuencia tiene filas compactas para listas largas. Vea
+[Opciones](options).
 
 ## Versión 0.8.2
 
@@ -260,7 +263,7 @@ Extender, Dividir, Redondeo y Chaflán de una curva copiada van también a
 las copias. **Editar patrón** en el menú del clic derecho de una copia
 (o **Editar** en el panel Propiedades) cambia después la cantidad, el ángulo o el
 espaciado, y **Eliminar patrón** quita las copias. Un patrón cuyas
-copias quedan unas encima de otras se rechaza.
+copias quedan unas encima de otras se rechaza. Vea [Bocetos](sketch).
 
 **Teclas y cuadros en el modo boceto.** En el modo boceto, una letra
 elige un comando de la pestaña Boceto: **L** Línea, **R** Rectángulo,
@@ -268,7 +271,8 @@ elige un comando de la pestaña Boceto: **L** Línea, **R** Rectángulo,
 herramientas de un botón muestra su tecla). **Teclas de boceto** (panel
 Restringir) da a cada comando la letra o la cifra que usted quiera. Un
 cuadro arrastrado hacia la izquierda (verde y discontinuo) también
-selecciona las partes que toca, como fuera del modo boceto.
+selecciona las partes que toca, como fuera del modo boceto. Vea
+[Bocetos](sketch).
 
 **Trazados de borde que siguen.** **Arte > Trazado de borde** acepta
 objetos hechos de un boceto y formas vinculadas, y el borde sigue
@@ -279,7 +283,8 @@ lo corta enseguida. Un borde que mueve en el orden de bordado se queda
 allí, y un borde de columna que cambia a una recta y de nuevo a una
 columna recupera sus ajustes de columna. Una forma vinculada (Aplanar,
 Dividir y Quitar superposiciones con **Mantener vinculado**) sigue un
-cambio del orden de bordado.
+cambio del orden de bordado. Vea [Organizar y el orden de
+bordado](arranging).
 
 **Más rápido.** Los bocetos se resuelven unas dos veces y media más
 rápido, así que los arrastres de bocetos grandes son más suaves. Un
@@ -354,7 +359,8 @@ letras se muestra en el idioma del programa.
 agujero de la aguja, y la vista muestra el tiro de la tela, así que una
 columna con la compensación de tiro normal queda en su contorno. Cada
 hilo es redondo: una banda clara arriba y lados oscuros, así que se ven
-las puntadas y las partes altas, y el hilo negro queda negro.
+las puntadas y las partes altas, y el hilo negro queda negro. Vea [Comprobar
+un diseño](checking).
 
 **Sombreado suave en la vista 3D.** Una puntada se curva sobre los hilos
 que tiene debajo, como un hilo real. La luz cambia suavemente a lo ancho
@@ -366,7 +372,8 @@ refuerzo muestra su forma, y más refuerzo da lados más redondos.
 no cose bien (una cinta con un lazo, un trazo con un gancho) se convierte
 en una columna para cada uno de sus trazos, en un orden con pocos cortes.
 Antes, quedaba como relleno. Trabaja en segundo plano: cuando tarda más de
-un momento, una ventana muestra el progreso, con un botón **Parada**.
+un momento, una ventana muestra el progreso, con un botón **Parada**. Vea
+[Dibujar objetos](digitizing).
 
 **Reconocer objetos encuentra más rellenos.** En un archivo de máquina,
 las filas cortas de un relleno (una o dos puntadas cada una, como un
@@ -377,7 +384,8 @@ las puntadas del archivo en el color del tipo en que se convierten. Una
 estrella de puntadas alrededor de un punto (el nudo de una borla) queda
 como puntadas, y una columna corta al final de otra columna es una
 columna propia. El menú contextual de un objeto de puntadas tiene
-**Reconocer objetos**.
+**Reconocer objetos**. Vea [Tutorial: un archivo de un
+cliente](tutorial-customer-file).
 
 **Herramientas de imagen para logotipos.** Un logotipo con un fondo
 transparente (un archivo PNG) pasa por **Imagen a diseño**: el cuadro de
@@ -393,7 +401,8 @@ colores claramente distintos (un cielo naranja y colinas marrones)
 reciben dos hilos de la carta, también cuando un hilo es el más cercano
 a los dos. **Clic
 para bordar** toma el área bajo el puntero, también cuando la cuadrícula
-o las guías se ajustan y cuando el diseño está girado 90°.
+o las guías se ajustan y cuando el diseño está girado 90°. Vea [Imágenes e
+Imagen a diseño](pictures).
 
 **Imagen a diseño borda los satenes como A satén.** Un área de satén del
 asistente (una letra, una banda, una rama) es una columna para cada uno
@@ -615,14 +624,15 @@ cada una tiene una puntuación de calidad de 85 o más, y sus hojas de
 prueba se ven limpias en la vista 3D. Los paquetes de fuentes tienen 30
 fuentes de bordado más. Ya no hay un paquete de fuentes manuscritas:
 todas sus fuentes están en el programa. Un paquete de fuentes que importó
-antes se queda en sus fuentes: sus fuentes son las mismas.
+antes se queda en sus fuentes: sus fuentes son las mismas. Vea [Tutorial:
+elegir una fuente y un tamaño](tutorial-fonts).
 
 **Letras desde formas.** El texto de un logotipo es a menudo formas sin
 fuente. **Letras > Letras desde formas** (también en **Arte >
 Convertir**) hace letras con las formas seleccionadas: el motor de letras
 borda cada forma como una letra de una fuente, con columnas de satén a lo
 largo de sus trazos y pocos cortes. Vea [Letras desde
-formas](lettering-from-shapes).
+formas](lettering-from-shapes). Vea [Letras y monogramas](lettering).
 
 **Convertir hace objetos de nuevo.** **A satén**, **A relleno** y **A
 contorno** (**Arte > Convertir**) también hacen de nuevo un relleno, una
@@ -682,12 +692,14 @@ posterior cubre, e Información del diseño dice cuánto desplazamiento se
 ve. **Organizar > Orden de bordado > Bordar más rápido** une los hilos
 que se ven iguales, quita los objetos demasiado pequeños para bordar,
 pone los cambios de color en un orden mejor y fija la distancia de
-corte del diseño, en un solo paso de deshacer.
+corte del diseño, en un solo paso de deshacer. Vea [Comprobar un
+diseño](checking).
 
 **Muestras de prueba.** **Diseño > Producción > Muestras de prueba** hace
 copias de los objetos seleccionados con un ajuste en pasos (por ejemplo
 la densidad), cada una con una etiqueta de su valor. Borde la hoja en su
-tela y luego use el ajuste de la mejor copia.
+tela y luego use el ajuste de la mejor copia. Vea [Archivos y
+salida](files-and-output).
 
 **Inclinación del satén y bandas.** **Inclinación** en Propiedades del
 objeto inclina las puntadas superiores de una columna de satén. **Editar
@@ -711,7 +723,8 @@ programa.
 IA haga, compruebe, exporte y muestre diseños (tema de ayuda **Agentes
 (MCP)**). Cuando otro programa guarda un archivo que está abierto en una
 pestaña, el programa pregunta: **Abrir de nuevo** o **Conservar esta
-versión**. El programa no tiene IA ni código de red.
+versión**. El programa no tiene IA ni código de red. Vea [Agentes
+(MCP)](agents).
 
 **Mejores puntadas.** Menos hilo donde se unen las partes de una letra:
 el relleno base de una columna se detiene donde otra parte de la letra
@@ -784,7 +797,7 @@ construcción**, y **Quitar guías**.
 **Pantallas táctiles.** Una barra bajo el lienzo tiene las teclas de las
 herramientas de dibujo: **Siguiente** o **Terminar**, **Quitar punto**,
 **Cancelar** y **Hecho**, que vuelve a Seleccionar. Así puede usar cada
-herramienta sin teclado.
+herramienta sin teclado. Vea [El lienzo y la selección](canvas).
 
 **Otros cambios.** **Archivo > Buscar actualizaciones…** también está
 allí. Las letras nuevas vuelven a la herramienta Seleccionar.

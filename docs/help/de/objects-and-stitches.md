@@ -127,6 +127,12 @@ mit automatischer Unterlage.
 
 ## Effekte von Säulen
 
+![Automatischer Abstand](sample:try-auto-spacing)
+
+![Gezackter Rand](sample:try-jagged)
+
+![Ausblenden](sample:try-fade)
+
 Der Teil **Effekte** der Objekteigenschaften ändert, wie eine Satinsäule
 gestickt wird:
 
@@ -168,6 +174,8 @@ gestickt wird:
   Innere, damit das Innere gepolstert werden kann.
 
 ## Ecken einer Linie mit Breite
+
+![Ecken](sample:try-corners)
 
 Unter **Ecken** gibt es weitere Einstellungen für die Art der Ecke:
 

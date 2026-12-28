@@ -35,6 +35,8 @@ y las miniaturas del explorador de archivos) tienen el mismo aspecto.
 - **Lo que no es hilo**: la tela de aplique, los strass, los agujeros del
   calado, el encaje sin tela, el relleno y la guata de un acolchado.
 
+![Letras en relieve en el frente de una gorra](puff-cap-stitches)
+
 ## Los tipos de hilo
 
 Cada hilo tiene un **Tipo** y un **Grosor** (el panel Hilos, consulte

@@ -84,8 +84,8 @@ objeto elige:
 2. Haga clic en **Letras > Letras > Fuentes**, y haga clic en **Para
    texto pequeño**. La lista muestra las fuentes para letras desde 4 mm
    de alto.
-3. Haga clic en **Atkinson Hyperlegible** y después en **Usar para las
-   letras seleccionadas**. La advertencia desaparece.
+3. Escriba `Atkinson` en el campo de búsqueda. Haga clic en **Atkinson
+   Hyperlegible** y después en **Usar para las letras seleccionadas**. La advertencia desaparece.
 
 ![Fuentes para texto pequeño](fonts-small)
 

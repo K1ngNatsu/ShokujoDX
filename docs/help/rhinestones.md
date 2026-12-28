@@ -12,6 +12,8 @@ heat. The program places the stones and writes the template.
 
 ## Place stones
 
+![Rhinestones](sample:try-rhinestones)
+
 - **Stone Run**: a line of stones. Left click: corner; right click: curve
   point; Enter: finish. The stones go from end to end.
 - **Stone**: one stone for each click.

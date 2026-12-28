@@ -702,7 +702,9 @@ impl AppState {
             }
             Cmd::OtherDesign => self.show_other_design(),
             Cmd::SendByEmail => self.send_by_email(),
-            Cmd::HelpContents => self.open_help("getting-started", None),
+            Cmd::HelpContents => self.help_contents(),
+            Cmd::SewOutProblem => self.open_doctor(),
+            Cmd::Samples => self.show_samples = !self.show_samples,
             Cmd::HelpTopic(id) => self.open_help(id, None),
             Cmd::ChangeShortcuts => self.toggle_shortcuts(),
             Cmd::KeyboardShortcuts => self.open_help(crate::help::KEYBOARD_ID, None),

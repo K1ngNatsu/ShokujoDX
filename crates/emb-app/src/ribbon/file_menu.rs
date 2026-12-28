@@ -219,6 +219,18 @@ pub fn open_file_menu(ctx: &egui::Context, page: FilePage) {
     ctx.data_mut(|d| d.insert_temp(page_key(), page));
 }
 
+/// Opens the File menu with the commands of the group `name` (Show Me).
+pub fn show_file_group(ctx: &egui::Context, name: &str) {
+    let Some(g) = FILE_GROUPS.iter().find(|g| (g.name)() == name) else {
+        return;
+    };
+    egui::Popup::open_id(ctx, menu_id());
+    ctx.data_mut(|d| {
+        d.insert_temp(page_key(), g.page);
+        d.insert_temp(narrow_key(), true);
+    });
+}
+
 /// The menu shows the recent designs again when it opens next.
 pub(super) fn forget_page(ctx: &egui::Context) {
     ctx.data_mut(|d| {
@@ -468,6 +480,10 @@ fn show_page(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, page: FilePage, 
             let enabled = st.can(cmd, s);
             let keys = cmd.keys(&ctx).unwrap_or_default();
             let mut r = page_item(ui, glyph, text, tip, &keys, enabled);
+            note_file_item(cmd, r.rect);
+            if crate::show_me::wants_item(st, cmd, ctx.input(|i| i.time)) {
+                r.scroll_to_me(None);
+            }
             if let Some(why) = st.why_not(cmd, s) {
                 r = r.on_hover_text(why).on_disabled_hover_text(why);
             }

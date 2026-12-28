@@ -139,6 +139,8 @@ Vea [La biblioteca de diseños y los cliparts](library).
 - **Intercambiar lados**: los dos lados de las columnas de satén
   seleccionadas cambian de lugar, con los ajustes de cada lado.
 
+![Las cuatro columnas con el aspecto de hilo](columns-stitches)
+
 ## Tipos de puntada
 
 La pestaña **Puntadas** tiene los tipos de puntada. Su panel **Tipos de

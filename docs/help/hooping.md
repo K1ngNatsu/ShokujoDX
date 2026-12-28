@@ -55,6 +55,8 @@ objects. The program cuts so that the join does not show:
 Put split lines where a cut does not show, for example between two
 objects, or across a fill or a column and not along it.
 
+![The Preview Hoopings window](hooping-preview)
+
 ## Options
 
 The panel **Hoop > Hooping Options** has:

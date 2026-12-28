@@ -12,6 +12,8 @@ Buttonholes window.
 
 ## The shapes
 
+![Buttonhole](sample:try-buttonhole)
+
 | Shape | Use |
 |---|---|
 | Square ends | The usual buttonhole: shirts, blouses and most woven fabrics. |

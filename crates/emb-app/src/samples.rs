@@ -42,6 +42,9 @@ pub const SAMPLES: &[(&str, &str)] = &[
     ("cutwork-circle", "Cutwork circle"),
     ("club-crest", "Club crest"),
     ("sketch-start", "Sketch badge"),
+    ("stitch-control", "Fill and column"),
+    ("fabric-heart", "Heart of fabric"),
+    ("wreath-flower", "Flower"),
 ];
 
 /// The prefix of a link to a start design in a help topic.
@@ -104,6 +107,32 @@ pub const WAVE: &[Click] = &[
     (35.0, 38.0, true),
     (45.0, 30.0, false),
 ];
+
+/// The radius of the wreath of `tutorial-wreath`, in mm.
+const WREATH_RADIUS_MM: f64 = 32.0;
+
+/// A red and white checked fabric for `tutorial-applique-fabric`: one check
+/// of 12 mm, which repeats.
+fn checked_fabric() -> Option<emb_model::FabricPicture> {
+    const SIDE: u32 = 48;
+    let (white, red) = ([246.0, 242.0, 232.0], [196.0, 58.0, 62.0]);
+    let img = image::RgbImage::from_fn(SIDE, SIDE, |x, y| {
+        let part = f64::from(u8::from(x >= SIDE / 2) + u8::from(y >= SIDE / 2)) / 2.0;
+        image::Rgb(std::array::from_fn(|c| {
+            (white[c] + (red[c] - white[c]) * part).round() as u8
+        }))
+    });
+    let mut data = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut data, image::ImageFormat::Png).ok()?;
+    Some(emb_model::FabricPicture {
+        id: 0,
+        name: tr("Checked cotton").into(),
+        data: std::sync::Arc::new(data.into_inner()),
+        pixels: (SIDE, SIDE),
+        width_mm: 12.0,
+        color: Rgb(221, 150, 147),
+    })
+}
 
 /// The heart of `tutorial-applique` (a fill).
 pub const HEART: &[Click] = &[
@@ -451,6 +480,9 @@ fn fill(outer: Path, holes: Vec<Path>) -> ObjectKind {
 
 /// The start design `name`, or `None` if there is no such design.
 pub fn design(name: &str) -> Option<Design> {
+    if crate::try_it::sample(name).is_some() {
+        return crate::try_it::design(name);
+    }
     let (_, title) = SAMPLES.iter().find(|(n, _)| *n == name)?;
     let mut d = Design::new(*title);
     match name {
@@ -546,6 +578,54 @@ pub fn design(name: &str) -> Option<Design> {
         "applique-heart" => {
             let red = d.add_thread("Red", Rgb(200, 40, 40));
             d.add_object(red, fill(path_of(HEART, true), Vec::new()));
+        }
+        // A fill and a satin column for the settings of the stitches.
+        "stitch-control" => {
+            let blue = d.add_thread("Blue", Rgb(40, 80, 200));
+            let red = d.add_thread("Red", Rgb(200, 40, 40));
+            let area = emb_geom::BBox::new(Point::new(-20.0, -22.0), Point::new(20.0, 10.0));
+            d.add_object(blue, fill(Path::rect(area), Vec::new()));
+            let line = Path::new()
+                .move_to(Point::new(-20.0, 20.0))
+                .line_to(Point::new(20.0, 20.0));
+            d.add_object(
+                red,
+                ObjectKind::Satin {
+                    geometry: SatinGeometry::from_centerline(&line, 5.0),
+                    params: SatinParams::default(),
+                },
+            );
+        }
+        // A heart (an appliqué), and a picture of a checked fabric to put on it.
+        "fabric-heart" => {
+            let red = d.add_thread("Red", Rgb(200, 40, 40));
+            d.add_object(
+                red,
+                ObjectKind::Applique {
+                    pieces: vec![emb_model::AppliquePiece::new(path_of(HEART, true), Vec::new())],
+                    params: Default::default(),
+                },
+            );
+            d.add_fabric_picture(checked_fabric()?);
+        }
+        // One flower of two colors, a group: the center of its wreath is
+        // the center of the hoop.
+        "wreath-flower" => {
+            let red = d.add_thread("Red", Rgb(200, 40, 40));
+            let gold = d.add_thread("Gold", Rgb(230, 170, 40));
+            let middle = Point::new(0.0, -WREATH_RADIUS_MM);
+            let petals: Vec<Click> = (0..10)
+                .map(|k| {
+                    let (sin, cos) = emb_geom::math::sin_cos_deg(36.0 * f64::from(k));
+                    let r = if k % 2 == 0 { 11.0 } else { 6.0 };
+                    (middle.x + r * sin, middle.y - r * cos, k % 2 == 0)
+                })
+                .collect();
+            let layers = [
+                (red, fill(path_of(&petals, true), Vec::new())),
+                (gold, fill(Path::ellipse(middle, 3.5, 3.5), Vec::new())),
+            ];
+            crate::try_it::group(&mut d, layers);
         }
         // Five dots in a row, 380 mm wide: larger than a hoop.
         "hooping-banner" => {
@@ -726,10 +806,70 @@ pub fn design(name: &str) -> Option<Design> {
     Some(d)
 }
 
+/// The samples with lettering, and the bundled embroidery fonts that make
+/// their letters: in a page they must come first (ADR 0392).
+const LETTERED: &[(&str, &[&str])] = &[
+    ("team-shirt", &["Block Sans", "Varsity"]),
+    ("cap-front", &["Block Sans"]),
+    ("try-laydown", &["Block Sans"]),
+    ("try-lettering", &["Pacifico"]),
+    ("try-arc", &["Block Sans"]),
+    ("try-badge-text", &["Block Sans"]),
+    ("try-monogram", &["Block Sans"]),
+    ("try-puff", &["Block Sans"]),
+];
+
+thread_local! {
+    /// The fonts that the samples need (see [`waits`]).
+    static NEEDED: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The sample to open when its fonts are here.
+    static NEXT: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// `true` if the sample `name` has a font that is not here yet (only in a
+/// page). The font comes soon then ([`AppState::poll_samples`]).
+pub fn waits(name: &str) -> bool {
+    let fonts = LETTERED.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, f)| *f);
+    let here = |family: &str| {
+        let i = emb_letter::bundled::EMBROIDERY.iter().position(|(f, _)| *f == family);
+        !i.is_some_and(emb_letter::bundled::waits)
+    };
+    let mut waits = false;
+    for f in fonts.iter().filter(|f| !here(f)) {
+        waits = true;
+        NEEDED.with_borrow_mut(|n| n.push(f));
+    }
+    waits
+}
+
 impl AppState {
+    /// Asks for the fonts of the samples, and opens the sample that waited
+    /// for its fonts. Call it in each frame of a page.
+    pub fn poll_samples(&mut self) {
+        for family in NEEDED.take() {
+            self.fonts.want(&emb_model::FontRef::embroidery(family, ""));
+        }
+        if let Some(name) = NEXT.take() {
+            let fonts = LETTERED.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, f)| *f);
+            let failed = |f: &&str| self.fonts.did_not_load(&emb_model::FontRef::embroidery(*f, ""));
+            if waits(&name) {
+                // (With no internet the message says so, and nothing opens
+                // later on its own.)
+                NEXT.set((!fonts.iter().any(failed)).then_some(name));
+            } else {
+                self.open_sample(&name);
+            }
+        }
+    }
+
     /// Opens the start design `name` in a new tab, on the machine and in
     /// the hoop of the design of now (as a new design).
     pub fn open_sample(&mut self, name: &str) {
+        if waits(name) {
+            self.message = tr("The font of the sample is on its way: one moment.").into();
+            NEXT.set(Some(name.to_string()));
+            return;
+        }
         let Some(mut d) = design(name) else {
             self.message = crate::i18n::fill("No start design {}.", &[&name]);
             return;
@@ -749,6 +889,34 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The list of the fonts of the samples is right: a page waits for them.
+    #[test]
+    fn the_samples_say_their_fonts() {
+        let names = SAMPLES
+            .iter()
+            .map(|(n, _)| *n)
+            .chain(crate::try_it::ALL.iter().map(|s| s.name));
+        let mut bad: Vec<String> = Vec::new();
+        for name in names {
+            let mut fonts: Vec<String> = Vec::new();
+            for o in design(name).unwrap().objects() {
+                if let ObjectKind::Lettering(l) = &o.kind
+                    && !fonts.contains(&l.font.family)
+                {
+                    fonts.push(l.font.family.clone());
+                }
+            }
+            let said = LETTERED.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, f)| *f);
+            fonts.sort();
+            let mut said = said.to_vec();
+            said.sort();
+            if fonts != said {
+                bad.push(format!("(\"{name}\", &{fonts:?}),"));
+            }
+        }
+        assert!(bad.is_empty(), "the list must have:\n{}", bad.join("\n"));
+    }
 
     /// Each start design is made, and has what its tutorial needs.
     #[test]
@@ -776,6 +944,9 @@ mod tests {
         }
         assert_eq!(d("sew-well").objects().len(), 3);
         assert_eq!(d("sew-order").sewn_color_blocks().len(), 6);
+        assert_eq!(d("stitch-control").objects().len(), 2);
+        assert_eq!(d("fabric-heart").fabric_pictures.len(), 1);
+        assert_eq!(d("wreath-flower").objects().len(), 2);
         assert_eq!(d("hooping-banner").extents().unwrap().width().round(), 380.0);
         assert_eq!(d("team-shirt").objects().len(), 2);
         assert_eq!(d("vector-logo").objects().len(), 5);

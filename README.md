@@ -40,7 +40,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
   digitizer: all the stitch types, lettering, Picture to design,
   multi-hoop layouts, production sheets and shop tools.
 - **Easy to learn.** A ribbon of commands by task, a simple mode with large
-  buttons, help on every button (push **F1**) and 31 step-by-step
+  buttons, help on every button (push **F1**) and 37 step-by-step
   tutorials, in English, German, Spanish and Japanese.
 - **Tested on real fabric.** The test designs of the first 14 roadmap
   phases sew correctly on a Husqvarna Viking Topaz 20.
@@ -425,6 +425,9 @@ turns the check on (the installer and the first start ask) or clicks
 designs. The
 [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 applies to that request. The program has no other network code.
+The help keeps the questions that it has no answer for in the settings on
+your computer. It does not send them, and you can clear the list in the
+Help window.
 
 ## Trademarks
 

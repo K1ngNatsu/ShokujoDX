@@ -92,6 +92,8 @@ ergeben.
 Die Garnkosten jedes Stücks (aus den Optionen) erscheinen unter dem
 Preis. Sie sind für Sie: Sie stehen nicht auf dem Angebotsblatt.
 
+![Das Fenster Angebot](quote-window)
+
 ## Laufzeit
 
 Die Laufzeit ist die Zeit, den ganzen Auftrag zu sticken. Sie benutzt die

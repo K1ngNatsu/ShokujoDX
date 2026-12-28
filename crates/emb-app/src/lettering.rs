@@ -513,6 +513,13 @@ impl FontLibrary {
 }
 
 impl FontLibrary {
+    /// `true` if `font` could not be read or did not come a moment ago.
+    pub fn did_not_load(&self, font: &FontRef) -> bool {
+        self.failed
+            .iter()
+            .any(|(f, at)| f.same(font) && at.elapsed() < RETRY_FONT)
+    }
+
     /// Starts to find the fonts of the computer (once).
     pub fn start_scan(&mut self) {
         if self.scanned || self.scan.is_some() {

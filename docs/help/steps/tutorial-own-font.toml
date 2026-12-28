@@ -97,6 +97,7 @@ expect = { window = "Alphabets" }
 [[step]]
 item = ["Correct a letter", 3]
 set = ["Character", "A"]
+any = true
 
 [[step]]
 item = ["Correct a letter", 4]

@@ -145,6 +145,8 @@ Siehe [Sticharten](stitch-types) für die Einstellungen.
 
 ## Applikation
 
+![Applikation](sample:try-applique)
+
 **Applikation** zeichnet den Umriss eines Stoffstücks. Klicken Sie den
 Umriss, Eingabe; dann die Löcher, wenn es welche gibt; dann noch einmal
 Eingabe. Das Programm stickt eine Platzierungslinie, hält an, stickt einen

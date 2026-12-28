@@ -229,9 +229,13 @@ fn fits(word: &str, words: &[String]) -> Option<u8> {
 /// words of the tooltip.
 pub fn search(all: &[Entry], query: &str) -> Vec<Entry> {
     let q = plain(query.trim());
-    let words = words_in(&q);
+    let mut words = words_in(&q);
     if words.is_empty() {
         return all.to_vec();
+    }
+    // "text on an arc" is "text arc": the small words are in no name.
+    if words.len() > 1 && words.iter().any(|w| !crate::help::is_stop(w)) {
+        words.retain(|w| !crate::help::is_stop(w));
     }
     let mut scored: Vec<(u8, usize, &Entry)> = all
         .iter()
@@ -315,6 +319,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     pal.selected = pal.selected.min(shown.saturating_sub(1));
     let sel = SelInfo::of(st);
     let mut run: Option<Act> = None;
+    let mut show: Option<Cmd> = None;
     let mut open = true;
     crate::kit::Window::new(tr("Find a Tool or a Setting"))
         .id(egui::Id::new("Find a Command"))
@@ -345,6 +350,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 let why = cmd.and_then(|c| st.why_not(c, &sel));
                 let keys = cmd.and_then(|c| c.keys(ctx)).unwrap_or_default();
                 let resp = row(ui, e, &keys, why, k == pal.selected);
+                if let Some(c) = cmd
+                    && show_button(ui, resp.rect, &e.name, k == pal.selected)
+                {
+                    show = Some(c);
+                }
                 if resp.clicked() || (enter && k == pal.selected) {
                     match why {
                         None => run = Some(e.act.clone()),
@@ -359,6 +369,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ));
             }
         });
+    if let Some(target) = show.and_then(|c| crate::show_me::target_of_command(c, st.settings.ribbon_tab)) {
+        st.show_me(target);
+        return;
+    }
     match run {
         Some(act) => {
             // The window closes first, so a command that opens a window gets the focus.
@@ -372,6 +386,39 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         None if open => st.palette = Some(pal),
         None => {}
     }
+}
+
+/// The width of the Show Me button of a row.
+const SHOW_W: f32 = 28.0;
+
+/// The Show Me button at the right end of the row `row` of a command
+/// (ADR 0380). Returns `true` on a click.
+fn show_button(ui: &mut egui::Ui, row: egui::Rect, name: &str, on: bool) -> bool {
+    let rect = egui::Rect::from_min_max(
+        egui::pos2(row.right() - SHOW_W, row.top()),
+        egui::pos2(row.right(), row.top() + 24.0),
+    );
+    let id = ui.id().with(("show me", name, row.top() as i32));
+    let resp = ui.interact(rect, id, egui::Sense::click());
+    let text = crate::i18n::fill("Show Me: {}", &[&name]);
+    let resp = crate::a11y::named(resp, &text).on_hover_text(tr("Show where this is on the ribbon"));
+    let v = ui.visuals();
+    let color = if on {
+        crate::kit::text_on(v.selection.bg_fill)
+    } else if resp.hovered() {
+        v.strong_text_color()
+    } else {
+        v.weak_text_color()
+    };
+    if resp.hovered() && !on {
+        ui.painter()
+            .rect_filled(rect.shrink(2.0), 4.0, v.widgets.active.weak_bg_fill);
+    }
+    let icon = egui_phosphor::regular::CROSSHAIR;
+    let font = egui::FontId::proportional(15.0);
+    ui.painter()
+        .text(rect.center(), egui::Align2::CENTER_CENTER, icon, font, color);
+    resp.clicked()
 }
 
 /// One entry: its name and keys, and at the right where it is. For a
@@ -403,7 +450,8 @@ fn row(ui: &mut egui::Ui, e: &Entry, keys: &str, why: Option<&str>, on: bool) ->
     let y = rect.top() + 12.0;
     let small = egui::FontId::proportional(11.5);
     let place = p.layout_no_wrap(e.place.clone(), small.clone(), weak);
-    let place_x = rect.right() - 8.0 - place.size().x;
+    let room = if matches!(e.act, Act::Cmd(_)) { SHOW_W } else { 8.0 };
+    let place_x = rect.right() - room - place.size().x;
     p.galley(egui::pos2(place_x, y - place.size().y / 2.0), place, weak);
     let name = if keys.is_empty() {
         e.name.clone()
@@ -481,6 +529,47 @@ mod tests {
         let r = search(&all, "trims");
         assert!(r.iter().any(|e| cmd_of(e) == Some(Cmd::OptimizeOrder)));
         assert!(search(&all, "zzqx").is_empty());
+    }
+
+    /// The names that users of other programs know (the topic "If you know
+    /// another embroidery program") find the command of the topic, in each
+    /// language (P19 Part 1 Milestone 6).
+    #[test]
+    fn the_names_of_other_programs_find_our_command() {
+        use crate::help::{Block, Span, blocks, spans};
+        let mut wrong = Vec::new();
+        let mut n = 0;
+        for code in ["en", "de", "es", "ja"] {
+            crate::i18n::set_language(code);
+            let h = Harness::empty();
+            let all = entries(&h.st);
+            let topics = crate::help::file_topics(code);
+            let topic = topics.iter().find(|t| t.id == "other-programs").unwrap();
+            let rows = blocks(&topic.body).into_iter().find_map(|b| match b {
+                Block::Table(rows) => Some(rows),
+                _ => None,
+            });
+            for row in rows.unwrap().iter().skip(1) {
+                let ours: Vec<String> = spans(&row[1])
+                    .into_iter()
+                    .filter_map(|s| match s {
+                        Span::Bold(t) => Some(t),
+                        _ => None,
+                    })
+                    .collect();
+                for name in row[0].split([',', '、']) {
+                    let found = search(&all, name);
+                    n += 1;
+                    if !found.iter().take(4).any(|e| ours.contains(&e.name)) {
+                        let got: Vec<_> = found.iter().take(4).map(|e| e.name.clone()).collect();
+                        wrong.push(format!("{code}: {name}: {got:?}, not {ours:?}"));
+                    }
+                }
+            }
+        }
+        crate::i18n::set_active(None);
+        assert!(n > 200, "{n}");
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     /// What users type (the review of 2026-12-23): 21 of these words found

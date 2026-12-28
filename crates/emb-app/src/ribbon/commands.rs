@@ -437,6 +437,10 @@ pub enum Cmd {
     SendByEmail,
     /// The Help window at its contents.
     HelpContents,
+    /// The Samples window (P19, ADR 0381).
+    Samples,
+    /// What went wrong with a sew-out (P19, ADR 0382).
+    SewOutProblem,
     /// The Help window at a topic (its id).
     HelpTopic(&'static str),
     /// The keyboard shortcuts (a help topic).
@@ -1784,6 +1788,20 @@ impl Cmd {
                 tr("Help"),
                 tr("The help topics, and a search that answers questions from them. F1 on a button opens its help."),
             ),
+            Cmd::Samples => (
+                g(ph::SWATCHES),
+                tr("Samples"),
+                tr(
+                    "A small design for each stitch type and each effect. Open one and change its settings to see what they do.",
+                ),
+            ),
+            Cmd::SewOutProblem => (
+                g(ph::FIRST_AID_KIT),
+                tr("Sew-out Problem"),
+                tr(
+                    "Tell what the sew-out looks like: the program looks for the cause in the open design, corrects it, and lists the causes at the machine.",
+                ),
+            ),
             Cmd::HelpTopic(id) => {
                 let (icon, label, tip) = match id {
                     crate::help::TUTORIALS_ID => (
@@ -2691,6 +2709,8 @@ impl Cmd {
                 | Cmd::CheckUpdates
                 | Cmd::BrowserData
                 | Cmd::FindCommand
+                | Cmd::Samples
+                | Cmd::SewOutProblem
                 | Cmd::ChangeShortcuts
                 | Cmd::Options
                 | Cmd::Borders

@@ -494,8 +494,8 @@ fn the_numbers_in_the_readme_are_the_numbers_of_the_program() {
         .flatten()
         .filter(|e| e.file_name().to_string_lossy().starts_with("tutorial-"))
         .count();
-    assert_eq!(tutorials, 31, "the README says 31 tutorials");
-    has("31 step-by-step tutorials".into());
+    assert_eq!(tutorials, 37, "the README says 37 tutorials");
+    has("37 step-by-step tutorials".into());
     // The formats table: the formats to write, six more by name, and the
     // number of the others.
     let (read_n, write) = (emb_formats::READ_EXTENSIONS.len(), emb_formats::WRITE_EXTENSIONS);

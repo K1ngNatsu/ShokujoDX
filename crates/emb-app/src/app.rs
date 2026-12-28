@@ -317,6 +317,8 @@ pub struct AppState {
     /// The lesson that shows: a tutorial that the user does in the program
     /// (P19 Part 2 Milestone 6, ADR 0177).
     pub lesson: Option<crate::lesson::Lesson>,
+    /// The command that Show Me marks now (ADR 0380).
+    pub shown: Option<crate::show_me::Shown>,
     /// The tutorial of the last lesson and the id of its design (`doc_id`):
     /// the lesson goes on in that tab (ADR 0256).
     pub lesson_doc: Option<(String, u64)>,
@@ -328,6 +330,10 @@ pub struct AppState {
     pub hover_cmd: Option<crate::ribbon::Cmd>,
     /// The start page shows as a tab; `focus_start` brings it to the front.
     pub show_start: bool,
+    /// The Samples window is open (ADR 0381).
+    pub show_samples: bool,
+    /// Help > Sew-out Problem (ADR 0382).
+    pub doctor: crate::doctor::Doctor,
     pub focus_start: bool,
     pub start: crate::start::StartState,
     /// The lettering kiosk shows in place of the normal window.
@@ -1174,10 +1180,13 @@ impl AppState {
             help: Default::default(),
             help_ask_pending: false,
             lesson: None,
+            shown: None,
             lesson_doc: None,
             lesson_kept: None,
             canvas_shown: false,
             hover_cmd: None,
+            show_samples: false,
+            doctor: Default::default(),
             show_start: false,
             focus_start: false,
             start: Default::default(),
@@ -2363,6 +2372,7 @@ impl EmbApp {
         }
         egui::CentralPanel::default().show(ui, |ui| crate::kiosk::screen(ui, st));
         // In a browser the orders go out as downloads.
+        st.poll_samples();
         crate::web::poll(st, &ctx);
         st.fonts.poll();
         if st.poll_jobs() | st.poll_routes() {
@@ -2526,6 +2536,8 @@ impl EmbApp {
         crate::drawing_aids::envelope_window(&ctx, st);
         crate::editing::paste_special_window(&ctx, st);
         crate::help::window(&ctx, st);
+        crate::try_it::window(&ctx, st);
+        crate::doctor::window(&ctx, st);
         crate::palette::window(&ctx, st);
         crate::assets::window(&ctx, st);
         crate::lettering::windows(&ctx, st);
@@ -2558,6 +2570,7 @@ impl EmbApp {
         crate::clipart::window(&ctx, st);
         crate::toast::show(&ctx, st);
         // Jobs and the library scan go on while their tabs are hidden.
+        st.poll_samples();
         crate::web::poll(st, &ctx);
         if st.poll_jobs() | st.poll_library() | st.poll_outside_edit() | st.poll_routes() {
             ctx.request_repaint_after(crate::clock::Duration::from_millis(150));
@@ -2727,6 +2740,7 @@ impl EmbApp {
         // The lesson: its window and its marks over all the rest (the
         // canvas and the windows have their places of this frame).
         crate::lesson::frame(&ctx, st);
+        crate::show_me::frame(&ctx, st);
         #[cfg(test)]
         st.check_views(&self.dock);
     }

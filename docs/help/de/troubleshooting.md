@@ -6,6 +6,21 @@ keywords: problem, frage, faq, falten, lücke, fadenschnitt, sprung, bruch, stei
 ---
 # Fragen und Probleme
 
+Wenn an einem Stickergebnis etwas nicht stimmt, öffnen Sie das Design und
+klicken Sie auf **Hilfe > Problem beim Sticken**. Wählen Sie, was Sie auf dem
+Stoff sehen:
+
+- **Im Design** nennt die Ursachen, die das Programm im offenen Design
+  findet. **Zeigen** wählt ihre Objekte aus. Eine Schaltfläche mit einer
+  Korrektur ändert sie in einem Schritt, den Sie rückgängig machen können;
+  gesperrte und ausgeblendete Objekte ändern sich nicht.
+- **Nicht im Design** nennt die Ursachen an der Maschine: Stickvlies, Rahmen,
+  Nadel, Garn und Fadenspannung.
+
+Korrigieren Sie eine Ursache, und sticken Sie dann noch eine Probe.
+
+![Das Fenster Problem beim Sticken](sew-out-problem)
+
 ## Das Programm startet nicht
 
 Das Programm braucht einen Grafiktreiber. Wenn die Grafikkarte nicht

@@ -108,6 +108,8 @@ Other commands of the panel:
 - **Lettering from Shapes**: the selected shapes of a text become
   lettering (see [Lettering from shapes](lettering-from-shapes)).
 
+![The logo in stitches](vector-stitches)
+
 ## Shaping
 
 Shaping makes new shapes from two or more selected shapes (vectors,

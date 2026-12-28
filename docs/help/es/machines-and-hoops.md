@@ -70,6 +70,8 @@ primero por la marca y después por el modelo.
   tiempo de producción de un pedido. Vea [Pedidos, presupuestos y tiempos de
   producción](quotes).
 
+![El grupo Máquina y bastidor](to-machine-machine-hoop)
+
 ## La biblioteca de máquinas y sus propias máquinas
 
 La lista **Máquina** tiene máquinas de Brother, Baby Lock, Janome, Elna,
@@ -137,6 +139,8 @@ muestra una advertencia.
 La hoja de trabajo de producción tiene una columna **Aguja**, las
 **Agujas al inicio**, la secuencia de agujas y los cambios de hilo. Un
 archivo TBF o U01 abierto conserva sus agujas.
+
+![La ventana Agujas](multi-needle-needles)
 
 ## El bastidor
 

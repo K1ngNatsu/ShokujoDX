@@ -13,6 +13,8 @@ de corte.
 
 ## Hacer líneas de corte
 
+![Calado](sample:try-cutwork)
+
 1. Dibuje las líneas donde se corta la tela (Digitalizar > Línea).
 2. Selecciónelas y luego haga clic en **Especial > Calado**.
 3. Elija el **Juego**: Bernina; Brother y Baby Lock; Husqvarna Viking y

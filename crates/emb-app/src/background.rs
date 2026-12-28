@@ -142,6 +142,7 @@ pub fn run_packed(name: &str, bytes: &[u8], go: &Go) -> Result<Vec<u8>, String> 
         crate::checks::CheckTask,
         crate::fix_stitches::FileCheckTask,
         crate::tilt::TiltTask,
+        crate::try_it::PictureTask,
         crate::wizard::PreviewTask,
         crate::wizard::EditTask,
     ];

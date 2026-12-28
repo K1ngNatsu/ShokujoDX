@@ -96,6 +96,8 @@ where objects on top of each other build up more layers than the limit
 these places. Remove hidden parts with **Artwork > Combine Shapes > Flatten**,
 or make the density more open.
 
+![The density map of the leaf](sew-well-density)
+
 ## The thread look
 
 **View > Thread Look** shows the stitches as threads, as they look on the
@@ -280,3 +282,5 @@ designs that overlap.
 
 **Output > Print Preview** shows the production worksheet and the
 approval sheet. See [Files and output](files-and-output).
+
+![The worksheet in Print Preview](output-worksheet)

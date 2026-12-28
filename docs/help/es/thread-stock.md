@@ -30,6 +30,8 @@ En la lista, defina para cada hilo:
 - **Mínimo**: el número mínimo de conos que quiere conservar. Por debajo,
   el hilo va a la lista de hilos que comprar.
 
+![Los hilos que comprar](multi-needle-stock)
+
 ## Solo hilos en existencias
 
 **Solo hilos en existencias** (en la ventana Existencias de hilo y en el

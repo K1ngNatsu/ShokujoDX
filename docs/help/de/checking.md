@@ -106,6 +106,8 @@ vor:
 (**Optionen > Dichtegrenze**, am Anfang 5 Lagen). Die Designinfo listet
 diese Stellen auf. Entfernen Sie verdeckte Teile mit **Grafik > Formen kombinieren > Abflachen**, oder machen Sie die Dichte offener.
 
+![Die Dichtekarte des Blatts](sew-well-density)
+
 ## Die Garnansicht
 
 **Ansicht > Garnansicht** zeigt die Stiche als Garne, wie sie auf dem
@@ -315,3 +317,5 @@ und **Reihen**, um die Verbindung einer Bordüre zu prüfen, die weitergeht
 
 **Ausgabe > Druckvorschau** zeigt das Produktions-Arbeitsblatt und das
 Freigabeblatt. Siehe [Dateien und Ausgabe](files-and-output).
+
+![Das Arbeitsblatt in der Druckvorschau](output-worksheet)

@@ -24,7 +24,8 @@ USB** and the search show at the top right in each tab.
 
 **You do not find a command?** The search at the top right knows everyday
 words, the earlier names of the commands, the machines, the hoops and the
-settings. The tooltip of a gray button says what to do first.
+settings. The tooltip of a gray button says what to do first. See [Questions
+and problems](troubleshooting).
 
 **New names.** Shape is **Fill Shape**, Column C is **Fixed-Width
 Column**, Manual is **Single Stitches**, Complex Fill is **Fill with
@@ -37,7 +38,8 @@ from it changes nothing. When you are quicker than the lesson, it comes
 along. **Do It for Me** does a step and shows where it clicks, **Put It
 Right** mends a mistake, and **◀ Back** takes the design back too. The
 lessons change only their own designs, your machine and your hoop come
-back at the end, and the texts are in German, Spanish and Japanese.
+back at the end, and the texts are in German, Spanish and Japanese. See [All
+tutorials](tutorials).
 
 **Clicks that do what you expect.** A click on a color opens one color box
 with the threads of the design, a search in the thread chart and a free
@@ -189,7 +191,8 @@ and bottom edges.
 before: Brother, Baby Lock, Janome, Elna, Bernina, bernette, Husqvarna
 Viking, Pfaff, Singer, Tajima (the SAI and the TMEX-C1201) and Ricoma.
 The values come from the pages of the makers. The fields of the
-multi-needle machines are wide, as the makers give them.
+multi-needle machines are wide, as the makers give them. See [Machines and
+hoops](machines-and-hoops).
 
 **The Machine list finds the machine.** Type a part of the brand or the
 name in the **Search** field at the top of the **Machine** list, for
@@ -213,6 +216,7 @@ click opens a panel over the canvas, and its pin keeps it next to the
 canvas. Object Properties shows the stitch settings first. Each part of
 it folds, and Position and size is folded at the start (the property bar
 has the same fields). The Sequence panel has compact rows for long lists.
+See [Options](options).
 
 ## Version 0.8.2
 
@@ -242,14 +246,16 @@ or drag them, and the copies follow. Trim, Extend, Split, Fillet and
 Chamfer of a copied curve go into the copies too. **Edit Pattern** in
 the right-click menu of a copy (or **Edit** in the Properties panel)
 changes the count, the angle or the spacing later, and **Delete
-Pattern** removes the copies. A pattern whose copies are on top of each other is refused.
+Pattern** removes the copies. A pattern whose copies are on top of each
+other is refused. See [Sketches](sketch).
 
 **Keys and boxes in sketch mode.** In sketch mode, a letter chooses a
 command of the Sketch tab: **L** Line, **R** Rectangle, **C** Circle,
 **D** Dimension, **T** Trim and more (the tooltip of a button shows its
 key). **Sketch Keys** (Constrain panel) gives each command the letter or
 digit that you want. A box dragged to the left (green and dashed) also
-selects the parts that it touches, as out of sketch mode.
+selects the parts that it touches, as out of sketch mode. See
+[Sketches](sketch).
 
 **Border traces that follow.** **Artwork > Border Trace** takes objects
 made from a sketch and linked shapes, and the border follows a change of
@@ -259,7 +265,8 @@ before the traced objects in the sew order), the trace cuts it at once.
 A border that you move in the sew order stays there, and a column
 border that you change to a run and back to a column gets its column
 settings back. A linked shape (Flatten, Divide and Remove overlaps with
-**Keep linked**) follows a change of the sew order.
+**Keep linked**) follows a change of the sew order. See [Arranging and the
+sew order](arranging).
 
 **Faster.** Sketches solve about two and a half times faster, so the
 drags of large sketches are smoother. A refused change of a large sketch
@@ -328,7 +335,7 @@ places), and Shift+drag moves a letter. The status bar text of
 the view shows the pull of the fabric, so a column with the usual pull
 compensation shows on its outline. Each thread is round: a light band on
 its top and dark sides, so the stitches and the high parts show, and
-black thread stays black.
+black thread stays black. See [Checking a design](checking).
 
 **Smooth shading in the 3D view.** A stitch bends round the threads under
 it, as a real thread does. The light changes smoothly across a satin, with
@@ -340,7 +347,8 @@ underlay gives rounder sides.
 does not sew well (a ribbon with a bow, a stroke with a hook) becomes a
 column for each of its strokes, in an order with few trims. Before, it
 stayed a fill. It works in the background: when it takes more than a
-moment, a window shows how far it is, with a **Stop** button.
+moment, a window shows how far it is, with a **Stop** button. See [Drawing
+objects](digitizing).
 
 **Recognize Objects finds more fills.** In a machine file, the short rows
 of a fill (one or two stitches each, as a satin has) become a fill when
@@ -350,7 +358,8 @@ The window shows the stitches of the file in the color of the kind that
 they become. A star of stitches round one place (the knot of a tassel)
 stays stitches, and a short column at the end of another column is a
 column of its own. The right-click menu of a stitch object has
-**Recognize Objects**.
+**Recognize Objects**. See [Tutorial: a file from a
+customer](tutorial-customer-file).
 
 **Picture tools for logos.** A logo with a clear background (a PNG
 file) goes through **Picture to Design**: the box of **Cut out
@@ -365,7 +374,8 @@ Two colors that are clearly different (an orange sky and brown hills)
 get two threads of the chart, also when one thread is the nearest to
 both.
 **Click to Stitch** takes the area under the pointer, also when the
-grid or the guides snap and when the design is turned 90°.
+grid or the guides snap and when the design is turned 90°. See [Pictures and
+Picture to design](pictures).
 
 **Picture to Design sews satins as To Satin does.** A satin area of the
 wizard (a letter, a band, a branch) is a column for each of its strokes,
@@ -569,13 +579,15 @@ of the font packages are in the program now: each has a quality score of
 85 or more, and their test sheets look clean in the 3D view. The font
 packages have 30 more embroidery fonts. There is no package of hand fonts
 now: all its fonts are in the program. A font package that you imported
-before stays in your fonts: its fonts are the same fonts.
+before stays in your fonts: its fonts are the same fonts. See [Tutorial:
+choose a font and a size](tutorial-fonts).
 
 **Lettering from shapes.** The text of a logo is often shapes with no
 font. **Lettering > Lettering from Shapes** (also in **Artwork >
 Convert**) makes lettering from the selected shapes: the lettering engine
 sews each shape as a letter of a font, with satin columns along its
 strokes and few trims. See [Lettering from shapes](lettering-from-shapes).
+See [Lettering and monograms](lettering).
 
 **Convert makes objects again.** **To Satin**, **To Fill** and **To
 Outline** (**Artwork > Convert**) also make a fill, a satin column or a
@@ -628,12 +640,12 @@ travel stitches that no later stitch covers, and Design Info says how
 much travel shows. **Arrange > Sew Order > Quicker to Sew** merges
 threads that look the same, removes objects that are too small to sew,
 puts the color changes in a better order and sets the trim distance of
-the design, in one undo step.
+the design, in one undo step. See [Checking a design](checking).
 
 **Test swatches.** **Design > Output > Test Swatches** makes copies of the
 selected objects with one setting in steps (for example the density),
 each with a label of its value. Sew the sheet on your fabric, then use
-the setting of the best copy.
+the setting of the best copy. See [Files and output](files-and-output).
 
 **Satin lean and bands.** **Lean** in Object Properties leans the top
 stitches of a satin column. **Edit > Stitch Types > Bands** sews a column
@@ -654,7 +666,7 @@ program; `--new-window` starts a second program.
 export and show designs (help topic **Agents (MCP)**). When another
 program saves a file that is open in a tab, the program asks: **Open
 Again** or **Keep This Version**. The program has no AI in it and no
-network code.
+network code. See [Agents (MCP)](agents).
 
 **Better stitches.** Less thread where the parts of a letter meet: the
 underlay of a column stops where another part of the letter covers it.
@@ -717,7 +729,8 @@ and **Construction Point** tools, and **Remove Guides**.
 
 **Touch screens.** A bar under the canvas has the keys of the draw tools:
 **Next** or **Finish**, **Remove Point**, **Cancel**, and **Done**, which
-goes back to Select. So you can use each tool with no keyboard.
+goes back to Select. So you can use each tool with no keyboard. See [The
+canvas and the selection](canvas).
 
 **Other changes.** **File > Check for Updates…** is there too. New
 lettering goes back to the Select tool. **Recognize Objects** finds a

@@ -68,6 +68,8 @@ model.
   pieces while the machine sews**: for the run time of an order. See
   [Quotes and run times](quotes).
 
+![The Machine and Hoop panel](to-machine-machine-hoop)
+
 ## The machine library and your own machines
 
 The **Machine** list has machines of Brother, Baby Lock, Janome, Elna,
@@ -130,6 +132,8 @@ warning.
 The production worksheet has a **Needle** column, the **Needles at the
 start**, the needle sequence and the thread changes. An opened TBF or U01
 file keeps its needles.
+
+![The Needles window](multi-needle-needles)
 
 ## The hoop
 

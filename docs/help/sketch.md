@@ -205,6 +205,8 @@ line, a fillet), the shape stays on its side. If a value only turns the
 shape over (for example a side shorter than the fillet that it holds),
 the program refuses it and names the constraints.
 
+![The sketch with its two dimensions](sketch-dimensions)
+
 ## Parameters
 
 A parameter is a named value, for example `width = 80 mm`, or an
@@ -348,6 +350,8 @@ places.
 When constraints conflict (red, in a sketch of an older version),
 **Relax** removes them, dimensions first, until no conflict is left. The message and the Properties panel
 list what it removed. Undo brings them back.
+
+![The badge after the change, with the 3D thread look](sketch-stitches)
 
 ## Automatic dimensions
 

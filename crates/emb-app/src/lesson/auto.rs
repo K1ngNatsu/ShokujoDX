@@ -77,8 +77,11 @@ impl Lesson {
     /// The lesson can do the marked step (not one that opens a window of the
     /// system: a click in it is not in the hand of the program).
     pub(super) fn can_do(&self) -> bool {
-        self.current()
-            .is_some_and(|s| s.acts() && !s.test_only && !s.check_only)
+        // (Nor in a lesson of a user: the user does each step.)
+        self.own_topic.is_none()
+            && self
+                .current()
+                .is_some_and(|s| s.acts() && !s.test_only && !s.check_only)
     }
 
     pub(super) fn start_auto(&mut self, now: f64) {

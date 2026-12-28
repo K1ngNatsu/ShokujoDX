@@ -26,6 +26,8 @@ A script can change only the design. It cannot open or save files, use
 the network or start programs. A script that runs longer than 5 seconds
 stops.
 
+![The Scripts window after the script](script-window)
+
 ## Your own scripts
 
 Scripts are text files with the extension `.rhai`, in the language Rhai

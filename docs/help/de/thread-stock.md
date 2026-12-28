@@ -31,6 +31,8 @@ Legen Sie in der Liste für jedes Garn fest:
 - **Mindestens**: die kleinste Zahl von Spulen, die Sie behalten wollen.
   Darunter kommt das Garn auf die Liste der zu kaufenden Fäden.
 
+![Die zu kaufenden Fäden](multi-needle-stock)
+
 ## Nur Fäden auf Lager
 
 **Nur Fäden auf Lager** (im Fenster Fadenlager und in der Gruppe Garne)

@@ -304,7 +304,8 @@ fn set_lines(l: &Lettering, src: &(impl LetterSource + ?Sized), lines: &[&str], 
         middle_percent,
     } = l.baseline
     {
-        return badge_lines(l, (rx_mm, ry_mm), middle_percent, &looks, fitter, step_of);
+        let blank: Vec<bool> = lines.iter().map(|t| t.trim().is_empty()).collect();
+        return badge_lines(l, (rx_mm, ry_mm), middle_percent, (&looks, &blank), fitter, step_of);
     }
     let fit = l.fit.filter(|f| f.length_mm.is_finite());
     let mut set: Vec<(Line, Look)> = (0..lines.len())
@@ -353,7 +354,7 @@ fn badge_lines<'a, S: LetterSource + ?Sized + 'a>(
     l: &Lettering,
     (rx, ry): (f64, f64),
     middle_percent: f64,
-    looks: &[Look],
+    (looks, blank): (&[Look], &[bool]),
     fitter: impl Fn(usize) -> Fitter<'a, S>,
     step_of: impl Fn(f64) -> f64,
 ) -> Vec<SetLine> {
@@ -365,14 +366,18 @@ fn badge_lines<'a, S: LetterSource + ?Sized + 'a>(
         100.0
     };
     let middle = l.height_mm * percent / 100.0;
-    let middles = n.saturating_sub(2) as f64;
+    // The lines from the first to the last that has text: a line break after
+    // the text (a push of Enter) does not move it.
+    let full = |k: &usize| !blank[*k];
+    let start = (1..n.saturating_sub(1)).find(full).unwrap_or(1);
+    let end = (1..n.saturating_sub(1)).rfind(full).unwrap_or(start);
     let step = step_of(middle);
     // The capital letters of the block are in the middle of the oval.
-    let first = -((middles - 1.0) * step + middle) / 2.0 + middle;
+    let first = -((end - start) as f64 * step + middle) / 2.0 + middle;
     (0..n)
         .map(|k| match BadgeLine::of(k, n) {
             BadgeLine::Middle => {
-                let y = first + (k - 1) as f64 * step;
+                let y = first + (k as f64 - start as f64) * step;
                 let far = y.abs().max((y - middle).abs()) / ry.max(MIN_RADIUS_MM);
                 let chord = 2.0 * rx.max(MIN_RADIUS_MM) * (1.0 - far * far).max(0.04).sqrt();
                 let look = Look {
@@ -2601,6 +2606,18 @@ mod style_tests {
             let ys: Vec<f64> = l.letters.iter().map(|x| center(x).y).collect();
             assert_eq!(l.letters.iter().map(|x| x.line + 1).max().unwrap_or(0), lines);
             assert!(ys.first().is_none_or(|y| *y < 0.0));
+        }
+        // A push of Enter after the middle text does not move it.
+        let mut middle_of = |text: &str| {
+            l.text = text.into();
+            relayout(&mut l, &f);
+            let of_line = l.letters.iter().find(|x| x.text == "M").unwrap();
+            center(of_line).y
+        };
+        let y = middle_of("T\nM\nB");
+        assert!(y.abs() < 1.0, "{y}");
+        for text in ["T\nM\n\nB", "T\n\nM\nB", "T\n \nM\n\n\nB"] {
+            assert!((middle_of(text) - y).abs() < 1e-9, "{text:?}");
         }
     }
 

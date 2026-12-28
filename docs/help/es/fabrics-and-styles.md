@@ -33,6 +33,8 @@ Cuando cambia la tela:
   recubrimiento o un relleno de base bajo las puntadas las mantiene
   arriba.
 
+![La ventana Tela con el punto de camiseta](sew-well-fabric)
+
 ## Muestras de prueba
 
 Cada tela toma las puntadas a su manera. Para encontrar el mejor ajuste

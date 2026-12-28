@@ -108,7 +108,7 @@ features that the program has better before it gets new ones.
 | Thirty fonts, all converted by the program; small libraries of motifs, split patterns, stamps, borders and clipart; no text shaping | P17 Milestones 4 to 8 |
 | A user of an old version does not learn of a new one; the packages have no signature | P17 Milestone 1 (update check); code signing continues (ADR 0062) |
 | No window is checked automatically; texts in German and Japanese are longer | P17 Milestone 2 (pictures of the windows, development only) |
-| The help has pictures only in the tutorials; 31 tutorials; no videos | P19 (Part 2 accepted) |
+| The help is made (37 tutorials, pictures, Show Me, the sew-out doctor); it is not on the web, and there are no videos with a voice | P19 (done in software) |
 | EPS and CDR artwork cannot be read | P18 Milestone 8 (import helpers; changed by the owner on 2026-11-20: the program reads EPS files, and a CDR file gives a message, ADR 0138) |
 
 **Decided, no work.**
@@ -280,6 +280,93 @@ Back to Original, Combine Appliqué, Split Lines); the pictures at three sizes, 
   does not show.
 - After 8 days with no visit in Safari: are the designs still there, with the
   page on the Home Screen?
+
+## Audit of P19, Part 1 (2026-12-28)
+
+After the nine milestones of Part 1 and the six new tutorials (ADR 0380 to
+0388): the whole change read again, random damage to the bytes of lesson
+files, each lesson in the four languages with its pictures, the website in a
+browser (also as wide as a phone), the manuals in a PDF reader, and pictures
+of the windows on small screens and on phones.
+
+**Fixed.**
+
+- **A lesson that did not go on.** In Japanese on a laptop, a click on
+  **Next page** made the number before the button wider, so the button moved,
+  and the lesson did not count the click. It was a fault of Part 2 that the
+  movies found. The lesson now knows where the mark was in the last frames.
+- **A lesson that went too far.** The text of an open Lettering window is in
+  the design before the user adds it. The lesson of the badge took it for the
+  result of **Add Lettering**, and went past that step. While the window is
+  open, its text is no result.
+- **Parts of a window that open** (Rows, Effects) did not tell the screen
+  reader if they are open, so a lesson could not ask for one.
+- **Sew-out Problem** showed the corrections of one design after a change to
+  another tab. The corrections now know their design. A line for one object
+  has a text of its own ("1 object", not "1 objects").
+- **The list of questions** did not know a question with two spaces, or a
+  very long one, as the same question: **This Is Not the Answer** stayed.
+- **Put It Right** did not put back the Arrangements and Sew-out Problem
+  windows.
+- The painter of the test pictures did not repeat a texture: a checked fabric
+  showed one check.
+- Words in the search that looked like names of tools of another program
+  went out.
+
+**Sizes.** The program gets 0.8 MB of pictures and 0.2 MB of texts. The
+website has 218 MB: 107 MB of movies (148), 56 MB of manuals (four, of 228
+to 247 pages) and 40 MB of sample pictures.
+
+**Not proved here:** what needs people (`open-work.md`, section 3), and the
+CI job of the website, which did not run yet.
+
+**The independent review** found more, all fixed:
+
+- **Show Me** marked the wrong thing when two things have one name. On a
+  phone, Help, Show Stitches and Show Artwork got the mark on their tab. **New**
+  and **Save** got it on the small icon beside File, off the screen of a
+  phone. In German, Spanish and Japanese, Center, Middle, Bottom and Down
+  changed places. The place of a button is kept by its command now (ADR 0380).
+  Undo and Redo did nothing with Show Me.
+- German and Japanese had one word for the alignments Center and Middle, so
+  the help said "Mitte und Mitte". They have two words now.
+- **Sew-out Problem**: letters of fills were checked as columns; small letters
+  got the advice to use more underlay, which makes them worse; a stitch file
+  got advice that it cannot follow (its fabric, Fix Stitches with no stitches
+  to fix); a correction changed values that were right; puff got the advice to
+  split its stitches, which cuts the foam wrong; the list of corrections kept
+  one that Undo took back; the page of threads between the parts did not know
+  the trim gap of the design, and it showed its advice with no such gap.
+- **The badge tutorial** did not go on when the user typed a text of their own.
+  It also asked for letters of 6 mm in a font for 8 mm and more, so its result
+  had a warning. The monogram and the correction of a letter had the first
+  fault too. A test looks for both now.
+- **A badge**: a push of Enter after the middle text moved that text up
+  (a fault of P27). Empty lines at its ends do not count now.
+- **Samples**: String, Corners and Badge text had warnings in Design Info. A
+  sample has none now (Tartan has its trims by design).
+- **The search of the help** had no answer for a typing error ("aplique",
+  "undrelay"), for a text with no accents ("tamano", "groesse") or for the
+  spelling "stabiliser", and "Next", a list of links, was often the first
+  answer (ADR 0384). The website has the same.
+- **A lesson of a stranger** with 200 kB of brackets took more than three
+  seconds to read, in a test build. The reader takes linear time, and the text has a
+  limit. Such a lesson could also ask for Dark Mode, Import Chart, the keys of
+  the sketch and Reset Panels, which change the settings (ADR 0385).
+- **The website**: the page of the stitch types loaded up to 15 MB of pictures
+  for a phone, and each page loaded the index of the search (1 to 3 MB). The
+  keyboard and a screen reader came through the list of all topics before the
+  text. Nothing said that the help can be newer than the program of the
+  reader (ADR 0387). The website has 165 MB now, not 218 MB, and a manual
+  9 MB, not 14 MB.
+- The privacy text and the topic of the options did not say that the questions
+  with no answer stay in the settings. The topic "Write your own lesson" did
+  not say how Notepad saves the ending.
+
+The website was opened in Chromium, Firefox and WebKit, 1280 and 390 points
+wide, light and dark, in four languages: 72 pages with no error, no request to
+another server, and a movie only after a click. Its 37,781 links have no dead
+one.
 
 ## Audit of P35, Milestone 2 (2026-12-28)
 
@@ -4181,7 +4268,7 @@ open designs) (ADR 0130).
 `docs/design/p18-view-plan.md`; the last one is a test with users: a
 photo of a sew-out next to a picture of the view.
 
-### P19. Help and tutorials (L) — proposed; Part 2 (more tutorials and lessons) accepted and done (`docs/design/p19-plan.md`)
+### P19. Help and tutorials (L) — Part 1 (2026-12-28) and Part 2 done in software (`docs/design/p19-plan.md`)
 
 The help becomes a part of the work: pictures made from the program,
 Show Me on the ribbon, guided lessons that check each step, a doctor for

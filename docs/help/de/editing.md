@@ -147,6 +147,8 @@ Siehe [Die Designbibliothek und Clipart](library).
 - **Seiten tauschen**: Die zwei Seiten der ausgewählten Satinsäulen
   tauschen die Plätze, mit den Einstellungen jeder Seite.
 
+![Die vier Säulen in der Garnansicht](columns-stitches)
+
 ## Sticharten
 
 Der Tab **Stiche** hat die Sticharten. Sein Bereich **Sticharten** legt

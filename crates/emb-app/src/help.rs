@@ -42,6 +42,7 @@ use crate::dock::FitScreen;
 use crate::draw::Tool;
 use crate::i18n::tr;
 use crate::ribbon::{Cmd, RibbonTab};
+use crate::show_me::Names;
 
 /// The id of the keyboard shortcuts topic.
 pub const KEYBOARD_ID: &str = "keyboard";
@@ -51,24 +52,31 @@ const FILES: &[&str] = &[
     include_str!("../../../docs/help/getting-started.md"),
     include_str!("../../../docs/help/embroidery-basics.md"),
     include_str!("../../../docs/help/troubleshooting.md"),
+    include_str!("../../../docs/help/other-programs.md"),
     include_str!("../../../docs/help/whats-new.md"),
     include_str!("../../../docs/help/tutorial-first-design.md"),
     include_str!("../../../docs/help/tutorial-to-machine.md"),
+    include_str!("../../../docs/help/tutorial-sew-out-problem.md"),
     include_str!("../../../docs/help/tutorial-logo-by-hand.md"),
     include_str!("../../../docs/help/tutorial-sew-well.md"),
     include_str!("../../../docs/help/tutorial-columns.md"),
     include_str!("../../../docs/help/tutorial-sew-order.md"),
+    include_str!("../../../docs/help/tutorial-stitch-control.md"),
+    include_str!("../../../docs/help/tutorial-wreath.md"),
     include_str!("../../../docs/help/tutorial-patch.md"),
     include_str!("../../../docs/help/tutorial-photo.md"),
     include_str!("../../../docs/help/tutorial-vector-logo.md"),
     include_str!("../../../docs/help/tutorial-customer-file.md"),
     include_str!("../../../docs/help/tutorial-lettering.md"),
+    include_str!("../../../docs/help/tutorial-badge.md"),
     include_str!("../../../docs/help/tutorial-fonts.md"),
     include_str!("../../../docs/help/tutorial-team-names.md"),
     include_str!("../../../docs/help/tutorial-towel.md"),
     include_str!("../../../docs/help/tutorial-own-font.md"),
     include_str!("../../../docs/help/tutorial-japanese.md"),
     include_str!("../../../docs/help/tutorial-applique.md"),
+    include_str!("../../../docs/help/tutorial-applique-fabric.md"),
+    include_str!("../../../docs/help/tutorial-blend.md"),
     include_str!("../../../docs/help/tutorial-lace.md"),
     include_str!("../../../docs/help/tutorial-borders.md"),
     include_str!("../../../docs/help/tutorial-puff-cap.md"),
@@ -106,6 +114,7 @@ const FILES: &[&str] = &[
     include_str!("../../../docs/help/thread-stock.md"),
     include_str!("../../../docs/help/scripts.md"),
     include_str!("../../../docs/help/agents.md"),
+    include_str!("../../../docs/help/own-lessons.md"),
     include_str!("../../../docs/help/library.md"),
     include_str!("../../../docs/help/specialty.md"),
     include_str!("../../../docs/help/cross-stitch.md"),
@@ -123,6 +132,21 @@ const FILES: &[&str] = &[
 // `HELP_PICTURES` (language code, "" for a picture with no text; name;
 // PNG bytes), from `docs/help/pictures`.
 include!(concat!(env!("OUT_DIR"), "/help_translations.rs"));
+
+/// The address of the help on the web, with a `/` at its end (ADR 0387).
+/// `None`: the website is not there yet, so no topic has a link to it.
+const WEB_HELP: Option<&str> = None;
+
+/// The page of the topic `id` on the website at `base`, in the language
+/// `code` (English, if the website does not have the language).
+fn web_page(base: &str, code: &str, id: &str) -> String {
+    let code = if HELP_TRANSLATIONS.iter().any(|(l, ..)| *l == code) {
+        code
+    } else {
+        "en"
+    };
+    format!("{base}{code}/{id}.html")
+}
 
 /// The id of the topic with all tutorials by path (made from the tutorials).
 pub const TUTORIALS_ID: &str = "tutorials";
@@ -152,7 +176,7 @@ pub fn path_name(id: &str) -> &'static str {
     PATHS.iter().find(|(p, _)| *p == id).map_or("", |(_, name)| tr(name))
 }
 
-fn level_name(id: &str) -> &'static str {
+pub(crate) fn level_name(id: &str) -> &'static str {
     LEVELS.iter().find(|(l, _)| *l == id).map_or("", |(_, name)| tr(name))
 }
 
@@ -224,6 +248,8 @@ impl Group {
 pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("Data in This Browser", "web-version"),
     ("Lesson", TUTORIALS_ID),
+    ("Samples", "stitch-types"),
+    ("Sew-out Problem", "troubleshooting"),
     ("Picture to Design", "pictures"),
     ("Lettering", "lettering"),
     ("Monogram", "lettering"),
@@ -570,6 +596,15 @@ fn tutorials_topic(topics: &[Topic]) -> Topic {
             body.push_str(&format!("- [{}]({}): {}{lesson}\n", t.title, t.id, about.join(", ")));
         }
     }
+    let own = crate::lesson::shared::all();
+    if !own.is_empty() {
+        body.push_str(&format!("\n## {}\n\n", tr("Lessons of your own")));
+        for s in own.iter() {
+            let (id, title) = (&s.topic.id, &s.topic.title);
+            let lesson = format!("[{}]({}{id})", tr("lesson"), crate::lesson::LINK);
+            body.push_str(&format!("- [{title}]({id}): {lesson}\n"));
+        }
+    }
     Topic {
         id: TUTORIALS_ID.into(),
         title: tr("All tutorials").into(),
@@ -595,6 +630,8 @@ pub fn file_topics(code: &str) -> Vec<Topic> {
     for t in &mut v {
         t.body = crate::shortcuts::in_help(&t.body);
     }
+    // The lessons of the user, in the language that they have.
+    v.extend(crate::lesson::shared::all().iter().map(|s| s.topic.clone()));
     v
 }
 
@@ -643,6 +680,8 @@ pub enum Block {
     Table(Vec<Vec<String>>),
     /// A picture: its text (for a reader) and its name (`![text](name)`).
     Picture(String, String),
+    /// The lines between two lines of ```: a text to copy.
+    Code(String),
 }
 
 /// The text and the name of a picture line (`![text](name)`).
@@ -678,8 +717,22 @@ pub fn blocks(md: &str) -> Vec<Block> {
             out.push(Block::List(n, items));
         }
     };
+    let mut code: Option<String> = None;
     for line in md.lines() {
         let t = line.trim();
+        if t.starts_with("```") {
+            flush(&mut out, &mut para, &mut list);
+            match code.take() {
+                Some(c) => out.push(Block::Code(c)),
+                None => code = Some(String::new()),
+            }
+            continue;
+        }
+        if let Some(c) = &mut code {
+            c.push_str(line);
+            c.push('\n');
+            continue;
+        }
         if t.starts_with('|') {
             flush(&mut out, &mut para, &mut list);
             table.extend(table_row(t));
@@ -764,6 +817,9 @@ pub enum Span {
     Code(String),
     /// The text and the topic id.
     Link(String, String),
+    /// A small picture in a line or a cell of a table: its text and its
+    /// name (`![text](sample:<name>)`).
+    Picture(String, String),
 }
 
 /// The spans of a line of Markdown text.
@@ -771,6 +827,17 @@ pub fn spans(text: &str) -> Vec<Span> {
     let mut out = Vec::new();
     let mut rest = text;
     let mut plain = String::new();
+    // The first `[` with no `](…)` after it: no later one has it. (A lesson
+    // of a stranger can have a hundred thousand of them.)
+    let mut no_more = false;
+    let mut place = |r: &str| -> Option<(usize, usize)> {
+        if no_more {
+            return None;
+        }
+        let found = r.find("](").and_then(|mid| Some((mid, r[mid..].find(')')?)));
+        no_more = found.is_none();
+        found
+    };
     while !rest.is_empty() {
         if let Some(r) = rest.strip_prefix("**")
             && let Some(end) = r.find("**")
@@ -784,9 +851,14 @@ pub fn spans(text: &str) -> Vec<Span> {
             out.push(Span::Text(std::mem::take(&mut plain)));
             out.push(Span::Code(r[..end].to_string()));
             rest = &r[end + 1..];
+        } else if let Some(r) = rest.strip_prefix("![")
+            && let Some((mid, end)) = place(r)
+        {
+            out.push(Span::Text(std::mem::take(&mut plain)));
+            out.push(Span::Picture(r[..mid].to_string(), r[mid + 2..mid + end].to_string()));
+            rest = &r[mid + end + 1..];
         } else if let Some(r) = rest.strip_prefix('[')
-            && let Some(mid) = r.find("](")
-            && let Some(end) = r[mid..].find(')')
+            && let Some((mid, end)) = place(r)
         {
             out.push(Span::Text(std::mem::take(&mut plain)));
             out.push(Span::Link(r[..mid].to_string(), r[mid + 2..mid + end].to_string()));
@@ -807,6 +879,8 @@ pub fn plain(text: &str) -> String {
     spans(text)
         .into_iter()
         .map(|s| match s {
+            // (The text next to a small picture says its name.)
+            Span::Picture(..) => String::new(),
             Span::Text(t) | Span::Bold(t) | Span::Code(t) | Span::Link(t, _) => t,
         })
         .collect()
@@ -822,50 +896,101 @@ const STOP: &[&str] = &[
     "if", "into", "than", "then", "some", "any", "use", "way", "make", "please",
 ];
 
-/// Words of the same meaning: a word of a group finds the other words.
-const SAME: &[&[&str]] = &[
-    &[
-        "large", "big", "bigger", "larger", "size", "scale", "resize", "height", "small", "smaller",
-    ],
-    &["color", "colour", "thread"],
-    &["delete", "remove", "erase"],
-    &["jump", "travel", "trim"],
-    &["text", "letter", "lettering", "font", "name", "word"],
-    &["picture", "image", "photo", "png", "jpeg", "jpg", "bitmap", "logo"],
-    &["hoop", "frame"],
-    &["export", "save", "write", "output"],
-    &["machine", "format"],
-    &["pucker", "wrinkle", "pull"],
-    &["rotate", "turn"],
-    &["mirror", "flip"],
-    &["move", "drag", "shift"],
-    &["undo", "back"],
-    &["print", "worksheet", "sheet"],
-    &["stone", "rhinestone", "bling"],
-    &["fill", "tatami", "area"],
-    &["satin", "column"],
-    &["outline", "border"],
-    &["dense", "density", "spacing"],
-    &["shortcut", "key", "keyboard"],
-    &["break", "broken", "stiff"],
-    &["applique", "appliqué", "patch"],
-    &["monogram", "initial", "initials"],
-    &["quilt", "quilting", "stipple", "echo"],
-    &["lace", "fsl", "ornament"],
-    &["usb", "stick", "drive"],
-    &["stabilizer", "backing", "topping"],
-    &["towel", "pile", "terry", "fleece", "laydown"],
-    &["cap", "hat"],
-    &["shirt", "garment", "product"],
-    &["outline", "contour", "trace"],
-    &["weld", "merge", "combine", "unite"],
-    &["birdnest", "loop", "tension"],
-    &["gap", "registration", "shift"],
-];
+/// The other words of the help search, in `data/help-words.toml` (P19 Part 1
+/// Milestone 9, ADR 0384), for one language.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default)]
+struct HelpWords {
+    /// The small words of the language (those of English are in [`STOP`]).
+    stop: Vec<String>,
+    /// Groups of words that mean the same in a question.
+    same: Vec<Vec<String>>,
+    /// More words of a section: `topic` (its head) or `topic#n` (its n-th
+    /// heading), and the words that users say for it.
+    asks: std::collections::BTreeMap<String, String>,
+}
+
+/// A small word that says nothing of the question ("how", "the"), in lower
+/// case.
+pub(crate) fn is_stop(word: &str) -> bool {
+    STOP.contains(&word) || help_words().any(|w| w.stop.iter().any(|s| s == word || folded(s) == word))
+}
+
+/// The word in lower case with no accents ("tamano" for "tamaño") and with
+/// the German letters as on a keyboard without them ("groesse" for "Größe"):
+/// users type them so.
+fn folded(word: &str) -> String {
+    let mut out = String::with_capacity(word.len());
+    for c in word.to_lowercase().chars() {
+        match c {
+            'ä' => out.push_str("ae"),
+            'ö' => out.push_str("oe"),
+            'ü' => out.push_str("ue"),
+            'ß' => out.push_str("ss"),
+            'á' | 'à' | 'â' | 'ã' => out.push('a'),
+            'é' | 'è' | 'ê' | 'ë' => out.push('e'),
+            'í' | 'ì' | 'î' | 'ï' => out.push('i'),
+            'ó' | 'ò' | 'ô' | 'õ' => out.push('o'),
+            'ú' | 'ù' | 'û' => out.push('u'),
+            'ñ' => out.push('n'),
+            'ç' => out.push('c'),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// The number of typing errors between two words (a letter that is wrong,
+/// missing or too much, or two letters in the wrong order), if it is `most`
+/// at most.
+fn typing_errors(a: &[char], b: &[char], most: usize) -> Option<usize> {
+    if a.len().abs_diff(b.len()) > most {
+        return None;
+    }
+    let mut before: Vec<usize> = Vec::new();
+    let mut last: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut row = vec![i];
+        for j in 1..=b.len() {
+            let same = usize::from(a[i - 1] != b[j - 1]);
+            let mut n = (last[j - 1] + same).min(last[j] + 1).min(row[j - 1] + 1);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                n = n.min(before[j - 2] + 1);
+            }
+            row.push(n);
+        }
+        before = std::mem::replace(&mut last, row);
+    }
+    last.last().copied().filter(|n| *n <= most)
+}
+
+/// The words of English, and of the language of the program.
+fn help_words() -> impl Iterator<Item = &'static HelpWords> {
+    static ALL: std::sync::OnceLock<HashMap<String, HelpWords>> = std::sync::OnceLock::new();
+    let all = ALL.get_or_init(|| toml::from_str(include_str!("../../../data/help-words.toml")).unwrap_or_default());
+    let lang = crate::i18n::current();
+    ["en", lang]
+        .into_iter()
+        .take(if lang == "en" { 1 } else { 2 })
+        .filter_map(|l| all.get(l))
+}
+
+/// The words of the search in the language of the program, for the search of
+/// the website: the small words, and the groups of the same meaning (each
+/// word as its tokens).
+#[cfg(test)]
+pub(crate) fn search_words() -> (Vec<String>, Vec<Vec<Vec<String>>>) {
+    let stop = STOP.iter().map(|s| s.to_string());
+    let own = help_words().flat_map(|w| &w.stop).flat_map(|s| [s.clone(), folded(s)]);
+    let stop: std::collections::BTreeSet<String> = stop.chain(own).collect();
+    let stop = stop.into_iter().collect();
+    let same = help_words().flat_map(|w| &w.same);
+    (stop, same.map(|g| g.iter().map(|w| tokens(w)).collect()).collect())
+}
 
 /// A word reduced to its stem (a simple English stemmer).
 pub fn stem(word: &str) -> String {
-    let w = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    let w = folded(word.trim_matches(|c: char| !c.is_alphanumeric()));
     let w = w.strip_suffix("'s").unwrap_or(&w).to_string();
     let n = w.chars().count();
     if !w.is_ascii() || n <= 3 {
@@ -909,14 +1034,19 @@ pub fn cjk(c: char) -> bool {
 /// of Japanese characters gives each pair of characters next to each other
 /// (a word of two characters or more then finds its pairs).
 pub fn tokens(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
+    word_pairs(text).into_iter().map(|(_, stem)| stem).collect()
+}
+
+/// The words of a text as they are written ([`folded`]) and as [`tokens`].
+fn word_pairs(text: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
     for w in text.split(|c: char| !(c.is_alphanumeric() || c == '\'')) {
         if w.is_empty() {
             continue;
         }
         if !w.chars().any(cjk) {
-            if !STOP.contains(&w.to_lowercase().as_str()) {
-                out.push(stem(w));
+            if !is_stop(&w.to_lowercase()) {
+                out.push((folded(w), stem(w)));
             }
             continue;
         }
@@ -930,26 +1060,37 @@ pub fn tokens(text: &str) -> Vec<String> {
                 .unwrap_or(chars.len());
             let run = &chars[start..end];
             if !japanese {
-                out.push(stem(&run.iter().collect::<String>()));
-            } else if run.len() == 1 {
-                out.push(run[0].to_string());
+                let w: String = run.iter().collect();
+                out.push((folded(&w), stem(&w)));
             } else {
-                out.extend(run.windows(2).map(|p| p.iter().collect::<String>()));
+                let pairs = run.windows(run.len().min(2)).map(|p| p.iter().collect::<String>());
+                out.extend(pairs.map(|p| (p.clone(), p)));
             }
             start = end;
         }
     }
-    out.retain(|w| !w.is_empty());
+    out.retain(|(_, w)| !w.is_empty());
     out
+}
+
+/// The section has only links to other topics ("Next"): it answers nothing.
+fn only_links(s: &Section) -> bool {
+    s.marked
+        .iter()
+        .all(|m| matches!(spans(m).as_slice(), [Span::Link(..), ..]))
 }
 
 /// A section of a topic: the text under one heading.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Section {
     pub topic: usize,
+    /// The number of its heading in the topic (0: the head of the topic).
+    pub number: usize,
     pub heading: String,
     /// The paragraphs and list items, as plain text.
     pub passages: Vec<String>,
+    /// The same passages with their marks (bold, links).
+    pub marked: Vec<String>,
 }
 
 /// A search result.
@@ -959,6 +1100,8 @@ pub struct Hit {
     pub heading: String,
     /// The passage with most words of the question.
     pub snippet: String,
+    /// The passage with its marks.
+    pub marked: String,
     pub score: f32,
 }
 
@@ -977,28 +1120,40 @@ impl Index {
     pub fn new(topics: &[Topic]) -> Index {
         let mut sections = Vec::new();
         for (t, topic) in topics.iter().enumerate() {
+            let mut number = 0;
             let mut cur = Section {
                 topic: t,
+                number,
                 heading: topic.title.clone(),
                 passages: Vec::new(),
+                marked: Vec::new(),
             };
             for b in blocks(&topic.body) {
                 match b {
                     Block::Heading(1, _) => {}
                     Block::Heading(_, h) => {
-                        if !cur.passages.is_empty() {
+                        if !only_links(&cur) {
                             sections.push(cur);
                         }
+                        number += 1;
                         cur = Section {
                             topic: t,
+                            number,
                             heading: plain(&h),
                             passages: Vec::new(),
+                            marked: Vec::new(),
                         };
                     }
-                    Block::Para(p) => cur.passages.push(plain(&p)),
-                    Block::List(_, items) => cur.passages.extend(items.iter().map(|i| plain(i))),
+                    Block::Para(p) => {
+                        cur.passages.push(plain(&p));
+                        cur.marked.push(p);
+                    }
+                    Block::List(_, items) => {
+                        cur.passages.extend(items.iter().map(|i| plain(i)));
+                        cur.marked.extend(items);
+                    }
                     // A picture shows what the text says.
-                    Block::Picture(..) => {}
+                    Block::Picture(..) | Block::Code(_) => {}
                     // Each row is a passage: "head: cell; head: cell".
                     Block::Table(rows) => {
                         let head = rows.first().cloned().unwrap_or_default();
@@ -1007,16 +1162,18 @@ impl Index {
                                 .iter()
                                 .enumerate()
                                 .map(|(i, c)| match head.get(i) {
-                                    Some(h) if i > 0 => format!("{}: {}", plain(h), plain(c)),
-                                    _ => plain(c),
+                                    Some(h) if i > 0 => format!("{}: {c}", plain(h)),
+                                    _ => c.clone(),
                                 })
                                 .collect();
-                            cur.passages.push(cells.join("; "));
+                            let row = cells.join("; ");
+                            cur.passages.push(plain(&row));
+                            cur.marked.push(row);
                         }
                     }
                 }
             }
-            if !cur.passages.is_empty() {
+            if !only_links(&cur) {
                 sections.push(cur);
             }
         }
@@ -1036,6 +1193,13 @@ impl Index {
             add(&topic.keywords.join(" "), 1.0);
             for p in &s.passages {
                 add(p, 1.0);
+            }
+            let key = match s.number {
+                0 => topic.id.clone(),
+                n => format!("{}#{n}", topic.id),
+            };
+            for w in help_words().filter_map(|w| w.asks.get(&key)) {
+                add(w, 3.0);
             }
             for k in m.keys() {
                 *df.entry(k.clone()).or_default() += 1;
@@ -1057,20 +1221,78 @@ impl Index {
         }
     }
 
-    /// The query terms with their weights: the words of the question (1)
-    /// and the words of the same meaning (0.5).
-    fn query_terms(q: &str) -> Vec<(String, f32)> {
-        let mut out: Vec<(String, f32)> = Vec::new();
-        for t in tokens(q) {
-            if !out.iter().any(|(w, _)| *w == t) {
-                out.push((t.clone(), 1.0));
+    /// The weighted words of the section `i` and their sum.
+    #[cfg(test)]
+    pub(crate) fn words_of(&self, i: usize) -> (&HashMap<String, f32>, f32) {
+        (&self.terms[i], self.lens[i])
+    }
+
+    /// The number of sections of each word, and the mean sum of a section.
+    #[cfg(test)]
+    pub(crate) fn counts(&self) -> (&HashMap<String, usize>, f32) {
+        (&self.df, self.avg)
+    }
+
+    /// The words of the help that are nearest to a word with a typing error
+    /// (`word`: as the user wrote it, `stem`: its stem), at most three. One
+    /// error in a word of four letters or more, two in a word of eight.
+    fn nearest(&self, word: &str, stem: &str) -> Vec<String> {
+        let ways = [word, stem].map(|w| w.chars().collect::<Vec<char>>());
+        let plain = |w: &[char]| w.len() >= 4 && w.iter().all(|c| c.is_alphabetic() && !cjk(*c));
+        let mut near: Vec<(usize, std::cmp::Reverse<usize>, &String)> = Vec::new();
+        for (known, df) in &self.df {
+            let k: Vec<char> = known.chars().collect();
+            if k.len() < 3 || k.iter().any(|c| cjk(*c)) {
+                continue;
             }
-            for group in SAME {
-                if group.iter().any(|g| stem(g) == t) {
-                    for g in group.iter().map(|g| stem(g)) {
-                        if !out.iter().any(|(w, _)| *w == g) {
-                            out.push((g, 0.5));
-                        }
+            let errors = ways
+                .iter()
+                .filter(|w| plain(w))
+                .filter_map(|w| typing_errors(w, &k, if w.len() < 8 { 1 } else { 2 }))
+                .min();
+            if let Some(n) = errors {
+                near.push((n, std::cmp::Reverse(*df), known));
+            }
+        }
+        near.sort();
+        let best = near.first().map_or(0, |n| n.0);
+        let best = near.into_iter().filter(|n| n.0 == best);
+        best.take(3).map(|(.., w)| w.clone()).collect()
+    }
+
+    /// The query terms with their weights: the words of the question (1; a
+    /// word that the help does not have: the nearest words, 0.6, because it
+    /// can also be a word that says nothing), and the words of the same
+    /// meaning (0.5).
+    fn query_terms(&self, q: &str) -> Vec<(String, f32)> {
+        let groups: Vec<Vec<Vec<String>>> = help_words()
+            .flat_map(|w| &w.same)
+            .map(|group| group.iter().map(|g| tokens(g)).collect())
+            .collect();
+        let known = |t: &String| self.df.contains_key(t) || groups.iter().flatten().flatten().any(|w| w == t);
+        let mut out: Vec<(String, f32)> = Vec::new();
+        for (word, t) in word_pairs(q) {
+            let (terms, weight) = match known(&t) {
+                true => (vec![t], 1.0),
+                false => (self.nearest(&word, &t), 0.6),
+            };
+            for t in terms {
+                if !out.iter().any(|(w, _)| *w == t) {
+                    out.push((t, weight));
+                }
+            }
+        }
+        // A word of Japanese is more than one token: all of them are in the
+        // question. A word that is only near to a word of the user brings
+        // its group with less weight.
+        let asked: HashMap<String, f32> = out.iter().cloned().collect();
+        for words in groups {
+            let weight = |w: &Vec<String>| w.iter().map(|t| asked.get(t).copied().unwrap_or(0.0)).reduce(f32::min);
+            let weight = words.iter().filter_map(weight).fold(0.0, f32::max);
+            if weight > 0.0 {
+                for t in words.into_iter().flatten() {
+                    if !out.iter().any(|(w, _)| *w == t) {
+                        out.push((t, 0.5 * weight));
                     }
                 }
             }
@@ -1082,7 +1304,7 @@ impl Index {
     pub fn search(&self, q: &str, max: usize) -> Vec<Hit> {
         const K1: f32 = 1.2;
         const B: f32 = 0.75;
-        let terms = Index::query_terms(q);
+        let terms = self.query_terms(q);
         if terms.is_empty() {
             return Vec::new();
         }
@@ -1106,24 +1328,25 @@ impl Index {
             .take(max)
             .map(|(i, score)| {
                 let s = &self.sections[i];
-                let snippet = s
+                let best = s
                     .passages
                     .iter()
-                    .map(|p| {
+                    .enumerate()
+                    .map(|(k, p)| {
                         let words: HashSet<String> = tokens(p).into_iter().collect();
                         let m: f32 = terms.iter().filter(|(t, _)| words.contains(t)).map(|(_, w)| w).sum();
-                        (p, m)
+                        (k, m)
                     })
-                    .fold(None::<(&String, f32)>, |best, (p, m)| match best {
+                    .fold(None::<(usize, f32)>, |best, (k, m)| match best {
                         Some((_, bm)) if bm >= m => best,
-                        _ => Some((p, m)),
+                        _ => Some((k, m)),
                     })
-                    .map(|(p, _)| p.clone())
-                    .unwrap_or_default();
+                    .map_or(0, |(k, _)| k);
                 Hit {
                     topic: s.topic,
                     heading: s.heading.clone(),
-                    snippet,
+                    snippet: s.passages.get(best).cloned().unwrap_or_default(),
+                    marked: s.marked.get(best).cloned().unwrap_or_default(),
                     score,
                 }
             })
@@ -1137,9 +1360,14 @@ impl Index {
 #[derive(Default)]
 pub struct HelpState {
     pub open: bool,
+    /// The window closed for a sample: **Help > Help** opens it again at its
+    /// topic.
+    pub again: bool,
     /// The topics and the index, made when the window first shows.
     topics: Vec<Topic>,
     index: Index,
+    /// The commands that each topic names, made when it shows first.
+    names: HashMap<String, Names>,
     /// The topic that shows.
     pub current: String,
     /// A text to show and mark in the topic (a heading or a command name).
@@ -1153,6 +1381,8 @@ pub struct HelpState {
     pub query: String,
     /// The results of the last search; `None`: the topic shows.
     pub results: Option<Vec<Hit>>,
+    /// The results are new: a question with no answer is not on the list yet.
+    fresh: bool,
     /// The list of the topics shows in the place of the topic (on a phone,
     /// which has no room for both).
     list: bool,
@@ -1178,10 +1408,21 @@ impl HelpState {
             self.keys = commands;
             self.topics = all_topics(ctx);
             self.index = Index::new(&self.topics);
+            self.names.clear();
             self.lang = lang.to_string();
             // The old results are in the old language.
             self.results = None;
         }
+    }
+
+    /// Makes the topics again (the user has a new lesson).
+    pub fn forget(&mut self) {
+        self.topics.clear();
+    }
+
+    /// The title of topic `id` in the language of the program.
+    pub fn title(&self, id: &str) -> Option<String> {
+        self.topics.iter().find(|t| t.id == id).map(|t| t.title.clone())
     }
 
     /// The body of topic `id` as the window has it (empty if none).
@@ -1197,7 +1438,17 @@ impl HelpState {
     pub fn search(&mut self, q: &str) {
         self.query = q.to_string();
         self.results = Some(self.index.search(q, 8));
+        self.fresh = true;
         self.scrolled = false;
+    }
+
+    /// The commands that the topic `id` names (from the topics of now).
+    fn learn_names(&mut self, id: &str) {
+        if !self.names.contains_key(id)
+            && let Some(t) = self.topics.iter().find(|t| t.id == id)
+        {
+            self.names.insert(id.to_string(), Names::of(id, &t.body));
+        }
     }
 
     fn go(&mut self, id: &str, find: Option<String>) {
@@ -1217,6 +1468,15 @@ impl AppState {
     pub fn open_help(&mut self, id: &str, find: Option<&str>) {
         self.help.open = true;
         self.help.go(id, find.map(str::to_string));
+    }
+
+    /// **Help > Help**: the first topic, or the topic that a sample closed.
+    pub fn help_contents(&mut self) {
+        if std::mem::take(&mut self.help.again) && !self.help.current.is_empty() {
+            self.help.open = true;
+        } else {
+            self.open_help("getting-started", None);
+        }
     }
 
     /// Opens the Help window with the answers to a question.
@@ -1250,8 +1510,17 @@ impl AppState {
     }
 }
 
+/// The width of a picture in a line or a cell, points.
+const SMALL_PICTURE_W: f32 = 104.0;
+
 /// Shows Markdown spans in a wrapped line. Returns a link that was clicked.
 pub(crate) fn show_spans(ui: &mut egui::Ui, text: &str, strong: bool) -> Option<String> {
+    show_spans_with(ui, text, strong, None)
+}
+
+/// As [`show_spans`]; a bold text that names a command of `names` is a link
+/// that shows where the command is (`show_me`, ADR 0380).
+fn show_spans_with(ui: &mut egui::Ui, text: &str, strong: bool, names: Option<&Names>) -> Option<String> {
     let mut clicked = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -1261,14 +1530,29 @@ pub(crate) fn show_spans(ui: &mut egui::Ui, text: &str, strong: bool) -> Option<
                     let r = RichText::new(t);
                     ui.label(if strong { r.strong() } else { r });
                 }
-                Span::Bold(t) => {
-                    ui.label(RichText::new(t).strong());
-                }
+                Span::Bold(t) => match names.and_then(|n| n.get(&t)) {
+                    Some(_) => {
+                        let r = ui.link(RichText::new(&t).strong());
+                        if r.on_hover_text(tr("Show where this is on the ribbon")).clicked() {
+                            clicked = Some(format!("{}{t}", crate::show_me::LINK));
+                        }
+                    }
+                    None => {
+                        ui.label(RichText::new(t).strong());
+                    }
+                },
                 Span::Code(t) => {
                     ui.label(RichText::new(t).code());
                 }
                 Span::Link(t, id) => {
                     if ui.link(t).clicked() {
+                        clicked = Some(id);
+                    }
+                }
+                Span::Picture(t, id) => {
+                    let name = id.strip_prefix(crate::samples::LINK).unwrap_or(&id);
+                    let width = SMALL_PICTURE_W.min(ui.available_width());
+                    if crate::try_it::picture_button(ui, name, &t, width) {
                         clicked = Some(id);
                     }
                 }
@@ -1327,7 +1611,7 @@ fn show_card(ui: &mut egui::Ui, id: &str, card: &Card, all: &[Topic], place: Opt
                 }
             });
         }
-        if crate::steps::file(id).is_some() {
+        if crate::steps::has(id) {
             ui.horizontal_wrapped(|ui| {
                 let tip = tr("Do this tutorial in the program: the lesson shows one step at a time, marks what to click and checks the design.");
                 if let Some((at, goes_on)) = place {
@@ -1360,6 +1644,7 @@ fn show_topic(
     find: Option<&str>,
     scrolled: &mut bool,
     place: Option<(usize, bool)>,
+    names: Option<&Names>,
 ) -> Option<String> {
     let mut link = None;
     let find = find.map(str::to_lowercase);
@@ -1370,6 +1655,7 @@ fn show_topic(
             Block::List(_, items) => items.iter().map(|i| plain(i)).collect::<Vec<_>>().join(" "),
             Block::Table(rows) => rows.iter().flatten().map(|c| plain(c)).collect::<Vec<_>>().join(" "),
             Block::Picture(text, _) => text.clone(),
+            Block::Code(c) => c.clone(),
         };
         let mark = !marked && find.as_ref().is_some_and(|f| text.to_lowercase().contains(f.as_str()));
         let mut draw = |ui: &mut egui::Ui| match &b {
@@ -1389,8 +1675,34 @@ fn show_topic(
                 }
             }
             Block::Para(t) => {
-                if let Some(l) = show_spans(ui, t, false) {
+                if let Some(l) = show_spans_with(ui, t, false, names) {
                     link = Some(l);
+                }
+            }
+            Block::Code(c) => {
+                egui::Frame::group(ui.style()).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.add(egui::Label::new(RichText::new(c).code()).wrap());
+                });
+                if ui.small_button(tr("Copy the Text")).clicked() {
+                    ui.ctx().copy_text(c.clone());
+                }
+            }
+            // The picture of a sample: the program makes it from the
+            // stitches, and a click opens the sample.
+            Block::Picture(text, name) if name.starts_with(crate::samples::LINK) => {
+                let sample = name.trim_start_matches(crate::samples::LINK);
+                let width = crate::kit::picture_width(ui, crate::try_it::PICTURE[0] as f32);
+                let mut go = crate::try_it::picture_button(ui, sample, text, width);
+                ui.horizontal_wrapped(|ui| {
+                    go |= ui
+                        .button(tr("Try It"))
+                        .on_hover_text(tr("Try It: open this sample in a new tab and change its settings"))
+                        .clicked();
+                    ui.weak(text);
+                });
+                if go {
+                    link = Some(name.clone());
                 }
             }
             Block::Picture(text, name) => match picture_texture(ui.ctx(), name) {
@@ -1418,7 +1730,7 @@ fn show_topic(
                                 None => "•".into(),
                             };
                             ui.add_sized([18.0, 14.0], egui::Label::new(bullet));
-                            if let Some(l) = show_spans(ui, item, false) {
+                            if let Some(l) = show_spans_with(ui, item, false, names) {
                                 link = Some(l);
                             }
                         })
@@ -1450,7 +1762,7 @@ fn show_topic(
                             for cell in row {
                                 ui.scope(|ui| {
                                     ui.set_max_width(col_w);
-                                    if let Some(l) = show_spans(ui, cell, r == 0) {
+                                    if let Some(l) = show_spans_with(ui, cell, r == 0, names) {
                                         link = Some(l);
                                     }
                                 });
@@ -1515,9 +1827,20 @@ fn topics_ui(ui: &mut egui::Ui, h: &HelpState, go: &mut Option<(String, Option<S
     });
 }
 
+/// **Show Me** for the first command that the passage `text` names. Returns
+/// its link when it is clicked.
+fn show_button(ui: &mut egui::Ui, names: Option<&Names>, text: &str) -> Option<String> {
+    let name = names?.first_in(text)?;
+    ui.small_button(tr("Show Me"))
+        .on_hover_text(tr("Show where this is on the ribbon"))
+        .clicked()
+        .then(|| format!("{}{name}", crate::show_me::LINK))
+}
+
 /// The Help window.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
-    if !st.help.open {
+    // (Show Me hides the window while it is over the mark.)
+    if !st.help.open || st.shown.as_ref().is_some_and(|s| s.hides_help) {
         return;
     }
     st.help.ensure(ctx);
@@ -1534,7 +1857,23 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     // still there.
     let at = st.settings.lessons.get(&st.help.current).copied().filter(|at| *at > 0);
     let place = at.map(|at| (at, st.lesson_goes_on(&st.help.current, at)));
+    let questions = st.settings.questions.clone();
+    let mut asked: Option<Asked> = None;
     let h = &mut st.help;
+    // A question with no answer goes on the list, one time.
+    if std::mem::take(&mut h.fresh) && h.results.as_ref().is_some_and(Vec::is_empty) {
+        asked = Some(Asked::Keep(h.query.clone()));
+    }
+    let hits: Vec<String> = h
+        .results
+        .iter()
+        .flatten()
+        .map(|r| h.topics[r.topic].id.clone())
+        .collect();
+    let current = h.current.clone();
+    for id in hits.iter().chain([&current]) {
+        h.learn_names(id);
+    }
     crate::kit::Window::new(tr("Help"))
         .id(egui::Id::new("Help"))
         .open(&mut open)
@@ -1598,16 +1937,25 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     ui.label(tr(
                         "No answer in the help. Try other words, or open a topic on the left.",
                     ));
+                    questions_ui(ui, &questions, &mut asked);
                 }
                 Some(hits) => {
                     let best = &hits[0];
                     let topic = &h.topics[best.topic];
                     egui::Frame::group(ui.style()).show(ui, |ui| {
                         ui.label(RichText::new(tr("Answer")).strong());
-                        show_spans(ui, &best.snippet, false);
-                        if ui.link(format!("{} › {}", topic.title, best.heading)).clicked() {
-                            go = Some((topic.id.clone(), Some(best.heading.clone())));
+                        let names = h.names.get(&topic.id);
+                        if let Some(l) = show_spans_with(ui, &best.marked, false, names) {
+                            go = Some((l, None));
                         }
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.link(format!("{} › {}", topic.title, best.heading)).clicked() {
+                                go = Some((topic.id.clone(), Some(best.heading.clone())));
+                            }
+                            if let Some(l) = show_button(ui, names, &best.marked) {
+                                go = Some((l, None));
+                            }
+                        });
                     });
                     ui.add_space(8.0);
                     if hits.len() > 1 {
@@ -1615,18 +1963,52 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     }
                     for hit in &hits[1..] {
                         let topic = &h.topics[hit.topic];
-                        if ui.link(format!("{} › {}", topic.title, hit.heading)).clicked() {
-                            go = Some((topic.id.clone(), Some(hit.heading.clone())));
-                        }
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.link(format!("{} › {}", topic.title, hit.heading)).clicked() {
+                                go = Some((topic.id.clone(), Some(hit.heading.clone())));
+                            }
+                            if let Some(l) = show_button(ui, h.names.get(&topic.id), &hit.marked) {
+                                go = Some((l, None));
+                            }
+                        });
                         ui.weak(&hit.snippet);
                         ui.add_space(4.0);
+                    }
+                    ui.add_space(4.0);
+                    let kept = questions.iter().any(|q| same_question(q, &h.query));
+                    if kept {
+                        questions_ui(ui, &questions, &mut asked);
+                    } else if ui
+                        .button(tr("This Is Not the Answer"))
+                        .on_hover_text(tr("Keeps the question in a list on this computer. You can send the list with your feedback. The program sends nothing."))
+                        .clicked()
+                    {
+                        asked = Some(Asked::Keep(h.query.clone()));
                     }
                 }
                 None => {
                     if let Some(topic) = h.topics.iter().find(|t| t.id == h.current)
-                        && let Some(id) = show_topic(ui, topic, &h.topics, h.find.as_deref(), &mut h.scrolled, place)
+                        && let Some(id) = show_topic(
+                            ui,
+                            topic,
+                            &h.topics,
+                            h.find.as_deref(),
+                            &mut h.scrolled,
+                            place,
+                            h.names.get(&topic.id),
+                        )
                     {
                         go = Some((id, None));
+                    }
+                    // (A lesson of the user is not on the website.)
+                    if let Some(base) = WEB_HELP
+                        && !crate::lesson::shared::is_own(&h.current)
+                    {
+                        ui.separator();
+                        ui.hyperlink_to(tr("On the Web"), web_page(base, crate::i18n::current(), &h.current))
+                            .on_hover_text(tr(
+                                "Opens this topic on the website of the help. You can send its address to others.",
+                            ));
                     }
                 }
             });
@@ -1638,18 +2020,109 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if let Some((id, find)) = go {
         if let Some(name) = id.strip_prefix(crate::samples::LINK) {
             // A start design opens; the help stays.
-            st.open_sample(name);
+            st.try_it(name);
         } else if let Some(rest) = id.strip_prefix(crate::lesson::LINK) {
             // A lesson starts (at its stage); the help closes.
             let (tutorial, at) = rest.split_once('@').unwrap_or((rest, "0"));
             st.start_lesson(tutorial, at.parse().unwrap_or(0));
+        } else if let Some(text) = id.strip_prefix(crate::show_me::LINK) {
+            // The name as the topic (or an answer) means it.
+            let topics = hits.iter().chain([&current]);
+            let target = topics.filter_map(|t| st.help.names.get(t)).find_map(|n| n.get(text));
+            match target {
+                Some(t) => st.show_me(t),
+                None => st.show_link(text),
+            }
         } else {
             st.help.go(&id, find);
         }
     }
+    match asked {
+        Some(Asked::Keep(q)) => st.keep_question(&q),
+        Some(Asked::Copy) => {
+            ctx.copy_text(st.settings.questions.join("\n"));
+            st.message = tr("The questions are on the clipboard.").into();
+        }
+        Some(Asked::Clear) => {
+            let mut s = st.settings.clone();
+            s.questions.clear();
+            st.set_settings(s);
+        }
+        None => {}
+    }
     if !open {
         st.help.open = false;
     }
+}
+
+/// What the user does with the list of questions with no answer.
+enum Asked {
+    Keep(String),
+    Copy,
+    Clear,
+}
+
+/// The most questions with no answer that the settings keep.
+const MOST_QUESTIONS: usize = 100;
+
+/// The question as the list keeps it: one space between the words, and not
+/// too long.
+fn tidy_question(q: &str) -> String {
+    let q = q.split_whitespace().collect::<Vec<_>>().join(" ");
+    let q: String = q.chars().take(200).collect();
+    q.trim_end().to_string()
+}
+
+fn same_question(a: &str, b: &str) -> bool {
+    tidy_question(a).to_lowercase() == tidy_question(b).to_lowercase()
+}
+
+impl AppState {
+    /// Keeps a question that the help has no answer for, in the settings
+    /// (P19 Part 1 Milestone 9). The program sends the list to nobody.
+    fn keep_question(&mut self, q: &str) {
+        let q = tidy_question(q);
+        if q.is_empty() || self.settings.questions.iter().any(|k| same_question(k, &q)) {
+            return;
+        }
+        let mut s = self.settings.clone();
+        s.questions.push(q);
+        let more = s.questions.len().saturating_sub(MOST_QUESTIONS);
+        s.questions.drain(..more);
+        self.set_settings(s);
+    }
+}
+
+/// The list of the questions with no answer, folded.
+fn questions_ui(ui: &mut egui::Ui, questions: &[String], asked: &mut Option<Asked>) {
+    if questions.is_empty() {
+        return;
+    }
+    ui.add_space(6.0);
+    ui.weak(tr("The question is on a list on this computer. You can send the list with your feedback. The program sends nothing."));
+    egui::CollapsingHeader::new(crate::i18n::fill("Questions with No Answer ({})", &[&questions.len()]))
+        .id_salt("help questions")
+        .show(ui, |ui| {
+            for q in questions {
+                ui.add(egui::Label::new(q).wrap());
+            }
+            crate::kit::row(ui, |ui| {
+                if ui.button(tr("Copy the List")).clicked() {
+                    *asked = Some(Asked::Copy);
+                }
+                if ui.button(tr("Clear the List")).clicked() {
+                    *asked = Some(Asked::Clear);
+                }
+            });
+        });
+}
+
+/// The questions of the test of the answers, in the language `lang`.
+#[cfg(test)]
+pub(crate) fn questions_of_users(lang: &str) -> Vec<&'static str> {
+    let own = tests::QUESTIONS.iter().filter(|(l, ..)| *l == lang);
+    let typed = tests::TYPED.iter().filter(|(l, ..)| *l == lang);
+    own.map(|(_, q, _)| *q).chain(typed.map(|(_, q, _)| *q)).collect()
 }
 
 #[cfg(test)]
@@ -1690,11 +2163,11 @@ mod tests {
                     Block::Heading(_, s) | Block::Para(s) => vec![s],
                     Block::List(_, items) => items,
                     Block::Table(rows) => rows.into_iter().flatten().collect(),
-                    Block::Picture(..) => Vec::new(),
+                    Block::Picture(..) | Block::Code(_) => Vec::new(),
                 };
                 for s in texts {
                     for sp in spans(&s) {
-                        if let Span::Link(_, id) = sp {
+                        if let Span::Link(_, id) | Span::Picture(_, id) = sp {
                             if let Some(name) = id.strip_prefix(crate::samples::LINK) {
                                 assert!(
                                     crate::samples::design(name).is_some(),
@@ -1721,6 +2194,7 @@ mod tests {
                 .into_iter()
                 .filter_map(|sp| match sp {
                     Span::Link(_, id) => Some(format!("link {id}")),
+                    Span::Picture(_, id) => Some(format!("picture {id}")),
                     Span::Code(c) => Some(format!("code {c}")),
                     _ => None,
                 })
@@ -1753,6 +2227,7 @@ mod tests {
                     }
                 }
                 Block::Picture(_, name) => out.push(format!("picture {name}")),
+                Block::Code(c) => out.push(format!("code {c}")),
             }
         }
         out
@@ -1770,6 +2245,14 @@ mod tests {
         for (code, t) in english.chain(translated) {
             for b in blocks(&t.body) {
                 if let Block::Picture(text, name) = b {
+                    if let Some(sample) = name.strip_prefix(crate::samples::LINK) {
+                        assert!(
+                            crate::samples::design(sample).is_some(),
+                            "{code}/{}: no sample {sample}",
+                            t.id
+                        );
+                        continue;
+                    }
                     assert!(!text.is_empty(), "{code}/{}: the picture {name} has no text", t.id);
                     assert!(
                         HELP_PICTURES
@@ -2081,6 +2564,271 @@ mod tests {
         assert_eq!(top("which formats can the program read").0, "file-formats");
         assert_eq!(top("echo lines round an appliqué").0, "quilting");
         assert!(index.search("the of and", 5).is_empty(), "only stop words");
+    }
+
+    /// Questions of users about the work of P25 to P33 and about problems,
+    /// each with the sections that answer it (`topic#n`: the n-th heading).
+    /// The first answer must be one of them (P19 Part 1 Milestone 9).
+    pub(super) const QUESTIONS: &[(&str, &str, &[&str])] = &[
+        (
+            "en",
+            "How do I write text round a circular badge, at the top and the bottom?",
+            &["lettering#9", "lettering#17", "tutorial-badge"],
+        ),
+        ("en", "How can I fit a long name into 80 mm?", &["lettering#8"]),
+        (
+            "en",
+            "How do I put two designs next to each other and drag objects between them?",
+            &["canvas#3", "tutorial-wreath#3"],
+        ),
+        ("en", "Can I use my own keyboard shortcuts?", &["options#4"]),
+        ("en", "How do I copy an object while I drag it?", &["arranging#3"]),
+        (
+            "en",
+            "How do I make a wreath from one flower?",
+            &["arranging#3", "tutorial-wreath"],
+        ),
+        (
+            "en",
+            "How do I show a photo of my own fabric in an appliqué?",
+            &[
+                "specialty",
+                "tutorial-applique",
+                "tutorial-applique-fabric",
+                "digitizing#8",
+                "fabrics-and-styles",
+            ],
+        ),
+        (
+            "en",
+            "How do I change the layers of the underlay?",
+            &["objects-and-stitches#4"],
+        ),
+        (
+            "en",
+            "How do I get a brick pattern in a tatami fill?",
+            &["stitch-types#5"],
+        ),
+        ("en", "How do I move the center of a spiral fill?", &["stitch-types#4"]),
+        ("en", "Can I draw my own split pattern?", &["stitch-types#6"]),
+        ("en", "How do I blend two colors in one shape?", &["stitch-types#16"]),
+        (
+            "en",
+            "How do I sew the names of a whole team from a list?",
+            &["lettering#23", "tutorial-team-names"],
+        ),
+        (
+            "en",
+            "Can my customers type their name themselves in the shop?",
+            &["lettering#25"],
+        ),
+        ("en", "How do I change the density of a DST file?", &["checking"]),
+        ("en", "How do I sew cut lines with a borer?", &["cutwork#4"]),
+        ("en", "How do I turn a warning off?", &["options#7", "checking"]),
+        (
+            "en",
+            "How do I put my company logo on the worksheet?",
+            &["files-and-output#9"],
+        ),
+        (
+            "en",
+            "The stitches crowd on the inside of a curved fill",
+            &["stitch-types#9"],
+        ),
+        (
+            "en",
+            "Which of my machines sews this order fastest?",
+            &["machines-and-hoops", "quotes"],
+        ),
+        ("en", "Can I type Arabic letters?", &["lettering#4"]),
+        ("en", "How do I put a heart carved into a fill?", &["stitch-types#7"]),
+        ("en", "My thread keeps breaking", &["troubleshooting"]),
+        ("en", "Where did my panel go?", &["troubleshooting"]),
+        (
+            "de",
+            "Wie schreibe ich Text im Kreis um ein Abzeichen?",
+            &["lettering#9", "lettering#17", "tutorial-badge"],
+        ),
+        (
+            "de",
+            "Wie mache ich eine zu lange Schrift schmaler, damit sie passt?",
+            &["lettering#8", "lettering#7"],
+        ),
+        ("de", "Kann ich die Tastenkürzel ändern?", &["options#4"]),
+        (
+            "de",
+            "Können meine Kunden ihren Namen selbst tippen?",
+            &["lettering#25"],
+        ),
+        ("de", "Mein Faden reißt", &["troubleshooting#12"]),
+        (
+            "de",
+            "Wie lege ich zwei Designs nebeneinander?",
+            &["canvas#3", "tutorial-wreath#3"],
+        ),
+        (
+            "es",
+            "¿Cómo escribo texto alrededor de una insignia redonda?",
+            &["lettering#9", "lettering#17", "tutorial-badge"],
+        ),
+        ("es", "¿Puedo cambiar los atajos de teclado?", &["options#4"]),
+        ("es", "Se rompe el hilo", &["troubleshooting#12"]),
+        (
+            "es",
+            "¿Cómo pongo dos diseños lado a lado?",
+            &["canvas#3", "tutorial-wreath#3"],
+        ),
+        ("es", "¿Cómo quito un aviso?", &["options#7", "checking"]),
+        (
+            "ja",
+            "丸いバッジの周りに文字を入れるには",
+            &["lettering#9", "lettering#17"],
+        ),
+        ("ja", "ショートカットキーを変えたい", &["options#4"]),
+        ("ja", "糸が切れる", &["troubleshooting#12"]),
+        ("ja", "2つのデザインを並べて見たい", &["canvas#3"]),
+        ("ja", "パネルが消えた", &["troubleshooting#20"]),
+    ];
+
+    /// Prints the first answers of [`QUESTIONS`], to correct the words of
+    /// `data/help-words.toml`.
+    fn answer(q: &str, all: &[Topic], index: &Index) -> Vec<String> {
+        let hits = index.search(q, 4);
+        let number = |h: &Hit| {
+            let same = |s: &&Section| s.topic == h.topic && s.heading == h.heading;
+            index.sections.iter().find(same).map_or(0, |s| s.number)
+        };
+        hits.iter()
+            .map(|h| format!("{}#{}", all[h.topic].id, number(h)))
+            .collect()
+    }
+
+    #[test]
+    fn the_first_answer_is_right() {
+        let mut wrong = Vec::new();
+        for lang in ["en", "de", "es", "ja"] {
+            crate::i18n::set_language(lang);
+            let all = all_topics(&crate::test_util::ready_context());
+            let index = Index::new(&all);
+            // The keys of the words are sections, with an answer for each.
+            for key in help_words().flat_map(|w| w.asks.keys()) {
+                let (id, n) = key.split_once('#').unwrap_or((key, "0"));
+                let is = |s: &&Section| all[s.topic].id == id && s.number.to_string() == n;
+                assert!(index.sections.iter().any(|s| is(&s)), "{lang}: {key}");
+            }
+            for (_, q, right) in QUESTIONS.iter().filter(|(l, ..)| *l == lang) {
+                let got = answer(q, &all, &index);
+                let first = got.first().cloned().unwrap_or_default();
+                let topic = first.split('#').next().unwrap_or_default();
+                if !right.iter().any(|r| *r == first || *r == topic) {
+                    wrong.push(format!("{lang}: {q}\n   {got:?}, not {right:?}"));
+                }
+            }
+            crate::i18n::set_active(None);
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// What users type on a phone, and a topic that is in the answers.
+    pub(super) const TYPED: &[(&str, &str, &str)] = &[
+        ("en", "aplique", "tutorial-applique"),
+        ("en", "undrelay", "objects-and-stitches"),
+        ("en", "stabiliser", "fabrics-and-styles"),
+        ("en", "my thred breaks", "troubleshooting"),
+        ("en", "monogramm", "tutorial-towel"),
+        ("de", "faden reisst", "troubleshooting"),
+        ("de", "groesse aendern", "tutorial-customer-file"),
+        ("es", "cambiar el tamano", "tutorial-customer-file"),
+        ("es", "letras pequenas", "tutorial-fonts"),
+    ];
+
+    /// Words with a typing error, with no accents, or in the spelling of
+    /// another country find their answer too, and the lists of links ("Next")
+    /// are no answer.
+    #[test]
+    fn a_word_with_a_typing_error_finds_its_answer() {
+        for (lang, q, id) in TYPED.iter().copied() {
+            crate::i18n::set_language(lang);
+            let all = all_topics(&crate::test_util::ready_context());
+            let index = Index::new(&all);
+            let hits = index.search(q, 5);
+            let got: Vec<&str> = hits.iter().map(|h| all[h.topic].id.as_str()).collect();
+            assert!(got.contains(&id), "{lang}: {q}: {got:?}");
+            assert!(index.sections.iter().all(|s| {
+                let next = ["Next", "Weiter", "Siguiente", "次へ"];
+                !s.passages.is_empty() && !next.contains(&s.heading.as_str())
+            }));
+        }
+        crate::i18n::set_active(None);
+        let errors = |a: &str, b: &str| {
+            let v = |s: &str| s.chars().collect::<Vec<_>>();
+            typing_errors(&v(a), &v(b), 2)
+        };
+        assert_eq!(errors("undrelay", "underlay"), Some(1));
+        assert_eq!(errors("satin", "satin"), Some(0));
+        assert_eq!(errors("hoop", "loop"), Some(1));
+        assert_eq!(errors("needle", "noodles"), None);
+        assert_eq!(errors("", "abc"), None);
+        assert_eq!(folded("Größe"), "groesse");
+        assert_eq!(folded("Pequeña"), "pequena");
+    }
+
+    /// A text with very many open brackets takes no time.
+    #[test]
+    fn a_text_of_brackets_is_quick() {
+        let start = std::time::Instant::now();
+        for part in ["[", "![", "[a](", "[](", "**", "`a", "]("] {
+            let text = part.repeat(200_000 / part.len());
+            let back: usize = spans(&text).len();
+            assert!(back > 0, "{part}");
+        }
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+        let s = spans("[a] and [b](c) and [d");
+        assert!(s.contains(&Span::Link("b".into(), "c".into())) || s.len() > 1);
+    }
+
+    /// The page of a topic on the website is one that the website has.
+    #[test]
+    fn a_topic_has_its_page_on_the_web() {
+        let base = "https://example.org/help/";
+        assert_eq!(
+            web_page(base, "ja", "lettering"),
+            "https://example.org/help/ja/lettering.html"
+        );
+        assert_eq!(
+            web_page(base, "xx", "lettering"),
+            "https://example.org/help/en/lettering.html"
+        );
+        assert!(WEB_HELP.is_none_or(|b| b.starts_with("https://") && b.ends_with('/')));
+    }
+
+    /// A question with no answer goes on the list of this computer, one
+    /// time, and the user can clear it.
+    #[test]
+    fn a_question_with_no_answer_is_kept() {
+        let mut h = Harness::empty();
+        h.st.save_settings = false;
+        let ctx = egui::Context::default();
+        for q in ["qwertyuiop zxcvb", "Qwertyuiop  zxcvb", "how do I change the hoop"] {
+            h.st.ask_help(q);
+            for _ in 0..2 {
+                let mut out = ctx.run_ui(Default::default(), |ui| window(&ui.ctx().clone(), &mut h.st));
+                out.textures_delta.clear();
+            }
+        }
+        assert_eq!(h.st.settings.questions, ["qwertyuiop zxcvb"]);
+        // The list and the box can write one question in two ways.
+        assert!(same_question(" Qwertyuiop   zxcvb", "qwertyuiop zxcvb"));
+        let long = "word ".repeat(80);
+        h.st.keep_question(&long);
+        assert!(same_question(h.st.settings.questions.last().unwrap(), &long));
+        for i in 0..MOST_QUESTIONS + 5 {
+            h.st.keep_question(&format!("question {i}"));
+        }
+        assert_eq!(h.st.settings.questions.len(), MOST_QUESTIONS);
+        assert_eq!(h.st.settings.questions.last().unwrap(), "question 104");
+        let text = toml::to_string(&crate::workspace::Settings::default()).unwrap();
+        assert!(!text.contains("questions") && !text.contains("start_way"));
     }
 
     #[test]

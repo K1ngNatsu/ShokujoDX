@@ -12,6 +12,8 @@ líneas, así se bordan rápido y el acolchado queda blando.
 
 ## Eco
 
+![Acolchado](sample:try-quilting)
+
 Líneas alrededor de las formas seleccionadas, a una distancia, como una
 sola línea:
 

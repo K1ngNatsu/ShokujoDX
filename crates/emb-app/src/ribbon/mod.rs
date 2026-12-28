@@ -46,7 +46,7 @@ pub use commands::*;
 #[cfg(test)]
 pub(crate) use controls::look_menu;
 use controls::*;
-pub use file_menu::{FILE_GROUPS, file_commands};
+pub use file_menu::{FILE_GROUPS, file_commands, show_file_group};
 #[cfg(test)]
 pub use file_menu::{FilePage, open_file_menu};
 pub use run::*;
@@ -180,6 +180,23 @@ impl RibbonTab {
     }
 }
 
+/// The commands and the panels (English titles) of `tab` in simple mode.
+pub fn simple_commands(tab: RibbonTab) -> Vec<Cmd> {
+    let items = tab.panels_in(true).iter().flat_map(|p| p.items);
+    items
+        .flat_map(|item| match item {
+            Large(c) => std::slice::from_ref(c),
+            Small(cs) | Custom(_, cs) => cs,
+        })
+        .copied()
+        .collect()
+}
+
+/// See [`simple_commands`].
+pub fn simple_panels(tab: RibbonTab) -> Vec<&'static str> {
+    tab.panels_in(true).iter().map(|p| p.title).collect()
+}
+
 // ---- The ribbon ----
 
 /// What the right end of the top row shows: the commands that users look
@@ -240,6 +257,7 @@ impl Right {
             let (rect, resp) = ui.allocate_exact_size(vec2(SEARCH_W, SMALL_H), Sense::click());
             let resp = crate::a11y::named(resp, Cmd::FindCommand.meta().1);
             note_rect(Cmd::FindCommand.meta().1, rect);
+            note_command(Cmd::FindCommand, rect);
             let v = ui.visuals();
             let line = if resp.hovered() {
                 v.widgets.hovered.bg_stroke
@@ -281,6 +299,16 @@ impl Right {
 /// phone held across; P15 step 3).
 const SHORT_SCREEN: f32 = 520.0;
 
+/// Brings the mark of Show Me into view in a row that scrolls (a narrow
+/// window; ADR 0380).
+fn scroll_to_mark(ui: &egui::Ui, mark: Option<egui::Rect>) {
+    if let Some(r) = mark
+        && r.y_range().intersects(ui.max_rect().y_range())
+    {
+        ui.scroll_to_rect(r, None);
+    }
+}
+
 /// The panels of `tab` in a row that scrolls; the panels that do not fit
 /// `width` fold into one button each.
 fn panels_row(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, tab: RibbonTab, simple: bool, width: f32) {
@@ -303,6 +331,8 @@ fn panels_row(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, tab: RibbonTab,
                     }
                 }
             });
+            let now = ui.input(|i| i.time);
+            scroll_to_mark(ui, crate::show_me::wanted(st, now));
             #[cfg(test)]
             PANELS_W.with(|w| w.set(_row.response.rect.width()));
         });
@@ -355,13 +385,15 @@ fn tab_buttons(ui: &mut egui::Ui, st: &mut AppState, settings: &mut crate::works
 
 /// Shows the ribbon: the tab row and the panels of the current tab.
 pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
-    // The places of the buttons, for a lesson (ADR 0177) and the tests.
-    RECORD.with(|r| r.set(cfg!(test) || st.lesson.is_some()));
+    // The places of the buttons, for a lesson (ADR 0177), Show Me (ADR
+    // 0380) and the tests.
+    RECORD.with(|r| r.set(cfg!(test) || st.lesson.is_some() || st.shown.is_some()));
     RECTS.with(|r| r.borrow_mut().clear());
     let s = SelInfo::of(st);
     let ctx = ui.ctx().clone();
     // The command under the pointer, for F1 (set again while the buttons draw).
     st.hover_cmd = None;
+    let wanted = crate::show_me::wanted(st, ctx.input(|i| i.time));
     let mut settings = st.settings.clone();
     let (tab_before, collapsed_before) = (settings.ribbon_tab, settings.ribbon_collapsed);
     // A short screen (a phone held across): the ribbon shows its tabs
@@ -405,6 +437,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                         for cmd in QUICK {
                             let (icon, label, _) = cmd.meta();
                             let r = icon_button(ui, icon, label, st.can(cmd, &s));
+                            note_quick(cmd, r.rect);
                             if tooltip(r, &ctx, cmd, st.why_not(cmd, &s)).clicked() {
                                 st.run(cmd, &ctx);
                             }
@@ -415,6 +448,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                             ui.add_space(4.0);
                             tab_buttons(ui, st, &mut settings, short);
                         }
+                        scroll_to_mark(ui, wanted);
                     });
                 });
             if !narrow {
@@ -446,6 +480,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     tab_buttons(ui, st, &mut settings, short);
+                    scroll_to_mark(ui, wanted);
                 });
             });
     }
