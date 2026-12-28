@@ -80,6 +80,8 @@ el diseño, y una imagen pasa a ser la imagen de fondo.
 
 ## Dónde están los comandos
 
+![La ventana: la cinta, el lienzo y los paneles](main-window)
+
 Cada pestaña de la cinta tiene los comandos de un tipo de trabajo:
 
 | Pestaña | Qué tiene |
@@ -120,6 +122,9 @@ haga clic en una pestaña para mostrarla de nuevo.
   en botón, **Intro** ejecuta uno, **Esc** vuelve al lienzo.
 - Un lector de pantalla (por ejemplo Narrador o NVDA) lee los botones y el
   lienzo.
+- **Muéstrame** (el botón con la cruz al final de una línea de la búsqueda)
+  abre la pestaña de un comando en la cinta y marca su botón. Si el comando
+  no se puede usar ahora, dice por qué.
 
 ## Tamaño del texto, contraste e idioma
 
@@ -190,3 +195,11 @@ plantillas](fabrics-and-styles).
   tema anterior.
 - [Preguntas y problemas](troubleshooting) tiene las respuestas a
   problemas frecuentes.
+- El nombre de un comando en un tema es un enlace: haga clic en él y el
+  programa muestra dónde está el comando en la cinta. **Muéstrame**, debajo
+  de una respuesta, hace lo mismo.
+- **Ayuda > Muestras** tiene un diseño pequeño para cada tipo de puntada,
+  para probar sus ajustes.
+- **Ayuda > Problema del bordado** busca en su diseño la causa de un mal
+  bordado y puede corregirla. Vea [Preguntas y
+  problemas](troubleshooting).

@@ -26,7 +26,7 @@ in jedem Tab oben rechts.
 **Sie finden einen Befehl nicht?** Die Suche oben rechts kennt
 Alltagswörter, die früheren Namen der Befehle, die Maschinen, die Rahmen
 und die Einstellungen. Der Tooltip einer grauen Schaltfläche sagt, was
-zuerst zu tun ist.
+zuerst zu tun ist. Siehe [Fragen und Probleme](troubleshooting).
 
 **Neue Namen.** Form heißt **Füllform**, Säule C heißt **Säule mit fester
 Breite**, Manuell heißt **Einzelstiche**, Komplexe Füllung heißt **Füllung
@@ -40,7 +40,8 @@ Lektion, kommt sie mit. **Für mich ausführen** macht einen Schritt und
 zeigt, wo es klickt, **In Ordnung bringen** behebt einen Fehler, und
 **◀ Zurück** nimmt auch das Design mit zurück. Die Lektionen ändern nur
 ihre eigenen Designs, Ihre Maschine und Ihr Rahmen kommen am Ende zurück,
-und die Texte sind auf Deutsch, Spanisch und Japanisch.
+und die Texte sind auf Deutsch, Spanisch und Japanisch. Siehe [Alle
+Anleitungen](tutorials).
 
 **Klicks, die tun, was Sie erwarten.** Ein Klick auf eine Farbe öffnet ein
 Farbfenster mit den Garnen des Designs, einer Suche in der Garnkarte und
@@ -208,7 +209,8 @@ rollt die Liste an ihrem oberen und unteren Rand.
 als vorher: Brother, Baby Lock, Janome, Elna, Bernina, bernette,
 Husqvarna Viking, Pfaff, Singer, Tajima (die SAI und die TMEX-C1201) und
 Ricoma. Die Werte kommen von den Seiten der Hersteller. Die Stickfelder
-der Mehrnadelmaschinen sind breit, wie die Hersteller sie angeben.
+der Mehrnadelmaschinen sind breit, wie die Hersteller sie angeben. Siehe
+[Maschinen und Rahmen](machines-and-hoops).
 
 **Die Maschinenliste findet die Maschine.** Geben Sie einen Teil der
 Marke oder des Namens in das Feld **Suchen** oben in der Liste
@@ -234,7 +236,7 @@ Arbeitsfläche, und seine Nadel hält ihn neben der Arbeitsfläche.
 Objekteigenschaften zeigt zuerst die Sticheinstellungen. Jeder Teil lässt
 sich zuklappen, und Position und Größe ist am Anfang zugeklappt (die
 Eigenschaftsleiste hat dieselben Felder). Der Bereich Reihenfolge hat
-kompakte Zeilen für lange Listen.
+kompakte Zeilen für lange Listen. Siehe [Optionen](options).
 
 ## Version 0.8.2
 
@@ -267,7 +269,8 @@ Stutzen, Verlängern, Teilen, Rundung und Fase einer kopierten Kurve
 gehen auch in die Kopien. **Muster bearbeiten** im Rechtsklickmenü
 einer Kopie (oder **Bearbeiten** im Bereich Eigenschaften) ändert später die Anzahl,
 den Winkel oder den Abstand, und **Muster löschen** entfernt die Kopien.
-Ein Muster, dessen Kopien übereinander liegen, wird abgelehnt.
+Ein Muster, dessen Kopien übereinander liegen, wird abgelehnt. Siehe
+[Skizzen](sketch).
 
 **Tasten und Rahmen im Skizzenmodus.** Im Skizzenmodus wählt ein
 Buchstabe einen Befehl der Registerkarte Skizze: **L** Linie, **R**
@@ -275,7 +278,8 @@ Rechteck, **C** Kreis, **D** Maß, **T** Stutzen und weitere (der Tooltip
 einer Schaltfläche zeigt ihre Taste). **Skizzentasten** (Bereich
 Bedingungen) gibt jedem Befehl den Buchstaben oder die Ziffer, die Sie
 wollen. Ein nach links gezogener Rahmen (grün und gestrichelt) wählt
-auch die Teile aus, die er berührt, wie außerhalb des Skizzenmodus.
+auch die Teile aus, die er berührt, wie außerhalb des Skizzenmodus. Siehe
+[Skizzen](sketch).
 
 **Randkonturen, die folgen.** **Grafik > Randkontur** nimmt Objekte aus
 einer Skizze und verknüpfte Formen an, und der Rand folgt sofort einer
@@ -287,7 +291,7 @@ Stickreihenfolge verschieben, bleibt dort, und ein Säulenrand, den Sie
 zu einem Steppstich und wieder zu einer Säule ändern, bekommt seine
 Säuleneinstellungen zurück. Eine verknüpfte Form (Abflachen, Teilen und
 Überlappungen entfernen mit **Verknüpft lassen**) folgt einer Änderung
-der Stickreihenfolge.
+der Stickreihenfolge. Siehe [Anordnen und die Stickreihenfolge](arranging).
 
 **Schneller.** Skizzen werden etwa zweieinhalbmal so schnell gelöst,
 sodass das Ziehen großer Skizzen flüssiger ist. Eine abgelehnte Änderung
@@ -365,7 +369,8 @@ von **Umformen** auf Schrift ist in der Sprache des Programms.
 Nadelloch, und die Ansicht zeigt den Zug des Stoffes. So liegt eine
 Säule mit der üblichen Zugkompensation auf ihrem Umriss. Jeder Faden ist
 rund: ein helles Band oben und dunkle Seiten. So zeigen sich die Stiche
-und die hohen Teile, und schwarzes Garn bleibt schwarz.
+und die hohen Teile, und schwarzes Garn bleibt schwarz. Siehe [Ein Design
+prüfen](checking).
 
 **Weiche Schattierung in der 3D-Ansicht.** Ein Stich biegt sich um die
 Fäden unter ihm, wie ein echter Faden. Das Licht ändert sich weich über
@@ -378,7 +383,8 @@ nicht gut stickt (ein Band mit einer Schleife, ein Strich mit einem
 Haken), wird eine Säule für jeden ihrer Striche, in einer Reihenfolge
 mit wenigen Fadenschnitten. Vorher blieb sie eine Füllung. Es arbeitet
 im Hintergrund: Wenn es länger als einen Moment dauert, zeigt ein Fenster
-den Fortschritt, mit einer Schaltfläche **Stopp**.
+den Fortschritt, mit einer Schaltfläche **Stopp**. Siehe [Objekte
+zeichnen](digitizing).
 
 **Objekte erkennen findet mehr Füllungen.** In einer Maschinendatei
 werden die kurzen Reihen einer Füllung (je ein oder zwei Stiche, wie bei
@@ -388,7 +394,8 @@ Satin, und einige Stiche in einem Objekt gehen zu ihm. Das Fenster zeigt
 die Stiche der Datei in der Farbe der Art, zu der sie werden. Ein Stern
 aus Stichen um einen Punkt (der Knoten einer Quaste) bleibt Stiche, und
 eine kurze Säule am Ende einer anderen Säule ist eine eigene Säule. Das
-Kontextmenü eines Stichobjekts hat **Objekte erkennen**.
+Kontextmenü eines Stichobjekts hat **Objekte erkennen**. Siehe [Anleitung:
+eine Datei von einem Kunden](tutorial-customer-file).
 
 **Bildwerkzeuge für Logos.** Ein Logo mit freiem Hintergrund (eine
 PNG-Datei) geht durch **Bild zu Design**: Der Rahmen von **Motiv
@@ -405,7 +412,7 @@ Hügel), bekommen zwei Garne der Garnkarte, auch wenn ein Garn das
 nächste zu beiden ist.
 **Klicken und sticken** nimmt die Fläche unter dem Zeiger, auch wenn
 Raster oder Hilfslinien einrasten und wenn das Design um 90° gedreht
-ist.
+ist. Siehe [Bilder und Bild zu Design](pictures).
 
 **Bild zu Design stickt Satins wie Zu Satin.** Eine Satinfläche des
 Assistenten (ein Buchstabe, ein Band, ein Ast) wird eine Säule für jeden
@@ -636,14 +643,16 @@ Qualitätswertung von 85 oder mehr, und ihre Testblätter sehen in der
 3D-Ansicht sauber aus. Die Schriftpakete haben 30 weitere Stickschriften.
 Es gibt kein Paket mit Handschriften mehr: Alle seine Schriften sind im
 Programm. Ein Schriftpaket, das Sie früher importiert haben, bleibt in
-Ihren Schriften: Seine Schriften sind dieselben Schriften.
+Ihren Schriften: Seine Schriften sind dieselben Schriften. Siehe [Anleitung:
+eine Schrift und eine Größe wählen](tutorial-fonts).
 
 **Schrift aus Formen.** Der Text eines Logos besteht oft aus Formen ohne
 Schriftart. **Schrift > Schrift aus Formen** (auch in **Grafik >
 Umwandeln**) macht aus den ausgewählten Formen eine Schrift: Die
 Schrift-Engine stickt jede Form wie einen Buchstaben einer Schriftart,
 mit Satinsäulen entlang ihrer Striche und wenigen Fadenschnitten. Siehe
-[Schrift aus Formen](lettering-from-shapes).
+[Schrift aus Formen](lettering-from-shapes). Siehe [Schrift und
+Monogramme](lettering).
 
 **Umwandeln macht Objekte neu.** **Zu Satin**, **Zu Füllung** und **Zu
 Umriss** (**Grafik > Umwandeln**) machen auch eine Füllung, eine
@@ -702,13 +711,14 @@ Stich bedeckt, und Designinfo sagt, wie viel davon sichtbar ist.
 **Anordnen > Stickreihenfolge > Schneller sticken** führt Garne zusammen,
 die gleich aussehen, entfernt Objekte, die zu klein zum Sticken sind,
 bringt die Farbwechsel in eine bessere Reihenfolge und setzt den
-Schneideabstand des Designs, in einem Rückgängig-Schritt.
+Schneideabstand des Designs, in einem Rückgängig-Schritt. Siehe [Ein Design
+prüfen](checking).
 
 **Testmuster.** **Design > Ausgabe > Testmuster** macht Kopien der
 ausgewählten Objekte mit einer Einstellung in Stufen (zum Beispiel der
 Dichte), jede mit einer Beschriftung ihres Werts. Sticken Sie das Blatt
 auf Ihrem Stoff, und verwenden Sie dann die Einstellung der besten
-Kopie.
+Kopie. Siehe [Dateien und Ausgabe](files-and-output).
 
 **Satinneigung und Bänder.** **Neigung** in den Objekteigenschaften
 neigt die Deckstiche einer Satinsäule. **Bearbeiten > Sticharten >
@@ -732,7 +742,8 @@ zweites Programm.
 Designs machen, prüfen, exportieren und zeigen (Hilfethema **Agenten
 (MCP)**). Wenn ein anderes Programm eine Datei speichert, die in einem
 Tab offen ist, fragt das Programm: **Erneut öffnen** oder **Diese Version
-behalten**. Das Programm enthält keine KI und keinen Netzwerkcode.
+behalten**. Das Programm enthält keine KI und keinen Netzwerkcode. Siehe
+[Agenten (MCP)](agents).
 
 **Bessere Stiche.** Weniger Garn, wo sich die Teile eines Buchstabens
 treffen: Die Unterlage einer Säule hört auf, wo ein anderer Teil des
@@ -804,7 +815,8 @@ entfernen**.
 **Touchscreens.** Eine Leiste unter der Arbeitsfläche hat die Tasten der
 Zeichenwerkzeuge: **Weiter** oder **Fertig**, **Punkt entfernen**,
 **Abbrechen** und **Fertig**, das zu Auswählen zurückgeht. So können Sie
-jedes Werkzeug ohne Tastatur benutzen.
+jedes Werkzeug ohne Tastatur benutzen. Siehe [Die Arbeitsfläche und die
+Auswahl](canvas).
 
 **Weitere Änderungen.** **Datei > Nach Updates suchen…** gibt es jetzt
 auch. Neue Schrift geht zum Werkzeug Auswählen zurück. **Objekte

@@ -66,6 +66,8 @@ tiempo de bordado.
 | HUS | Husqvarna Viking (una prueba) |
 | SEW | Janome (una prueba) |
 
+![La ventana Exportar archivo de máquina](to-machine-export)
+
 ## Enviar a USB
 
 - **Producción > Enviar a USB** escribe el diseño en el formato de la máquina
@@ -155,6 +157,8 @@ aprobación tiene una segunda página con el diseño en el producto: un
 lado, o la delantera sobre la espalda si **Ambos lados en la imagen**
 está activo. Para hacer la hoja de aprobación sin la página del
 producto, desactive **Con el producto** en la salida del diseño.
+
+![La página del producto de la hoja de aprobación](quote-approval)
 
 ## Su empresa en las hojas
 

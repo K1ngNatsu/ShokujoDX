@@ -12,6 +12,8 @@ den Stoff. Das Programm setzt die Steine und schreibt die Schablone.
 
 ## Steine setzen
 
+![Strasssteine](sample:try-rhinestones)
+
 - **Steinreihe**: eine Linie von Steinen. Linksklick: Ecke; Rechtsklick:
   Kurvenpunkt; Eingabe: fertig. Die Steine gehen von Ende zu Ende.
 - **Stein**: ein Stein für jeden Klick.

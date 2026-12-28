@@ -18,16 +18,21 @@ Object Properties, or for many objects at once with **Stitches > Stitch Types**:
 Each change is one undo step. Put the pointer on a type in the list to
 see what it does.
 
+**Help > Samples** has a small design for each stitch type and each effect.
+Click a picture in this topic, or a sample in that window: it opens in a new
+tab, selected, with its settings in Object Properties. Change them and see
+what they do. Your own design stays as it is.
+
 ## Lines
 
 The run type (property bar and Object Properties):
 
 | Run type | What it sews |
 |---|---|
-| Run | Even stitches along the line. |
-| Backstitch | Two half steps forward, one back, like a hand backstitch. |
-| Stem stitch | A backstitch with the forward stitches a little to one side, like a hand stem stitch. |
-| Sculpture run | Triple and single stitches in turn, so the line looks like a string of beads. |
+| ![Run](sample:try-run) Run | Even stitches along the line. |
+| ![Backstitch](sample:try-backstitch) Backstitch | Two half steps forward, one back, like a hand backstitch. |
+| ![Stem stitch](sample:try-stem) Stem stitch | A backstitch with the forward stitches a little to one side, like a hand stem stitch. |
+| ![Sculpture run](sample:try-sculpture) Sculpture run | Triple and single stitches in turn, so the line looks like a string of beads. |
 | Manual | The points of the line are the needle points. |
 
 **3×** to **9×** in the list beside the run type sews each stitch that
@@ -58,21 +63,27 @@ The outline types of a line are also:
 - A column type (see below): the line sews as a column of a set width,
   with the line as its middle.
 
+![Motif run](sample:try-motif-run)
+
+![Ripple](sample:try-ripple)
+
+![Cord](sample:try-cord)
+
 ## Columns
 
 | Column type | What it sews |
 |---|---|
-| Satin | Smooth stitches from side to side. For borders and lettering. |
-| Zigzag | Open satin: stitches from side to side with space between them. |
-| E stitch | Blanket stitch: a line on one side, with stitches across like the teeth of a comb. |
-| Raised satin | Satin over more satin layers, so the column stands up. Best up to 7 mm wide. |
-| Tatami | Rows of short stitches across the column, for wide borders. |
-| Square | Square teeth from side to side, an open border. |
-| Coil | Loops across the column, like a spring seen from above. Avoid sharp corners. |
-| Contour | Lines along the column that follow its shape. |
-| String | Slanted stitches that overlap like twisted string. |
-| Motif column | A motif repeated along the column, as high as the column is wide. |
-| Program split | Satin rows with the needle points in a pattern that bends with the column. |
+| ![Satin](sample:try-satin) Satin | Smooth stitches from side to side. For borders and lettering. |
+| ![Zigzag](sample:try-zigzag) Zigzag | Open satin: stitches from side to side with space between them. |
+| ![E stitch](sample:try-e-stitch) E stitch | Blanket stitch: a line on one side, with stitches across like the teeth of a comb. |
+| ![Raised satin](sample:try-raised) Raised satin | Satin over more satin layers, so the column stands up. Best up to 7 mm wide. |
+| ![Tatami](sample:try-column-tatami) Tatami | Rows of short stitches across the column, for wide borders. |
+| ![Square](sample:try-square-column) Square | Square teeth from side to side, an open border. |
+| ![Coil](sample:try-coil) Coil | Loops across the column, like a spring seen from above. Avoid sharp corners. |
+| ![Contour](sample:try-column-contour) Contour | Lines along the column that follow its shape. |
+| ![String](sample:try-column-string) String | Slanted stitches that overlap like twisted string. |
+| ![Motif column](sample:try-motif-column) Motif column | A motif repeated along the column, as high as the column is wide. |
+| ![Program split](sample:try-column-split) Program split | Satin rows with the needle points in a pattern that bends with the column. |
 
 **Lean** (in Object Properties, for satin, raised satin and zigzag
 columns) is the angle of the top stitches from square across the column,
@@ -85,31 +96,31 @@ no needle point goes out of the column.
 
 | Fill type | What it sews |
 |---|---|
-| Tatami | Straight rows at the angle, in a pattern that does not show lines. |
-| Satin (and other column types) | The column type across the shape at the angle. The shape sews in parts, so no stitch goes outside it. |
-| Square | Straight rows with the needle points in line: a grid of even stitches. |
-| Double square | Two layers of square stitching that cross, like a woven grid. |
-| Contour | Lines that follow the shape from one end to the other. |
-| Offset | Rings inside the edge, from the edge to the middle. |
-| Spiral | One line that turns from the edge to the middle. |
-| Island coil | Rings of loops from the edge to the middle, like hand chenille work. |
-| Radial | Lines from a center point out to the edge, like the rays of a sun. |
-| Maze | An open line that goes round to the middle and back out between its rows. |
-| Florentine | Rows that bend like a guide line. |
-| String | Straight lines from edge to edge that overlap in curves, like string art. |
-| Cross stitch | Crosses on a grid, as in hand cross stitch. |
-| Stipple | A meandering line that fills the shape and never crosses itself. |
-| Motif fill | Rows of a motif. A gradient changes the size from row to row; the ball bends the rows. |
-| Program split | Tatami rows with the needle points in a pattern that makes a picture. |
-| Flexi split | A program-split pattern that bends with the sides of the shape. |
-| User split | Rows split where they cross lines that you draw. |
-| Laydown | A light fill under the design that holds down the pile of towels and fur. |
-| Tartan | Stripes of color in two directions, as on woven tartan cloth. |
-| Gradient | Rows that change from one color to the next across the shape. |
-| Meander | One line along a pattern of tiles (squares, triangles or hexagons). |
-| Circular | Rings round a center point, sewn as a spiral. |
-| Guided | Rows that follow one or more guide lines and change from one to the next. |
-| Lace mesh | The net of free-standing lace: open rows in two directions, each sewn there and back. |
+| ![Tatami](sample:try-tatami) Tatami | Straight rows at the angle, in a pattern that does not show lines. |
+| ![Satin](sample:try-satin-fill) Satin (and other column types) | The column type across the shape at the angle. The shape sews in parts, so no stitch goes outside it. |
+| ![Square](sample:try-square) Square | Straight rows with the needle points in line: a grid of even stitches. |
+| ![Double square](sample:try-double-square) Double square | Two layers of square stitching that cross, like a woven grid. |
+| ![Contour](sample:try-contour) Contour | Lines that follow the shape from one end to the other. |
+| ![Offset](sample:try-offset) Offset | Rings inside the edge, from the edge to the middle. |
+| ![Spiral](sample:try-spiral) Spiral | One line that turns from the edge to the middle. |
+| ![Island coil](sample:try-island-coil) Island coil | Rings of loops from the edge to the middle, like hand chenille work. |
+| ![Radial](sample:try-radial) Radial | Lines from a center point out to the edge, like the rays of a sun. |
+| ![Maze](sample:try-maze) Maze | An open line that goes round to the middle and back out between its rows. |
+| ![Florentine](sample:try-florentine) Florentine | Rows that bend like a guide line. |
+| ![String](sample:try-string) String | Straight lines from edge to edge that overlap in curves, like string art. |
+| ![Cross stitch](sample:try-cross-fill) Cross stitch | Crosses on a grid, as in hand cross stitch. |
+| ![Stipple](sample:try-stipple) Stipple | A meandering line that fills the shape and never crosses itself. |
+| ![Motif fill](sample:try-motif-fill) Motif fill | Rows of a motif. A gradient changes the size from row to row; the ball bends the rows. |
+| ![Program split](sample:try-program-split) Program split | Tatami rows with the needle points in a pattern that makes a picture. |
+| ![Flexi split](sample:try-flexi-split) Flexi split | A program-split pattern that bends with the sides of the shape. |
+| ![User split](sample:try-user-split) User split | Rows split where they cross lines that you draw. |
+| ![Laydown](sample:try-laydown) Laydown | A light fill under the design that holds down the pile of towels and fur. |
+| ![Tartan](sample:try-tartan) Tartan | Stripes of color in two directions, as on woven tartan cloth. |
+| ![Gradient](sample:try-gradient) Gradient | Rows that change from one color to the next across the shape. |
+| ![Meander](sample:try-meander) Meander | One line along a pattern of tiles (squares, triangles or hexagons). |
+| ![Circular](sample:try-circular) Circular | Rings round a center point, sewn as a spiral. |
+| ![Guided](sample:try-guided) Guided | Rows that follow one or more guide lines and change from one to the next. |
+| ![Lace mesh](sample:try-mesh) Lace mesh | The net of free-standing lace: open rows in two directions, each sewn there and back. |
 
 Some fill types have more settings in Object Properties: the **Pattern**
 and **Pattern size** of the split types, the **Tiles** of a meander, **3D warp** of a motif
@@ -140,6 +151,8 @@ middle.
 
 ## The rows of a fill
 
+![Brick rows](sample:try-rows)
+
 The part **Rows** in Object Properties has more settings for fills with
 straight rows (tatami, gradient, program split and user split):
 
@@ -159,6 +172,8 @@ straight rows (tatami, gradient, program split and user split):
   points to a pull compensation of its own.
 
 ## Split patterns of your own
+
+![Pattern with satin](sample:try-pattern-satin)
 
 A **program split** has its needle points in a pattern of tiles. In the
 patterns whose names start with **Satin**, parts of the tile sew as satin
@@ -184,6 +199,8 @@ with a plain fill round them.
 A stitch over satin is at most 7 mm long: wider satin gets needle points.
 
 ## Carving stamps
+
+![Carving stamp](sample:try-stamp)
 
 A carving stamp presses a drawing into the stitches: they get needle points
 along its lines. It works on tatami and program-split fills, and on satin:
@@ -276,6 +293,8 @@ fabric.
 
 ## Bands
 
+![Bands](sample:try-bands)
+
 1. Select a satin column, then **Stitches > Patterns and Colors > Bands**.
 2. Choose a thread for each band, from the first side of the column.
    **Add band** adds a band (at most six).
@@ -345,6 +364,8 @@ gives a border another shape, and **Size of the stitches** makes its
 stitches smaller or larger.
 
 ## Blends
+
+![Color blend](sample:try-blend)
 
 **Digitize > Blends** blends two or more colors in one satin column, or in
 one fill whose stitches are rows or rings. The layers share the rows, so

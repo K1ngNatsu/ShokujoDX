@@ -32,6 +32,8 @@ When you change the fabric:
   stitches that sink into the pile. A topping or a laydown fill under the
   stitches keeps them on top.
 
+![The Fabric window with the T-shirt knit](sew-well-fabric)
+
 ## Test swatches
 
 Each fabric takes stitches in its own way. To find the best setting for

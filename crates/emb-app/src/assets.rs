@@ -40,10 +40,11 @@ pub enum AssetKind {
     Patterns,
     Stamps,
     Blends,
+    Lessons,
 }
 
 impl AssetKind {
-    pub const ALL: [AssetKind; 9] = [
+    pub const ALL: [AssetKind; 10] = [
         AssetKind::Templates,
         AssetKind::Fonts,
         AssetKind::Motifs,
@@ -53,6 +54,7 @@ impl AssetKind {
         AssetKind::Charts,
         AssetKind::Clipart,
         AssetKind::Hoops,
+        AssetKind::Lessons,
     ];
 
     pub fn label(self) -> &'static str {
@@ -66,6 +68,7 @@ impl AssetKind {
             AssetKind::Charts => tr("Thread charts"),
             AssetKind::Clipart => tr("Clipart"),
             AssetKind::Hoops => tr("My Hoops"),
+            AssetKind::Lessons => tr("Lessons"),
         }
     }
 
@@ -81,6 +84,7 @@ impl AssetKind {
             AssetKind::Charts => "threads",
             AssetKind::Clipart => "clipart",
             AssetKind::Hoops => "hoops",
+            AssetKind::Lessons => crate::lesson::shared::FOLDER,
         }
     }
 
@@ -96,6 +100,7 @@ impl AssetKind {
             AssetKind::Charts => &["gpl", "csv"],
             AssetKind::Clipart => &[emb_model::project::FILE_EXTENSION],
             AssetKind::Hoops => &["toml"],
+            AssetKind::Lessons => &[crate::lesson::shared::EXTENSION],
         }
     }
 
@@ -110,6 +115,7 @@ impl AssetKind {
             AssetKind::Blends => crate::user_items::dir::<Blend>(),
             AssetKind::Charts => crate::threads::user_chart_dir(),
             AssetKind::Clipart => crate::clipart::clipart_dir(),
+            AssetKind::Lessons => crate::lesson::shared::dir(),
             AssetKind::Hoops => crate::hoops::user_hoops_path().and_then(|p| p.parent().map(Path::to_path_buf)),
         }
     }
@@ -195,6 +201,10 @@ impl AppState {
                     .unwrap_or(0);
             }
             AssetKind::Clipart => self.scan_clipart(),
+            AssetKind::Lessons => {
+                crate::lesson::shared::read_again(dir);
+                self.help.forget();
+            }
             // These are read when their windows show; hoops go in when they
             // are imported.
             AssetKind::Templates

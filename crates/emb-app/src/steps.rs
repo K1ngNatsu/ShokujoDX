@@ -28,6 +28,12 @@ pub fn file(id: &str) -> Option<&'static str> {
     HELP_STEPS.iter().find(|(i, _)| *i == id).map(|(_, t)| *t)
 }
 
+/// The tutorial `id` has a lesson: of the program, or of the user
+/// (`lesson/shared.rs`).
+pub fn has(id: &str) -> bool {
+    file(id).is_some() || crate::lesson::shared::find(id).is_some()
+}
+
 /// The roles of text fields: the name of such a widget is its text.
 pub const TEXT_FIELDS: [Role; 3] = [Role::TextInput, Role::MultilineTextInput, Role::SearchInput];
 
@@ -121,7 +127,7 @@ pub struct Step {
     pub picture: Option<String>,
     /// The part of the screen in the picture: `canvas` (with `around`),
     /// `windows` (the windows that are open), `panel` (a panel of the
-    /// ribbon, with `panel`) or `widgets` (with `widgets`).
+    /// ribbon, with `panel`), `widgets` (with `widgets`) or `screen` (all).
     pub area: Option<String>,
     /// The English title of the ribbon panel in a picture of a panel; for a
     /// step with a field or a list, the panel that has it (on a small
@@ -751,6 +757,17 @@ impl Screen {
             })
             .cloned()
             .ok_or_else(|| format!("no widget \"{name}\" (the windows have {:?})", self.window_names()))
+    }
+
+    /// The title of the part `name` of a window or a panel that opens and
+    /// closes. A list with a choice of the same name is not it (a layer
+    /// "Rows" of the underlay is over the part "Rows").
+    pub fn part_node(&self, name: &str) -> Result<Node, String> {
+        self.nodes
+            .iter()
+            .find(|n| n.name == name && n.expanded.is_some() && n.role == Role::Button)
+            .cloned()
+            .map_or_else(|| self.button_node(name), Ok)
     }
 
     /// The names of the widgets in the windows and menus (for a message).

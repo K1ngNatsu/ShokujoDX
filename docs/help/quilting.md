@@ -12,6 +12,8 @@ lines, so they sew fast and keep the quilt soft.
 
 ## Echo
 
+![Quilting](sample:try-quilting)
+
 Lines round the selected shapes, at a distance, as one line:
 
 - **Distance**: the distance of the first line from the shapes.

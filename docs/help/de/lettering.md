@@ -11,6 +11,8 @@ Bogen](tutorial-lettering) zeigt die ersten Schritte.
 
 ## Schrift hinzufügen
 
+![Schrift](sample:try-lettering)
+
 1. Klicken Sie auf **Schrift > Schrift**. Das Schrift-Fenster öffnet sich.
 2. Tippen Sie den Text. **Eingabe** beginnt eine neue Zeile. Die
    Arbeitsfläche zeigt den Schriftzug während der Eingabe, in der Mitte des
@@ -211,7 +213,7 @@ nicht.
 erstellt ein neues Design mit den Buchstaben einer Schrift, zum Sticken und
 Ansehen:
 
-- **Kleinste**, **Mitte** und **Größte**: die Größen des Größenbereichs der
+- **Kleinste**, **Mittlere** und **Größte**: die Größen des Größenbereichs der
   Schrift. Schalten Sie eine Größe aus, die Sie nicht möchten, oder geben
   Sie eine andere Höhe ein.
 - **Zeichen**: die Buchstaben, Ziffern und Zeichen, alle Zeichen der
@@ -300,6 +302,10 @@ Objekteigenschaften zeigen eine Warnung, wenn die Buchstaben kleiner als
 der Größenbereich der Schrift werden.
 
 ## Text um ein Oval und Abzeichen
+
+![Text auf einem Bogen](sample:try-arc)
+
+![Abzeichentext](sample:try-badge-text)
 
 **Grundlinie** hat zwei Ovale. Stellen Sie **Breite des Ovals**, **Höhe des
 Ovals** und **Neigung** ein. Das Werkzeug Umformen hat Griffe für die
@@ -490,6 +496,8 @@ Schriftenordners (**Datei anzeigen**). Eine neue Version des Programms
 behält sie.
 
 ## Monogramme
+
+![Monogramm](sample:try-monogram)
 
 **Schrift > Monogramm** erstellt eine bis drei Initialen in einem Stil,
 mit einem Rand und Ornamenten.

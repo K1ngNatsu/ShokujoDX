@@ -66,6 +66,8 @@ the others follow.
 - **Reflect**: click two points of a line; a mirror copy of the selection
   is added.
 
+![The wreath](wreath)
+
 ## Group and lock
 
 - **Group**: a click on one object selects all of the group. A
@@ -96,6 +98,8 @@ list scrolls during a drag.
   of one color.
 - **By Click Order**: Ctrl+click objects in the order you want, then
   click this.
+
+![The dots in the shortest order](sew-order-after)
 
 ## Fewer color changes and trims
 

@@ -130,6 +130,8 @@ See [Stitch types](stitch-types) for the settings.
 
 ## Appliqué
 
+![Appliqué](sample:try-applique)
+
 **Appliqué** draws the outline of a fabric piece. Click the outline,
 Enter; then holes, if any; then Enter again. The program sews a placement
 line, stops, sews a tack-down, stops so you can cut the fabric, and sews

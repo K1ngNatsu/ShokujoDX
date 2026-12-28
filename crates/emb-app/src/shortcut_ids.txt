@@ -211,6 +211,7 @@ RulerZeroAtSelection
 SameSize(false, true)
 SameSize(true, false)
 SameSize(true, true)
+Samples
 Save
 SaveAs
 SaveAsTemplate
@@ -225,6 +226,7 @@ SelectPrev
 SendByEmail
 SendToUsb
 SendToUsbChoose
+SewOutProblem
 SewTimes
 Shape(BackMinusFront)
 Shape(Combine)

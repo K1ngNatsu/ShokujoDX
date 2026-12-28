@@ -305,7 +305,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         }
         let groups = info.as_ref().and_then(|i| i.as_ref().ok()).map(|i| i.groups);
         egui::Grid::new("sheet_sizes").num_columns(3).show(ui, |ui| {
-            for (i, name) in [tr("Smallest"), tr("Middle"), tr("Largest")].into_iter().enumerate() {
+            for (i, name) in [tr("Smallest"), tr("Medium"), tr("Largest")].into_iter().enumerate() {
                 let (on, size) = &mut w.sizes[i];
                 ui.checkbox(on, name);
                 ui.add_enabled(

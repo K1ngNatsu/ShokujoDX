@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 28 tools now, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 25 to 36. The documented features that are open | P25 to P33 done in software (2026-12-28), P34 done in software (2026-12-28), P35 and P36 proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open), P30 (faster daily work), P31 (decorative stitching; not tested on fabric), P32 (fonts, monograms and names; the check by people who read Greek, Cyrillic and Hebrew is open) and P33 (machine files and hoops; the borer and the HUS and SEW files wait for testers). P34 (artwork, rhinestones and cross stitch; a cut on a real cutter is open) was accepted on 2026-12-28 and is done in software. See `docs/design/parity-plan.md`. |
+| 25 to 36. The documented features that are open | P25 to P33 done in software (2026-12-28), P34 done in software (2026-12-28), P35 done in software (2026-12-28), P36 proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open), P30 (faster daily work), P31 (decorative stitching; not tested on fabric), P32 (fonts, monograms and names; the check by people who read Greek, Cyrillic and Hebrew is open) and P33 (machine files and hoops; the borer and the HUS and SEW files wait for testers). P34 (artwork, rhinestones and cross stitch; a cut on a real cutter is open) was accepted on 2026-12-28 and is done in software. See `docs/design/parity-plan.md`. |
 | 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
@@ -108,7 +108,7 @@ features that the program has better before it gets new ones.
 | Thirty fonts, all converted by the program; small libraries of motifs, split patterns, stamps, borders and clipart; no text shaping | P17 Milestones 4 to 8 |
 | A user of an old version does not learn of a new one; the packages have no signature | P17 Milestone 1 (update check); code signing continues (ADR 0062) |
 | No window is checked automatically; texts in German and Japanese are longer | P17 Milestone 2 (pictures of the windows, development only) |
-| The help has pictures only in the tutorials; 31 tutorials; no videos | P19 (Part 2 accepted) |
+| The help is made (37 tutorials, pictures, Show Me, the sew-out doctor); it is not on the web, and there are no videos with a voice | P19 (done in software) |
 | EPS and CDR artwork cannot be read | P18 Milestone 8 (import helpers; changed by the owner on 2026-11-20: the program reads EPS files, and a CDR file gives a message, ADR 0138) |
 
 **Decided, no work.**
@@ -273,6 +273,208 @@ of PLT, CGM, Replace, the SVG groups, the long fill and the message for new ston
 letters.
 
 **Open.** See "Artwork, rhinestones and cross stitch" in `open-work.md`.
+
+## Audit of P19, Part 1 (2026-12-28)
+
+After the nine milestones of Part 1 and the six new tutorials (ADR 0380 to
+0388): the whole change read again, random damage to the bytes of lesson
+files, each lesson in the four languages with its pictures, the website in a
+browser (also as wide as a phone), the manuals in a PDF reader, and pictures
+of the windows on small screens and on phones.
+
+**Fixed.**
+
+- **A lesson that did not go on.** In Japanese on a laptop, a click on
+  **Next page** made the number before the button wider, so the button moved,
+  and the lesson did not count the click. It was a fault of Part 2 that the
+  movies found. The lesson now knows where the mark was in the last frames.
+- **A lesson that went too far.** The text of an open Lettering window is in
+  the design before the user adds it. The lesson of the badge took it for the
+  result of **Add Lettering**, and went past that step. While the window is
+  open, its text is no result.
+- **Parts of a window that open** (Rows, Effects) did not tell the screen
+  reader if they are open, so a lesson could not ask for one.
+- **Sew-out Problem** showed the corrections of one design after a change to
+  another tab. The corrections now know their design. A line for one object
+  has a text of its own ("1 object", not "1 objects").
+- **The list of questions** did not know a question with two spaces, or a
+  very long one, as the same question: **This Is Not the Answer** stayed.
+- **Put It Right** did not put back the Arrangements and Sew-out Problem
+  windows.
+- The painter of the test pictures did not repeat a texture: a checked fabric
+  showed one check.
+- Words in the search that looked like names of tools of another program
+  went out.
+
+**Sizes.** The program gets 0.8 MB of pictures and 0.2 MB of texts. The
+website has 218 MB: 107 MB of movies (148), 56 MB of manuals (four, of 228
+to 247 pages) and 40 MB of sample pictures.
+
+**Not proved here:** what needs people (`open-work.md`, section 3), and the
+CI job of the website, which did not run yet.
+
+**The independent review** found more, all fixed:
+
+- **Show Me** marked the wrong thing when two things have one name. On a
+  phone, Help, Show Stitches and Show Artwork got the mark on their tab. **New**
+  and **Save** got it on the small icon beside File, off the screen of a
+  phone. In German, Spanish and Japanese, Center, Middle, Bottom and Down
+  changed places. The place of a button is kept by its command now (ADR 0380).
+  Undo and Redo did nothing with Show Me.
+- German and Japanese had one word for the alignments Center and Middle, so
+  the help said "Mitte und Mitte". They have two words now.
+- **Sew-out Problem**: letters of fills were checked as columns; small letters
+  got the advice to use more underlay, which makes them worse; a stitch file
+  got advice that it cannot follow (its fabric, Fix Stitches with no stitches
+  to fix); a correction changed values that were right; puff got the advice to
+  split its stitches, which cuts the foam wrong; the list of corrections kept
+  one that Undo took back; the page of threads between the parts did not know
+  the trim gap of the design, and it showed its advice with no such gap.
+- **The badge tutorial** did not go on when the user typed a text of their own.
+  It also asked for letters of 6 mm in a font for 8 mm and more, so its result
+  had a warning. The monogram and the correction of a letter had the first
+  fault too. A test looks for both now.
+- **A badge**: a push of Enter after the middle text moved that text up
+  (a fault of P27). Empty lines at its ends do not count now.
+- **Samples**: String, Corners and Badge text had warnings in Design Info. A
+  sample has none now (Tartan has its trims by design).
+- **The search of the help** had no answer for a typing error ("aplique",
+  "undrelay"), for a text with no accents ("tamano", "groesse") or for the
+  spelling "stabiliser", and "Next", a list of links, was often the first
+  answer (ADR 0384). The website has the same.
+- **A lesson of a stranger** with 200 kB of brackets took more than three
+  seconds to read, in a test build. The reader takes linear time, and the text has a
+  limit. Such a lesson could also ask for Dark Mode, Import Chart, the keys of
+  the sketch and Reset Panels, which change the settings (ADR 0385).
+- **The website**: the page of the stitch types loaded up to 15 MB of pictures
+  for a phone, and each page loaded the index of the search (1 to 3 MB). The
+  keyboard and a screen reader came through the list of all topics before the
+  text. Nothing said that the help can be newer than the program of the
+  reader (ADR 0387). The website has 165 MB now, not 218 MB, and a manual
+  9 MB, not 14 MB.
+- The privacy text and the topic of the options did not say that the questions
+  with no answer stay in the settings. The topic "Write your own lesson" did
+  not say how Notepad saves the ending.
+
+The website was opened in Chromium, Firefox and WebKit, 1280 and 390 points
+wide, light and dark, in four languages: 72 pages with no error, no request to
+another server, and a movie only after a click. Its 37,781 links have no dead
+one.
+
+## Audit of P35, Milestone 2 (2026-12-28)
+
+The moving tilt view on the graphics card (ADR 0371): the picture of the card
+against the picture of the processor (10 designs, up to 7 lights, 3 points of
+view), the change to the picture at rest for all designs of the view bench, forced
+faults, the mouse in the drawn view, and a read of the changes. All of it ran on
+four adapters (NVIDIA with Vulkan and with OpenGL, an integrated AMD adapter, and
+the software adapter for the compare).
+
+**Measures** (a view of 1600 x 1000 pixels, a turn, the median in ms; before is the
+light and the picture with half of the pixels on each side):
+
+| Design | Before | NVIDIA | AMD, integrated |
+| --- | --- | --- | --- |
+| Letters, all | 38 to 64 | 0.7 | 24 |
+| Letters, near | 64 to 93 | 1.6 | 25 (one ray) |
+| High foam, all | 42 to 67 | 2.4 | 38 (one ray) |
+| High foam, near | 88 to 161 | 10 | 38 (one ray, half of the pixels) |
+| 147,000 threads, all | 44 to 52 | 0.5 | 7 |
+| 920,000 threads, all | 51 to 72 | 0.4 | 7 |
+
+At the moment of the change, the mean light differs by less than 0.6 % in each
+design, and areas of 16 pixels by less than 3 %. The limits of the test are 1 %
+and 4 %.
+
+**Fixed.**
+
+- **Lace.** A thread with no fabric under it was dark in the picture of the card.
+- **The mean of the rays** was in the colors of the screen, so the moving view
+  was up to 4.7 % darker. It is in linear light now.
+- **High designs.** The limit of the steps of a picture left foam from near to the
+  processor, also with a fast card. The time of the first pictures gives the
+  limit now, and a card that is not fast enough draws a smaller picture.
+- **Large designs** were a fault of the card: after three of them, no other
+  design was drawn. They are no fault now.
+- **Close** in the tilt view took the picture away that the same frame showed.
+- **The second view** (two designs side by side) kept the memory of the card.
+- **The setting** was gray with the thread look off, but the tilt view works then too.
+
+**The program itself** (its window, NVIDIA, a design of two colors, Turn by itself): the
+picture of the card from 0.23 seconds after the first move, 17 ms between two
+frames (the speed of the screen) and 19 ms at most, the picture of the processor 0.4
+seconds after the stop, and nothing on the card after Close.
+
+**Found, and not a part of P35.** The heights of the 3D look grow with no limit
+where rows of stitches lie nearer than about 0.1 mm to each other (more than four
+times the usual density) over a large area. `open-work.md` (section 5) has it.
+
+### The independent review (2026-12-28)
+
+A second reviewer looked for faults with frames drawn as the program draws them
+(starts and stops, another size of the window, the zooms 1, 1.25, 1.5 and 2 of the
+system, lace, another tab), with forced slow pictures, and with 53 changes of the
+program of the card, one at a time, to see if the tests fail.
+
+**Fixed.**
+
+- **The view stopped at the last picture of the card** when the light, the design
+  or the size of the window changed in each frame just after a move (a drag of the
+  light, for example). Each frame also started a thread for a picture that no frame
+  showed. The processor draws now at once.
+- **A good card went off for ever.** One picture of more than 250 ms was an error
+  of the card, and three of them (or three busy moments in a day) put the card off
+  until the next start. Such a picture is a slow one now, a surface gets a new try
+  after 20 seconds, good pictures take the slow ones away, and the card draws all
+  rays again when it has time.
+- **Another tab.** After a change of the tab in a turn, the card drew the design of
+  the tab before for a moment, and its memory stayed.
+- **Lace** was brighter at its edges in the last frame of the change to the picture
+  at rest: the clear pixels showed the last picture of the card.
+- **The test that ties the two programs** did not fail for 17 of the 53 changes (the
+  highlight and the shadow of the second light, the glints, the second color of a
+  fabric and others): the limits were means over the whole picture. It has the worst
+  area, narrow limits, and fabrics with a second color now, and fails for 14 of
+  those 17. The three others change nothing that shows: the start of the tone curve
+  (its knee is at 1), and two small parts of the light where threads cross.
+- **No adapter in the CI** was not visible. The tests write "NOT TESTED" now, as a
+  warning on the page of the run.
+- **The heights of a very dense design** had no limit (7e20 mm at 70,000 stitches of
+  the synthetic design, infinity at 100,000). The cause: the lift of
+  `surface::bend` can be higher than the highest point under the stitch, and each row
+  got it again. A stitch over 8 mm does not get it now. All snapshots are the same.
+- **Texts.** The help says what the Turntable of a product is, its topic is found with
+  the new words in all languages, and ADR 0371 does not name the view filter and the
+  player (the tilt view has never used them).
+
+**Right.** The place, the size and the light at each moment, no work at the start and
+at rest, errors in their scopes, the loss of the device, the setting with the
+Thread Look menu in four languages, no code of the trial. On the small AMD adapter the
+longest picture was 130 ms (high foam, heights ×10, 75°, 2560 x 1400 pixels).
+
+## Audit of P35, Milestone 1 (2026-12-28)
+
+The trial of the 3D view on the graphics card (ADR 0370,
+`p35-trial-report.md`): the look against the view of today on four adapters
+(NVIDIA with Vulkan and with OpenGL in the limits of WebGL2, an integrated AMD
+adapter, and the software adapter), an empty design and a design of 1 km, the
+window with each renderer, and a read of the changes.
+
+**Fixed.**
+
+- **OpenGL.** The program read a depth texture, and OpenGL does not permit it.
+  The height is also a color now.
+- **Tilt view.** The fabric had a thick edge, and the foot of high parts was
+  gray.
+- **Quilting.** The loft at 4 pixels for each mm made lines. It has 8 now.
+- **The window.** The light of the fabric did not change with the height of the
+  light. A slow adapter made seconds of work for each turn: it has less
+  detail while the view moves. A design with no fabric color showed no fabric.
+  After a design that is too large for the card, no other design was drawn.
+
+**Known limits** are in `open-work.md` (section 5).
+
+**The standard view** has no change: the snapshots of `view_bench` are the same.
 
 ## Audit of P31 (2026-12-27)
 
@@ -4049,7 +4251,7 @@ open designs) (ADR 0130).
 `docs/design/p18-view-plan.md`; the last one is a test with users: a
 photo of a sew-out next to a picture of the view.
 
-### P19. Help and tutorials (L) — proposed; Part 2 (more tutorials and lessons) accepted and done (`docs/design/p19-plan.md`)
+### P19. Help and tutorials (L) — Part 1 (2026-12-28) and Part 2 done in software (`docs/design/p19-plan.md`)
 
 The help becomes a part of the work: pictures made from the program,
 Show Me on the ribbon, guided lessons that check each step, a doctor for

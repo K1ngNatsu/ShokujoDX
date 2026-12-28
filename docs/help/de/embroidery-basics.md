@@ -33,6 +33,12 @@ Einstichpunkte und dieser Funktionen. Die Maschine kann das Design nicht
 
 ## Was Digitalisieren ist
 
+![Steppstich](sample:try-run)
+
+![Satin](sample:try-satin)
+
+![Tatami](sample:try-tatami)
+
 Digitalisieren ist die Arbeit, aus Formen ein Design zu machen: Sie
 entscheiden die Stichart jeder Form, die Richtung der Stiche, die
 Reihenfolge der Formen und die Einstellungen. Das Programm erstellt dann

@@ -509,7 +509,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
                 changed |= resp.changed();
                 stop |= resp.drag_stopped() || resp.lost_focus();
             }
-            middle_again = r.target.is_some() && ui.small_button(tr("Middle")).clicked();
+            middle_again = r.target.is_some() && ui.small_button(tr("Center")).clicked();
         });
         if middle_again {
             st.doc.edit(tr("Ripple point"), |d| {

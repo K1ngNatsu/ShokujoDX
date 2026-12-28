@@ -11,6 +11,8 @@ arc](tutorial-lettering) shows the first steps.
 
 ## Add lettering
 
+![Lettering](sample:try-lettering)
+
 1. Click **Lettering > Lettering**. The Lettering window opens.
 2. Type the text. **Enter** starts a new line. The canvas shows the
    lettering as you type, in the middle of the hoop. To put it at another
@@ -192,7 +194,7 @@ for each character and do not shape the text.
 **Lettering > Font Test Sheet** (or **Test Sheet** in the font list) makes
 a new design with the letters of a font, to sew and to look at:
 
-- **Smallest**, **Middle** and **Largest**: the sizes of the size range of
+- **Smallest**, **Medium** and **Largest**: the sizes of the size range of
   the font. Clear a size that you do not want, or type another height.
 - **Characters**: the letters, digits and marks, all characters of the
   font, a part of them, or **My text**.
@@ -272,6 +274,10 @@ short names stay as they are. Object Properties shows a warning when the
 letters get smaller than the size range of the font.
 
 ## Text round an oval and badges
+
+![Text on an arc](sample:try-arc)
+
+![Badge text](sample:try-badge-text)
 
 **Baseline** has two ovals. Set **Oval width**, **Oval height** and
 **Tilt**. The Reshape tool has handles for the sides and for the tilt.
@@ -441,6 +447,8 @@ The corrections of a font are a file in the `corrections` folder of your
 fonts folder (**Show File**). A new version of the program keeps them.
 
 ## Monograms
+
+![Monogram](sample:try-monogram)
 
 **Lettering > Monogram** makes one to three initials in a style, with a
 border and ornaments.

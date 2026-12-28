@@ -83,8 +83,8 @@ Objekteigenschaften wählt:
 2. Klicken Sie auf **Schrift > Schrift > Schriften**, und klicken Sie auf
    **Für kleine Schrift**. Die Liste zeigt die Schriften für Buchstaben ab
    einer Höhe von 4 mm.
-3. Klicken Sie auf **Atkinson Hyperlegible**, dann auf **Für die
-   ausgewählte Schrift verwenden**. Die Warnung verschwindet.
+3. Tippen Sie `Atkinson` in das Suchfeld. Klicken Sie auf **Atkinson
+   Hyperlegible**, dann auf **Für die ausgewählte Schrift verwenden**. Die Warnung verschwindet.
 
 ![Schriften für kleine Schrift](fonts-small)
 

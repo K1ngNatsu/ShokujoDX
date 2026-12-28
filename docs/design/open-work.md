@@ -72,6 +72,11 @@ numbered in the order to sew them:
 `out/topaz20-sewout-2026-12-16` (VP3 for the Topaz 20, DST for the
 Tajima, a worksheet and a picture of each).
 
+The owner has the Tajima TMEX-C1201 for tests (2026-12-28). One kit has all
+that a machine or fabric must show after P25 to P33, in the order to sew it:
+`tools/make-sewout-kit-tajima.py` (it uses the tools of P25, P26 and P29 and
+adds the decorative stitches of P31 and the special fonts of P32).
+
 ### Needed
 
 | What to sew | What only thread shows | Kit |
@@ -121,6 +126,11 @@ tests below are still open.
 | Users | Five test users do three set tasks with no help | P3 |
 | Users | A new user finds three commands with F1 and the help search; a name on a towel in the kiosk in 5 minutes | P10 |
 | Users | New users do the lessons of the program (P19 Part 2) | P19 |
+| Users | Three new users complete the first tutorial and the patch lesson with no other help | P19 Part 1 Milestone 3 |
+| Users | A new user finds five commands from the help with Show Me | P19 Part 1 Milestone 2 |
+| Users | A professional tester finds ten tools by the names that the tester knows | P19 Part 1 Milestone 6 |
+| Users | Twenty questions of testers each give a useful first answer (the questions of the test are ours) | P19 Part 1 Milestone 9 |
+| Users | Three real sew-out problems: Help > Sew-out Problem finds the cause, and the corrected design sews better | P19 Part 1 Milestone 4 |
 | Users | A screen reader; a review of the German, Spanish and Japanese texts by native speakers | P10 |
 | Users | Five test users tell a photo of a sew-out from a picture of the 3D view | P18 part 2 |
 | Testers' files | Three Ink/Stitch files of testers open with their objects, kinds and colors, and one sews | P18 Milestone 5 |
@@ -140,11 +150,11 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
-| The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | P25 to P33 accepted (2026-12-26), P34 accepted and done in software (2026-12-28), P35 and P36 proposed | P25 to P36, `docs/design/parity-plan.md` |
+| The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | P25 to P33 accepted (2026-12-26), P34 and P35 accepted and done in software (2026-12-28), P36 proposed | P25 to P36, `docs/design/parity-plan.md` |
 | Windows: the program in the Microsoft Store (an MSIX package that the Store signs; the packages on GitHub stay as they are) | Accepted (2026-12-16): five milestones; Milestone 1 (the Partner Center account and the name) is the owner's | ADR 0238, `docs/design/store-plan.md` |
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
-| Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
-| Tutorials, after Part 2: lessons of users and shops, and a few topics that can say their steps better (the list in the plan) | Not made | P19 Part 2, `docs/design/p19-plan.md` |
+| The help on the web: the website and the manuals (PDF) are made by one command and by a CI job that starts by hand, but they are not published | Made, not published: the owner puts the folder next to the web version, then `help::WEB_HELP` gets the address | P19, ADR 0387 |
+| Videos with a voice of the lessons | The owner records them | P19, ADR 0388 |
 | Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Started (the owner's choice of 2026-12-14): Make Letters Again is done (Lettering tab and object menu, ADR 0215); the MCP server has the tools `lettering_from_shapes` and `make_letters_again` (the steps are in `emb_letter::shape_objects`, ADR 0216). Kana and kanji as shapes are measured (ADR 0217): the split changes little; the tuning of the ends makes 45 needle points out in 243 letters, and shapes have no character to leave it out; so the user says it: the check box **Japanese text** in Object Properties (and the flag `japanese` of the MCP tools) makes the letters with no tuning of the ends and the split with bridges where it has fewer faults (ADR 0218). Done in software | P23, `docs/design/p23-plan.md` |
 | Letter shapes: the split of the outline into strokes (ADR 0152) for the scripts that it does not take yet (punctuation, Hangul, Arabic, Devanagari, Greek, Cyrillic) | Not made: each script needs a measure with the split first | P21, `docs/design/p21-plan.md` |
 | Letter shapes in fonts: two strokes that go on to one edge with a narrow slot between them (the top of the M of a condensed font) leave an open corner. Shapes get a butt cut at the end of the slot (ADR 0206); the split of fonts does not | Not made: no font needs it. No font of the letter fault bench has such a slot (its M letters are clean to the eye). A survey on 2026-12-11 of 327 fonts with Latin letters (the fonts of a Windows computer and the source fonts of the program: 20,265 letters and digits, with Impact, and Bahnschrift also at its condensed widths) found 5 such slots, all in the digits of one font of math symbols (at most 1.1 % more covered with the cut). A change of the split of fonts makes all fonts again | ADR 0198, 0206 |
@@ -183,6 +193,27 @@ idea is not in the phase:
 
 The audits found these and left them. The details are in the audits of
 the roadmap.
+
+### Help and tutorials (P19 Part 1, 2026-12-28)
+
+- Sew-out Problem knows the settings, not the fabric in the hoop: a cause
+  that it shows can be right by its values and still not be the one of this
+  sew-out. It says so, and it has the causes outside the design.
+- The list of the changes (What Is New), the options, the glossary and the
+  file formats have no picture: a picture there says no more than the text.
+- The Japanese text of the manual (PDF) uses a font of the reader's
+  computer; bold Japanese text shows in blue, because that font has one
+  weight. The manual has the numbers of pages, not links to click.
+- A lesson of a user has no pictures of its own and no Do It for Me.
+- The website of the help is not published. Its search is checked with
+  Node.js, and its pages in three browser engines, but not with a screen
+  reader.
+- The search corrects a typing error only in words with letters: a Japanese
+  word needs its right characters. In a short word (three letters) it corrects
+  nothing.
+- The start design of the club crest has 5.6 layers of thread in one place
+  (the limit is 5.0): it is of before P19, and three tutorials use
+  it.
 
 ### Lettering control (P27)
 
@@ -263,6 +294,27 @@ the roadmap.
   machine: they use the standard ones of the library.
 - A PES, PEC, JEF or SEW machine trims at the jumps: "No trims" is not possible
   there (ADR 0333).
+
+### The moving tilt view on the graphics card (P35, ADR 0371)
+
+- The moving picture is smoother than the one at rest (four rays for each pixel):
+  small rough points come back when the view stops.
+- A drag of the light (L) in the tilt view has the picture of the processor.
+- For the first part of a second of a first move, the card is not ready: the
+  view has half of the pixels, as before. The same after a large zoom.
+- The web version has the picture of the processor. ADR 0371 says what it needs.
+- On a small graphics card, a high design from near with large heights has a
+  quarter of the pixels on each side while it moves.
+- The Turntable of the product view is not a part of P35: it shows 24 ready
+  pictures in steps of 15°.
+- **The heights of a very dense design** (not from P35): with rows nearer than
+  about 0.12 mm over a large area (`emb_render::stress::make(60_000)`) the heights
+  grow with each row up to a limit of about 8 mm (`surface::PILE_MM`), but the
+  real thread is about 1 to 5 mm high there. The cause is the lift of
+  `surface::bend`: it can be higher than the highest point under the stitch, and
+  the next row gets it too. A better lift changes the pictures of usual designs
+  (up to a third of the height at a crossing), so it needs new snapshots and a
+  look at them.
 
 ### Hoopings (P33, first part)
 

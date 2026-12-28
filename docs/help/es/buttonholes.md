@@ -12,6 +12,8 @@ ventana Ojales.
 
 ## Las formas
 
+![Ojal](sample:try-buttonhole)
+
 | Forma | Uso |
 |---|---|
 | Extremos rectos | El ojal habitual: camisas, blusas y la mayoría de las telas planas. |

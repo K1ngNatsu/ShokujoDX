@@ -226,6 +226,7 @@ pub(super) fn icon_cmd(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, cmd: C
     let resp = crate::a11y::named_toggle(resp, label, on);
     note_focus(ui, &resp);
     note_rect(label, rect);
+    note_command(cmd, rect);
     frame(ui, rect, &resp, on, enabled);
     let (fg, bg) = colors(ui, enabled);
     icons::paint(ui.painter(), rect.shrink(3.0), icon, fg, bg);
@@ -1011,12 +1012,14 @@ pub(super) const HELP: &[Panel] = &[
         items: &[
             Large(Cmd::HelpContents),
             Large(Cmd::FindCommand),
+            Large(Cmd::Samples),
             Large(Cmd::StartPage),
             Small(&[
                 Cmd::KeyboardShortcuts,
                 Cmd::ChangeShortcuts,
                 Cmd::HelpTopic("troubleshooting"),
             ]),
+            Large(Cmd::SewOutProblem),
             Small(&[Cmd::HelpTopic("whats-new"), Cmd::CheckUpdates, Cmd::About]),
         ],
     },

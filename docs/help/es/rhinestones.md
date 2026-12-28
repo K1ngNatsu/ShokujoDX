@@ -12,6 +12,8 @@ tela con calor. El programa coloca las piedras y escribe la plantilla.
 
 ## Colocar piedras
 
+![Strass](sample:try-rhinestones)
+
 - **Hilera de piedras**: una línea de piedras. Clic izquierdo: esquina;
   clic derecho: punto de curva; Intro: terminar. Las piedras van de
   extremo a extremo.

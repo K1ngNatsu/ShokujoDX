@@ -1,6 +1,7 @@
 # Plan: help and tutorials (phase P19)
 
-Date: 2026-11-18 · Status: Proposed; Part 2 made (2026-11-25) and in v0.6.0
+Date: 2026-11-18 · Status: Part 1 accepted and made (2026-12-28, see "State
+of Part 1"); Part 2 made (2026-11-25) and in v0.6.0
 (2026-11-26). The owner wants much better
 tutorials and help (2026-11-18); the owner selects the milestones and
 their order before the work starts. On 2026-11-24 the owner asked to
@@ -33,6 +34,24 @@ What stays:
   names of a tool, not the names of products).
 - A new user starts with a clean slate (ADR 0080): samples open from the
   help and are not put in the folders of the user.
+
+## State of Part 1
+
+The owner accepted Part 1 on 2026-12-28 ("finish out the Help and tutorials
+that remain not done yet"). All nine milestones are made in software. The exit
+tests with new users and testers are open (`open-work.md`, section 3).
+
+| Milestone | State |
+| --- | --- |
+| 1. Pictures in the help | Made (ADR 0162 and 0381). The pictures of the stitch types are drawn by the program from its samples (no bytes). Other topics show the pictures of the tutorials again, and scenes (`docs/help/scenes`) make the pictures of the start group. |
+| 2. Show Me | Made (ADR 0380). Open: five commands found by a new user. |
+| 3. Guided lessons | Made: Part 2 Milestone 6 (ADR 0177, 0256), the lessons of users (ADR 0385), six new tutorials for the work of P25 to P33 (ADR 0386). The lessons that this plan names existed from Part 2. Open: three new users. |
+| 4. The sew-out doctor | Made (ADR 0382). Open: three real sew-out problems. |
+| 5. Samples and Try It | Made (ADR 0381): 66 samples. The exit test passes. |
+| 6. Ways to start | Made (ADR 0383). Open: ten tools found by a professional tester. |
+| 7. The help on the web and as a manual | Made and checked on the computer of the work (ADR 0387); **not published**: the owner decides. |
+| 8. Moving pictures | Made (ADR 0388): each lesson has an animation for the website. Videos with a voice are the owner's. |
+| 9. Better answers | Made (ADR 0384). The questions of the test are ours; twenty questions of testers are open. |
 
 ## Milestone 1: pictures in the help (M)
 

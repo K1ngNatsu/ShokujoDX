@@ -20,16 +20,22 @@ in den Objekteigenschaften fest, oder für viele Objekte auf einmal mit
 Jede Änderung ist ein Schritt zum Rückgängigmachen. Halten Sie den Zeiger
 auf eine Art in der Liste, um zu sehen, was sie tut.
 
+**Hilfe > Beispiele** hat ein kleines Design für jede Stichart und jeden
+Effekt. Klicken Sie auf ein Bild in diesem Thema oder auf ein Beispiel in
+diesem Fenster: Es öffnet sich ausgewählt in einem neuen Tab, mit seinen
+Einstellungen in den Objekteigenschaften. Ändern Sie sie und sehen Sie, was
+sie tun. Ihr eigenes Design bleibt, wie es ist.
+
 ## Linien
 
 Die Steppstichart (Eigenschaftsleiste und Objekteigenschaften):
 
 | Steppstichart | Was sie stickt |
 |---|---|
-| Steppstich | Gleichmäßige Stiche entlang der Linie. |
-| Rückstich | Zwei halbe Schritte vor, einen zurück, wie ein Rückstich von Hand. |
-| Stielstich | Ein Rückstich mit den Vorwärtsstichen etwas zur Seite, wie ein Stielstich von Hand. |
-| Skulpturstich | Dreifache und einfache Stiche im Wechsel, damit die Linie wie eine Perlenschnur aussieht. |
+| ![Steppstich](sample:try-run) Steppstich | Gleichmäßige Stiche entlang der Linie. |
+| ![Rückstich](sample:try-backstitch) Rückstich | Zwei halbe Schritte vor, einen zurück, wie ein Rückstich von Hand. |
+| ![Stielstich](sample:try-stem) Stielstich | Ein Rückstich mit den Vorwärtsstichen etwas zur Seite, wie ein Stielstich von Hand. |
+| ![Skulpturstich](sample:try-sculpture) Skulpturstich | Dreifache und einfache Stiche im Wechsel, damit die Linie wie eine Perlenschnur aussieht. |
 | Manuell | Die Punkte der Linie sind die Einstichpunkte. |
 
 **3×** bis **9×** in der Liste neben der Art des Steppstichs stickt
@@ -62,21 +68,27 @@ Die Umrissarten einer Linie sind außerdem:
 - Eine Säulenart (siehe unten): Die Linie wird als Säule fester Breite
   gestickt, mit der Linie als Mitte.
 
+![Motivlinie](sample:try-motif-run)
+
+![Welle](sample:try-ripple)
+
+![Kordel](sample:try-cord)
+
 ## Säulen
 
 | Säulenart | Was sie stickt |
 |---|---|
-| Satin | Glatte Stiche von Seite zu Seite. Für Ränder und Schrift. |
-| Zickzack | Offener Satin: Stiche von Seite zu Seite mit Abstand dazwischen. |
-| E-Stich | Langettenstich: eine Linie auf einer Seite, mit Stichen quer wie die Zähne eines Kamms. |
-| Erhabener Satin | Satin über weiteren Satinlagen, damit die Säule hervorsteht. Am besten bis 7 mm Breite. |
-| Tatami | Reihen kurzer Stiche quer über die Säule, für breite Ränder. |
-| Quadrat | Eckige Zähne von Seite zu Seite, ein offener Rand. |
-| Spirale | Schlaufen quer über die Säule, wie eine Feder von oben gesehen. Vermeiden Sie scharfe Ecken. |
-| Kontur | Linien entlang der Säule, die ihrer Form folgen. |
-| Kordel | Schräge Stiche, die sich wie eine gedrehte Kordel überlappen. |
-| Motivsäule | Ein Motiv, das sich entlang der Säule wiederholt, so hoch wie die Säule breit ist. |
-| Programmsplit | Satinreihen mit den Einstichpunkten in einem Muster, das sich mit der Säule biegt. |
+| ![Satin](sample:try-satin) Satin | Glatte Stiche von Seite zu Seite. Für Ränder und Schrift. |
+| ![Zickzack](sample:try-zigzag) Zickzack | Offener Satin: Stiche von Seite zu Seite mit Abstand dazwischen. |
+| ![E-Stich](sample:try-e-stitch) E-Stich | Langettenstich: eine Linie auf einer Seite, mit Stichen quer wie die Zähne eines Kamms. |
+| ![Erhabener Satin](sample:try-raised) Erhabener Satin | Satin über weiteren Satinlagen, damit die Säule hervorsteht. Am besten bis 7 mm Breite. |
+| ![Tatami](sample:try-column-tatami) Tatami | Reihen kurzer Stiche quer über die Säule, für breite Ränder. |
+| ![Quadrat](sample:try-square-column) Quadrat | Eckige Zähne von Seite zu Seite, ein offener Rand. |
+| ![Spirale](sample:try-coil) Spirale | Schlaufen quer über die Säule, wie eine Feder von oben gesehen. Vermeiden Sie scharfe Ecken. |
+| ![Kontur](sample:try-column-contour) Kontur | Linien entlang der Säule, die ihrer Form folgen. |
+| ![Kordel](sample:try-column-string) Kordel | Schräge Stiche, die sich wie eine gedrehte Kordel überlappen. |
+| ![Motivsäule](sample:try-motif-column) Motivsäule | Ein Motiv, das sich entlang der Säule wiederholt, so hoch wie die Säule breit ist. |
+| ![Programmsplit](sample:try-column-split) Programmsplit | Satinreihen mit den Einstichpunkten in einem Muster, das sich mit der Säule biegt. |
 
 **Neigung** (in den Objekteigenschaften, für Satin-, erhabene Satin- und
 Zickzacksäulen) ist der Winkel der Deckstiche gegen die rechtwinklige
@@ -90,31 +102,31 @@ außerhalb der Säule liegt.
 
 | Füllart | Was sie stickt |
 |---|---|
-| Tatami | Gerade Reihen im Winkel, in einem Muster, das keine Linien zeigt. |
-| Satin (und andere Säulenarten) | Die Säulenart quer über die Form im Winkel. Die Form wird in Teilen gestickt, darum geht kein Stich nach außen. |
-| Quadrat | Gerade Reihen mit den Einstichpunkten in einer Linie: ein Raster gleichmäßiger Stiche. |
-| Doppelquadrat | Zwei Lagen Quadratstiche, die sich kreuzen, wie ein gewebtes Raster. |
-| Kontur | Linien, die der Form von einem Ende zum anderen folgen. |
-| Versatz | Ringe innerhalb der Kante, von der Kante bis zur Mitte. |
-| Spirale | Eine Linie, die sich von der Kante zur Mitte dreht. |
-| Inselspirale | Ringe aus Schlaufen von der Kante zur Mitte, wie Chenille von Hand. |
-| Radial | Linien von einem Mittelpunkt hinaus zur Kante, wie Sonnenstrahlen. |
-| Labyrinth | Eine offene Linie, die zur Mitte herumgeht und zwischen ihren Reihen wieder hinaus. |
-| Florentiner | Reihen, die sich wie eine Führungslinie biegen. |
-| Kordel | Gerade Linien von Kante zu Kante, die sich in Kurven überlappen, wie Fadengrafik. |
-| Kreuzstich | Kreuze auf einem Raster, wie beim Kreuzstich von Hand. |
-| Stippling | Eine mäandernde Linie, die die Form füllt und sich nie kreuzt. |
-| Motivfüllung | Reihen eines Motivs. Ein Verlauf ändert die Größe von Reihe zu Reihe; die Kugel biegt die Reihen. |
-| Programmsplit | Tatamireihen mit den Einstichpunkten in einem Muster, das ein Bild ergibt. |
-| Flexi-Split | Ein Programmsplit-Muster, das sich mit den Seiten der Form biegt. |
-| Eigene Teilung | Reihen, die dort geteilt werden, wo sie von Ihnen gezeichnete Linien kreuzen. |
-| Grundlage | Eine leichte Füllung unter dem Design, die den Flor von Handtüchern und Fell niederhält. |
-| Tartan | Farbstreifen in zwei Richtungen, wie auf gewebtem Tartanstoff. |
-| Verlauf | Reihen, die über die Form von einer Farbe zur nächsten wechseln. |
-| Mäander | Eine Linie entlang eines Kachelmusters (Quadrate, Dreiecke oder Sechsecke). |
-| Kreisförmig | Ringe um einen Mittelpunkt, als Spirale gestickt. |
-| Geführt | Reihen, die einer oder mehreren Führungslinien folgen und von einer zur nächsten wechseln. |
-| Spitzennetz | Das Netz freistehender Spitze: offene Reihen in zwei Richtungen, jede hin und zurück gestickt. |
+| ![Tatami](sample:try-tatami) Tatami | Gerade Reihen im Winkel, in einem Muster, das keine Linien zeigt. |
+| ![Satin](sample:try-satin-fill) Satin (und andere Säulenarten) | Die Säulenart quer über die Form im Winkel. Die Form wird in Teilen gestickt, darum geht kein Stich nach außen. |
+| ![Quadrat](sample:try-square) Quadrat | Gerade Reihen mit den Einstichpunkten in einer Linie: ein Raster gleichmäßiger Stiche. |
+| ![Doppelquadrat](sample:try-double-square) Doppelquadrat | Zwei Lagen Quadratstiche, die sich kreuzen, wie ein gewebtes Raster. |
+| ![Kontur](sample:try-contour) Kontur | Linien, die der Form von einem Ende zum anderen folgen. |
+| ![Versatz](sample:try-offset) Versatz | Ringe innerhalb der Kante, von der Kante bis zur Mitte. |
+| ![Spirale](sample:try-spiral) Spirale | Eine Linie, die sich von der Kante zur Mitte dreht. |
+| ![Inselspirale](sample:try-island-coil) Inselspirale | Ringe aus Schlaufen von der Kante zur Mitte, wie Chenille von Hand. |
+| ![Radial](sample:try-radial) Radial | Linien von einem Mittelpunkt hinaus zur Kante, wie Sonnenstrahlen. |
+| ![Labyrinth](sample:try-maze) Labyrinth | Eine offene Linie, die zur Mitte herumgeht und zwischen ihren Reihen wieder hinaus. |
+| ![Florentiner](sample:try-florentine) Florentiner | Reihen, die sich wie eine Führungslinie biegen. |
+| ![Kordel](sample:try-string) Kordel | Gerade Linien von Kante zu Kante, die sich in Kurven überlappen, wie Fadengrafik. |
+| ![Kreuzstich](sample:try-cross-fill) Kreuzstich | Kreuze auf einem Raster, wie beim Kreuzstich von Hand. |
+| ![Stippling](sample:try-stipple) Stippling | Eine mäandernde Linie, die die Form füllt und sich nie kreuzt. |
+| ![Motivfüllung](sample:try-motif-fill) Motivfüllung | Reihen eines Motivs. Ein Verlauf ändert die Größe von Reihe zu Reihe; die Kugel biegt die Reihen. |
+| ![Programmsplit](sample:try-program-split) Programmsplit | Tatamireihen mit den Einstichpunkten in einem Muster, das ein Bild ergibt. |
+| ![Flexi-Split](sample:try-flexi-split) Flexi-Split | Ein Programmsplit-Muster, das sich mit den Seiten der Form biegt. |
+| ![Eigene Teilung](sample:try-user-split) Eigene Teilung | Reihen, die dort geteilt werden, wo sie von Ihnen gezeichnete Linien kreuzen. |
+| ![Grundlage](sample:try-laydown) Grundlage | Eine leichte Füllung unter dem Design, die den Flor von Handtüchern und Fell niederhält. |
+| ![Tartan](sample:try-tartan) Tartan | Farbstreifen in zwei Richtungen, wie auf gewebtem Tartanstoff. |
+| ![Verlauf](sample:try-gradient) Verlauf | Reihen, die über die Form von einer Farbe zur nächsten wechseln. |
+| ![Mäander](sample:try-meander) Mäander | Eine Linie entlang eines Kachelmusters (Quadrate, Dreiecke oder Sechsecke). |
+| ![Kreisförmig](sample:try-circular) Kreisförmig | Ringe um einen Mittelpunkt, als Spirale gestickt. |
+| ![Geführt](sample:try-guided) Geführt | Reihen, die einer oder mehreren Führungslinien folgen und von einer zur nächsten wechseln. |
+| ![Spitzennetz](sample:try-mesh) Spitzennetz | Das Netz freistehender Spitze: offene Reihen in zwei Richtungen, jede hin und zurück gestickt. |
 
 Manche Füllarten haben weitere Einstellungen in den Objekteigenschaften:
 das **Muster** und die **Mustergröße** der Split-Arten, die **Kacheln** eines Mäanders, die
@@ -147,6 +159,8 @@ von dem Punkt fern, an dem sich viele Linien treffen.
 
 ## Die Reihen einer Füllung
 
+![Ziegelreihen](sample:try-rows)
+
 Der Teil **Reihen** in den Objekteigenschaften hat weitere Einstellungen
 für Füllungen mit geraden Reihen (Tatami, Verlauf, Programmsplit und
 eigene Teilung):
@@ -168,6 +182,8 @@ eigene Teilung):
   Winkel zeigt, einen eigenen Zugausgleich.
 
 ## Eigene Splitmuster
+
+![Muster mit Satin](sample:try-pattern-satin)
 
 Ein **Programmsplit** hat seine Einstichpunkte in einem Muster aus Kacheln.
 In den Mustern, deren Namen mit **Satin** beginnen, sticken Teile der Kachel
@@ -197,6 +213,8 @@ Ein Stich über Satin ist höchstens 7 mm lang: Breiterer Satin bekommt
 Einstichpunkte.
 
 ## Prägestempel
+
+![Prägestempel](sample:try-stamp)
 
 Ein Prägestempel drückt eine Zeichnung in die Stiche: Sie bekommen
 Einstichpunkte entlang ihrer Linien. Er wirkt auf Tatami- und
@@ -298,6 +316,8 @@ blendet zum Stoff aus.
 
 ## Bänder
 
+![Bänder](sample:try-bands)
+
 1. Wählen Sie eine Satinsäule aus, dann **Stiche > Muster und Farben > Bänder**.
 2. Wählen Sie ein Garn für jedes Band, von der ersten Seite der Säule an.
    **Band hinzufügen** fügt ein Band hinzu (höchstens sechs).
@@ -373,6 +393,8 @@ gibt **Form** einem Rand eine andere Form, und **Größe der Stiche** macht
 seine Stiche kleiner oder größer.
 
 ## Farbverläufe
+
+![Farbverlauf](sample:try-blend)
 
 **Digitalisieren > Farbverläufe** mischt zwei oder mehr Farben in einer
 Satinsäule oder in einer Füllung, deren Stiche Reihen oder Ringe sind. Die

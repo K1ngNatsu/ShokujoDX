@@ -67,6 +67,8 @@ die Stickzeit.
 | HUS | Husqvarna Viking (ein Test) |
 | SEW | Janome (ein Test) |
 
+![Das Fenster Maschinendatei exportieren](to-machine-export)
+
 ## Auf USB senden
 
 - **Ausgabe > Auf USB senden** schreibt das Design im Format der Maschine
@@ -156,6 +158,8 @@ Freigabeblatt eine zweite Seite mit dem Design auf dem Produkt: eine
 Seite, oder die Vorderseite über der Rückseite, wenn **Beide Seiten im
 Bild** gesetzt ist. Für ein Freigabeblatt ohne Produktseite schalten Sie
 **Mit dem Produkt** in der Designausgabe aus.
+
+![Die Produktseite des Freigabeblatts](quote-approval)
 
 ## Ihre Firma auf den Blättern
 

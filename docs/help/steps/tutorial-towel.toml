@@ -33,6 +33,7 @@ expect = { window = "Monogram" }
 [[step]]
 item = ["Make the monogram", 2]
 set = ["Initials", "JMK"]
+any = true
 
 [[step]]
 item = ["Make the monogram", 3]

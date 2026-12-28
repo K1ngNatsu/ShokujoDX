@@ -71,6 +71,8 @@ siguen los demás.
 - **Reflejar**: haga clic en dos puntos de una línea; se añade una copia
   reflejada de la selección.
 
+![La corona](wreath)
+
 ## Agrupar y bloquear
 
 - **Agrupar**: un clic en un objeto selecciona todo el grupo. Un doble
@@ -101,6 +103,8 @@ o inferior del panel, la lista se desplaza durante el arrastre.
   objetos de un color.
 - **Por orden de clic**: haga Ctrl+clic en los objetos en el orden que
   quiere, y después haga clic aquí.
+
+![Los puntos en el orden más corto](sew-order-after)
 
 ## Menos cambios de color y cortes
 

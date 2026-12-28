@@ -37,12 +37,17 @@ struct Texture {
     /// Colors with the alpha multiplied in.
     pixels: Vec<Color32>,
     linear: bool,
+    /// The picture repeats (a fabric); else its edge goes on.
+    repeat: bool,
 }
 
 impl Texture {
     fn texel(&self, x: isize, y: isize) -> [f32; 4] {
-        let x = x.clamp(0, self.size[0] as isize - 1) as usize;
-        let y = y.clamp(0, self.size[1] as isize - 1) as usize;
+        let place = |v: isize, n: usize| match self.repeat {
+            true => v.rem_euclid(n as isize) as usize,
+            false => v.clamp(0, n as isize - 1) as usize,
+        };
+        let (x, y) = (place(x, self.size[0]), place(y, self.size[1]));
         self.pixels[y * self.size[0] + x].to_array().map(f32::from)
     }
 
@@ -93,6 +98,15 @@ impl Picture {
             width: x1 - x0,
             height: y1 - y0,
             pixels,
+        }
+    }
+
+    /// The picture as the renderer of the designs has it.
+    pub(crate) fn flat(self) -> emb_render::raster::Picture {
+        emb_render::raster::Picture {
+            width: self.width as u32,
+            height: self.height as u32,
+            rgba: self.pixels.into_flattened(),
         }
     }
 
@@ -182,6 +196,7 @@ impl Painter {
                             size: image.size,
                             pixels: image.pixels.clone(),
                             linear: d.options.magnification == egui::TextureFilter::Linear,
+                            repeat: d.options.wrap_mode == egui::TextureWrapMode::Repeat,
                         },
                     );
                 }
@@ -1332,6 +1347,26 @@ fn scenes() -> Vec<Scene> {
         st.select_all();
     }));
     v.push(Scene::new("start page", View::Screen, |st, _| st.show_start_page()));
+    // The help of P19 Part 1: the topics of a way to start, a question with
+    // no answer, a mark of Show Me, and the causes of a problem.
+    v.push(Scene::new("start page of a shop", View::Screen, |st, _| {
+        st.settings.start_way = Some(crate::start::Way::Shop);
+        st.show_start_page();
+    }));
+    v.push(Scene::new("help with no answer", View::Screen, |st, _| {
+        st.settings.questions = vec!["Can it sew on glass?".into()];
+        st.ask_help("qwertyuiop zxcvb");
+    }));
+    v.push(Scene::new("show me", View::Screen, |st, _| {
+        if let Some(t) = crate::show_me::target_of_command(Cmd::Blends, RibbonTab::Digitize) {
+            st.show_me(t);
+        }
+    }));
+    v.push(Scene::new("sew-out problem causes", View::Screen, |st, _| {
+        st.open_sample("sew-well");
+        st.open_doctor();
+        st.doctor.problem = Some(crate::doctor::Problem::Stiff);
+    }));
     v.push(Scene::new("lettering kiosk", View::Screen, |st, _| st.open_kiosk()));
     // The settings of the kiosk, and the locked kiosk with the question for
     // its password (P32, ADR 0347).
@@ -2048,6 +2083,13 @@ fn scenes() -> Vec<Scene> {
         st.stitch_tiles.sync = true;
         st.tilt.on_canvas = true;
     }));
+    // The Thread Look menu: with a graphics card it has a setting more
+    // (ADR 0371).
+    v.push(Scene::new("thread look menu", View::Screen, |st, ctx| {
+        st.tilt_card = crate::tilt_card::tests::card_for_pictures();
+        st.settings.ribbon_tab = RibbonTab::View;
+        egui::Popup::open_id(ctx, crate::ribbon::look_menu());
+    }));
     // The stitches by the kind of their part (ADR 0131).
     v.push(Scene::new("recognize objects", View::Windows, |st, _| {
         // The stitches of the sample design as a stitch object.
@@ -2694,6 +2736,7 @@ mod tests {
             size: [1, 1],
             pixels: vec![Color32::WHITE],
             linear: true,
+            repeat: false,
         };
         let half = [0.5, 0.5, 0.5, 0.5];
         let c = |x: f32, y: f32| Corner {

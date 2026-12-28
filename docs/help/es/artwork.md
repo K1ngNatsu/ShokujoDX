@@ -143,6 +143,8 @@ Otros comandos del panel:
 - **Letras desde formas**: las formas seleccionadas de un texto pasan a
   ser letras (vea [Letras desde formas](lettering-from-shapes)).
 
+![El logotipo en puntadas](vector-stitches)
+
 ## Formas
 
 Las operaciones de forma crean formas nuevas a partir de dos o más formas

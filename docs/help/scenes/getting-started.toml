@@ -1,0 +1,19 @@
+# The picture of "Getting started" (getting-started.md): the window of the
+# program with a design. The test each_scene_makes_its_pictures (crates/
+# emb-app/src/tutorial_steps.rs) does the steps; write_tutorial_pictures
+# makes the picture in each language.
+
+[[step]]
+open = "sew-well"
+expect = { objects = 3 }
+
+[[step]]
+command = "Digitize > Select > Select"
+
+[[step]]
+click = [12.0, 8.0]
+expect = { selected = 1 }
+
+[[step]]
+picture = "main-window"
+area = "screen"

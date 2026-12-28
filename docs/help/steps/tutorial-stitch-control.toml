@@ -1,0 +1,82 @@
+# The steps of "Tutorial: control the stitches" (tutorial-stitch-control.md). The test
+# each_tutorial_runs_in_each_language (crates/emb-app/src/
+# tutorial_steps.rs) does them in each language; write_tutorial_pictures
+# makes the pictures. A change of a step needs the same change in the topic
+# and its translations.
+
+[[step]]
+item = ["Set the underlay", 1]
+open = "stitch-control"
+expect = { objects = 2, kinds = ["Fill", "Satin"] }
+
+[[step]]
+item = ["Set the underlay", 2]
+command = "Digitize > Select > Select"
+
+[[step]]
+click = [0.0, -8.0]
+expect = { selected = 1 }
+
+[[step]]
+item = ["Set the underlay", 3]
+choose = ["Underlay", "Own layers"]
+
+[[step]]
+item = ["Set the underlay", 4]
+button = "Add layer"
+
+[[step]]
+item = ["Set the rows", 1]
+unfold = "Rows"
+
+[[step]]
+item = ["Set the rows", 2]
+part = "Rows"
+choose = ["Offset of the rows", "Two steps"]
+
+[[step]]
+item = ["Set the rows", 3]
+part = "Rows"
+choose = ["Row ends", "Slanted ends"]
+
+[[step]]
+item = ["Set the column", 1]
+click = [0.0, 20.0]
+expect = { selected = 1 }
+
+[[step]]
+item = ["Set the column", 2]
+set = ["Pull compensation", "0.4 mm"]
+
+[[step]]
+item = ["Set the column", 3]
+key = "Escape"
+expect = { selected = 0 }
+
+[[step]]
+item = ["Check it", 1]
+command = "View > Show > Thread Look"
+
+[[step]]
+button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
+
+[[step]]
+test_only = true
+key = "Escape"
+
+# (Near enough to see the needle points in the picture.)
+[[step]]
+test_only = true
+command = "View > Zoom > Zoom In 2×"
+
+[[step]]
+test_only = true
+command = "View > Zoom > Zoom In 2×"
+
+[[step]]
+picture = "stitch-control-rows"
+around = [[-10.0, 4.0], [10.0, 24.0]]
+
+[[step]]
+expect = { objects = 2, warnings = 0 }

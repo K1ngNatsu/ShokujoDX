@@ -80,7 +80,8 @@ fills. The **Stitch type** in Object Properties chooses:
    sew well.
 2. Click **Lettering > Lettering > Fonts**, and click **For small text**.
    The list shows the fonts for letters from 4 mm high.
-3. Click **Atkinson Hyperlegible**, then **Use for the Selected Lettering**. The warning goes.
+3. Type `Atkinson` in the search field. Click **Atkinson Hyperlegible**,
+   then **Use for the Selected Lettering**. The warning goes.
 
 ![Fonts for small text](fonts-small)
 

@@ -4,7 +4,7 @@ Date: 2026-12-26 (states of 2026-12-28) · Status: P25 to P33 are done in
 software and audited (accepted by the owner, 2026-12-26:
 "Work through P25-P33": the phase begins, its milestones one by one, the
 phase is complete, its audit, then the next phase; phases that do not
-build on each other can go side by side). P34 is accepted (2026-12-28). P35 and P36 are proposed.
+build on each other can go side by side). P34 and P35 are accepted (2026-12-28). P36 is proposed.
 
 ## Goal
 
@@ -430,6 +430,11 @@ and files of other programs. The plan of the phase is `p34-plan.md`.
 Find out if the graphics card makes the 3D view better. Late, because
 the view of today works on each computer and in the browser.
 
+State: done (2026-12-28). After the trial (ADR 0370, `p35-trial-report.md`)
+the owner decided: only the moving tilt view and its turntable. The graphics
+card draws the tilt view while it moves, and the processor makes the picture at
+rest and all pictures for files (ADR 0371). Open: the web version.
+
 1. **Trial.** Draw the thread look of one large design on the graphics
    card, and compare the speed and the look.
    *Done when:* the owner sees both next to each other and decides.
@@ -472,7 +477,8 @@ milestone starts when a tester has the machine.
 1. The order of the phases. P28 can come first, because it needs no
    engine work.
 2. Two designs side by side (P30 M6): the owner chose it on 2026-12-27.
-3. The 3D view on the graphics card (P35): only the trial is certain.
+3. The 3D view on the graphics card (P35): the owner chose the moving tilt
+   view and its turntable only (2026-12-28).
 4. Which special fonts come first (P32 M2). Each font is content that a
    person must look at.
 
@@ -500,7 +506,7 @@ milestone, but CSD files.
 | Workspace and viewing | Two designs side by side | Done | P30 M6 |
 | Workspace and viewing | Custom keyboard shortcuts | Done | P30 M1 |
 | Workspace and viewing | Snapping | Done | P30 M2 |
-| Workspace and viewing | 3D view drawn by the graphics card | Missing | P35 M2 |
+| Workspace and viewing | 3D view drawn by the graphics card | Partly: the tilt view while it moves; the canvas stays with the processor (P35, ADR 0371) | — |
 | Workspace and viewing | Program options | Done | P30 M2 |
 | Threads, colors and previews | Your own thread charts | Done | P28 M6 |
 | Threads, colors and previews | Names for color blocks | Done | P28 M1 |

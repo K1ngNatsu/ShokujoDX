@@ -896,6 +896,14 @@ pub struct Settings {
     /// The point of the selection that scaling keeps in place (Object
     /// Properties, Scale from; the center unless the user changes it).
     pub scale_from: crate::manipulate::ScaleFrom,
+    /// The questions that the help had no answer for (P19 Part 1 Milestone
+    /// 9, ADR 0384). They stay on the computer.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub questions: Vec<String>,
+    /// What the user wants to do with the program, from the start page (P19
+    /// Part 1 Milestone 6, ADR 0383). `None`: the page asks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_way: Option<crate::start::Way>,
     /// The stage where each lesson stopped, by the id of its tutorial
     /// (P19 Part 2 Milestone 6, ADR 0177).
     pub lessons: std::collections::BTreeMap<String, usize>,
@@ -1005,6 +1013,8 @@ impl Default for Settings {
             report: Default::default(),
             thread_stock: Default::default(),
             scale_from: Default::default(),
+            questions: Vec::new(),
+            start_way: None,
             lessons: Default::default(),
             lesson_states: Default::default(),
             sketch_keys: None,

@@ -11,6 +11,8 @@ cross stitch. The crosses of all objects on one grid line up.
 
 ## Draw crosses
 
+![Cross stitch](sample:try-cross-stitch)
+
 - **Specialty > Cross Stitch**: click or drag over the cells of the grid
   to put crosses in them, in the current color. **Shift+drag** erases.
 - The property bar sets the kind of cross: **Full cross**, **Half cross

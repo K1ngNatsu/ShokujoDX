@@ -305,6 +305,12 @@ fn xobjects(ids: &[usize]) -> String {
 
 /// Writes the pages as one PDF file.
 pub fn write(pages: &[Page], title: &str) -> Vec<u8> {
+    write_with_marks(pages, title, &[])
+}
+
+/// Writes the pages as one PDF file with a list of marks: a text and the
+/// number of its page (from 0). A reader shows them at the side.
+pub fn write_with_marks(pages: &[Page], title: &str, marks: &[(String, usize)]) -> Vec<u8> {
     // Objects: 1 catalog, 2 page tree, 3 and 4 fonts, 5 info, then a page
     // and its content for each page, then the pictures.
     let page_id = |i: usize| 6 + 2 * i;
@@ -364,7 +370,14 @@ pub fn write(pages: &[Page], title: &str) -> Vec<u8> {
         String::new()
     };
     let mut objects: Vec<Vec<u8>> = Vec::new();
-    objects.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
+    // The list of the marks is after all other objects.
+    let outline_id = wide_id + if wide_font.is_empty() { 0 } else { 3 };
+    let marks: Vec<&(String, usize)> = marks.iter().filter(|(_, p)| *p < pages.len()).collect();
+    objects.push(if marks.is_empty() {
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec()
+    } else {
+        format!("<< /Type /Catalog /Pages 2 0 R /Outlines {outline_id} 0 R /PageMode /UseOutlines >>").into_bytes()
+    });
     let kids: Vec<String> = (0..pages.len()).map(|i| format!("{} 0 R", page_id(i))).collect();
     objects.push(format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()).into_bytes());
     for font in ["Helvetica", "Helvetica-Bold"] {
@@ -415,6 +428,35 @@ pub fn write(pages: &[Page], title: &str) -> Vec<u8> {
             )
             .into_bytes(),
         );
+    }
+
+    if !marks.is_empty() {
+        let n = marks.len();
+        objects.push(
+            format!(
+                "<< /Type /Outlines /First {} 0 R /Last {} 0 R /Count {n} >>",
+                outline_id + 1,
+                outline_id + n
+            )
+            .into_bytes(),
+        );
+        for (k, (text, page)) in marks.iter().enumerate() {
+            let mut near = String::new();
+            if k > 0 {
+                let _ = write!(near, " /Prev {} 0 R", outline_id + k);
+            }
+            if k + 1 < n {
+                let _ = write!(near, " /Next {} 0 R", outline_id + k + 2);
+            }
+            objects.push(
+                format!(
+                    "<< /Title {} /Parent {outline_id} 0 R{near} /Dest [{} 0 R /Fit] >>",
+                    title_string(text),
+                    page_id(*page)
+                )
+                .into_bytes(),
+            );
+        }
     }
 
     let mut out: Vec<u8> = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
@@ -489,6 +531,43 @@ mod tests {
             }),
         });
         p
+    }
+
+    /// The marks are objects after all others, and with none the file is as
+    /// before.
+    #[test]
+    fn the_marks_go_to_their_pages() {
+        let mut p = sample();
+        p.text(15.0, 40.0, 12.0, false, "刺しゅう");
+        let pages = [sample(), p];
+        assert_eq!(write_with_marks(&pages, "T", &[]), write(&pages, "T"));
+        let marks = [
+            ("One (1)".to_string(), 0),
+            ("枠".to_string(), 1),
+            ("Gone".to_string(), 9),
+        ];
+        let bytes = write_with_marks(&pages, "T", &marks);
+        let text = String::from_utf8_lossy(&bytes);
+        let id = |key: &str| -> usize {
+            let at = text.find(key).unwrap_or_else(|| panic!("no {key}")) + key.len();
+            text[at..].split_whitespace().next().unwrap().parse().unwrap()
+        };
+        let list = id("/Outlines ");
+        assert!(text.contains(&format!(
+            "\n{list} 0 obj\n<< /Type /Outlines /First {} 0 R /Last {} 0 R /Count 2 >>",
+            list + 1,
+            list + 2
+        )));
+        assert!(text.contains(&format!(
+            "\n{} 0 obj\n<< /Title (One \\(1\\)) /Parent {list} 0 R /Next {} 0 R /Dest [6 0 R /Fit] >>",
+            list + 1,
+            list + 2
+        )));
+        assert!(text.contains(&format!(
+            "/Title <FEFF67A0> /Parent {list} 0 R /Prev {} 0 R /Dest [8 0 R /Fit] >>",
+            list + 1
+        )));
+        assert!(!text.contains("Gone"));
     }
 
     #[test]

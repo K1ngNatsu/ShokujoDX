@@ -66,6 +66,8 @@ Setzen Sie Teilungslinien dorthin, wo ein Schnitt nicht zu sehen ist, zum
 Beispiel zwischen zwei Objekte, oder quer durch eine Füllung oder eine
 Säule und nicht der Länge nach.
 
+![Das Fenster Einspannungen ansehen](hooping-preview)
+
 ## Optionen
 
 Der Bereich **Rahmen > Einspannoptionen** hat:

@@ -12,6 +12,8 @@ inside a design, for example for Richelieu work or eyelets.
 
 ## Make cut lines
 
+![Cutwork](sample:try-cutwork)
+
 1. Draw the lines where the fabric is cut (Digitize > Line).
 2. Select them, then click **Specialty > Cutwork**.
 3. Choose the **Kit**: Bernina; Brother and Baby Lock; Husqvarna Viking

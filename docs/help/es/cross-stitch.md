@@ -12,6 +12,8 @@ objetos de una cuadrícula quedan alineadas.
 
 ## Dibujar cruces
 
+![Punto de cruz](sample:try-cross-stitch)
+
 - **Especial > Punto de cruz**: haga clic o arrastre sobre las celdas de
   la cuadrícula para poner cruces en ellas, en el color actual.
   **Mayús+arrastrar** borra.

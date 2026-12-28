@@ -2,7 +2,7 @@
 id: 3d-view
 title: La vista 3D
 group: production
-keywords: 3d, vista 3d, aspecto de hilo, superficie, brillo, sombra, altura, luz, luces predefinidas, dos luces, luz baja, luces apagadas, fosforescente, metálico, rayón, poliéster, algodón, lana, tipo de hilo, grosor del hilo, inclinar, girar, lupa, comparar, antes y después, se ve la tela, huecos, hilo alto, calidad, rápida, buena, mejor, equipo lento, renderizador por software, imagen, png, ppp, tienda web, transparente, animación del bordado, gif
+keywords: 3d, vista 3d, aspecto de hilo, superficie, brillo, sombra, altura, luz, luces predefinidas, dos luces, luz baja, luces apagadas, fosforescente, metálico, rayón, poliéster, algodón, lana, tipo de hilo, grosor del hilo, inclinar, girar, lupa, comparar, antes y después, se ve la tela, huecos, hilo alto, girar solo, plato giratorio, tarjeta gráfica, calidad, rápida, buena, mejor, equipo lento, renderizador por software, imagen, png, ppp, tienda web, transparente, animación del bordado, gif
 ---
 # La vista 3D
 
@@ -34,6 +34,8 @@ y las miniaturas del explorador de archivos) tienen el mismo aspecto.
   [Telas, estilos y plantillas](fabrics-and-styles)).
 - **Lo que no es hilo**: la tela de aplique, los strass, los agujeros del
   calado, el encaje sin tela, el relleno y la guata de un acolchado.
+
+![Letras en relieve en el frente de una gorra](puff-cap-stitches)
 
 ## Los tipos de hilo
 
@@ -75,6 +77,21 @@ hace el programa:
 En el primer inicio el programa hace una medida corta del equipo y
 elige la calidad. Con el renderizador por software (sin tarjeta
 gráfica) empieza con **Rápida**. Puede cambiarla en cualquier momento.
+
+## La vista inclinada en movimiento
+
+Mientras arrastra, amplía o gira la vista inclinada, la dibuja la tarjeta
+gráfica, así que se mueve con fluidez. En reposo, el programa hace de nuevo
+la imagen exacta. **Girar solo** gira el diseño despacio, como en un plato
+giratorio. Un equipo sin tarjeta gráfica, o con una lenta, muestra una
+imagen más sencilla mientras la vista se mueve.
+
+El **Plato giratorio** de un producto es otra ventana
+([Comprobar un diseño](checking)): muestra imágenes ya hechas, paso a paso, y
+no necesita la tarjeta gráfica.
+
+Si la vista en movimiento se ve mal, desactive **Tarjeta gráfica para la
+vista inclinada en movimiento** en el menú del aspecto de hilo.
 
 ## Imágenes para clientes y tiendas
 

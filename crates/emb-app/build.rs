@@ -27,9 +27,10 @@ fn main() {
     windows_resources();
 }
 
-/// The folders of `docs/help` that are not languages: the pictures and the
-/// step files of the tutorials (P19 Part 2).
-const NOT_LANGUAGES: [&str; 2] = ["pictures", "steps"];
+/// The folders of `docs/help` that are not languages: the pictures, the
+/// step files of the tutorials (P19 Part 2) and the steps of the other
+/// pictures (`scenes`, only for the tests; ADR 0381).
+const NOT_LANGUAGES: [&str; 3] = ["pictures", "scenes", "steps"];
 
 /// The translated help topics (ADR 0084): each folder `docs/help/<code>/`
 /// with its Markdown files, built into the program as the list

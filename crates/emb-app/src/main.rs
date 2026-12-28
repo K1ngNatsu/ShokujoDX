@@ -45,6 +45,7 @@ mod cutwork;
 mod decor;
 mod density;
 mod dock;
+mod doctor;
 mod draw;
 mod drawing_aids;
 mod editing;
@@ -63,6 +64,8 @@ mod gaps;
 mod ghost;
 mod guides;
 mod help;
+#[cfg(test)]
+mod help_site;
 mod hooping;
 mod hoops;
 mod i18n;
@@ -153,6 +156,7 @@ mod shape_lettering;
 mod shapes_window;
 mod share;
 mod shortcuts;
+mod show_me;
 mod side_bars;
 mod simplify;
 mod sketch;
@@ -181,7 +185,13 @@ mod test_util;
 mod thread_charts;
 mod threads;
 mod tilt;
+#[cfg(not(target_arch = "wasm32"))]
+mod tilt_card;
+#[cfg(target_arch = "wasm32")]
+#[path = "tilt_card/none.rs"]
+mod tilt_card;
 mod toast;
+mod try_it;
 mod turntable;
 #[cfg(test)]
 mod tutorial_steps;

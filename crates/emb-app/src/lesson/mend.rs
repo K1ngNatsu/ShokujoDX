@@ -73,6 +73,7 @@ windows! {
     show_compare: bool,
     show_fabric_pictures: bool,
     product_window: bool,
+    doctor: crate::doctor::Doctor,
 }
 
 /// The program at the start of a step.
@@ -90,6 +91,8 @@ pub(super) struct Place {
     windows: Windows,
     /// The Fonts window is open.
     fonts: bool,
+    /// The Arrangements window and its values.
+    arrange: crate::arrangements::ArrangeWindow,
     /// Hooping mode and its preview.
     hooping: (bool, bool),
 }
@@ -107,6 +110,7 @@ impl Place {
             sketch: st.sketch.clone(),
             windows: Windows::of(st),
             fonts: st.fonts_window.open,
+            arrange: st.artwork.arrange.clone(),
             hooping: (st.hoopings_ui.mode, st.hoopings_ui.preview),
         }
     }
@@ -170,6 +174,7 @@ impl Place {
     fn put_windows_back(&self, st: &mut AppState) {
         self.windows.put_back(st);
         st.fonts_window.open = self.fonts;
+        st.artwork.arrange = self.arrange.clone();
         (st.hoopings_ui.mode, st.hoopings_ui.preview) = self.hooping;
     }
 
@@ -193,6 +198,7 @@ pub(super) fn start_clean(st: &mut AppState) {
     st.fonts_window.open = false;
     st.show_scripts = false;
     (st.hoopings_ui.mode, st.hoopings_ui.preview) = (false, false);
+    st.artwork.arrange = Default::default();
     Windows::close(st);
 }
 

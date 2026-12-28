@@ -144,6 +144,8 @@ Andere Befehle des Bereichs:
 - **Schrift aus Formen**: Die ausgewählten Formen eines Textes werden zu
   einer Schrift (siehe [Schrift aus Formen](lettering-from-shapes)).
 
+![Das Logo in Stichen](vector-stitches)
+
 ## Formen
 
 Formoperationen erstellen neue Formen aus zwei oder mehr ausgewählten

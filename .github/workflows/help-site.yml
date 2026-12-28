@@ -1,0 +1,50 @@
+name: Help site
+
+# Makes the help as a website and as manuals (PDF) in the four languages
+# (P19 Part 1 Milestones 7 and 8, ADR 0387 and 0388) and keeps them as a file
+# to download. It starts only by hand (Actions > Help site > Run workflow),
+# and it does NOT publish anything. To publish: put the content of the folder
+# in a folder "help" of the GitHub Pages branch, next to the web version of
+# the program, and set `help::WEB_HELP` to its address.
+on:
+  workflow_dispatch:
+    inputs:
+      address:
+        description: 'The address that the folder will have (https://…/help/), for search engines. Can be empty.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The pictures of the windows need a font with Japanese characters.
+      - name: Install Linux libraries and a Japanese font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev fonts-noto-cjk
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Make the site
+        env:
+          ADDRESS: ${{ inputs.address }}
+        run: |
+          if [ -n "$ADDRESS" ]; then export EMB_HELP_URL="$ADDRESS"; fi
+          cargo test --release -p emb-app -- --ignored write_help_site --nocapture
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: help-site
+          path: target/help-site
+          include-hidden-files: true

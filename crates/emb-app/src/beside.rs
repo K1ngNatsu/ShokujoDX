@@ -833,6 +833,8 @@ impl AppState {
 
 /// The canvas or the tilt view of the design on the screen.
 fn canvas(ui: &mut egui::Ui, st: &mut AppState) {
+    // (The program tidies only the tilt view of the active design.)
+    crate::tilt::tidy(&ui.ctx().clone(), &mut st.tilt);
     if st.tilt.on_canvas {
         crate::tilt::canvas(ui, st);
     } else {
@@ -1187,6 +1189,7 @@ pub(crate) mod tests {
             show_travel: _,
             player: _,
             tilt: _,
+            tilt_card: _,
             parts_view: _,
             fit_requested: _,
             canvas_rect: _,
@@ -1381,7 +1384,10 @@ pub(crate) mod tests {
             help: _,
             help_ask_pending: _,
             lesson: _,
+            shown: _,
             show_start: _,
+            show_samples: _,
+            doctor: _,
             focus_start: _,
             start: _,
             kiosk: _,

@@ -232,6 +232,8 @@ Seite. Wenn ein Wert die Form nur umklappt (zum Beispiel eine Seite, die
 kürzer ist als die Rundung, die sie hält), lehnt das Programm ihn ab und
 nennt die Bedingungen.
 
+![Die Skizze mit ihren zwei Maßen](sketch-dimensions)
+
 ## Parameter
 
 Ein Parameter ist ein benannter Wert, zum Beispiel `width = 80 mm`, oder
@@ -391,6 +393,8 @@ Version), entfernt **Entspannen** sie,
 Maße zuerst, bis kein Konflikt übrig ist. Die Meldung und der Bereich
 Eigenschaften listen auf, was es entfernt hat. Rückgängig bringt sie
 zurück.
+
+![Das Abzeichen nach der Änderung, mit der 3D-Garnansicht](sketch-stitches)
 
 ## Automatische Maße
 
