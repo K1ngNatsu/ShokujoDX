@@ -327,7 +327,7 @@ preview).
    *Done when:* at least 24 blends are in the program.
 
 State: Milestones 1 to 7 are done in software and audited (2026-12-27,
-ADRs 0320 to 0327). Not tested on fabric.
+ADRs 0320 to 0329). Not tested on fabric.
 
 ## P32. Fonts, monograms and names (XL)
 
