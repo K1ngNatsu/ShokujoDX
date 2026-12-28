@@ -129,7 +129,7 @@ fn file_name(name: &str) -> String {
 
 /// The user's alphabets: (file, family), by name.
 pub fn alphabets(dir: &Path) -> Vec<(PathBuf, String)> {
-    let mut v: Vec<(PathBuf, String)> = std::fs::read_dir(dir)
+    let mut v: Vec<(PathBuf, String)> = emb_geom::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
@@ -183,7 +183,7 @@ impl AppState {
             .clone()
             .or_else(user_fonts_dir)
             .ok_or(tr("No folder for fonts."))?;
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         Ok(dir)
     }
 
@@ -252,7 +252,7 @@ impl AppState {
 
     pub fn alphabet_delete(&mut self, path: &Path) -> Result<(), String> {
         let f = EmbFont::load(path)?;
-        std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        emb_geom::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
         self.fonts.forget(&FontRef::embroidery(&f.family, &f.style));
         self.alphabets_window.cache = None;
         Ok(())
@@ -269,10 +269,10 @@ impl AppState {
         let dir = self.alphabets_dir()?;
         let added = if ext == FILE_EXTENSION {
             let f = EmbFont::load(src)?;
-            let bytes = std::fs::read(src).map_err(|e| format!("{}: {e}", src.display()))?;
+            let bytes = emb_geom::fs::read(src).map_err(|e| format!("{}: {e}", src.display()))?;
             Shelf::open(AssetKind::Fonts, &dir, &[])?.add(&file_name(&f.family), &bytes, false)?
         } else {
-            let bytes = std::fs::read(src).map_err(|e| format!("{}: {e}", src.display()))?;
+            let bytes = emb_geom::fs::read(src).map_err(|e| format!("{}: {e}", src.display()))?;
             let faces = emb_letter::bitmap::read_file(&ext, &bytes).map_err(|e| format!("{}: {e}", src.display()))?;
             let family = faces[0].family.clone();
             crate::incoming::add_font(&dir, emb_letter::bitmap::to_embfont(&faces[0], &family, stitch))?
@@ -285,7 +285,7 @@ impl AppState {
     }
 
     pub fn alphabet_export(&mut self, path: &Path, dest: &Path) -> Result<(), String> {
-        std::fs::copy(path, dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+        emb_geom::fs::copy(path, dest).map_err(|e| format!("{}: {e}", dest.display()))?;
         Ok(())
     }
 
@@ -398,7 +398,7 @@ impl AppState {
     pub fn corrected_letters(&mut self, font: &FontRef) -> Vec<char> {
         self.corrections_file(font)
             .ok()
-            .filter(|p| p.is_file())
+            .filter(|p| emb_geom::fs::is_file(p))
             .and_then(|p| Corrections::load(&p).ok())
             .map(|c| c.letters.keys().copied().collect())
             .unwrap_or_default()
@@ -521,7 +521,7 @@ impl AppState {
         }
         letter.advance_mm = (letter.advance_mm * 100.0).round() / 100.0;
         let path = self.corrections_file(font)?;
-        let mut all = if path.is_file() {
+        let mut all = if emb_geom::fs::is_file(&path) {
             Corrections::load(&path)?
         } else {
             Corrections::new(&f.family)
@@ -539,7 +539,7 @@ impl AppState {
     /// the letter has none.
     pub fn remove_correction(&mut self, font: &FontRef, c: char) -> Result<bool, String> {
         let path = self.corrections_file(font)?;
-        if !path.is_file() {
+        if !emb_geom::fs::is_file(&path) {
             return Ok(false);
         }
         let mut all = Corrections::load(&path)?;
@@ -547,7 +547,7 @@ impl AppState {
             return Ok(false);
         }
         if all.letters.is_empty() {
-            std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            emb_geom::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         } else {
             all.save(&path)?;
         }
@@ -986,22 +986,25 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
             None => Ok(String::new()),
         },
-        Act::Import => match crate::dialog::FileDialog::new()
-            .set_title(tr("Import an alphabet"))
-            .add_filter(tr("Embroidery and bitmap fonts"), &[FILE_EXTENSION, "bdf", "fon"])
-            .set_directory(st.dialog_dir())
-            .pick_file()
-        {
-            Some(src) => st.alphabet_import(&src, w.import_stitch).map(|a| {
-                if a.path.is_some() {
-                    st.alphabets_window.selected.clone_from(&a.path);
-                }
-                let mut done = Imported::default();
-                done.take(Ok(a));
-                done.lines(AssetKind::Fonts).join("; ")
-            }),
-            None => Ok(String::new()),
-        },
+        Act::Import => {
+            let dialog = crate::dialog::FileDialog::new()
+                .set_title(tr("Import an alphabet"))
+                .add_filter(tr("Embroidery and bitmap fonts"), &[FILE_EXTENSION, "bdf", "fon"])
+                .set_directory(st.dialog_dir());
+            let stitch = w.import_stitch;
+            crate::dialog::open_then(dialog, st, move |st, src| {
+                let done = st.alphabet_import(&src, stitch).map(|a| {
+                    if a.path.is_some() {
+                        st.alphabets_window.selected.clone_from(&a.path);
+                    }
+                    let mut done = Imported::default();
+                    done.take(Ok(a));
+                    done.lines(AssetKind::Fonts).join("; ")
+                });
+                st.message = done.unwrap_or_else(|e| e);
+            });
+            Ok(String::new())
+        }
         Act::Export => match (&sel, sel.as_ref().and_then(|p| p.file_name()).map(|n| n.to_owned())) {
             (Some(p), Some(name)) => match crate::dialog::FileDialog::new()
                 .set_title(tr("Export the alphabet"))

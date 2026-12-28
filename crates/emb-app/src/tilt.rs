@@ -32,11 +32,37 @@ const MOVING: Duration = Duration::from_millis(180);
 
 /// A surface of the tilt view: the area, its detail and the lay and fabric
 /// that it is made from.
-struct Made {
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Made {
     key: u64,
     area: BBox,
     ppm: f64,
     surface: Arc<Surface>,
+}
+
+/// The surface of the tilt view made by the worker of a page.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct TiltTask {
+    lay: crate::stitch_tiles::LayParcel,
+    key: u64,
+    area: BBox,
+    ppm: f64,
+    light: emb_render::thread3d::Lighting,
+}
+
+impl crate::background::Task for TiltTask {
+    const NAME: &'static str = "tilt-surface";
+    type Out = Option<Made>;
+
+    fn run(self, _: &crate::background::Go) -> Option<Made> {
+        let surface = (self.lay.laid()).surface_on(self.area, self.ppm, &self.light, self.lay.ground().as_ref());
+        Some(Made {
+            key: self.key,
+            area: self.area,
+            ppm: self.ppm,
+            surface: Arc::new(surface),
+        })
+    }
 }
 
 /// The state of the tilt view (see the module text).
@@ -156,7 +182,7 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
         .map(|bg| (bg, st.fabric_look(d)));
     let light = st.settings.look.light;
     let key = hash_of((lay, ground.as_ref().map(emb_render::fabric::Ground::key)));
-    request_surface(st, &ctx, &laid, key, &cam_px, w, h, ground, light);
+    request_surface(st, &ctx, (lay, &laid), key, &cam_px, w, h, ground, light);
     // The surface before shows until the new one is there.
     let Some(made) = st.tilt.made.as_ref() else {
         message(ui, rect, tr("Making the surface…"));
@@ -238,7 +264,7 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
 fn request_surface(
     st: &mut AppState,
     ctx: &egui::Context,
-    laid: &Arc<Laid>,
+    (lay, laid): (u64, &Arc<Laid>),
     key: u64,
     cam: &Camera,
     w: f64,
@@ -289,6 +315,17 @@ fn request_surface(
             (area.max.y + grow).min(bounds.max.y),
         ),
     );
+    if crate::web::ON {
+        let task = TiltTask {
+            lay: crate::stitch_tiles::LayParcel::new(st, lay),
+            key,
+            area,
+            ppm,
+            light,
+        };
+        st.tilt.job = crate::background::start(task, &Default::default(), || ()).ok();
+        return;
+    }
     let laid = laid.clone();
     let (tx, rx) = mpsc::channel();
     let repaint = ctx.clone();

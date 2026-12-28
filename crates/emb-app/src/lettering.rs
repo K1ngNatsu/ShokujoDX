@@ -88,11 +88,52 @@ pub struct FontLibrary {
     /// The number of routes of each font that the design has (see
     /// [`AppState::poll_routes`]).
     routes_seen: HashMap<FontRef, u64>,
+    /// The font whose routes a worker makes now, with the letters.
+    route_job: Option<(FontRef, Receiver<Routes>)>,
+    route_glyphs: Vec<u16>,
     /// When `routes_changed` last reported fonts with new routes.
     routes_reported: Option<Instant>,
     /// The fonts whose file could not be read, and when: a font of the
     /// selected lettering is asked for in each frame.
     failed: Vec<(FontRef, Instant)>,
+    /// The bundled fonts that a page must get first (ADR 0392).
+    wanted: Vec<usize>,
+    /// The files of fonts of the computer that a page must get first.
+    wanted_files: Vec<PathBuf>,
+}
+
+/// The letters of a font (glyphs) with their routes.
+type Routes = Vec<(u16, Vec<ObjectKind>)>;
+
+/// The routes of the letters `glyphs` of a font of the computer.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct RouteTask {
+    font: emb_letter::FontParcel,
+    glyphs: Vec<u16>,
+}
+
+impl RouteTask {
+    pub fn new(font: &Font, glyphs: Vec<u16>) -> RouteTask {
+        RouteTask {
+            font: font.parcel(),
+            glyphs,
+        }
+    }
+}
+
+impl crate::background::Task for RouteTask {
+    const NAME: &'static str = "letter-routes";
+    type Out = Routes;
+
+    fn run(self, _: &crate::background::Go) -> Self::Out {
+        let Ok(font) = emb_letter::Font::of_parcel(self.font) else {
+            return Vec::new();
+        };
+        self.glyphs
+            .iter()
+            .filter_map(|&g| Some((g, font.route(g)?.as_ref().clone())))
+            .collect()
+    }
 }
 
 /// A font whose file could not be read is tried again after this time.
@@ -123,7 +164,7 @@ const FONT_ROW: f32 = 26.0;
 fn correct(mut font: EmbFont, dir: Option<&Path>) -> EmbFont {
     let file = dir.map(|d| emb_letter::correction::file_in(d, &font.family));
     if let Some(c) = file
-        .filter(|f| f.is_file())
+        .filter(|f| emb_geom::fs::is_file(f))
         .and_then(|f| emb_letter::correction::Corrections::load(&f).ok())
         .filter(|c| c.family.eq_ignore_ascii_case(&font.family))
     {
@@ -164,7 +205,7 @@ fn load_plain(source: &FontSource, corrections: Option<&Path>) -> Option<AnyFont
             Font::from_bytes(emb_letter::bundled::FILES.get(*i)?.1.to_vec(), 0).ok()?,
         )),
         FontSource::File(path, face) => {
-            AnyFont::TrueType(Arc::new(Font::from_bytes(std::fs::read(path).ok()?, *face).ok()?))
+            AnyFont::TrueType(Arc::new(Font::from_bytes(emb_geom::fs::read(path).ok()?, *face).ok()?))
         }
         FontSource::EmbBundled(i) => AnyFont::Embroidery(Arc::new(correct(
             EmbFont::from_json(&emb_letter::bundled::embroidery_text(*i)?).ok()?,
@@ -340,8 +381,12 @@ impl Default for FontLibrary {
             background_routes: !cfg!(test),
             route_store: if cfg!(test) { Some(None) } else { None },
             routes_seen: HashMap::new(),
+            route_job: None,
+            route_glyphs: Vec::new(),
             routes_reported: None,
             failed: Vec::new(),
+            wanted: Vec::new(),
+            wanted_files: Vec::new(),
         };
         if let Some(dir) = user_fonts_dir() {
             lib.add_user_fonts(&dir);
@@ -372,7 +417,9 @@ fn bundled_entry(i: usize) -> Option<FontEntry> {
 /// (a new release, or a new build of a developer) starts a new store.
 fn open_route_store() -> Option<emb_letter::RouteStore> {
     let dir = crate::workspace::settings_path()?.parent()?.join("routes");
-    let exe = std::env::current_exe().ok().and_then(|p| std::fs::metadata(p).ok());
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| emb_geom::fs::metadata(p).ok());
     let (len, time) = exe.map_or((0, 0), |m| {
         let time = m
             .modified()
@@ -384,12 +431,79 @@ fn open_route_store() -> Option<emb_letter::RouteStore> {
     emb_letter::RouteStore::open(dir, &format!("{} {len} {time}", env!("CARGO_PKG_VERSION")))
 }
 
+/// In a page, the folder of the TrueType fonts that the user gave, in the
+/// folder of the user's fonts (ADR 0392).
+pub const COMPUTER_FONTS: &str = "computer";
+
 /// The folder of the letter corrections, in the folder of the user's fonts.
 pub const CORRECTIONS_DIR: &str = "corrections";
 
 /// The folder of the user's embroidery fonts, next to the settings file.
 pub fn user_fonts_dir() -> Option<PathBuf> {
     crate::workspace::settings_path()?.parent().map(|d| d.join("fonts"))
+}
+
+/// The fonts that come when a page needs them (ADR 0392, `web/parts.rs`).
+#[cfg(target_arch = "wasm32")]
+impl FontLibrary {
+    /// The bundled fonts that must come, one time each.
+    pub fn take_wanted(&mut self) -> Vec<usize> {
+        let failed = &self.failed;
+        let mut out = std::mem::take(&mut self.wanted);
+        // A font that did not come is asked for again after some time.
+        out.retain(|i| {
+            let family = emb_letter::bundled::EMBROIDERY[*i].0;
+            !failed
+                .iter()
+                .any(|(f, at)| f.family == family && at.elapsed() < RETRY_FONT)
+        });
+        out
+    }
+
+    /// The files of fonts of the computer that must come.
+    pub fn take_wanted_files(&mut self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.wanted_files)
+    }
+
+    /// The fonts of the computer that the browser gave to the page: the
+    /// name, the style and the file, which comes when the font is used.
+    /// Returns the number of the new fonts.
+    pub fn add_computer_list(&mut self, fonts: Vec<(FontRef, PathBuf)>) -> usize {
+        let before = self.entries.len();
+        for (font, path) in fonts {
+            if !self.entries.iter().any(|e| e.font.same(&font)) {
+                self.entries.push(FontEntry {
+                    font,
+                    source: FontSource::File(path, 0),
+                    tuned: false,
+                    fill: false,
+                    score: None,
+                });
+            }
+        }
+        self.sort();
+        self.entries.len() - before
+    }
+
+    /// Finds the fonts of the computer again (a page got a new font file).
+    pub fn scan_again(&mut self) {
+        self.scanned = false;
+        self.samples.retain(|(_, k), _| *k != FontKind::TrueType);
+        self.start_scan();
+    }
+
+    /// The bundled font `i` is here now.
+    pub fn came(&mut self, i: usize) {
+        let family = emb_letter::bundled::EMBROIDERY[i].0;
+        self.failed.retain(|(f, _)| f.family != family);
+        self.samples.remove(&(family.to_lowercase(), FontKind::Embroidery));
+    }
+
+    /// The bundled font `i` did not come (no internet).
+    pub fn did_not_come(&mut self, i: usize) {
+        let font = FontRef::embroidery(emb_letter::bundled::EMBROIDERY[i].0, "");
+        self.failed.push((font, Instant::now()));
+    }
 }
 
 impl FontLibrary {
@@ -467,7 +581,7 @@ impl FontLibrary {
 
     /// Adds the embroidery fonts in `dir` (and keeps them loaded).
     pub fn add_user_fonts(&mut self, dir: &Path) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = emb_geom::fs::read_dir(dir) else { return };
         for path in rd.flatten().map(|e| e.path()) {
             if path.extension().and_then(|e| e.to_str()) == Some(emb_letter::embfont::FILE_EXTENSION) {
                 self.add_user_font(&path).ok();
@@ -482,7 +596,7 @@ impl FontLibrary {
     /// A large file (a Japanese font with its kanji, P20 Milestone 6) is
     /// read in full only when the font is used: the list gets its names.
     pub fn add_user_font(&mut self, path: &Path) -> Result<FontRef, String> {
-        let large = std::fs::metadata(path).is_ok_and(|m| m.len() > LARGE_FONT_BYTES);
+        let large = emb_geom::fs::metadata(path).is_ok_and(|m| m.len() > LARGE_FONT_BYTES);
         let (r, tuned, fill, score, font) = if large {
             let h = EmbFont::load_header(path)?;
             (
@@ -530,7 +644,7 @@ impl FontLibrary {
     /// computer).
     #[cfg(test)]
     pub fn add_computer_font(&mut self, path: &Path) -> Result<FontRef, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let bytes = emb_geom::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let (family, style) =
             emb_letter::face_names(&bytes, 0).ok_or_else(|| format!("{} is not a font", path.display()))?;
         let font = FontRef::new(&family, &style);
@@ -593,6 +707,9 @@ impl FontLibrary {
         if self.failed.iter().any(|(k, _)| k.same(r)) {
             return None;
         }
+        if self.waits_for(&e.source) {
+            return None;
+        }
         let Some(font) = load(&e.source, self.corrections_dir.as_deref(), self.kerning_dir.as_deref()) else {
             self.failed.push((e.font, Instant::now()));
             return None;
@@ -607,6 +724,68 @@ impl FontLibrary {
         }
         self.loaded.insert(e.font, font.clone());
         Some(font)
+    }
+
+    /// `true` if the font must come first: only in a page (ADR 0392). It is
+    /// then one of the wanted fonts.
+    fn waits_for(&mut self, source: &FontSource) -> bool {
+        if let FontSource::File(path, _) = source {
+            let waits = crate::web::ON && !emb_geom::fs::is_file(path);
+            if waits && !self.wanted_files.contains(path) {
+                self.wanted_files.push(path.clone());
+            }
+            return waits;
+        }
+        let FontSource::EmbBundled(i) = *source else {
+            return false;
+        };
+        let waits = emb_letter::bundled::waits(i);
+        if waits && !self.wanted.contains(&i) {
+            self.wanted.push(i);
+        }
+        waits
+    }
+
+    /// The font is needed soon. `true` if it must come first.
+    pub fn want(&mut self, font: &FontRef) -> bool {
+        let source = self
+            .entries
+            .iter()
+            .find(|e| e.font.same(font))
+            .map(|e| e.source.clone());
+        source.is_some_and(|s| self.waits_for(&s))
+    }
+
+    /// In a page, the worker makes the routes that wait (a font has no
+    /// thread there), some letters at a time.
+    fn make_waiting_routes(&mut self) {
+        if let Some((r, rx)) = &self.route_job {
+            let made = match rx.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => return,
+                // With an error, these letters have no route.
+                made => made.unwrap_or_default(),
+            };
+            if let Some((_, AnyFont::TrueType(f))) = self.loaded.iter().find(|(k, _)| k.same(r)) {
+                f.give_routes(&self.route_glyphs, made.into_iter().collect());
+            }
+            self.route_job = None;
+        }
+        if !crate::web::ON {
+            return;
+        }
+        for (r, f) in &self.loaded {
+            let AnyFont::TrueType(f) = f else { continue };
+            let glyphs = f.waiting();
+            if glyphs.is_empty() {
+                continue;
+            }
+            let task = RouteTask::new(f, glyphs.clone());
+            if let Ok(rx) = crate::background::start(task, &Default::default(), || ()) {
+                self.route_glyphs = glyphs;
+                self.route_job = Some((r.clone(), rx));
+            }
+            return;
+        }
     }
 
     /// The fonts that made new routes of letters since the last call, and
@@ -669,6 +848,12 @@ impl FontLibrary {
             .find(|e| e.font.style.eq_ignore_ascii_case("regular") || e.font.style.is_empty())
             .or(entries.first())
             .map(|e| (*e).clone());
+        if let Some(e) = &entry
+            && self.waits_for(&e.source)
+        {
+            // Its name shows as text until it is here.
+            return Some(None);
+        }
         let font = entry.and_then(|e| {
             self.loaded
                 .iter()
@@ -725,6 +910,10 @@ impl FontLibrary {
 
 /// The folders where the operating system keeps fonts.
 fn font_dirs() -> Vec<PathBuf> {
+    if crate::web::ON {
+        // A page sees only the fonts that the user gave it.
+        return user_fonts_dir().map(|d| d.join(COMPUTER_FONTS)).into_iter().collect();
+    }
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
     let mut v = Vec::new();
     if cfg!(windows) {
@@ -746,10 +935,10 @@ fn font_dirs() -> Vec<PathBuf> {
 /// The font faces in `dirs` and their subfolders.
 pub fn scan(dirs: &[PathBuf]) -> Vec<FontEntry> {
     fn walk(dir: &Path, depth: usize, out: &mut Vec<FontEntry>) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = emb_geom::fs::read_dir(dir) else { return };
         for entry in rd.flatten() {
             let path = entry.path();
-            if path.is_dir() {
+            if emb_geom::fs::is_dir(&path) {
                 if depth < 5 {
                     walk(&path, depth + 1, out);
                 }
@@ -766,7 +955,7 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<FontEntry> {
             if entry.metadata().map_or(true, |m| m.len() > MAX_FONT_BYTES) {
                 continue;
             }
-            let Ok(bytes) = std::fs::read(&path) else { continue };
+            let Ok(bytes) = emb_geom::fs::read(&path) else { continue };
             for face in 0..emb_letter::face_count(&bytes).min(16) {
                 if let Some((family, style)) = emb_letter::face_names(&bytes, face) {
                     out.push(FontEntry {
@@ -943,6 +1132,7 @@ impl AppState {
     /// letters. Returns `true` while a font makes routes (the program
     /// paints again soon).
     pub fn poll_routes(&mut self) -> bool {
+        self.fonts.make_waiting_routes();
         let (fonts, busy) = self.fonts.routes_changed();
         if fonts.is_empty() {
             return busy;
@@ -974,6 +1164,15 @@ impl AppState {
             });
         }
         busy
+    }
+}
+
+/// Why the program has no letters of `font` now.
+pub fn no_font(st: &mut AppState, font: &FontRef) -> String {
+    if st.fonts.want(font) {
+        crate::i18n::fill("The font {} is on its way: one moment.", &[&font.label()])
+    } else {
+        crate::i18n::fill("{} is not on this computer: choose another font.", &[&font.label()])
     }
 }
 
@@ -1079,7 +1278,7 @@ impl AppState {
             path: path.transformed(&inv),
         };
         if !relayout(self, &mut l) {
-            self.message = crate::i18n::fill("{} is not on this computer: choose another font.", &[&(l.font.label())]);
+            self.message = no_font(self, &l.font);
             return;
         }
         self.doc.edit(tr("Lettering on Line"), |d| {
@@ -1256,6 +1455,12 @@ impl AppState {
             }
             return;
         }
+        if self.fonts.want(&font) {
+            // The next frames ask again.
+            d.applied = None;
+            self.message = no_font(self, &font);
+            return;
+        }
         // A font that is not on this computer: the font of the object, or
         // for new lettering the default font.
         let any = match (self.fonts.get(&font), &d.original) {
@@ -1264,7 +1469,7 @@ impl AppState {
             (None, None) => self.fonts.default_font(),
         };
         let Some(any) = any else {
-            self.message = crate::i18n::fill("{} is not on this computer: choose another font.", &[&(font.label())]);
+            self.message = no_font(self, &font);
             return;
         };
         let mut l = match &d.original {
@@ -1531,7 +1736,6 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         }
         // A touch screen in the browser: handwriting and the keyboard of the
         // system in a field of the page.
-        #[cfg(target_arch = "wasm32")]
         crate::web::native_text(ui, &r, &mut d.text, true);
         let ctrl_enter = r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && i.modifiers.command);
         st.font_hover = None;
@@ -2327,7 +2531,6 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                     .desired_width(f32::INFINITY),
             );
             crate::characters::remember(ui.ctx(), &text, Some(id), Default::default());
-            #[cfg(target_arch = "wasm32")]
             crate::web::native_text(ui, &text, &mut n.text, true);
             text.has_focus()
         }
@@ -2592,7 +2795,7 @@ pub fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: L
         || n.direction != l.direction
         || n.stitch != l.stitch;
     if shape_changed && !relayout(st, &mut n) {
-        st.message = crate::i18n::fill("{} is not on this computer: choose another font.", &[&(n.font.label())]);
+        st.message = no_font(st, &n.font);
         return;
     }
     // A new font, height or letter spacing keeps the middle of the text in

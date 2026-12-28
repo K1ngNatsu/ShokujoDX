@@ -321,7 +321,7 @@ impl Updates {
 /// The program checks for new versions at the start and asks about it.
 /// The browser version (P15 trial) does not: it is always the newest build
 /// of its page, and it cannot start `curl`.
-pub const CHECK_AT_START: bool = !cfg!(target_arch = "wasm32");
+pub const CHECK_AT_START: bool = !crate::web::ON;
 
 /// The check of the browser version: the build of the page against the
 /// newest build on the server (`web::check_for_update`).

@@ -356,7 +356,7 @@ fn files<T: UserItem>(
         new.map(|()| crate::i18n::fill("Renamed to {}.", &[&name.trim()]))
     } else if c.delete {
         let (item, path) = selected?;
-        let gone = std::fs::remove_file(path).map_err(|e| e.to_string());
+        let gone = emb_geom::fs::remove_file(path).map_err(|e| e.to_string());
         if gone.is_ok() {
             *now = None;
         }

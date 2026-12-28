@@ -269,7 +269,7 @@ impl Right {
         } else {
             one(ui, st, Cmd::FindCommand, false);
         }
-        for cmd in DELIVER.into_iter().rev() {
+        for cmd in DELIVER.into_iter().rev().filter(|c| c.here()) {
             one(ui, st, cmd, self != Right::Icons);
         }
     }

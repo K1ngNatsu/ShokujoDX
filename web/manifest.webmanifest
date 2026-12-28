@@ -1,7 +1,7 @@
 {
   "name": "ShokujoDX",
   "short_name": "ShokujoDX",
-  "description": "Embroidery digitizing in the browser (a trial).",
+  "description": "Embroidery digitizing in the browser.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

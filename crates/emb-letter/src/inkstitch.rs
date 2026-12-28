@@ -54,7 +54,7 @@ pub struct Converted {
 /// The folder of a font of Ink/Stitch: `path` itself, or the folder of a
 /// `font.json` file.
 pub fn font_folder(path: &Path) -> PathBuf {
-    if path.is_file() {
+    if emb_geom::fs::is_file(path) {
         path.parent().map(Path::to_path_buf).unwrap_or_default()
     } else {
         path.to_path_buf()
@@ -63,19 +63,19 @@ pub fn font_folder(path: &Path) -> PathBuf {
 
 /// Returns `true` if the folder has the `font.json` of a font of Ink/Stitch.
 pub fn is_inkstitch_font(dir: &Path) -> bool {
-    dir.join("font.json").is_file()
+    emb_geom::fs::is_file(dir.join("font.json"))
 }
 
 /// The glyph files of the direction from left to right.
 fn glyph_files(dir: &Path) -> Vec<PathBuf> {
     for name in ["ltr", "→"] {
         let file = dir.join(format!("{name}.svg"));
-        if file.is_file() {
+        if emb_geom::fs::is_file(&file) {
             return vec![file];
         }
         let sub = dir.join(name);
-        if sub.is_dir()
-            && let Ok(entries) = std::fs::read_dir(&sub)
+        if emb_geom::fs::is_dir(&sub)
+            && let Ok(entries) = emb_geom::fs::read_dir(&sub)
         {
             let mut files: Vec<PathBuf> = entries
                 .filter_map(|e| e.ok().map(|e| e.path()))
@@ -91,7 +91,7 @@ fn glyph_files(dir: &Path) -> Vec<PathBuf> {
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
-    let s = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let s = emb_geom::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(s.trim_start_matches('\u{feff}').to_string())
 }
 
@@ -112,7 +112,7 @@ pub fn convert_inkstitch_font(dir: &Path) -> Result<Converted, String> {
     let mut warnings = Vec::new();
     let mut place = None;
     for f in &files {
-        let data = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let data = emb_geom::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
         let g = emb_formats::inkstitch::import_inkstitch_glyphs(&data).map_err(|e| format!("{}: {e}", f.display()))?;
         warnings.extend(g.warnings.iter().cloned());
         if place.is_none() {

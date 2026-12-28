@@ -287,7 +287,7 @@ impl AppState {
         let text = format!("# My machines (Hoop > My Machines).\n\n{body}");
         let r = p
             .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
+            .map_or(Ok(()), emb_geom::fs::create_dir_all)
             .and_then(|_| emb_geom::file::write(&p, text));
         if let Err(e) = r {
             self.message = format!("{}: {e}", p.display());
@@ -597,21 +597,21 @@ fn export_dialog(st: &mut AppState, id: &str) {
     else {
         return;
     };
-    st.message = match crate::dialog::write(&p, text) {
+    st.message = match emb_geom::file::write(&p, text) {
         Ok(()) => fill("Machine written to {}.", &[&p.display()]),
         Err(e) => format!("{}: {e}", p.display()),
     };
 }
 
 fn import_dialog(st: &mut AppState) {
-    let Some(p) = crate::dialog::FileDialog::new()
+    let dialog = crate::dialog::FileDialog::new()
         .set_title(tr("Import Machine"))
-        .add_filter(tr("ShokujoDX machine"), &["toml"])
-        .pick_file()
-    else {
-        return;
-    };
-    let result = std::fs::read_to_string(&p)
+        .add_filter(tr("ShokujoDX machine"), &["toml"]);
+    crate::dialog::open_then(dialog, st, |st, p| import_file(st, &p));
+}
+
+fn import_file(st: &mut AppState, p: &std::path::Path) {
+    let result = emb_geom::fs::read_to_string(p)
         .map_err(|e| e.to_string())
         .and_then(|t| st.import_machines_text(&t));
     st.message = match result {

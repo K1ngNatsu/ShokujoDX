@@ -31,6 +31,13 @@ pub fn fresh_revision() -> u64 {
     NEXT_REVISION.fetch_add(1, Ordering::Relaxed)
 }
 
+/// The revisions of this process start at `first`: a second process that
+/// makes the stitches of the designs of another one (a worker of a page)
+/// must not give a number that the other one gives too.
+pub fn start_revisions_at(first: u64) {
+    NEXT_REVISION.store(first, Ordering::Relaxed);
+}
+
 /// One object of a design. The position in [`crate::Design::objects`] is the sew order.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DesignObject {

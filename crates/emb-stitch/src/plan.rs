@@ -101,7 +101,7 @@ fn ties_at(at: Point, toward: Point, ties: &Ties, opts: &PlanOptions) -> Option<
 /// than the shortest stitch of the machine is not made either.
 const SAME_PLACE_MM: f64 = 0.1;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlanOptions {
     /// Longer stitches are split into equal parts.
     pub max_stitch_mm: f64,
@@ -191,14 +191,14 @@ impl PlanOptions {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlanWarning {
     pub object: Option<ObjectId>,
     pub message: String,
 }
 
 /// Where one object starts and ends in the plan (output coordinates).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ObjectSpan {
     pub object: ObjectId,
     pub start: Point,
@@ -209,7 +209,7 @@ pub struct ObjectSpan {
 }
 
 /// A stop of the machine in the plan, and why.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlanStop {
     /// The index of the stop record in `StitchPlan::stitches`.
     pub record: usize,
@@ -256,7 +256,7 @@ fn cord_text(c: &emb_model::PlacedCord) -> String {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct StitchPlan {
     pub stitches: StitchDesign,
     pub warnings: Vec<PlanWarning>,
@@ -274,7 +274,7 @@ pub struct StitchPlan {
 }
 
 /// A function at a stitch that the plan did (ADR 0280).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlanFunction {
     /// The record that the function made (its stop, trim or color change).
     /// Needle Out makes no record: it has the next one, which can be the trim

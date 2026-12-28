@@ -1129,7 +1129,7 @@ impl AppState {
             "dxf" => emb_formats::cutter::dxf(&pieces),
             _ => emb_formats::cutter::svg(&pieces),
         };
-        crate::dialog::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        emb_geom::file::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(pieces.len())
     }
 
@@ -1147,7 +1147,7 @@ impl AppState {
             return Err(tr("The pieces are too large to print.").into());
         }
         self.report().stamp(&mut pages);
-        crate::dialog::write(path, emb_render::pdf::write(&pages, &name))
+        emb_geom::file::write(path, emb_render::pdf::write(&pages, &name))
             .map_err(|e| format!("{}: {e}", path.display()))?;
         Ok((pages.len(), large))
     }

@@ -601,6 +601,8 @@ pub enum Cmd {
     About,
     /// Looks for a new version of the program now (`update.rs`).
     CheckUpdates,
+    /// File > Data in This Browser (only in the web version).
+    BrowserData,
     /// The Library tab (the design library).
     Library,
     /// The Clipart tab.
@@ -788,6 +790,12 @@ pub fn tool_icon(t: Tool) -> Icon {
 }
 
 impl Cmd {
+    /// `false` for a command that only the desktop program can do, in a page
+    /// (the buttons and the menus do not show it).
+    pub fn here(self) -> bool {
+        !crate::web::ON || !matches!(self, Cmd::SendToUsb | Cmd::SendToUsbChoose | Cmd::EditPictureOutside)
+    }
+
     /// Icon, name on the button, and help text.
     pub fn meta(self) -> (Icon, &'static str, &'static str) {
         let g = Icon::Glyph;
@@ -2062,6 +2070,13 @@ impl Cmd {
                 tr("About"),
                 tr("The version and build of the program, and the folder of the settings, backups and crash reports."),
             ),
+            Cmd::BrowserData => (
+                g(ph::DATABASE),
+                tr("Data in This Browser"),
+                tr(
+                    "The designs, settings, fonts and assets that this browser keeps: how much room they take, all of them as one file, and delete.",
+                ),
+            ),
             Cmd::CheckUpdates => (
                 g(ph::ARROW_CIRCLE_UP),
                 tr("Check for Updates"),
@@ -2674,6 +2689,7 @@ impl Cmd {
                 | Cmd::Assets
                 | Cmd::About
                 | Cmd::CheckUpdates
+                | Cmd::BrowserData
                 | Cmd::FindCommand
                 | Cmd::ChangeShortcuts
                 | Cmd::Options

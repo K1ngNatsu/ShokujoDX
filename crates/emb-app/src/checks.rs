@@ -41,6 +41,38 @@ struct Found {
     max_thread: f64,
 }
 
+/// The areas that must cover the fabric, in the coordinates of the canvas
+/// (as the lay).
+fn areas_on_canvas(d: &emb_model::Design) -> Vec<Vec<Vec<Point>>> {
+    let back = d.from_hoop_transform();
+    emb_render::check::areas(d)
+        .into_iter()
+        .map(|rings| {
+            rings
+                .into_iter()
+                .map(|r| r.into_iter().map(|p| back.apply(p)).collect())
+                .collect()
+        })
+        .collect()
+}
+
+/// The check map made by the worker of a page.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct CheckTask(crate::stitch_tiles::LayParcel);
+
+impl crate::background::Task for CheckTask {
+    const NAME: &'static str = "surface-check";
+    type Out = Option<CheckMap>;
+
+    fn run(self, _: &crate::background::Go) -> Option<CheckMap> {
+        CheckMap::of(
+            &self.0.laid(),
+            &areas_on_canvas(self.0.design()),
+            self.0.ground().as_ref(),
+        )
+    }
+}
+
 impl AppState {
     /// The check map of the design that shows, if it is made (a thread
     /// makes it for each new lay).
@@ -54,6 +86,11 @@ impl AppState {
             (lay, ground.as_ref().map(emb_render::fabric::Ground::key)).hash(&mut h);
             h.finish()
         };
+        let page = crate::web::ON
+            && self.check_cache.key != Some(key)
+            && self.check_cache.job.as_ref().is_none_or(|(k, _)| *k != key);
+        let task = page.then(|| CheckTask(crate::stitch_tiles::LayParcel::new(self, lay)));
+        let d = self.doc.design();
         let c = &mut self.check_cache;
         if let Some((k, rx)) = &c.job {
             match rx.try_recv() {
@@ -68,17 +105,14 @@ impl AppState {
             }
         }
         if c.key != Some(key) && c.job.as_ref().is_none_or(|(k, _)| *k != key) {
-            // The areas in the coordinates of the canvas (as the lay).
-            let back = d.from_hoop_transform();
-            let areas: Vec<Vec<Vec<Point>>> = emb_render::check::areas(d)
-                .into_iter()
-                .map(|rings| {
-                    rings
-                        .into_iter()
-                        .map(|r| r.into_iter().map(|p| back.apply(p)).collect())
-                        .collect()
-                })
-                .collect();
+            if let Some(task) = task {
+                // A page: the worker makes it.
+                if let Ok(rx) = crate::background::start(task, &Default::default(), || ()) {
+                    c.job = Some((key, rx));
+                }
+                return c.map.clone();
+            }
+            let areas = areas_on_canvas(d);
             let (tx, rx) = mpsc::channel();
             let repaint = ctx.clone();
             let work = move || {

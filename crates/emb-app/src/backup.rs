@@ -152,7 +152,7 @@ impl Backups {
 
     fn write_session(&self, now: u64) -> Result<(), String> {
         let Some(dir) = self.session_dir() else { return Ok(()) };
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         write_session_file(
             &dir,
             &SessionFile {
@@ -175,15 +175,24 @@ fn write_session_file(dir: &Path, s: &SessionFile) -> Result<(), String> {
 /// file that can be read, with it.
 fn sessions(root: &Path, own: Option<&Path>) -> impl Iterator<Item = (PathBuf, SessionFile)> {
     let own = own.map(Path::to_path_buf);
-    std::fs::read_dir(root)
+    emb_geom::fs::read_dir(root)
         .into_iter()
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(move |d| d.is_dir() && Some(d) != own.as_ref())
+        .filter(move |d| emb_geom::fs::is_dir(d) && Some(d) != own.as_ref())
         .filter_map(|d| {
-            let s = std::fs::read_to_string(d.join(SESSION_FILE)).ok()?;
-            let s = serde_json::from_str::<SessionFile>(&s).ok()?;
+            let s = emb_geom::fs::read_to_string(d.join(SESSION_FILE)).ok()?;
+            let mut s = serde_json::from_str::<SessionFile>(&s).ok()?;
+            // A browser knows which tabs run: the page of a session can go
+            // with no word, and a reload must not wait for its heartbeat.
+            if crate::web::ON {
+                let id = d.file_name()?.to_string_lossy().split('-').next()?.parse().ok()?;
+                if crate::web::tab().1.contains(&id) {
+                    return None;
+                }
+                s.heartbeat = 0;
+            }
             Some((d, s))
         })
 }
@@ -199,7 +208,7 @@ pub fn find_recoverable(root: &Path, own: Option<&Path>, now: u64) -> Vec<Recove
         }
         for e in s.docs {
             let path = dir.join(format!("{}.{}", e.id, project::FILE_EXTENSION));
-            if path.is_file() {
+            if emb_geom::fs::is_file(&path) {
                 out.push(Recovered {
                     session_dir: dir.clone(),
                     entry: e,
@@ -240,7 +249,7 @@ fn keep_unread(dir: &Path, closed: &Closed) {
     let file = |id: u64| dir.join(format!("{id}.{}", project::FILE_EXTENSION));
     let (stay, go): (Vec<TabEntry>, Vec<TabEntry>) = closed.tabs.iter().cloned().partition(|t| {
         t.backup
-            .is_some_and(|id| file(id).exists() && project::load(&file(id)).is_err())
+            .is_some_and(|id| emb_geom::fs::there(file(id)) && project::load(&file(id)).is_err())
     });
     let docs = stay.iter().filter_map(|t| {
         Some(BackupEntry {
@@ -257,20 +266,20 @@ fn keep_unread(dir: &Path, closed: &Closed) {
     };
     if write_session_file(dir, &s).is_ok() {
         for id in go.iter().filter_map(|t| t.backup) {
-            std::fs::remove_file(file(id)).ok();
+            emb_geom::fs::remove_file(file(id)).ok();
         }
     }
 }
 
 /// Deletes a crashed session folder when no design in it waits for recovery.
 fn remove_if_done(dir: &Path) {
-    let waiting = std::fs::read_dir(dir)
+    let waiting = emb_geom::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .any(|e| e.path().extension().and_then(|x| x.to_str()) == Some(project::FILE_EXTENSION));
     if !waiting {
-        std::fs::remove_dir_all(dir).ok();
+        emb_geom::fs::remove_dir_all(dir).ok();
     }
 }
 
@@ -310,7 +319,7 @@ impl AppState {
         let Some(dir) = self.backups.session_dir() else {
             return Ok(());
         };
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let docs: Vec<(u64, u64, bool, String, Option<PathBuf>)> = self
             .open_docs()
             .into_iter()
@@ -367,7 +376,7 @@ impl AppState {
     fn backups_remove(&mut self, id: u64) {
         self.backups.written.remove(&id);
         if let Some(p) = self.backups.file_of(id) {
-            std::fs::remove_file(p).ok();
+            emb_geom::fs::remove_file(p).ok();
         }
     }
 
@@ -386,7 +395,7 @@ impl AppState {
         let Some(dir) = self.backups.session_dir() else {
             return Err(tr("no folder for the backups").into());
         };
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut tabs = Vec::new();
         let mut front = 0;
         let mut beside = None;
@@ -481,7 +490,7 @@ impl AppState {
                             false
                         }
                     },
-                    (None, Some(file)) if file.is_file() => {
+                    (None, Some(file)) if emb_geom::fs::is_file(file) => {
                         self.open_path(file);
                         self.file_path.as_deref() == Some(file.as_path())
                     }
@@ -530,7 +539,7 @@ impl AppState {
         // automatic backup off.
         if (old.is_empty() && damaged.is_empty()) || self.write_backups(unix_now()).is_ok() {
             for dir in old {
-                std::fs::remove_dir_all(&dir).ok();
+                emb_geom::fs::remove_dir_all(&dir).ok();
             }
             for (dir, closed) in damaged {
                 keep_unread(&dir, &closed);
@@ -551,7 +560,7 @@ impl AppState {
     /// A normal exit: the session folder goes.
     pub fn backups_clean_exit(&mut self) {
         if let Some(dir) = self.backups.session_dir() {
-            std::fs::remove_dir_all(dir).ok();
+            emb_geom::fs::remove_dir_all(dir).ok();
         }
         self.backups.written.clear();
     }
@@ -571,7 +580,7 @@ impl AppState {
                 // The new backup first: a second stop of the program, or a
                 // full disk, does not lose the only copy (ADR 0250).
                 if self.write_backups(unix_now()).is_ok() {
-                    std::fs::remove_file(&r.path).ok();
+                    emb_geom::fs::remove_file(&r.path).ok();
                 }
                 self.message = crate::i18n::fill("Recovered \"{}\". Save it to keep it.", &[&r.entry.name]);
             }
@@ -586,7 +595,7 @@ impl AppState {
             return;
         }
         let r = self.recovery.remove(i);
-        std::fs::remove_file(&r.path).ok();
+        emb_geom::fs::remove_file(&r.path).ok();
         remove_if_done(&r.session_dir);
     }
 }
@@ -649,13 +658,9 @@ pub fn recovery_window(ctx: &egui::Context, st: &mut AppState) {
     }
 }
 
-/// The id of the process; 0 in a browser, which has no process ids (the
-/// browser trial of P15).
+/// The id of the process, or in a browser the number of the tab.
 pub(crate) fn process_id() -> u32 {
-    #[cfg(not(target_arch = "wasm32"))]
-    return std::process::id();
-    #[cfg(target_arch = "wasm32")]
-    return 0;
+    crate::web::tab().0
 }
 
 #[cfg(test)]

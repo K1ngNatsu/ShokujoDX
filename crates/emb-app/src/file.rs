@@ -120,10 +120,7 @@ impl AppState {
             Pending::NewFrom(path) => self.new_from_template(path.as_deref()),
             Pending::NewLace(i) => self.new_from_lace(i),
             Pending::Open(path) => {
-                // The browser trial: File > Open is an upload.
-                #[cfg(target_arch = "wasm32")]
-                if path.is_none() {
-                    crate::web::upload();
+                if path.is_none() && crate::web::open_dialog() {
                     return;
                 }
                 let path = path.or_else(|| {
@@ -192,7 +189,7 @@ impl AppState {
         let path = self.settings.template.as_ref().and_then(|name| {
             let dir = crate::styles::templates_dir()?;
             let p = dir.join(format!("{name}.{}", emb_model::template::FILE_EXTENSION));
-            p.is_file().then_some(p)
+            emb_geom::fs::is_file(&p).then_some(p)
         });
         match path {
             Some(p) => self.new_from_template(Some(&p)),
@@ -226,14 +223,6 @@ impl AppState {
     /// Opens a file from outside of the window: a drop, or a second start of
     /// the program. Not in a locked kiosk (ADR 0347).
     pub fn open_from_outside(&mut self, p: &Path) {
-        // A file dropped on the page of the browser: its bytes are there.
-        #[cfg(target_arch = "wasm32")]
-        if let Some(bytes) = crate::web::take_dropped(p) {
-            if !self.kiosk_locked() {
-                self.open_upload(&p.to_string_lossy(), bytes);
-            }
-            return;
-        }
         if !self.kiosk_locked() {
             self.open_any(p);
         }
@@ -246,18 +235,18 @@ impl AppState {
     pub fn open_any(&mut self, p: &Path) {
         let ext = p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase());
         match ext.as_deref() {
-            Some("svg" | "pdf" | "ai" | "eps" | "ps" | "emf" | "wmf" | "cdr") => match std::fs::read(p) {
+            Some("svg" | "pdf" | "ai" | "eps" | "ps" | "emf" | "wmf" | "cdr") => match emb_geom::fs::read(p) {
                 Ok(b) if emb_formats::inkstitch::is_inkstitch(&b) => self.open_path(p),
                 Ok(b) => self.import_svg_bytes(&b, &p.display().to_string()),
                 Err(e) => self.message = crate::i18n::fill("Cannot read {}: {}", &[&(p.display()), &e]),
             },
             // A DXF drawing becomes a sketch (ADR 0079).
-            Some("dxf") => match std::fs::read(p) {
+            Some("dxf") => match emb_geom::fs::read(p) {
                 Ok(b) => self.import_dxf_bytes(&b, &p.display().to_string()),
                 Err(e) => self.message = crate::i18n::fill("Cannot read {}: {}", &[&(p.display()), &e]),
             },
             // A picture becomes the backdrop.
-            Some(e) if crate::backdrop::FILE_TYPES.contains(&e) => match std::fs::read(p) {
+            Some(e) if crate::backdrop::FILE_TYPES.contains(&e) => match emb_geom::fs::read(p) {
                 Ok(b) => self.import_bitmap_bytes(b, &p.display().to_string()),
                 Err(e) => self.message = crate::i18n::fill("Cannot read {}: {}", &[&(p.display()), &e]),
             },
@@ -327,7 +316,7 @@ impl AppState {
     /// File > Recent designs: opens `path`, or takes it off the list if
     /// the file is not there any more.
     pub fn open_recent(&mut self, path: &Path) {
-        if path.is_file() {
+        if emb_geom::fs::is_file(path) {
             self.request(Pending::Open(Some(path.to_path_buf())));
         } else {
             let mut s = self.settings.clone();
@@ -344,13 +333,13 @@ impl AppState {
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "Design".into());
-        let read = read_stitches(path);
+        let read = emb_library::read_machine_file(path);
         let problem = match read {
             Ok(s) if s.stitch_count() > 0 => {
                 let mut d = emb_model::design_from_stitches(&s, &stem);
                 // TBF and U01 files have the needle of each color: keep them
                 // as pins (ADR 0063).
-                let needles = read_design_file(path)
+                let needles = emb_library::zip::read_file(path)
                     .map(|b| emb_formats::read_needles(ext, &b))
                     .unwrap_or_default();
                 d.pin_block_needles(&needles);
@@ -399,7 +388,7 @@ impl AppState {
     /// objects and their settings (ADR 0135), other artwork as fills and
     /// lines. The design has no project file until the user saves it.
     pub fn open_svg_design(&mut self, path: &Path) {
-        let read = crate::dialog::read(path).map_err(|e| e.to_string()).and_then(|b| {
+        let read = emb_geom::fs::read(path).map_err(|e| e.to_string()).and_then(|b| {
             let inkstitch = emb_formats::inkstitch::is_inkstitch(&b);
             emb_formats::svg::import_svg(&b)
                 .map(|i| (i, inkstitch))
@@ -501,19 +490,22 @@ impl AppState {
     /// Saves to the current file, or asks for a name. Returns `true` if saved.
     pub fn save(&mut self) -> bool {
         match self.file_path.clone() {
-            Some(p) => self.save_to(&p),
+            Some(p) => {
+                let saved = self.save_to(&p);
+                if saved {
+                    crate::web::saved(&p);
+                }
+                saved
+            }
             None => self.save_as(),
         }
     }
 
     /// Asks for a file name and saves. Returns `true` if saved.
     pub fn save_as(&mut self) -> bool {
-        // The browser trial: Save is a download.
-        #[cfg(target_arch = "wasm32")]
-        {
-            return self.download_project();
+        if crate::web::ON {
+            return crate::web::save_as(self);
         }
-        #[cfg_attr(target_arch = "wasm32", allow(unreachable_code))]
         let name = format!("{}.{}", self.doc.design().name, project::FILE_EXTENSION);
         let Some(p) = crate::dialog::FileDialog::new()
             .set_title(tr("Save design as"))
@@ -631,7 +623,7 @@ impl AppState {
     /// opens as a sketch).
     pub fn import_artwork_file(&mut self, p: &Path, mode: ArtworkImport) {
         let dxf = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dxf"));
-        match crate::dialog::read(p) {
+        match emb_geom::fs::read(p) {
             Ok(bytes) if dxf => self.import_dxf_bytes(&bytes, &p.display().to_string()),
             Ok(bytes) => self.import_svg_as(&bytes, &p.display().to_string(), mode),
             Err(e) => {
@@ -714,38 +706,6 @@ impl AppState {
     }
 }
 
-/// The stitches of the machine file of a dialog: from the disk (with the
-/// colors of a file next to it), or in the browser from the upload.
-pub fn read_stitches(path: &Path) -> Result<emb_model::StitchDesign, String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    return emb_library::read_machine_file(path);
-    #[cfg(target_arch = "wasm32")]
-    {
-        let ext = machine_ext(path).unwrap_or_default();
-        let bytes = crate::dialog::read(path).map_err(|e| e.to_string())?;
-        emb_formats::read_machine(&ext, &bytes)
-    }
-}
-
-/// The bytes of a design file of a dialog (also a file in a zip file), or in
-/// the browser of the upload.
-pub fn read_design_file(path: &Path) -> Result<Vec<u8>, String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    return emb_library::zip::read_file(path);
-    #[cfg(target_arch = "wasm32")]
-    crate::dialog::read(path).map_err(|e| e.to_string())
-}
-
-/// The project file of a dialog, or in the browser of the upload.
-pub fn load_project(path: &Path) -> Result<Design, String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    return project::load(path).map_err(|e| e.to_string());
-    #[cfg(target_arch = "wasm32")]
-    crate::dialog::read_to_string(path)
-        .map_err(|e| e.to_string())
-        .and_then(|t| project::from_str(&t).map_err(|e| e.to_string()))
-}
-
 /// An existing thread with this color, or a new one.
 pub fn thread_for_color(d: &mut Design, color: Rgb) -> ThreadId {
     d.thread_for_color(color)
@@ -789,6 +749,9 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
                 st.confirm = None;
                 if st.save() {
                     st.perform(action);
+                } else {
+                    // A browser asks for the name in a later frame.
+                    crate::web::after_save(action);
                 }
             }
             Some(1) => {

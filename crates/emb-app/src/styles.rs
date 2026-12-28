@@ -57,7 +57,7 @@ pub fn templates_dir() -> Option<PathBuf> {
 
 /// The templates in `dir` by name, sorted.
 pub fn list_templates(dir: &Path) -> Vec<(String, PathBuf)> {
-    let mut v: Vec<(String, PathBuf)> = std::fs::read_dir(dir)
+    let mut v: Vec<(String, PathBuf)> = emb_geom::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
@@ -285,7 +285,7 @@ impl AppState {
     /// Writes the design as a template `name` in `dir`.
     pub fn save_template(&mut self, dir: &Path, name: &str, objects: bool) -> Result<PathBuf, String> {
         let name = valid_name(name).ok_or(tr("Type a name without / \\ : * ? \" < > |"))?;
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let path = dir.join(format!("{name}.{}", template::FILE_EXTENSION));
         let t = template::from_design(self.doc.design(), name, objects);
         template::save(&t, &path).map_err(|e| e.to_string())?;
@@ -890,7 +890,7 @@ fn template_window(ctx: &egui::Context, st: &mut AppState) {
             let exists = dir
                 .as_ref()
                 .zip(valid_name(name))
-                .is_some_and(|(d, n)| d.join(format!("{n}.{}", template::FILE_EXTENSION)).is_file());
+                .is_some_and(|(d, n)| emb_geom::fs::is_file(d.join(format!("{n}.{}", template::FILE_EXTENSION))));
             if exists {
                 ui.colored_label(
                     ui.visuals().warn_fg_color,

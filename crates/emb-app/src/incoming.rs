@@ -173,8 +173,8 @@ pub fn add_file(path: &Path, bytes: &[u8]) -> Result<(PathBuf, bool), String> {
         match emb_geom::file::write_new(&p, bytes) {
             Ok(()) => return Ok((p, true)),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {
-                let len = std::fs::metadata(&p).map(|m| m.len()).ok();
-                if len == Some(bytes.len() as u64) && std::fs::read(&p).is_ok_and(|old| old == bytes) {
+                let len = emb_geom::fs::metadata(&p).map(|m| m.len()).ok();
+                if len == Some(bytes.len() as u64) && emb_geom::fs::read(&p).is_ok_and(|old| old == bytes) {
                     return Ok((p, false));
                 }
             }
@@ -341,8 +341,8 @@ fn origin(notes: &str) -> Option<&str> {
 fn files_of(kind: AssetKind, dir: &Path, depth: usize) -> Vec<PathBuf> {
     let mut all = crate::assets::files_in(kind, dir);
     if kind == AssetKind::Clipart && depth > 0 {
-        let inner = std::fs::read_dir(dir).into_iter().flatten().flatten();
-        for d in inner.map(|e| e.path()).filter(|p| p.is_dir()) {
+        let inner = emb_geom::fs::read_dir(dir).into_iter().flatten().flatten();
+        for d in inner.map(|e| e.path()).filter(|p| emb_geom::fs::is_dir(p)) {
             all.extend(files_of(kind, &d, depth - 1));
         }
     }
@@ -375,16 +375,16 @@ pub struct Shelf {
     /// The charts that the program shows.
     charts: Vec<ThreadChart>,
     /// The system opens the lock when the program ends, also after an error.
-    _lock: Option<std::fs::File>,
+    _lock: Option<emb_geom::fs::File>,
 }
 
 impl Shelf {
     /// Opens the folder `dir`. `charts`: the charts that the program shows
     /// (for the other kinds: none).
     pub fn open(kind: AssetKind, dir: &Path, charts: &[ThreadChart]) -> Result<Shelf, String> {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         // A disk with no locks: the files are still never written over.
-        let lock = std::fs::File::create(dir.join(".import.lock"))
+        let lock = emb_geom::fs::File::create(dir.join(".import.lock"))
             .ok()
             .filter(|f| f.lock().is_ok());
         let mut s = Shelf {
@@ -410,7 +410,7 @@ impl Shelf {
             let name = match kind {
                 // Only the name of the file counts.
                 AssetKind::Templates => Some(Name::new(&stem(&file))),
-                _ => std::fs::read(&p).ok().and_then(|b| name_in(kind, &file, &b)),
+                _ => emb_geom::fs::read(&p).ok().and_then(|b| name_in(kind, &file, &b)),
             };
             if let Some(n) = name {
                 s.names.entry(n.key()).or_default().push(Some(p));
@@ -440,7 +440,7 @@ impl Shelf {
         for p in all {
             match p {
                 Some(p) => {
-                    if std::fs::read(p).is_ok_and(|old| self.is_same(p, &old, file, bytes)) {
+                    if emb_geom::fs::read(p).is_ok_and(|old| self.is_same(p, &old, file, bytes)) {
                         return Some((Taken::Same, Some(p.clone())));
                     }
                 }
@@ -512,7 +512,7 @@ impl Shelf {
             done.path = self.state(&got, &file, bytes).and_then(|(_, p)| p);
             // The name as the lists show it.
             if let Some(p) = &done.path
-                && let Ok(b) = std::fs::read(p)
+                && let Ok(b) = emb_geom::fs::read(p)
                 && let Some(n) = name_in(self.kind, &p.file_name().unwrap_or_default().to_string_lossy(), &b)
             {
                 done.name = n.label(self.kind);
@@ -526,7 +526,7 @@ impl Shelf {
         };
         // A chart with no name in its file has the name of the file: the name
         // goes into the file before the file gets a number.
-        let as_csv = self.kind == AssetKind::Charts && self.dir.join(&file).exists();
+        let as_csv = self.kind == AssetKind::Charts && emb_geom::fs::there(self.dir.join(&file));
         let renamed = if free != name.name || as_csv {
             let new = with_name(self.kind, &file, bytes, &free);
             Some(new.ok_or_else(|| format!("{file}: {}", tr("cannot be read")))?)
@@ -571,7 +571,7 @@ impl Shelf {
             return Ok(None);
         }
         for p in self.names.get(&name.key()).into_iter().flatten().flatten() {
-            let Ok(old) = std::fs::read(p) else { continue };
+            let Ok(old) = emb_geom::fs::read(p) else { continue };
             if old == bytes {
                 return done(Some(p.clone()), Outcome::There);
             }
@@ -582,7 +582,7 @@ impl Shelf {
             // In version 0.9.0 and before, a font did not say that the user changed
             // it. So the first font that a package replaces stays as a copy.
             let keep = self.dir.join(EARLIER).join(p.file_name().unwrap_or_default());
-            std::fs::create_dir_all(self.dir.join(EARLIER))
+            emb_geom::fs::create_dir_all(self.dir.join(EARLIER))
                 .and_then(|()| match emb_geom::file::write_new(&keep, &old) {
                     Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
                     r => r,

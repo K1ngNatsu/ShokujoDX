@@ -647,9 +647,10 @@ pub(super) fn panel(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, p: &Panel
                 ui.set_min_height(LARGE.y.max(CONTENT_H));
                 for item in p.items {
                     match item {
+                        Large(cmd) if !cmd.here() => {}
                         Large(cmd) => cmd_button(ui, st, s, *cmd, true),
                         Small(cmds) => column(ui, |ui| {
-                            for cmd in *cmds {
+                            for cmd in cmds.iter().filter(|c| c.here()) {
                                 if icons {
                                     icon_cmd(ui, st, s, *cmd);
                                 } else {

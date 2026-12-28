@@ -128,7 +128,7 @@ impl AppState {
         }
         self.ghost = None;
         // In a browser the frame waits for the change: not in a drag.
-        if cfg!(target_arch = "wasm32") && ctx.input(|i| i.pointer.any_down()) {
+        if crate::web::ON && ctx.input(|i| i.pointer.any_down()) {
             return false;
         }
         let mut wait = Duration::ZERO;

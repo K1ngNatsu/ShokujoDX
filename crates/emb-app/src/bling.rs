@@ -473,7 +473,7 @@ impl AppState {
             }
             _ => emb_formats::stones::svg(t).into_bytes(),
         };
-        crate::dialog::write(p, bytes).map_err(|e| format!("{}: {e}", p.display()))
+        emb_geom::file::write(p, bytes).map_err(|e| format!("{}: {e}", p.display()))
     }
 }
 

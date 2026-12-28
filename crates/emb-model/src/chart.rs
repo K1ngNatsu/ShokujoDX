@@ -143,7 +143,7 @@ impl ThreadChart {
     /// Reads a chart file. The format comes from the extension (`.gpl` or
     /// `.csv`); the file name is the chart name if the file has none.
     pub fn load(path: &std::path::Path) -> Result<ThreadChart, ModelError> {
-        let text = std::fs::read_to_string(path).map_err(|e| ModelError::Io {
+        let text = emb_geom::fs::read_to_string(path).map_err(|e| ModelError::Io {
             path: path.display().to_string(),
             source: e,
         })?;

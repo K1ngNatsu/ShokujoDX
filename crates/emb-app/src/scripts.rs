@@ -60,7 +60,7 @@ pub fn load_scripts(dir: Option<&std::path::Path>) -> Vec<ScriptEntry> {
         })
         .collect();
     let mut user: Vec<ScriptEntry> = dir
-        .and_then(|d| std::fs::read_dir(d).ok())
+        .and_then(|d| emb_geom::fs::read_dir(d).ok())
         .into_iter()
         .flatten()
         .flatten()
@@ -71,10 +71,10 @@ pub fn load_scripts(dir: Option<&std::path::Path>) -> Vec<ScriptEntry> {
         })
         .filter_map(|p| {
             // A file larger than 1 MB is not a script.
-            if std::fs::metadata(&p).map_or(true, |m| m.len() > 1 << 20) {
+            if emb_geom::fs::metadata(&p).map_or(true, |m| m.len() > 1 << 20) {
                 return None;
             }
-            let source = std::fs::read_to_string(&p).ok()?;
+            let source = emb_geom::fs::read_to_string(&p).ok()?;
             let file = p.file_name()?.to_string_lossy().into_owned();
             let stem = p.file_stem()?.to_string_lossy().into_owned();
             Some(ScriptEntry {
@@ -158,8 +158,8 @@ impl AppState {
             return;
         };
         let path = dir.join(&s.file);
-        let r = std::fs::create_dir_all(&dir).and_then(|_| {
-            if path.exists() {
+        let r = emb_geom::fs::create_dir_all(&dir).and_then(|_| {
+            if emb_geom::fs::there(&path) {
                 Err(std::io::Error::new(
                     std::io::ErrorKind::AlreadyExists,
                     "the file is there already",
@@ -174,6 +174,22 @@ impl AppState {
                 self.reload_scripts();
                 crate::library::show_in_file_manager(&path);
             }
+            Err(e) => self.message = fill("Not copied: {}", &[&e]),
+        }
+    }
+}
+
+impl AppState {
+    /// Copies the script file `p` into the folder of the scripts.
+    fn add_script(&mut self, p: &std::path::Path) {
+        let (Some(dir), Some(name)) = (scripts_dir(), p.file_name()) else {
+            return;
+        };
+        let added = emb_geom::fs::create_dir_all(&dir)
+            .and_then(|()| emb_geom::fs::read(p))
+            .and_then(|b| emb_geom::file::write(&dir.join(name), b));
+        match added {
+            Ok(()) => self.reload_scripts(),
             Err(e) => self.message = fill("Not copied: {}", &[&e]),
         }
     }
@@ -284,7 +300,19 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             {
                 copy = Some(w.selected);
             }
-            if ui
+            if crate::web::ON {
+                // A page has no folder to show: the user gives the file.
+                if ui
+                    .button(tr("Add a Script…"))
+                    .on_hover_text(tr(
+                        "Add a .rhai file. The help topic Scripts (F1) tells how to write one.",
+                    ))
+                    .clicked()
+                {
+                    let dialog = crate::dialog::FileDialog::new().add_filter(tr("Scripts"), &["rhai"]);
+                    crate::dialog::open_then(dialog, st, |st, p| st.add_script(&p));
+                }
+            } else if ui
                 .button(tr("Open Scripts Folder"))
                 .on_hover_text(tr(
                     "Put .rhai files here. The help topic Scripts (F1) tells how to write them.",
@@ -325,7 +353,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         st.copy_sample(k);
     }
     if open_folder && let Some(dir) = scripts_dir() {
-        match std::fs::create_dir_all(&dir) {
+        match emb_geom::fs::create_dir_all(&dir) {
             Ok(()) => crate::library::show_in_file_manager(&dir.join(".")),
             Err(e) => st.message = fill("Not opened: {}", &[&e]),
         }

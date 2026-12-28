@@ -70,7 +70,7 @@ impl StartState {
             let (tx, rx) = std::sync::mpsc::channel();
             let files = list.to_vec();
             crate::background::spawn(move || {
-                let found: Vec<PathBuf> = files.into_iter().filter(|p| p.is_file()).collect();
+                let found: Vec<PathBuf> = files.into_iter().filter(|p| emb_geom::fs::is_file(p)).collect();
                 let _ = tx.send(found);
             });
             self.check = Some((list.to_vec(), rx));

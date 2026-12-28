@@ -138,6 +138,9 @@ impl AppState {
         let state = self.shown_plan().state;
         let margin = self.margin_mm;
         let units = crate::workspace::units();
+        if self.take_checks() {
+            self.info_cache = None;
+        }
         if let Some((s, m, u, info)) = &self.info_cache
             && *s == state
             && *m == margin

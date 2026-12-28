@@ -20,6 +20,9 @@ use crate::i18n::tr;
 
 /// Opens a file, a folder or a link with the program that the system uses for it.
 pub fn open_with_system(path: &Path) -> std::io::Result<()> {
+    if crate::web::show(path) {
+        return Ok(());
+    }
     #[cfg(windows)]
     let mut c = {
         use std::os::windows::process::CommandExt;
@@ -55,7 +58,9 @@ pub(crate) fn start_command_line(target: &std::ffi::OsStr) -> std::ffi::OsString
 
 /// Shows a file in its folder (selected where the system can do that).
 pub fn show_in_folder(path: &Path) -> std::io::Result<()> {
-    if cfg!(windows) {
+    if crate::web::show(path) {
+        Ok(())
+    } else if cfg!(windows) {
         let mut arg = std::ffi::OsString::from("/select,");
         arg.push(path);
         std::process::Command::new("explorer").arg(arg).spawn().map(|_| ())
@@ -257,16 +262,9 @@ impl AppState {
     /// Writes the backdrop picture to a file and opens it in the program of
     /// the system. When the file changes, the backdrop changes.
     pub fn edit_backdrop_outside(&mut self) {
-        // No other program can take a file from the page of a browser, and
-        // there is no folder for it (`temp_dir` stops the program there).
-        #[cfg(target_arch = "wasm32")]
-        crate::web::not_in_the_browser();
-        #[cfg(not(target_arch = "wasm32"))]
-        self.open_backdrop_outside();
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn open_backdrop_outside(&mut self) {
+        if crate::web::desktop_only() {
+            return;
+        }
         let Some(b) = self.doc.design().backdrop.clone() else {
             self.message = tr("Load a backdrop picture first.").into();
             return;
@@ -277,12 +275,12 @@ impl AppState {
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "backdrop".into());
         let path = dir.join(format!("{stem} (edit).{}", picture_ext(&b.data)));
-        let r = std::fs::create_dir_all(&dir)
+        let r = emb_geom::fs::create_dir_all(&dir)
             .and_then(|_| emb_geom::file::write(&path, b.data.as_slice()))
             .and_then(|_| open_with_system(&path));
         match r {
             Ok(()) => {
-                let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+                let modified = emb_geom::fs::metadata(&path).and_then(|m| m.modified()).ok();
                 self.outside_edit = Some(OutsideEdit {
                     doc_id: self.doc_id,
                     known: vec![b.data.clone()],
@@ -336,7 +334,7 @@ impl AppState {
             return true;
         }
         let path = e.path.clone();
-        let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        let modified = emb_geom::fs::metadata(&path).and_then(|m| m.modified()).ok();
         let changed = modified.is_some() && modified != e.modified;
         if let Some(e) = &mut self.outside_edit {
             e.checked = Instant::now();
@@ -344,7 +342,7 @@ impl AppState {
                 e.modified = modified;
             }
         }
-        if changed && let Ok(bytes) = std::fs::read(&path) {
+        if changed && let Ok(bytes) = emb_geom::fs::read(&path) {
             self.take_outside_picture(bytes);
         }
         true
@@ -475,14 +473,14 @@ impl AppState {
                 })
                 .unwrap_or_else(std::env::temp_dir)
         };
-        // In a browser the zip file is a download: it has no folder.
-        let dir = if cfg!(target_arch = "wasm32") {
-            PathBuf::new()
+        // In a browser the zip file is a download.
+        let dir = if crate::web::ON {
+            PathBuf::from(crate::dialog::DOWNLOADS)
         } else {
             folder()
         };
         let path = dir.join(format!("{stem} (email).zip"));
-        if let Err(e) = crate::dialog::write(&path, zip(&files)) {
+        if let Err(e) = emb_geom::file::write(&path, zip(&files)) {
             self.notice = Some(Notice {
                 title: "Cannot write the zip file".into(),
                 lines: vec![path.display().to_string(), e.to_string()],

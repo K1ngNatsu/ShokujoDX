@@ -144,12 +144,12 @@ pub fn templates_dir() -> Option<PathBuf> {
 /// The built-in templates and the user's.
 pub fn templates() -> Vec<MonogramTemplate> {
     let mut all = MonogramTemplate::builtin(&default_font());
-    if let Some(Ok(rd)) = templates_dir().map(std::fs::read_dir) {
+    if let Some(Ok(rd)) = templates_dir().map(emb_geom::fs::read_dir) {
         let mut user: Vec<MonogramTemplate> = rd
             .flatten()
             .map(|e| e.path())
             .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(TEMPLATE_EXTENSION))
-            .filter_map(|p| std::fs::read_to_string(p).ok())
+            .filter_map(|p| emb_geom::fs::read_to_string(p).ok())
             .filter_map(|s| MonogramTemplate::from_json(&s).ok())
             .collect();
         user.sort_by_key(|a| a.name.to_lowercase());
@@ -242,7 +242,7 @@ impl AppState {
             return Err(tr("Type a name for the template.").into());
         }
         let dir = templates_dir().ok_or(tr("No folder for templates."))?;
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        emb_geom::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let file: String = name
             .chars()
             .map(|c| {
@@ -268,10 +268,10 @@ impl AppState {
                 "{}{number}.{TEMPLATE_EXTENSION}",
                 crate::teamnames::file_part(file)
             ));
-            if !path.exists() {
+            if !emb_geom::fs::there(&path) {
                 break path;
             }
-            let there = std::fs::read_to_string(&path)
+            let there = emb_geom::fs::read_to_string(&path)
                 .ok()
                 .and_then(|s| MonogramTemplate::from_json(&s).ok());
             if there.is_some_and(|t| same(&t.name)) {
@@ -600,15 +600,9 @@ fn ornament_ui(ui: &mut egui::Ui, st: &mut AppState, o: &mut Ornament, mut remov
                 .set_title(tr("Ornament from a file"))
                 .add_filter(tr("Embroidery files"), &extensions)
                 .set_directory(st.dialog_dir());
-            #[cfg(not(target_arch = "wasm32"))]
-            if let Some(p) = dialog.pick_file() {
-                st.ornament_from_file(o, &p);
-            }
-            // The browser: the file comes in a later frame, when the window
-            // is in its place again. The ornament is the one with these
-            // settings.
-            #[cfg(target_arch = "wasm32")]
-            {
+            if crate::web::ON {
+                // The file comes in a later frame, when the window is in its
+                // place again. The ornament is the one with these settings.
                 let old = o.clone();
                 crate::dialog::open_then(dialog, st, move |st, p| {
                     let mut o = old.clone();
@@ -618,6 +612,8 @@ fn ornament_ui(ui: &mut egui::Ui, st: &mut AppState, o: &mut Ornament, mut remov
                         *place = o;
                     }
                 });
+            } else if let Some(p) = dialog.pick_file() {
+                st.ornament_from_file(o, &p);
             }
         }
     });
@@ -657,7 +653,7 @@ impl AppState {
     fn ornament_from_file(&mut self, o: &mut Ornament, path: &std::path::Path) {
         let design = match crate::file::machine_ext(path) {
             Some(ext) => self.read_machine_file(path, &ext),
-            None => match crate::file::load_project(path) {
+            None => match emb_model::project::load(path) {
                 Ok(d) => Some(d),
                 Err(e) => {
                     self.message = format!("{}: {e}", path.display());
@@ -705,14 +701,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         crate::kit::row(ui, |ui| {
             ui.label(tr("Initials"))
                 .on_hover_text(tr("One to three letters, for example \"JMK\"."));
-            let _field = ui.add(
+            let field = ui.add(
                 egui::TextEdit::singleline(&mut w.initials)
                     .desired_width(80.0)
                     .char_limit(5),
             );
-            #[cfg(target_arch = "wasm32")]
-            {
-                crate::web::native_text(ui, &_field, &mut w.initials, false);
+            if crate::web::native_text(ui, &field, &mut w.initials, false) {
                 w.initials = w.initials.chars().take(5).collect();
             }
         });

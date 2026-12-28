@@ -171,24 +171,28 @@ impl AppState {
                 Ok((index, report)) => {
                     self.library.scan = None;
                     self.set_library_index(index);
-                    self.message = crate::i18n::fill(
-                        "Library: {} designs ({} read, {} removed{}){}",
-                        &[
-                            &(self.library.index.entries.len()),
-                            &report.read,
-                            &report.removed,
-                            &(if report.failed > 0 {
-                                crate::i18n::fill(", {} cannot be read", &[&report.failed])
-                            } else {
-                                String::new()
-                            }),
-                            &(if report.stopped {
-                                tr("; the scan was stopped")
-                            } else {
-                                ""
-                            }),
-                        ],
-                    );
+                    // A page looks at its designs at each start: no word when
+                    // nothing is new.
+                    if !crate::web::ON || report.read + report.removed + report.failed > 0 {
+                        self.message = crate::i18n::fill(
+                            "Library: {} designs ({} read, {} removed{}){}",
+                            &[
+                                &(self.library.index.entries.len()),
+                                &report.read,
+                                &report.removed,
+                                &(if report.failed > 0 {
+                                    crate::i18n::fill(", {} cannot be read", &[&report.failed])
+                                } else {
+                                    String::new()
+                                }),
+                                &(if report.stopped {
+                                    tr("; the scan was stopped")
+                                } else {
+                                    ""
+                                }),
+                            ],
+                        );
+                    }
                 }
                 Err(mpsc::TryRecvError::Disconnected) => self.library.scan = None,
                 Err(mpsc::TryRecvError::Empty) => {}
@@ -323,6 +327,18 @@ impl AppState {
         }
     }
 
+    /// Asks for a folder of designs for the library. In a browser, for
+    /// designs: they go to the designs that stay in the browser, which are
+    /// the library there.
+    fn library_folder_dialog(&mut self) {
+        let dialog = crate::dialog::FileDialog::new().set_title(tr("Library folder"));
+        if crate::web::ON {
+            crate::web::add_designs(self);
+        } else if let Some(p) = dialog.pick_folder() {
+            self.add_library_folder(p);
+        }
+    }
+
     /// Output selected: asks for a folder and queues the batch output (the
     /// files of the output profile) of the selected designs.
     pub fn output_library_selection(&mut self) {
@@ -330,11 +346,10 @@ impl AppState {
         if paths.is_empty() {
             return;
         }
-        let Some(folder) = crate::dialog::FileDialog::new()
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Output selected: folder for the files"))
-            .set_directory(self.dialog_dir())
-            .pick_folder()
-        else {
+            .set_directory(self.dialog_dir());
+        let Some(folder) = crate::dialog::folder_to_write(dialog) else {
             return;
         };
         let machine = self.doc.design().machine.clone();
@@ -402,7 +417,7 @@ impl AppState {
             "\u{feff}{}",
             emb_library::csv::design_list(&self.library.index, &self.library.shown())
         );
-        self.message = match crate::dialog::write(&path, text) {
+        self.message = match emb_geom::file::write(&path, text) {
             Ok(()) => crate::i18n::fill("Wrote {}", &[&path.display()]),
             Err(e) => crate::i18n::fill("Cannot write {}: {}", &[&path.display(), &e]),
         };
@@ -463,7 +478,7 @@ pub fn thumb(
     }
     *budget -= 1;
     let t = dir
-        .and_then(|d| std::fs::read(d.join(name)).ok())
+        .and_then(|d| emb_geom::fs::read(d.join(name)).ok())
         .and_then(|b| crate::backdrop::decode(&b, crate::resources::max_texture_side(ctx)).ok())
         .map(|img| ctx.load_texture(format!("thumb-{name}"), img, egui::TextureOptions::LINEAR));
     map.insert(name.to_string(), t.clone());
@@ -499,6 +514,9 @@ pub fn write_catalog(
 /// Opens the folder of `path` in the file manager, with the file selected
 /// where the system can do that.
 pub fn show_in_file_manager(path: &Path) {
+    if crate::web::show(path) {
+        return;
+    }
     #[cfg(target_os = "windows")]
     let r = std::process::Command::new("explorer")
         .arg(format!("/select,{}", path.display()))
@@ -611,12 +629,8 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                 "The library shows the designs in your design folders and their subfolders.",
             ));
             ui.add_space(6.0);
-            if ui.button(tr("Add a library folder…")).clicked()
-                && let Some(p) = crate::dialog::FileDialog::new()
-                    .set_title(tr("Library folder"))
-                    .pick_folder()
-            {
-                st.add_library_folder(p);
+            if ui.button(tr("Add a library folder…")).clicked() {
+                st.library_folder_dialog();
             }
         });
         return;
@@ -653,12 +667,7 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
             }
             if ui.button(tr("Add folder…")).clicked() {
                 ui.close();
-                if let Some(p) = crate::dialog::FileDialog::new()
-                    .set_title(tr("Library folder"))
-                    .pick_folder()
-                {
-                    st.add_library_folder(p);
-                }
+                st.library_folder_dialog();
             }
             if ui
                 .button(tr("Scan again"))

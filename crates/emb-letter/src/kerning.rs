@@ -79,7 +79,7 @@ impl KerningTable {
     }
 
     pub fn load(path: &Path) -> Result<KerningTable, String> {
-        let s = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let s = emb_geom::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         KerningTable::from_json(&s).map_err(|e| format!("{}: {e}", path.display()))
     }
 
@@ -89,12 +89,12 @@ impl KerningTable {
         let path = file_in(dir, &self.font);
         let error = |e: std::io::Error| format!("{}: {e}", path.display());
         if self.pairs.is_empty() {
-            return match std::fs::remove_file(&path) {
+            return match emb_geom::fs::remove_file(&path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(error(e)),
                 _ => Ok(()),
             };
         }
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         emb_geom::file::write(&path, self.to_json()).map_err(error)
     }
 
@@ -241,7 +241,7 @@ pub fn file_in(dir: &Path, font: &FontRef) -> PathBuf {
 /// for this font.
 pub fn table_in(dir: &Path, font: &FontRef) -> Option<KerningTable> {
     let path = file_in(dir, font);
-    path.is_file()
+    emb_geom::fs::is_file(&path)
         .then(|| KerningTable::load(&path).ok())
         .flatten()
         .filter(|t| t.font.same(font))

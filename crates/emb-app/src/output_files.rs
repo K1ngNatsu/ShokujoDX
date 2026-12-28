@@ -79,7 +79,7 @@ fn now_ms() -> u64 {
 
 /// The size and the time of a file.
 fn stamp(p: &Path) -> Option<(u64, u64)> {
-    let m = std::fs::metadata(p).ok()?;
+    let m = emb_geom::fs::metadata(p).ok()?;
     Some((m.len(), m.modified().map_or(0, ms)))
 }
 
@@ -104,7 +104,7 @@ impl Inner {
             return;
         }
         self.seen = now;
-        let disk: Option<Entries> = std::fs::read(f).ok().and_then(|b| serde_json::from_slice(&b).ok());
+        let disk: Option<Entries> = emb_geom::fs::read(f).ok().and_then(|b| serde_json::from_slice(&b).ok());
         for (k, e) in disk.unwrap_or_default().files {
             if self.list.files.get(&k).is_none_or(|x| x.at < e.at) {
                 self.list.files.insert(k, e);
@@ -164,7 +164,7 @@ impl Ledger {
             && let Ok(text) = serde_json::to_string(&l.list)
         {
             if let Some(dir) = f.parent() {
-                std::fs::create_dir_all(dir).ok();
+                emb_geom::fs::create_dir_all(dir).ok();
             }
             emb_geom::file::write(&f, text).ok();
             l.seen = stamp(&f);
@@ -189,7 +189,8 @@ impl Claim {
     /// `true` if the output can write `path`: it is not there, it is from
     /// this design, or the user permits it.
     pub fn may_write(&self, path: &Path) -> bool {
-        if !path.exists() || self.replace.iter().any(|p| p == path) || self.project.as_deref() == Some(path) {
+        if !emb_geom::fs::there(path) || self.replace.iter().any(|p| p == path) || self.project.as_deref() == Some(path)
+        {
             return true;
         }
         self.ledger.is_of(path, &self.owner).unwrap_or_else(|| {
@@ -234,19 +235,11 @@ pub fn taken_text(p: &Path) -> String {
 /// stays, also one that came since the output started. Each new file is
 /// first made empty, so two programs cannot take one name.
 pub fn put_files(made: Made, claim: &Claim) -> Result<Vec<PathBuf>, NotPut> {
-    // A browser has no files: they go out as downloads, and none is in the way.
-    if cfg!(target_arch = "wasm32") {
-        let files: Vec<(&Path, &[u8])> = (made.iter())
-            .filter_map(|(p, b)| Some((p.as_path(), b.as_deref()?)))
-            .collect();
-        crate::dialog::write_all(&files).map_err(|(p, e)| NotPut::Error(format!("{}: {e}", p.display())))?;
-        return Ok(made.into_iter().map(|(p, _)| p).collect());
-    }
     let mut new: Vec<&Path> = Vec::new();
     let mut taken = None;
     for (p, _) in made.iter().filter(|(_, b)| b.is_some()) {
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(p) {
-            Ok(_) => new.push(p),
+        match emb_geom::file::claim_new(p) {
+            Ok(()) => new.push(p),
             Err(e) if e.kind() == ErrorKind::AlreadyExists && !claim.may_write(p) => {
                 taken = Some(NotPut::Taken(p.clone()));
                 break;
@@ -261,7 +254,7 @@ pub fn put_files(made: Made, claim: &Claim) -> Result<Vec<PathBuf>, NotPut> {
     let clear = |new: &[&Path]| {
         for p in new {
             if stamp(p).is_some_and(|(n, _)| n == 0) {
-                std::fs::remove_file(p).ok();
+                emb_geom::fs::remove_file(p).ok();
             }
         }
     };
@@ -394,7 +387,7 @@ impl AppState {
             ledger: self.output_files.clone(),
             owner: self.output_owner(part),
             replace: Vec::new(),
-            project: (proj.exists() && !self.is_other_project(&proj)).then_some(proj),
+            project: (emb_geom::fs::there(&proj) && !self.is_other_project(&proj)).then_some(proj),
         }
     }
 

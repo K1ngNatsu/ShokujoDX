@@ -86,7 +86,7 @@ pub struct Run {
 }
 
 /// Why the machine stops.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum StopReason {
     /// The stop function of an object.
     Function,

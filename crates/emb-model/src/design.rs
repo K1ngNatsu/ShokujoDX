@@ -464,6 +464,21 @@ impl Design {
         &self.objects
     }
 
+    /// The revisions of the objects, in their order. They are not saved: a
+    /// copy of the design that goes to another process takes them with it
+    /// ([`Design::take_revisions`]).
+    pub fn revisions(&self) -> Vec<u64> {
+        self.objects.iter().map(|o| o.revision).collect()
+    }
+
+    /// Gives the objects the revisions `all` ([`Design::revisions`] of the
+    /// design that this one is a copy of).
+    pub fn take_revisions(&mut self, all: &[u64]) {
+        for (o, r) in self.objects.iter_mut().zip(all) {
+            Arc::make_mut(o).revision = *r;
+        }
+    }
+
     pub fn object(&self, id: ObjectId) -> Option<&DesignObject> {
         self.objects.iter().find(|o| o.id == id).map(|o| o.as_ref())
     }

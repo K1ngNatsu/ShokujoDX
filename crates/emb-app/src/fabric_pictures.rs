@@ -74,21 +74,19 @@ impl AppState {
             .set_title(tr("Load a picture of a fabric"))
             .add_filter(tr("Pictures (PNG, JPEG, BMP, TIFF, GIF)"), &crate::backdrop::FILE_TYPES)
             .set_directory(self.dialog_dir());
-        #[cfg(not(target_arch = "wasm32"))]
-        return self.add_fabric_file(&dialog.pick_file()?);
-        // The browser: the picture comes in a later frame, in the list.
-        #[cfg(target_arch = "wasm32")]
-        {
+        if crate::web::ON {
+            // The picture comes in a later frame, in the list.
             crate::dialog::open_then(dialog, self, |st, p| {
                 st.add_fabric_file(&p);
             });
-            None
+            return None;
         }
+        self.add_fabric_file(&dialog.pick_file()?)
     }
 
     /// Adds the picture file `p` of a fabric.
     fn add_fabric_file(&mut self, p: &std::path::Path) -> Option<u32> {
-        match crate::dialog::read(p) {
+        match emb_geom::fs::read(p) {
             Ok(bytes) => self.add_fabric_bytes(&bytes, &p.display().to_string()),
             Err(e) => {
                 self.notice = Some(Notice {

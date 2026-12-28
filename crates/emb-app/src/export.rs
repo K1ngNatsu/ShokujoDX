@@ -386,7 +386,7 @@ impl AppState {
             needles.as_ref(),
         )
         .ok_or_else(|| not_written(format.ext(), &made.1.stitches, machine.as_ref()))?;
-        crate::dialog::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         self.output_files
             .record([path], &self.output_owner(self.part_key(part)));
         self.message = crate::i18n::fill("Exported {}", &[&path.display()]);
@@ -643,27 +643,6 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     }
     if close || modal.should_close() {
         st.export = None;
-        return;
-    }
-    // The browser trial: the machine file is a download.
-    #[cfg(target_arch = "wasm32")]
-    if export {
-        let written = match dlg.part {
-            Part::All => st.download_machine_file(dlg.format),
-            part => {
-                let name = format!("{}.{}", part.file_name(&st.doc.design().name), dlg.format.ext());
-                st.export_part_to(Path::new(&name), dlg.format, part)
-            }
-        };
-        match written {
-            Ok(()) => st.export = None,
-            Err(e) => {
-                st.notice = Some(Notice {
-                    title: "Export failed".into(),
-                    lines: vec![e],
-                })
-            }
-        }
         return;
     }
     if export {

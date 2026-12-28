@@ -47,13 +47,13 @@ struct Known {
 
 /// The modification time and the size of a file.
 fn modified(path: &Path) -> Option<(SystemTime, u64)> {
-    let m = std::fs::metadata(path).ok()?;
+    let m = emb_geom::fs::metadata(path).ok()?;
     Some((m.modified().ok()?, m.len()))
 }
 
 /// A hash of the contents of a file (in this process only).
 fn contents(path: &Path) -> Option<u64> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = emb_geom::fs::read(path).ok()?;
     let mut h = std::collections::hash_map::DefaultHasher::new();
     bytes.hash(&mut h);
     Some(h.finish())

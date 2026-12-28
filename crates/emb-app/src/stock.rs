@@ -152,7 +152,7 @@ impl AppState {
 
     /// Adds the threads of the CSV file `p` to the stock.
     fn import_stock_file(&mut self, p: &std::path::Path) {
-        match crate::dialog::read_to_string(p)
+        match emb_geom::fs::read_to_string(p)
             .map_err(|e| e.to_string())
             .and_then(|t| ThreadStock::from_csv(&t))
         {
@@ -184,7 +184,7 @@ impl AppState {
         else {
             return;
         };
-        match crate::dialog::write(&p, text) {
+        match emb_geom::file::write(&p, text) {
             Ok(()) => self.message = fill("Wrote {}", &[&p.display()]),
             Err(e) => {
                 self.notice = Some(crate::file::Notice {

@@ -88,7 +88,7 @@ impl VectorStyle {
 }
 
 /// What a vector becomes (Convert).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ConvertTo {
     Fill,
     Satin,

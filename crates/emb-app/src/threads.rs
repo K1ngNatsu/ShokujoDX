@@ -39,7 +39,9 @@ pub fn load_charts_of(user: Option<&std::path::Path>) -> (Vec<ThreadChart>, Vec<
         user.map(std::path::Path::to_path_buf),
     ];
     for dir in dirs.into_iter().flatten() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let Ok(entries) = emb_geom::fs::read_dir(&dir) else {
+            continue;
+        };
         let mut files: Vec<_> = entries.flatten().map(|e| e.path()).collect();
         files.sort();
         for p in files {
@@ -82,21 +84,7 @@ impl AppState {
     }
 
     pub fn import_chart_file(&mut self, p: &std::path::Path) {
-        #[cfg(not(target_arch = "wasm32"))]
         let read = ThreadChart::load(p).map_err(|e| e.to_string());
-        // In the browser: the upload.
-        #[cfg(target_arch = "wasm32")]
-        let read = crate::dialog::read_to_string(p)
-            .map_err(|e| e.to_string())
-            .and_then(|t| {
-                let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("Chart");
-                if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) {
-                    ThreadChart::parse_csv(&t, stem)
-                } else {
-                    ThreadChart::parse_gpl(&t, stem)
-                }
-                .map_err(|e| e.to_string())
-            });
         let chart = match read {
             Ok(c) => c,
             Err(e) => {

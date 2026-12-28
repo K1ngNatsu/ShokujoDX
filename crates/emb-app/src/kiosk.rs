@@ -330,6 +330,10 @@ impl AppState {
             return;
         }
         let c = k.choice.clone();
+        // (In a page, the font can be on its way: the next frames ask again.)
+        if self.fonts.want(&c.font) {
+            return;
+        }
         let fabric = fabric_of(c.product);
         let text = c.whole_text(self.kiosk_config.max_letters, self.kiosk_config.two_lines);
         if self.apply_kiosk_monogram(&c) {
@@ -541,7 +545,7 @@ impl AppState {
         if let Some(why) = self.kiosk_problem() {
             return Err(why);
         }
-        crate::dialog::make_folder(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        emb_geom::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         let monograms = self.kiosk_config.monograms;
         let text = (self.kiosk.as_ref())
             .map(|k| match k.choice.monogram.filter(|_| monograms) {
@@ -555,7 +559,7 @@ impl AppState {
         for n in 1..10_000 {
             let name = if n == 1 { base.clone() } else { format!("{base} ({n})") };
             let project = folder.join(format!("{name}.{}", emb_model::project::FILE_EXTENSION));
-            if project.exists() {
+            if emb_geom::fs::there(&project) {
                 continue;
             }
             let mut own = d.clone();
@@ -644,7 +648,7 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
             crate::kit::row(ui, |ui| {
                 let shown = orders_folder(&c);
                 ui.label(shown.map_or(String::new(), |p| p.display().to_string()));
-                if !cfg!(target_arch = "wasm32")
+                if !crate::web::ON
                     && ui.button(tr("Folder…")).clicked()
                     && let Some(p) = crate::dialog::FileDialog::new()
                         .set_title(tr("Folder of the orders"))
@@ -743,8 +747,7 @@ fn fonts_ui(ui: &mut egui::Ui, st: &AppState, c: &mut crate::kiosk_lock::KioskCo
 /// The folder of the orders: that of the settings, else one next to them.
 fn orders_folder(c: &crate::kiosk_lock::KioskConfig) -> Option<std::path::PathBuf> {
     // In the browser each order is a download.
-    #[cfg(target_arch = "wasm32")]
-    if c.folder.is_none() {
+    if crate::web::ON {
         return Some(crate::dialog::output_folder(std::path::Path::new("")));
     }
     c.folder.clone().or_else(|| {
@@ -971,7 +974,7 @@ fn steps(
         (_, n) => n as usize,
     };
     let mut line = |text: &mut String, hint: &str, limit: usize| {
-        let _field = egui::TextEdit::singleline(text)
+        let field = egui::TextEdit::singleline(text)
             .font(egui::FontId::proportional(26.0))
             .hint_text(hint)
             // Some letters more go in, and the note below says that
@@ -980,8 +983,7 @@ fn steps(
             .desired_width(left_w - 20.0)
             .show(ui)
             .response;
-        #[cfg(target_arch = "wasm32")]
-        crate::web::native_text(ui, &_field, text, false);
+        crate::web::native_text(ui, &field, text, false);
     };
     if monogram {
         let hint = if limit == 1 {
@@ -1118,7 +1120,7 @@ fn buttons(ui: &mut egui::Ui, k: &mut Kiosk, problem: Option<&str>) -> (bool, Op
             (Cmd::SendToUsb, tr("Send to USB")),
             (Cmd::SaveDecoration, tr("Save picture…")),
         ] {
-            if ui.button(big(text, 18.0)).clicked() {
+            if cmd.here() && ui.button(big(text, 18.0)).clicked() {
                 action = Some(cmd);
             }
         }

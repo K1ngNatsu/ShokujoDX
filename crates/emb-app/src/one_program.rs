@@ -73,7 +73,7 @@ fn hand_over_within(root: &Path, file: &Path, now: u64, wait: Duration) -> bool 
 /// entry, or `None` if it cannot be written.
 fn give(dir: &Path, file: &Path) -> Option<PathBuf> {
     let inbox = dir.join(INBOX);
-    std::fs::create_dir_all(&inbox).ok()?;
+    emb_geom::fs::create_dir_all(&inbox).ok()?;
     let millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
@@ -81,10 +81,12 @@ fn give(dir: &Path, file: &Path) -> Option<PathBuf> {
     let tmp = inbox.join(format!("{name}.tmp"));
     let entry = inbox.join(format!("{name}.{ENTRY}"));
     // Written, then renamed: the program never reads half a path.
-    if std::fs::write(&tmp, file.to_string_lossy().as_bytes()).is_ok() && std::fs::rename(&tmp, &entry).is_ok() {
+    if emb_geom::fs::write(&tmp, file.to_string_lossy().as_bytes()).is_ok()
+        && emb_geom::fs::rename(&tmp, &entry).is_ok()
+    {
         return Some(entry);
     }
-    std::fs::remove_file(&tmp).ok();
+    emb_geom::fs::remove_file(&tmp).ok();
     None
 }
 
@@ -93,18 +95,18 @@ fn give(dir: &Path, file: &Path) -> Option<PathBuf> {
 fn taken(entry: &Path, wait: Duration) -> bool {
     let start = Instant::now();
     while start.elapsed() < wait {
-        if !entry.exists() {
+        if !emb_geom::fs::there(entry) {
             return true;
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    matches!(std::fs::remove_file(entry), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+    matches!(emb_geom::fs::remove_file(entry), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
 }
 
 /// The paths in the inbox folder `inbox`, the oldest first; the entries
 /// are deleted.
 pub fn take_inbox(inbox: &Path) -> Vec<PathBuf> {
-    let mut entries: Vec<PathBuf> = std::fs::read_dir(inbox)
+    let mut entries: Vec<PathBuf> = emb_geom::fs::read_dir(inbox)
         .into_iter()
         .flatten()
         .flatten()
@@ -115,8 +117,8 @@ pub fn take_inbox(inbox: &Path) -> Vec<PathBuf> {
     entries
         .into_iter()
         .filter_map(|e| {
-            let text = std::fs::read_to_string(&e).ok();
-            std::fs::remove_file(&e).ok();
+            let text = emb_geom::fs::read_to_string(&e).ok();
+            emb_geom::fs::remove_file(&e).ok();
             let path = text?.trim().to_string();
             (!path.is_empty()).then(|| PathBuf::from(path))
         })
@@ -135,7 +137,7 @@ impl AppState {
         let Some(inbox) = self.backups.session_dir().map(|d| d.join(INBOX)) else {
             return false;
         };
-        if !inbox.is_dir() {
+        if !emb_geom::fs::is_dir(&inbox) {
             return false;
         }
         let files = take_inbox(&inbox);

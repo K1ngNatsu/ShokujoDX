@@ -18,11 +18,6 @@ static COUNT: AtomicU64 = AtomicU64::new(0);
 /// into the file itself.
 pub fn write(path: &Path, bytes: impl AsRef<[u8]>) -> Result<()> {
     let bytes = bytes.as_ref();
-    // A browser has no files and no process number: this gives an error,
-    // where the number would stop the program.
-    if cfg!(target_arch = "wasm32") {
-        return std::fs::write(path, bytes);
-    }
     // A link stays a link: its target gets the bytes.
     let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let old = std::fs::metadata(&target).ok();
@@ -77,18 +72,24 @@ pub fn write_new(path: &Path, bytes: impl AsRef<[u8]>) -> Result<()> {
 
 /// Makes the file `path`, which must not be there, and writes `bytes`.
 fn fill_new(path: &Path, bytes: &[u8]) -> Result<()> {
-    let new = std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
-    // The file closes here, before it can go. (No `drop`: in a browser a
-    // file has nothing to drop, and clippy refuses the call.)
-    let done = {
-        let mut f = new;
-        f.write_all(bytes).and_then(|()| f.sync_all())
-    };
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
+    let done = f.write_all(bytes).and_then(|()| f.sync_all());
+    drop(f);
     if done.is_err() {
         // This file is ours: a half file does not stay.
         std::fs::remove_file(path).ok();
     }
     done
+}
+
+/// Makes the empty file `path`, and never over a file (the error is
+/// `AlreadyExists`): the name is taken then, also for another program.
+pub fn claim_new(path: &Path) -> Result<()> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map(|_| ())
 }
 
 /// Writes all of `files` or none of them: first each one goes to a temporary
@@ -197,11 +198,6 @@ fn same(a: &Path, b: &Path) -> bool {
 /// The temporary file for `path`, in the same folder.
 fn temporary(path: &Path) -> Option<PathBuf> {
     path.file_name()?;
-    // A browser has no files, and no process number (`id` stops the program
-    // there): the write gives an error (the browser trial of P15).
-    if cfg!(target_arch = "wasm32") {
-        return None;
-    }
     let n = COUNT.fetch_add(1, Ordering::Relaxed);
     // Not with the name of the file: a long name has no space for more.
     Some(path.with_file_name(format!(".shokujodx-{}-{n}.tmp", std::process::id())))

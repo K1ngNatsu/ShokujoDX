@@ -102,6 +102,11 @@ pub const DRAFT_PX_PER_MM: f64 = 8.0;
 /// The most threads that make tiles.
 const MAX_WORKERS: usize = 12;
 
+/// In a page, a change of more records than this is laid in steps
+/// ([`LaySteps`]), as a first lay: the lay again of 20,000 stitches takes
+/// about 0.1 s there, in one frame.
+const RELAY_RECORDS: usize = 8000;
+
 /// In the browser (no threads, a budget for each frame), a tile whose work
 /// is more than half of the budget is made in parts, some in each frame,
 /// and shows when all its parts are there (`Assembly`). The work of a
@@ -115,7 +120,7 @@ const FIRST_MS_PER_MPX: f64 = 800.0;
 /// of the texture (each part has its apron, so smaller parts take more
 /// work in all).
 const MIN_PART_DETAIL: f64 = 32.0;
-const MIN_PART: f64 = 16.0;
+const MIN_PART: f64 = 8.0;
 
 /// The pixels of a level for each mm.
 pub fn level_ppm(level: i32) -> f64 {
@@ -1434,6 +1439,13 @@ impl TileCache {
                     if self.tiles.get(&key).is_some_and(|e| !e.provisional) {
                         continue;
                     }
+                    // Before the first measure, one tile only: its small
+                    // parts say how large the parts of the others can be.
+                    let first = self.stats.ms_per_mpx.is_none() && !self.assemblies.is_empty();
+                    if first && !self.assemblies.contains_key(&key) {
+                        ctx.request_repaint();
+                        continue;
+                    }
                     let coarse = self.coarse(level);
                     let a = self.assemblies.entry(key).or_insert_with(|| Assembly {
                         image: ColorImage::new([TEXTURE, TEXTURE], vec![Color32::TRANSPARENT; TEXTURE * TEXTURE]),
@@ -2135,6 +2147,83 @@ fn adopt(d: &mut DesignLay, done: LayDone, stats: &mut Stats) {
     }
 }
 
+/// The strands of the plan `plan` of `design` and its flat pieces, in the
+/// coordinates of the canvas: what [`surface::lay`] lays.
+fn strands_and_pieces(plan: &StitchPlan, design: &Design) -> (Vec<Strand>, Vec<surface::Piece>) {
+    let back = design.from_hoop_transform();
+    let marks = emb_render::strand::marks(design, plan.spans.iter().map(|s| (s.object, s.records.clone())));
+    (strands_at(plan, &marks, &back), pieces_at(design, &back))
+}
+
+fn strands_at(plan: &StitchPlan, marks: &emb_render::strand::Marks, back: &Transform) -> Vec<Strand> {
+    emb_render::strand::strands(&plan.stitches, marks)
+        .into_iter()
+        .map(|s| Strand {
+            a: back.apply(s.a),
+            b: back.apply(s.b),
+            ..s
+        })
+        .collect()
+}
+
+fn pieces_at(design: &Design, back: &Transform) -> Vec<surface::Piece> {
+    emb_render::strand::pieces(design)
+        .iter()
+        .map(|p| p.transformed(back))
+        .collect()
+}
+
+/// The stitches of a design to lay in the worker of a page, for the tilt
+/// view and the check views (ADR 0391). The worker keeps the last lay.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct LayParcel {
+    /// The number of the lay ([`laid_of`]).
+    key: u64,
+    design: Design,
+    plan: StitchPlan,
+    /// The fabric under the stitches, if one shows.
+    fabric: Option<emb_model::Fabric>,
+}
+
+impl LayParcel {
+    /// The parcel of the lay `key` of the design that shows.
+    pub fn new(st: &mut AppState, key: u64) -> LayParcel {
+        let plan = StitchPlan::clone(&st.shown_plan().plan);
+        let design = crate::preview::without_pictures(st.doc.design());
+        LayParcel {
+            key,
+            plan,
+            fabric: st.ground_of(&design).is_some().then(|| st.fabrics.of(&design)),
+            design,
+        }
+    }
+
+    pub fn design(&self) -> &Design {
+        &self.design
+    }
+
+    pub fn ground(&self) -> Option<Ground> {
+        self.fabric.as_ref().map(|f| Ground::of(f, &self.design))
+    }
+
+    /// The lay.
+    pub fn laid(&self) -> Arc<Laid> {
+        thread_local! {
+            static LAST: std::cell::RefCell<Option<(u64, Arc<Laid>)>> = const { std::cell::RefCell::new(None) };
+        }
+        LAST.with(|last| {
+            let mut last = last.borrow_mut();
+            if let Some((_, laid)) = last.as_ref().filter(|(k, _)| *k == self.key) {
+                return laid.clone();
+            }
+            let (strands, pieces) = strands_and_pieces(&self.plan, &self.design);
+            let laid = Arc::new(surface::lay(&strands, &pieces));
+            *last = Some((self.key, laid.clone()));
+            laid
+        })
+    }
+}
+
 /// Lays the stitches of the plan of `scene` on a thread (in place with
 /// `sync`): again from the lay before where it has the same place on the
 /// canvas. With `steps` (and `sync`: the browser), a first lay is made in
@@ -2144,24 +2233,13 @@ fn start_lay(d: &mut DesignLay, ctx: &egui::Context, scene: &Scene, sync: bool, 
     let plan = scene.plan.clone();
     let back = scene.design.from_hoop_transform();
     let marks = emb_render::strand::marks(scene.design, plan.spans.iter().map(|s| (s.object, s.records.clone())));
-    let areas: Vec<surface::Piece> = emb_render::strand::pieces(scene.design)
-        .iter()
-        .map(|p| p.transformed(&back))
-        .collect();
+    let areas = pieces_at(scene.design, &back);
     let old = d.lay.as_ref().filter(|l| l.back == back).map(|l| l.laid.clone());
     let state = scene.state;
-    let strands_of = move |plan: &StitchPlan| -> Vec<Strand> {
-        emb_render::strand::strands(&plan.stitches, &marks)
-            .into_iter()
-            .map(|s| Strand {
-                a: back.apply(s.a),
-                b: back.apply(s.b),
-                ..s
-            })
-            .collect()
-    };
-    if sync && steps && old.is_none() {
-        let strands = strands_of(&plan);
+    // A change of many stitches takes as long as a first lay.
+    let small = |l: &Lay| changed_records(&l.plan, &plan) <= RELAY_RECORDS;
+    if sync && steps && !d.lay.as_ref().filter(|_| old.is_some()).is_some_and(small) {
+        let strands = strands_at(&plan, &marks, &back);
         d.job = Some(LayJob::Steps(Box::new(LaySteps {
             layer: surface::Layer::new(&strands, &areas),
             strands,
@@ -2176,7 +2254,7 @@ fn start_lay(d: &mut DesignLay, ctx: &egui::Context, scene: &Scene, sync: bool, 
     }
     let work = move || {
         let t0 = Instant::now();
-        let strands = strands_of(&plan);
+        let strands = strands_at(&plan, &marks, &back);
         let (laid, changes, relaid) = match &old {
             Some(o) => {
                 let (l, c) = surface::relay(o, &strands, &areas);
@@ -2211,6 +2289,24 @@ fn start_lay(d: &mut DesignLay, ctx: &egui::Context, scene: &Scene, sync: bool, 
         Ok(_) => d.job = Some(LayJob::Thread(state, rx)),
         Err(_) => d.failed = Some(state),
     }
+}
+
+/// The number of records of `plan` that are not the same in the plan `old`
+/// (by their objects), as far as [`start_lay`] needs it.
+fn changed_records(old: &StitchPlan, plan: &StitchPlan) -> usize {
+    let mut before: HashMap<ObjectId, Vec<Range<usize>>> = HashMap::new();
+    for s in old.spans.iter().rev() {
+        before.entry(s.object).or_default().push(s.records.clone());
+    }
+    let mut changed = 0;
+    for s in &plan.spans {
+        let same = (before.get_mut(&s.object).and_then(Vec::pop))
+            .is_some_and(|r| old.stitches.records[r] == plan.stitches.records[s.records.clone()]);
+        if !same {
+            changed += s.records.len();
+        }
+    }
+    changed
 }
 
 /// The strands that `scene` shows, on the records of the plan of `lay`.

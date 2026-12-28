@@ -144,7 +144,7 @@ const LAYER_INSET_MM: f64 = 0.3;
 const LAYER_SPACING: f64 = 0.2;
 
 /// An object made from parts of a stitch file.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Made {
     /// A running or satin object, or `Stitches` for parts that did not
     /// become an object.

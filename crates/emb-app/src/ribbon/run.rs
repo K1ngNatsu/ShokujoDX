@@ -590,11 +590,8 @@ impl AppState {
             Cmd::RecognizeObjects => self.open_recognize_objects(),
             Cmd::ExportOutlines => self.export_outlines_dialog(),
             Cmd::LoadPicture => self.import_bitmap_dialog(),
-            #[cfg(target_arch = "wasm32")]
-            Cmd::PastePicture => crate::web::not_in_the_browser(),
-            #[cfg(not(target_arch = "wasm32"))]
             Cmd::PastePicture => {
-                if !self.paste_picture() {
+                if !crate::web::paste_picture() && !self.paste_picture() {
                     self.message = tr("The clipboard has no picture. Copy a picture first.").into();
                 }
             }
@@ -776,6 +773,7 @@ impl AppState {
             Cmd::RepeatsWindow => self.open_repeats(),
             Cmd::About => self.about_window = true,
             Cmd::CheckUpdates => self.check_updates_now(ctx),
+            Cmd::BrowserData => crate::web::open_data(),
             Cmd::Library => self.focus_library = true,
             Cmd::ClipartPanel => self.focus_clipart = true,
             Cmd::CutterFile => self.cutter_file_dialog(),

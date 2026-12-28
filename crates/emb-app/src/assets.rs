@@ -127,13 +127,13 @@ impl AssetKind {
 pub fn files_in(kind: AssetKind, dir: &Path) -> Vec<PathBuf> {
     if kind == AssetKind::Hoops {
         let p = dir.join("hoops.toml");
-        return if p.is_file() { vec![p] } else { Vec::new() };
+        return if emb_geom::fs::is_file(&p) { vec![p] } else { Vec::new() };
     }
-    let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
+    let mut v: Vec<PathBuf> = emb_geom::fs::read_dir(dir)
         .map(|r| {
             r.flatten()
                 .map(|e| e.path())
-                .filter(|p| p.is_file() && kind.takes(p))
+                .filter(|p| emb_geom::fs::is_file(p) && kind.takes(p))
                 .collect()
         })
         .unwrap_or_default();
@@ -157,7 +157,7 @@ pub fn package_files(dirs: &[(AssetKind, PathBuf)], favorites: &PackageFavorites
     let mut out = Vec::new();
     for (kind, dir) in dirs {
         for p in files_in(*kind, dir) {
-            if let (Some(name), Ok(bytes)) = (p.file_name(), std::fs::read(&p)) {
+            if let (Some(name), Ok(bytes)) = (p.file_name(), emb_geom::fs::read(&p)) {
                 out.push((format!("{}/{}", kind.package_folder(), name.to_string_lossy()), bytes));
             }
         }
@@ -319,29 +319,27 @@ impl AppState {
 
     fn import_assets_dialog(&mut self, kind: AssetKind) {
         let Some(dir) = kind.dir() else {
-            // A browser has no folder for the files of the user.
-            #[cfg(target_arch = "wasm32")]
-            crate::web::not_in_the_browser();
             return;
         };
-        let Some(paths) = crate::dialog::FileDialog::new()
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(crate::i18n::fill(
                 "Import {}",
                 &[&crate::i18n::in_sentence(kind.label())],
             ))
-            .add_filter(kind.label(), kind.extensions())
-            .pick_files()
-        else {
-            return;
-        };
+            .add_filter(kind.label(), kind.extensions());
+        crate::dialog::open_many_then(dialog, self, move |st, paths| st.import_asset_files(kind, &dir, &paths));
+    }
+
+    /// Adds the files `paths` to the folder `dir` of the kind.
+    fn import_asset_files(&mut self, kind: AssetKind, dir: &Path, paths: &[PathBuf]) {
         let (mut files, mut errors) = (Vec::new(), Vec::new());
-        for p in &paths {
-            match std::fs::read(p) {
+        for p in paths {
+            match emb_geom::fs::read(p) {
                 Ok(b) => files.push((p.file_name().unwrap_or_default().to_string_lossy().into_owned(), b)),
                 Err(e) => errors.push(format!("{}: {e}", p.display())),
             }
         }
-        let mut done = self.import_assets_into(kind, &dir, &files, false);
+        let mut done = self.import_assets_into(kind, dir, &files, false);
         done.errors.extend(errors);
         self.message = done.lines(kind).join("; ");
     }
@@ -368,7 +366,7 @@ impl AppState {
         else {
             return;
         };
-        match crate::dialog::write(&p, crate::share::zip(&files)) {
+        match emb_geom::file::write(&p, crate::share::zip(&files)) {
             Ok(()) => self.message = crate::i18n::fill("Wrote {} ({} files)", &[&(p.display()), &(files.len())]),
             Err(e) => {
                 self.notice = Some(Notice {
@@ -380,14 +378,14 @@ impl AppState {
     }
 
     fn import_package_dialog(&mut self) {
-        let Some(p) = crate::dialog::FileDialog::new()
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Import a package of assets"))
-            .add_filter(tr("Zip file"), &["zip"])
-            .pick_file()
-        else {
-            return;
-        };
-        let r = std::fs::read(&p)
+            .add_filter(tr("Zip file"), &["zip"]);
+        crate::dialog::open_then(dialog, self, |st, p| st.import_package_file(&p));
+    }
+
+    fn import_package_file(&mut self, p: &Path) {
+        let r = emb_geom::fs::read(p)
             .map_err(|e| e.to_string())
             .and_then(|b| self.import_package(&b, &Self::asset_dirs()));
         match r {
@@ -455,12 +453,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         if ui.add_enabled(n > 0, egui::Button::new(tr("Export…"))).clicked() {
                             export = Some(kind);
                         }
-                        if ui
+                        if !crate::web::ON
+                            && ui
                             .add_enabled(dir.is_some(), egui::Button::new(tr("Open folder")))
                             .clicked()
                             && let Some(d) = &dir
                         {
-                            let _ = std::fs::create_dir_all(d);
+                            let _ = emb_geom::fs::create_dir_all(d);
                             let _ = crate::share::open_with_system(d);
                         }
                         ui.end_row();

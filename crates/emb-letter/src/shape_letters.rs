@@ -106,7 +106,7 @@ const JOIN_PASSES: usize = 3;
 /// A letter that [`find_letters`] found: its rings in the letter frame
 /// (the origin at the bottom left corner of its box, Y down) and the
 /// origin of its frame in lettering space.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FoundLetter {
     pub at: Point,
     pub rings: Vec<Vec<Point>>,
@@ -120,7 +120,7 @@ pub struct FoundLetter {
 }
 
 /// Letters of about the same size: one lettering object.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FoundGroup {
     /// The origin of lettering space in the design: the bottom left
     /// corner of the box of the letters.
@@ -1078,6 +1078,7 @@ fn on_threads<T: Send>(
                     }
                     if let Some(done) = done {
                         done.fetch_add(1, Ordering::Relaxed);
+                        emb_geom::progress::told();
                     }
                 }
             });

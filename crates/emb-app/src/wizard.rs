@@ -1736,18 +1736,16 @@ impl AppState {
     /// browser the picture comes in a later frame (an upload), and the
     /// wizard opens then.
     pub fn picture_to_design(&mut self) {
-        #[cfg(target_arch = "wasm32")]
-        if self.doc.design().backdrop.is_none() {
-            crate::web::upload_picture();
+        if self.doc.design().backdrop.is_some() {
+            self.open_wizard();
             return;
         }
-        if self.doc.design().backdrop.is_none() {
-            self.import_bitmap_dialog();
-            if self.doc.design().backdrop.is_none() {
-                return;
+        crate::dialog::open_then(self.picture_dialog(), self, |st, p| {
+            st.load_bitmap(&p, false);
+            if st.doc.design().backdrop.is_some() {
+                st.open_wizard();
             }
-        }
-        self.open_wizard();
+        });
     }
 
     /// Opens the Picture to design wizard on the backdrop picture.

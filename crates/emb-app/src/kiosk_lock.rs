@@ -147,10 +147,10 @@ impl KioskConfig {
 
     /// The settings in `path`, if they are right.
     fn read(path: &Path) -> Option<KioskConfig> {
-        if std::fs::metadata(path).ok()?.len() > MAX_FILE_BYTES {
+        if emb_geom::fs::metadata(path).ok()?.len() > MAX_FILE_BYTES {
             return None;
         }
-        let mut c: KioskConfig = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+        let mut c: KioskConfig = serde_json::from_str(&emb_geom::fs::read_to_string(path).ok()?).ok()?;
         c.max_letters = c.max_letters.min(MAX_LETTERS);
         c.banner = c.banner.chars().take(MAX_BANNER).collect();
         Some(c)
@@ -209,14 +209,14 @@ impl AppState {
             return;
         }
         // A second program can have changed other settings since.
-        let disk = (self.kiosk_file.as_ref().filter(|p| p.exists())).and_then(|p| KioskConfig::read(p));
+        let disk = (self.kiosk_file.as_ref().filter(|p| emb_geom::fs::there(p))).and_then(|p| KioskConfig::read(p));
         let old = std::mem::replace(&mut self.kiosk_config, c);
         if let Some(disk) = disk {
             self.kiosk_config.take_unchanged(&old, disk);
         }
         if let Some(p) = &self.kiosk_file {
             if let Some(dir) = p.parent() {
-                std::fs::create_dir_all(dir).ok();
+                emb_geom::fs::create_dir_all(dir).ok();
             }
             let text = serde_json::to_string_pretty(&self.kiosk_config).unwrap_or_default();
             if let Err(e) = emb_geom::file::write(p, text) {

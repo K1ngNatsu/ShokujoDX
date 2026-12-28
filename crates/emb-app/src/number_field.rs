@@ -29,7 +29,7 @@ const SCROLL_GAP: f64 = 0.5;
 /// A burst of the wheel on a field ends after this time with no turn, in s.
 const BURST_END: f64 = 0.6;
 /// The points of a touchpad (or of a browser) for one step of a field.
-const POINTS_PER_STEP: f32 = if cfg!(target_arch = "wasm32") { 100.0 } else { 50.0 };
+const POINTS_PER_STEP: f32 = if crate::web::ON { 100.0 } else { 50.0 };
 
 /// The get-and-set function of a value (as in egui's widgets).
 type GetSet<'a> = Box<dyn FnMut(Option<f64>) -> f64 + 'a>;

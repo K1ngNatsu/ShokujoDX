@@ -121,7 +121,7 @@ impl Lesson {
             state: state.clone(),
         });
         if let Some(path) = kept_file(st, &self.id) {
-            let made = path.parent().is_none_or(|d| std::fs::create_dir_all(d).is_ok());
+            let made = path.parent().is_none_or(|d| emb_geom::fs::create_dir_all(d).is_ok());
             if made && let Err(e) = emb_model::project::save(st.doc.design(), &path) {
                 eprintln!("the design of the lesson is not kept: {e}");
             }
@@ -139,7 +139,7 @@ impl AppState {
         at > 0
             && (self.lesson_tab(id).is_some()
                 || self.lesson_kept.as_ref().is_some_and(|k| k.id == id && k.at == at)
-                || kept_file(self, id).is_some_and(|p| p.is_file())
+                || kept_file(self, id).is_some_and(|p| emb_geom::fs::is_file(&p))
                 || Lesson::new(id, at).is_ok_and(|l| !l.opens_before(at)))
     }
 
@@ -207,7 +207,7 @@ impl AppState {
     /// Forgets the design of a lesson that is finished.
     pub(super) fn forget_lesson(&mut self, id: &str) {
         if let Some(path) = kept_file(self, id) {
-            let _ = std::fs::remove_file(path);
+            let _ = emb_geom::fs::remove_file(path);
         }
         self.lesson_kept = None;
         self.lesson_doc = None;

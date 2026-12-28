@@ -397,6 +397,9 @@ impl AppState {
     /// File > Send to USB: sends the open design to the stick of its
     /// machine, or opens the window to choose the stick.
     pub fn send_to_usb(&mut self) {
+        if crate::web::desktop_only() {
+            return;
+        }
         self.send_now(None);
     }
 
@@ -432,6 +435,9 @@ impl AppState {
 
     /// Opens the Send to USB window (to choose the stick and the folder).
     pub fn open_send_dialog(&mut self, library: Option<Vec<PathBuf>>) {
+        if crate::web::desktop_only() {
+            return;
+        }
         let drives = self.drives();
         let target = self
             .settings

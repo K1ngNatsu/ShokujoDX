@@ -1108,7 +1108,7 @@ pub fn high_contrast(theme: egui::Theme) -> egui::Visuals {
 
 /// The folder of the program in the user's configuration folder: `ShokujoDX`
 /// (on Linux `shokujodx`, as the other Linux names).
-const FOLDER: &str = if cfg!(any(windows, target_os = "macos")) {
+const FOLDER: &str = if cfg!(any(windows, target_os = "macos", target_arch = "wasm32")) {
     "ShokujoDX"
 } else {
     "shokujodx"
@@ -1128,9 +1128,9 @@ const OLD_FOLDERS: [&str; 2] = [
 /// use the name Ariadne, so its folder must have our settings file; the
 /// name `emb-digitizer` is ours only.
 fn ours(dir: &std::path::Path) -> bool {
-    dir.is_dir()
+    emb_geom::fs::is_dir(dir)
         && (dir.ends_with("emb-digitizer")
-            || std::fs::read_to_string(dir.join("settings.json")).is_ok_and(|s| s.contains("\"nudge_large_mm\"")))
+            || emb_geom::fs::read_to_string(dir.join("settings.json")).is_ok_and(|s| s.contains("\"nudge_large_mm\"")))
 }
 
 /// The folder of the program in the configuration folder `base`. The
@@ -1139,11 +1139,11 @@ fn ours(dir: &std::path::Path) -> bool {
 /// fails, the old folder stays in use.
 pub fn program_folder(base: &std::path::Path) -> std::path::PathBuf {
     let new = base.join(FOLDER);
-    if new.exists() {
+    if emb_geom::fs::there(&new) {
         return new;
     }
     if let Some(old) = OLD_FOLDERS.iter().map(|f| base.join(f)).find(|d| ours(d))
-        && std::fs::rename(&old, &new).is_err()
+        && emb_geom::fs::rename(&old, &new).is_err()
     {
         return old;
     }
@@ -1153,7 +1153,10 @@ pub fn program_folder(base: &std::path::Path) -> std::path::PathBuf {
 /// The settings file: `settings.json` in the folder of the program
 /// ([`program_folder`]) in the user's configuration folder.
 pub fn settings_path() -> Option<std::path::PathBuf> {
-    let base = if cfg!(windows) {
+    let base = if crate::web::ON {
+        // The disk of the page (ADR 0390).
+        Some(std::path::PathBuf::from("/"))
+    } else if cfg!(windows) {
         std::env::var_os("APPDATA").map(std::path::PathBuf::from)
     } else if cfg!(target_os = "macos") {
         std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Library/Application Support"))
@@ -1172,27 +1175,23 @@ pub fn settings_path() -> Option<std::path::PathBuf> {
 pub fn keep_bad_file(path: &std::path::Path) -> Option<std::path::PathBuf> {
     let stem = path.file_stem()?.to_string_lossy().into_owned();
     let ext = path.extension()?.to_string_lossy().into_owned();
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = emb_geom::fs::read(path).ok()?;
     let copy = (1..)
         .map(|n| match n {
             1 => format!("{stem}.bad.{ext}"),
             n => format!("{stem}.bad-{n}.{ext}"),
         })
         .map(|name| path.with_file_name(name))
-        .find(|p| !p.exists() || std::fs::read(p).is_ok_and(|b| b == bytes))?;
-    if !copy.exists() {
-        std::fs::copy(path, &copy).ok()?;
+        .find(|p| !emb_geom::fs::there(p) || emb_geom::fs::read(p).is_ok_and(|b| b == bytes))?;
+    if !emb_geom::fs::there(&copy) {
+        emb_geom::fs::copy(path, &copy).ok()?;
     }
     Some(copy)
 }
 
-/// The bytes of the saved settings: the settings file, or in the browser
-/// the storage of the page.
+/// The bytes of the settings file.
 fn saved_bytes() -> Option<Vec<u8>> {
-    #[cfg(target_arch = "wasm32")]
-    return crate::web::stored(crate::web::SETTINGS_KEY).map(String::into_bytes);
-    #[cfg(not(target_arch = "wasm32"))]
-    settings_path().and_then(|p| std::fs::read(p).ok())
+    settings_path().and_then(|p| emb_geom::fs::read(p).ok())
 }
 
 /// The text for the user when a part of the settings is not right.
@@ -1222,23 +1221,11 @@ impl Settings {
     /// the text for the user (the review of 2026-12-21: one unknown value
     /// put all settings back, and the start wrote them at once).
     pub fn load_and_keep() -> (Settings, Vec<String>) {
-        // The browser has no file to keep a copy of.
-        #[cfg(target_arch = "wasm32")]
-        {
-            let Some(bytes) = saved_bytes() else {
-                return Default::default();
-            };
-            let (s, all) = Settings::from_bytes(&bytes);
-            let lines = if all { Vec::new() } else { vec![part_not_read()] };
-            (s, lines)
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         settings_path().map_or_else(Default::default, |p| Settings::read_and_keep(&p))
     }
 
-    #[cfg(any(not(target_arch = "wasm32"), test))]
     fn read_and_keep(p: &std::path::Path) -> (Settings, Vec<String>) {
-        let Ok(bytes) = std::fs::read(p) else {
+        let Ok(bytes) = emb_geom::fs::read(p) else {
             return Default::default();
         };
         let (s, all) = Settings::from_bytes(&bytes);
@@ -1297,13 +1284,10 @@ impl Settings {
         let base = serde_json::to_value(base).map_err(|e| e.to_string())?;
         let disk = saved_bytes().and_then(|b| serde_json::from_slice(&b).ok());
         let s = serde_json::to_string_pretty(&merged(ours, &base, disk)).map_err(|e| e.to_string())?;
-        #[cfg(target_arch = "wasm32")]
-        return crate::web::store(crate::web::SETTINGS_KEY, &s);
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let p = settings_path().ok_or("no configuration folder")?;
             if let Some(dir) = p.parent() {
-                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+                emb_geom::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
             }
             emb_geom::file::write(&p, s).map_err(|e| format!("{}: {e}", p.display()))
         }

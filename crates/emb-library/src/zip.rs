@@ -7,7 +7,7 @@
 //! of files, the size of each design and the sum of the sizes. Files with
 //! a password and zip64 archives are not read.
 
-use std::fs::File;
+use emb_geom::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -58,7 +58,10 @@ pub fn is_zip(path: &Path) -> bool {
 /// The archive and the path in it, for the path of a design in an archive.
 /// `None` for a usual path.
 pub fn split(path: &Path) -> Option<(PathBuf, String)> {
-    let zip = path.ancestors().skip(1).find(|a| is_zip(a) && a.is_file())?;
+    let zip = path
+        .ancestors()
+        .skip(1)
+        .find(|a| is_zip(a) && emb_geom::fs::is_file(a))?;
     let inner = path.strip_prefix(zip).ok()?;
     let name = inner
         .components()
@@ -215,7 +218,7 @@ fn read_member<F: Read + Seek>(f: &mut F, m: &Member) -> Result<Vec<u8>, String>
 /// The bytes of a design file: a usual file, or a file in an archive.
 pub fn read_file(path: &Path) -> Result<Vec<u8>, String> {
     let Some((zip, name)) = split(path) else {
-        return std::fs::read(path).map_err(|e| e.to_string());
+        return emb_geom::fs::read(path).map_err(|e| e.to_string());
     };
     let mut f = File::open(&zip).map_err(|e| e.to_string())?;
     let members = list_again(&zip, &mut f)?;

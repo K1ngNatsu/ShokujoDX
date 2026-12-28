@@ -74,7 +74,8 @@ pub fn file_commands() -> Vec<(Cmd, &'static str)> {
         .iter()
         .flat_map(|g| {
             let name = (g.name)();
-            (g.items)().into_iter().map(move |(cmd, _)| (cmd, name))
+            let here = (g.items)().into_iter().filter(|(cmd, _)| cmd.here());
+            here.map(move |(cmd, _)| (cmd, name))
         })
         .collect()
 }
@@ -174,11 +175,15 @@ pub const FILE_GROUPS: [FileGroup; 9] = [
         name: || tr("Manage"),
         main: None,
         items: || {
-            vec![
+            let mut all = vec![
                 (Cmd::Assets, tr("My Assets…")),
                 (Cmd::CheckUpdates, tr("Check for Updates…")),
                 (Cmd::About, tr("About…")),
-            ]
+            ];
+            if crate::web::ON {
+                all.insert(1, (Cmd::BrowserData, tr("Data in This Browser…")));
+            }
+            all
         },
     },
     FileGroup {
@@ -292,7 +297,8 @@ pub(super) fn file_menu(ui: &mut egui::Ui, st: &mut AppState) {
     ui.separator();
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button(crate::i18n::fill("{}  Exit", &[&(ph::SIGN_OUT)])).clicked() {
+            // (The browser closes a page.)
+            if !crate::web::ON && ui.button(crate::i18n::fill("{}  Exit", &[&(ph::SIGN_OUT)])).clicked() {
                 st.request(Pending::Quit);
                 close = true;
             }
@@ -453,7 +459,7 @@ fn show_page(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, page: FilePage, 
     }
     let mut ran = false;
     if let Some(g) = group {
-        for (cmd, text) in (g.items)() {
+        for (cmd, text) in (g.items)().into_iter().filter(|(cmd, _)| cmd.here()) {
             let (icon, _, tip) = cmd.meta();
             let glyph = match icon {
                 Icon::Glyph(g) => g,

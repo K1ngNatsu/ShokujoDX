@@ -599,7 +599,7 @@ fn files(ui: &mut egui::Ui, st: &mut AppState, layers: Option<&[ObjectId]>) {
             }
             let help = tr("Delete the selected one from your folder. Designs keep their copy.");
             if user_items::delete_button(ui, &mut st.blends.asked, Some(&file), help) {
-                let gone = std::fs::remove_file(&file).map_err(|e| e.to_string());
+                let gone = emb_geom::fs::remove_file(&file).map_err(|e| e.to_string());
                 let of = st.blends.pick.take().map_or(String::new(), |b| b.name);
                 st.blends.file = None;
                 done = Some(gone.map(|()| fill("{} deleted.", &[&of])));

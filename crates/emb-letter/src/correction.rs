@@ -57,8 +57,8 @@ pub fn file_in(dir: &std::path::Path, family: &str) -> std::path::PathBuf {
     let path = dir.join(file_name(family));
     let old = dir.join(plain_name(family));
     if path != old
-        && !path.is_file()
-        && old.is_file()
+        && !emb_geom::fs::is_file(&path)
+        && emb_geom::fs::is_file(&old)
         && Corrections::load(&old).is_ok_and(|c| c.family.eq_ignore_ascii_case(family))
     {
         return old;
@@ -311,13 +311,13 @@ impl Corrections {
     }
 
     pub fn load(path: &std::path::Path) -> Result<Corrections, String> {
-        let s = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let s = emb_geom::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         Corrections::from_json(&s).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     pub fn save(&self, path: &std::path::Path) -> Result<(), String> {
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
         emb_geom::file::write(path, self.to_json()).map_err(|e| format!("{}: {e}", path.display()))
     }

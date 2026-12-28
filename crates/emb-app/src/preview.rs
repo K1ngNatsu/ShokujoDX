@@ -43,7 +43,66 @@ pub struct PlanView {
 struct PlanJob {
     state: u64,
     rx: mpsc::Receiver<(Made, StitchCache)>,
+    /// The same from the worker of a page (ADR 0391), which keeps the cache.
+    page: Option<mpsc::Receiver<(StitchPlan, f64)>>,
 }
+
+/// The stitch plan of a design, made by the worker of a page.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct PlanTask {
+    design: emb_model::Design,
+    revisions: Vec<u64>,
+    opts: PlanOptions,
+}
+
+/// The design without its pictures: they do not sew, and they can be large.
+pub fn without_pictures(design: &emb_model::Design) -> emb_model::Design {
+    let mut d = design.clone();
+    d.backdrop = None;
+    d.pictures.clear();
+    d.fabric_pictures.clear();
+    d.product = None;
+    d
+}
+
+impl PlanTask {
+    pub fn new(design: &emb_model::Design, opts: PlanOptions) -> PlanTask {
+        let design = without_pictures(design);
+        PlanTask {
+            revisions: design.revisions(),
+            design,
+            opts,
+        }
+    }
+}
+
+impl crate::background::Task for PlanTask {
+    const NAME: &'static str = "stitch-plan";
+    type Out = (StitchPlan, f64);
+
+    fn run(mut self, _: &crate::background::Go) -> (StitchPlan, f64) {
+        thread_local! {
+            static CACHE: std::cell::RefCell<StitchCache> = std::cell::RefCell::default();
+        }
+        let t0 = crate::clock::Instant::now();
+        self.design.take_revisions(&self.revisions);
+        let plan = CACHE.with(|c| {
+            let c = &mut c.borrow_mut();
+            let plan = build_plan(&self.design, &self.opts, c);
+            c.trim(self.design.objects().len());
+            plan
+        });
+        (plan, t0.elapsed().as_secs_f64() * 1000.0)
+    }
+}
+
+/// In a page, a plan that took longer than this comes from the worker.
+const INLINE_PLAN_MS: f64 = 30.0;
+
+/// In a page, the first plan of a design with more objects than this, or
+/// with a larger file, comes from the worker: the size of its paths says
+/// nothing exact about the time, but a small design is ready at once here.
+const INLINE_OBJECTS: usize = 25;
 
 /// What a plan thread made.
 struct Made {
@@ -73,21 +132,26 @@ fn make(state: u64, design: &emb_model::Design, opts: &PlanOptions, cache: &mut 
     let t0 = crate::clock::Instant::now();
     let plan = build_plan(design, opts, cache);
     cache.trim(design.objects().len());
-    let back = design.from_hoop_transform();
-    let segments = emb_render::segments(&plan.stitches)
-        .into_iter()
-        .map(|mut s| {
-            s.a = back.apply(s.a);
-            s.b = back.apply(s.b);
-            (s, color32(s.color))
-        })
-        .collect();
+    let segments = segments_of(design, &plan);
     Made {
         state,
         plan,
         segments,
         build_ms: t0.elapsed().as_secs_f64() * 1000.0,
     }
+}
+
+/// The segments of the plan in canvas coordinates.
+fn segments_of(design: &emb_model::Design, plan: &StitchPlan) -> Vec<(Segment, Color32)> {
+    let back = design.from_hoop_transform();
+    emb_render::segments(&plan.stitches)
+        .into_iter()
+        .map(|mut s| {
+            s.a = back.apply(s.a);
+            s.b = back.apply(s.b);
+            (s, color32(s.color))
+        })
+        .collect()
 }
 
 impl AppState {
@@ -109,9 +173,12 @@ impl AppState {
         let state = self.doc.state_id();
         self.plan_waits = false;
         if let Some(job) = self.plan_view.as_mut().and_then(|p| p.job.take()) {
-            match job.rx.recv() {
-                Ok((made, cache)) => self.adopt(made, cache),
-                Err(_) => self.lost_job(job.state),
+            // (A page cannot wait: the plan is made here, below.)
+            if job.page.is_none() {
+                match job.rx.recv() {
+                    Ok((made, cache)) => self.adopt(made, cache),
+                    Err(_) => self.lost_job(job.state),
+                }
             }
         }
         if self.plan_view.as_ref().is_none_or(|p| p.state != state) {
@@ -139,6 +206,18 @@ impl AppState {
             self.plan_change = (state, crate::clock::Instant::now());
         }
         self.poll_plan(Duration::ZERO);
+        if self.plan_view.is_none() && self.plan_by_worker() {
+            // No stitches show until the worker of the page has them.
+            self.plan_view = Some(PlanView {
+                state: u64::MAX,
+                plan: Arc::default(),
+                segments: Arc::default(),
+                build_ms: f64::INFINITY,
+                job: None,
+                failed: None,
+                repaint: None,
+            });
+        }
         let Some(p) = &self.plan_view else {
             // The first plan of the design is made here.
             return self.plan_view();
@@ -163,6 +242,12 @@ impl AppState {
         p
     }
 
+    /// In a page, the worker makes the plan of a design that is not small.
+    fn plan_by_worker(&self) -> bool {
+        let slow = self.plan_view.as_ref().is_some_and(|p| p.build_ms > INLINE_PLAN_MS);
+        crate::web::ON && (slow || self.doc.design().objects().len() > INLINE_OBJECTS)
+    }
+
     /// The context that paints the plan (the canvas gives it each frame).
     pub fn paint_plan_in(&mut self, ctx: &egui::Context) {
         if let Some(p) = self.plan_view.as_mut()
@@ -175,6 +260,18 @@ impl AppState {
     /// Starts a thread that makes the plan of the design as it is now. If
     /// no thread can start, the plan is made here.
     fn start_plan_job(&mut self, state: u64) {
+        if self.plan_by_worker() {
+            let task = PlanTask::new(self.doc.design(), self.plan_options());
+            let started = crate::background::start(task, &Default::default(), || ());
+            if let (Ok(page), Some(p)) = (started, self.plan_view.as_mut()) {
+                p.job = Some(PlanJob {
+                    state,
+                    rx: mpsc::channel().1,
+                    page: Some(page),
+                });
+            }
+            return;
+        }
         let design = self.doc.design().clone();
         let opts = self.plan_options();
         let mut cache = std::mem::take(&mut self.stitch_cache);
@@ -193,7 +290,7 @@ impl AppState {
         match thread.spawn(work) {
             Ok(_) => {
                 if let Some(p) = self.plan_view.as_mut() {
-                    p.job = Some(PlanJob { state, rx });
+                    p.job = Some(PlanJob { state, rx, page: None });
                 }
             }
             Err(_) => {
@@ -211,6 +308,29 @@ impl AppState {
         let Some(job) = self.plan_view.as_mut().and_then(|p| p.job.take()) else {
             return;
         };
+        if let Some(page) = &job.page {
+            match page.try_recv() {
+                Ok((plan, ms)) => {
+                    let made = Made {
+                        state: job.state,
+                        segments: segments_of(self.doc.design(), &plan),
+                        plan,
+                        // The next one comes from the worker too: it has the
+                        // stitches of the objects that do not change.
+                        build_ms: ms.max(INLINE_PLAN_MS + 1.0),
+                    };
+                    let cache = std::mem::take(&mut self.stitch_cache);
+                    self.adopt(made, cache);
+                }
+                Err(mpsc::TryRecvError::Empty) => {
+                    if let Some(p) = self.plan_view.as_mut() {
+                        p.job = Some(job);
+                    }
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.lost_job(job.state),
+            }
+            return;
+        }
         match job.rx.recv_timeout(wait) {
             Ok((made, cache)) => self.adopt(made, cache),
             Err(mpsc::RecvTimeoutError::Timeout) => {

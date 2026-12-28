@@ -75,9 +75,9 @@ impl RouteStore {
         build.hash(&mut h);
         let id = format!("{:016x}", h.finish());
         let mine = dir.join(&id);
-        std::fs::create_dir_all(&mine).ok()?;
+        emb_geom::fs::create_dir_all(&mine).ok()?;
         let mut old = Vec::new();
-        for e in std::fs::read_dir(&dir).ok()?.flatten() {
+        for e in emb_geom::fs::read_dir(&dir).ok()?.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
             if name == id {
                 continue;
@@ -87,21 +87,27 @@ impl RouteStore {
                 old.push(e.path());
                 continue;
             }
-            let to = dir.join(format!("{name}.{}{STORE_OLD}", std::process::id()));
-            if std::fs::rename(e.path(), &to).is_ok() {
+            let to = dir.join(format!("{name}.{}{STORE_OLD}", emb_geom::fs::program_id()));
+            if emb_geom::fs::rename(e.path(), &to).is_ok() {
                 old.push(to);
             }
         }
         if !old.is_empty() {
-            std::thread::spawn(move || {
+            let delete = move || {
                 for p in old {
-                    let _ = if p.is_dir() {
-                        std::fs::remove_dir_all(p)
+                    let _ = if emb_geom::fs::is_dir(&p) {
+                        emb_geom::fs::remove_dir_all(p)
                     } else {
-                        std::fs::remove_file(p)
+                        emb_geom::fs::remove_file(p)
                     };
                 }
-            });
+            };
+            // A page has no threads, and its files are in memory.
+            if cfg!(target_arch = "wasm32") {
+                delete();
+            } else {
+                std::thread::spawn(delete);
+            }
         }
         Some(RouteStore { dir: mine })
     }
@@ -292,10 +298,10 @@ impl Shared {
     fn stored(&self, glyph: u16) -> Option<Option<Arc<Vec<ObjectKind>>>> {
         let dir = self.store.lock().ok()?.clone()?;
         let file = dir.join(format!("{glyph}.json"));
-        if std::fs::metadata(&file).ok()?.len() > MAX_STORED_BYTES {
+        if emb_geom::fs::metadata(&file).ok()?.len() > MAX_STORED_BYTES {
             return None;
         }
-        let bytes = std::fs::read(file).ok()?;
+        let bytes = emb_geom::fs::read(file).ok()?;
         let parts: Option<Vec<StoredPart>> = serde_json::from_slice(&bytes).ok()?;
         let Some(parts) = parts else {
             return Some(None);
@@ -374,12 +380,12 @@ impl Shared {
         };
         // A whole file or none: written to a file of its own, then moved;
         // a file that is not moved is deleted.
-        let tmp = dir.join(format!("{glyph}.{}.tmp", std::process::id()));
-        if std::fs::create_dir_all(&dir).is_ok()
-            && (std::fs::write(&tmp, bytes).is_err()
-                || std::fs::rename(&tmp, dir.join(format!("{glyph}.json"))).is_err())
+        let tmp = dir.join(format!("{glyph}.{}.tmp", emb_geom::fs::program_id()));
+        if emb_geom::fs::create_dir_all(&dir).is_ok()
+            && (emb_geom::fs::write(&tmp, bytes).is_err()
+                || emb_geom::fs::rename(&tmp, dir.join(format!("{glyph}.json"))).is_err())
         {
-            let _ = std::fs::remove_file(&tmp);
+            let _ = emb_geom::fs::remove_file(&tmp);
         }
     }
 
@@ -394,9 +400,6 @@ impl Shared {
     fn mode(&self) -> RouteMode {
         match self.mode.load(Ordering::Relaxed) {
             0 => RouteMode::Wait,
-            // A browser cannot start the route thread (the browser trial of
-            // P15): the route is made when the letter is laid out.
-            1 if cfg!(target_arch = "wasm32") => RouteMode::Wait,
             1 => RouteMode::Background,
             _ => RouteMode::Off,
         }
@@ -404,6 +407,11 @@ impl Shared {
 
     /// Starts the route thread if it does not run.
     fn start(self: &Arc<Self>) {
+        // A page has no threads: the program takes the letters that wait
+        // ([`Font::waiting`]).
+        if cfg!(target_arch = "wasm32") {
+            return;
+        }
         if self.working.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -439,6 +447,16 @@ impl Shared {
             }
         });
     }
+}
+
+/// What another process needs to make the same letters as a [`Font`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FontParcel {
+    #[serde(with = "emb_geom::packed")]
+    data: Vec<u8>,
+    index: u32,
+    variations: Vec<(String, f32)>,
+    finder: crate::stroke::Finder,
 }
 
 /// One font face, with a cache of the glyph shapes made from it and of the
@@ -677,6 +695,61 @@ impl Font {
             }
             RouteMode::Off => None,
         }
+    }
+
+    /// The font for another process ([`Font::of_parcel`]).
+    pub fn parcel(&self) -> FontParcel {
+        FontParcel {
+            data: self.shared.data.to_vec(),
+            index: self.shared.index,
+            variations: (self.shared.variations.iter())
+                .map(|(tag, value)| (tag.to_string(), *value))
+                .collect(),
+            finder: self.shared.finder,
+        }
+    }
+
+    /// The font of a [`Font::parcel`]. It has no kerning table and no route
+    /// store.
+    pub fn of_parcel(p: FontParcel) -> Result<Font, FontError> {
+        let variations: Vec<(&str, f32)> = p.variations.iter().map(|(t, v)| (t.as_str(), *v)).collect();
+        let font = Font::from_bytes_with(p.data, p.index, &variations)?;
+        Ok(if p.finder == crate::stroke::Finder::default() {
+            font
+        } else {
+            font.with_finder(p.finder)
+        })
+    }
+
+    /// The letters that wait for their route, where the program makes the
+    /// routes and not a thread (a page). [`Font::routing`] is `true` until
+    /// [`Font::give_routes`] has them.
+    pub fn waiting(&self) -> Vec<u16> {
+        let Ok(mut todo) = self.shared.todo.lock() else {
+            return Vec::new();
+        };
+        if self.shared.working.load(Ordering::Acquire) || todo.is_empty() {
+            return Vec::new();
+        }
+        self.shared.working.store(true, Ordering::Release);
+        std::mem::take(&mut *todo)
+    }
+
+    /// The routes of the letters of [`Font::waiting`]. A letter with no
+    /// route here keeps none.
+    pub fn give_routes(&self, asked: &[u16], mut made: HashMap<u16, Vec<ObjectKind>>) {
+        for &g in asked {
+            let route = made.remove(&g).map(Arc::new);
+            self.shared.keep(g, &route);
+            if let Ok(mut r) = self.shared.routes.lock() {
+                r.insert(g, route);
+            }
+            self.shared.made.fetch_add(1, Ordering::AcqRel);
+        }
+        if let Ok(mut t) = self.shared.todo.lock() {
+            t.retain(|g| !asked.contains(g));
+        }
+        self.shared.working.store(false, Ordering::Release);
     }
 
     /// `true` if the route of the glyph is made (no route is made now).

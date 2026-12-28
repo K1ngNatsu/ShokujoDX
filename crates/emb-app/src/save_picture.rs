@@ -167,7 +167,7 @@ impl AppState {
         let work = self.picture_work(b);
         let p = path.to_path_buf();
         let job: crate::jobs::Work = Box::new(move || {
-            crate::dialog::write(&p, work().png()).map_err(|e| format!("{}: {e}", p.display()))?;
+            emb_geom::file::write(&p, work().png()).map_err(|e| format!("{}: {e}", p.display()))?;
             Ok(crate::jobs::JobOutput {
                 message: fill("Saved {}", &[&p.display()]),
                 files: vec![p],

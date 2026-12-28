@@ -304,7 +304,7 @@ impl AppState {
             .clone()
             .filter(|t| !t.rows.is_empty())
             .ok_or(tr("The list has no names."))?;
-        crate::dialog::make_folder(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        emb_geom::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         let base = file_part(&d.name);
         // All files or none, and no file that is not from the names of this
         // design is written over (P32, ADR 0345).
@@ -737,7 +737,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .map(|n| crate::i18n::fill("{} names of the team are in the list.", &[&n])),
             TeamAct::Delete(p) => {
                 st.team_window.teams = None;
-                std::fs::remove_file(&p)
+                emb_geom::fs::remove_file(&p)
                     .map(|()| crate::i18n::fill("Deleted {}", &[&p.display()]))
                     .map_err(|e| format!("{}: {e}", p.display()))
             }
@@ -752,7 +752,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             .set_title(tr("Import names"))
             .add_filter(tr("Name lists"), &["csv", "txt", "tsv"])
             .set_directory(st.dialog_dir());
-        crate::dialog::open_then(dialog, st, |st, p| match crate::dialog::read(&p).map(|b| text_of(&b)) {
+        crate::dialog::open_then(dialog, st, |st, p| match emb_geom::fs::read(&p).map(|b| text_of(&b)) {
             Ok(text) => {
                 let mut tn = st.doc.design().team_names.clone().unwrap_or_default();
                 let n = tn.import_text(&text, st.team_window.header);

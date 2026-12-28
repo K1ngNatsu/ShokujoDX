@@ -579,7 +579,7 @@ fn load_catalogs() -> (HoopCatalog, MachineCatalog, emb_model::FabricCatalog, St
     let hoops = dirs
         .iter()
         .map(|d| d.join("hoops.toml"))
-        .find(|p| p.is_file())
+        .find(|p| emb_geom::fs::is_file(p))
         .and_then(|p| match HoopCatalog::load(&p) {
             Ok(c) => Some(c),
             Err(e) => {
@@ -592,7 +592,7 @@ fn load_catalogs() -> (HoopCatalog, MachineCatalog, emb_model::FabricCatalog, St
     let machines = dirs
         .iter()
         .map(|d| d.join("machines.toml"))
-        .find(|p| p.is_file())
+        .find(|p| emb_geom::fs::is_file(p))
         .and_then(
             |p| match MachineCatalog::load(&p).and_then(|m| m.validate_hoops(&hoops).map(|_| m)) {
                 Ok(c) => Some(c),
@@ -607,9 +607,9 @@ fn load_catalogs() -> (HoopCatalog, MachineCatalog, emb_model::FabricCatalog, St
     let fabrics = dirs
         .iter()
         .map(|d| d.join("fabrics.toml"))
-        .find(|p| p.is_file())
+        .find(|p| emb_geom::fs::is_file(p))
         .and_then(|p| {
-            match std::fs::read_to_string(&p)
+            match emb_geom::fs::read_to_string(&p)
                 .map_err(|e| format!("{}: {e}", p.display()))
                 .and_then(|s| emb_model::FabricCatalog::from_toml_str(&s).map_err(|e| e.to_string()))
             {
@@ -776,13 +776,16 @@ impl EmbApp {
         let dock = default_dock();
 
         let mut state = AppState::new(hoops, machines, message);
-        // The browser trial: no threads, so the 3D tiles are made in the
-        // frame.
-        if cfg!(target_arch = "wasm32") {
+        // A page has no threads: the 3D tiles are made in the frame.
+        if crate::web::ON {
             state.stitch_tiles.sync = true;
             state.stitch_tiles.frame_budget = Some(crate::clock::Duration::from_millis(30));
         }
-        let (settings, mut unread) = crate::workspace::Settings::load_and_keep();
+        let (mut settings, mut unread) = crate::workspace::Settings::load_and_keep();
+        // The library of a page is the designs that stay in the browser.
+        if let Some(folder) = crate::web::library_folder() {
+            settings.library_folders = vec![folder];
+        }
         state.settings_saved = settings.clone();
         state.settings = settings;
         state.refresh_logo();
@@ -793,7 +796,7 @@ impl EmbApp {
         state.apply_view_options(state.settings.view);
         // The user's own hoops (Hoop > My Hoops) and machines (Hoop > My
         // Machines), before the start design takes the user's machine.
-        if let Some(p) = crate::hoops::user_hoops_path().filter(|p| p.is_file()) {
+        if let Some(p) = crate::hoops::user_hoops_path().filter(|p| emb_geom::fs::is_file(p)) {
             match HoopCatalog::load(&p) {
                 Ok(user) => state.add_user_hoops(user),
                 Err(e) => unread.extend(unread_lines(
@@ -803,7 +806,7 @@ impl EmbApp {
             }
         }
         let mut mend_machines = false;
-        if let Some(p) = crate::my_machines::user_machines_path().filter(|p| p.is_file()) {
+        if let Some(p) = crate::my_machines::user_machines_path().filter(|p| emb_geom::fs::is_file(p)) {
             match MachineCatalog::load(&p) {
                 Ok(mut user) => {
                     // A machine with a hoop that is not there loads without
@@ -2220,6 +2223,13 @@ impl TabViewer for AppState {
 }
 
 impl eframe::App for EmbApp {
+    /// The page asks for the program when it goes away
+    /// ([`EmbApp::keep_for_later`]).
+    #[cfg(target_arch = "wasm32")]
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+
     /// On a touch screen in the browser, egui knows the touch screen from
     /// the first frame (`web::touch_hint`), and a palm on the screen is not
     /// input while a pen is in use (`web::pen_filter`). A window that loses
@@ -2227,15 +2237,10 @@ impl eframe::App for EmbApp {
     /// not keep them and a gesture of two fingers ends (the audit of
     /// 2026-12-08).
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            if crate::web::touch_hint(raw) {
-                self.state.touch_seen = true;
-            }
-            crate::web::pen_filter(ctx, raw);
+        if crate::web::touch_hint(raw) {
+            self.state.touch_seen = true;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        let _ = ctx;
+        crate::web::pen_filter(ctx, raw);
         if raw
             .events
             .iter()
@@ -2306,18 +2311,35 @@ impl EmbApp {
         // A file from another process (one program, ADR 0175): it opens in
         // a tab, and the window comes to the front. A browser has no other
         // process, so it only keeps the heartbeat of the backups.
-        #[cfg(not(target_arch = "wasm32"))]
-        if !st.close_now && !st.kiosk_locked() && st.read_inbox(crate::clock::Instant::now()) {
+        if !crate::web::ON && !st.close_now && !st.kiosk_locked() && st.read_inbox(crate::clock::Instant::now()) {
             show(ctx);
         }
         st.poll_jobs();
         if st.close_now || !ctx.input(|i| i.pointer.any_down()) {
             st.write_settings();
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        ctx.request_repaint_after(crate::one_program::POLL);
-        #[cfg(target_arch = "wasm32")]
-        ctx.request_repaint_after(crate::backup::HEARTBEAT);
+        ctx.request_repaint_after(if crate::web::ON {
+            crate::backup::HEARTBEAT
+        } else {
+            crate::one_program::POLL
+        });
+    }
+
+    /// The page of a browser goes away, maybe for good: the open designs
+    /// come back at the next start, as after a quit (ADR 0175). The program
+    /// goes on if the page shows again.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn keep_for_later(&mut self) {
+        let st = &mut self.state;
+        let kept = if st.settings.restore_tabs && st.kiosk.is_none() {
+            st.backups_keep_tabs()
+        } else {
+            st.write_backups(crate::backup::unix_now())
+        };
+        if let Err(e) = kept {
+            st.message = crate::i18n::fill("Backup not written: {}", &[&e]);
+        }
+        st.write_settings();
     }
 
     /// One frame of the locked kiosk: only its screen. No key, no file that
@@ -2334,8 +2356,7 @@ impl EmbApp {
             self.last_title = title;
         }
         egui::CentralPanel::default().show(ui, |ui| crate::kiosk::screen(ui, st));
-        // The orders go out as downloads.
-        #[cfg(target_arch = "wasm32")]
+        // In a browser the orders go out as downloads.
         crate::web::poll(st, &ctx);
         st.fonts.poll();
         if st.poll_jobs() | st.poll_routes() {
@@ -2429,10 +2450,6 @@ impl EmbApp {
         }
         self.state.handle_shortcuts(&ctx);
         // Files dragged onto the window open as on the command line.
-        #[cfg(not(target_arch = "wasm32"))]
-        let files = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
-        // In the browser they come when they are read.
-        #[cfg(target_arch = "wasm32")]
         let files = crate::web::dropped(&ctx);
         self.state.drop_files(&ctx, files);
         crate::color_pick::publish(&ctx, &self.state);
@@ -2535,7 +2552,6 @@ impl EmbApp {
         crate::clipart::window(&ctx, st);
         crate::toast::show(&ctx, st);
         // Jobs and the library scan go on while their tabs are hidden.
-        #[cfg(target_arch = "wasm32")]
         crate::web::poll(st, &ctx);
         if st.poll_jobs() | st.poll_library() | st.poll_outside_edit() | st.poll_routes() {
             ctx.request_repaint_after(crate::clock::Duration::from_millis(150));

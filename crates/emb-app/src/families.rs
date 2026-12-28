@@ -172,7 +172,7 @@ impl AppState {
                     ));
                 }
                 let dir = crate::motifs::motifs_dir().ok_or(tr("No folder for motifs."))?;
-                std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                emb_geom::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
                 let path = dir.join(crate::motifs::file_name(&m.name));
                 emb_geom::file::write_new(&path, serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?)
                     .map_err(|e| e.to_string())?;
@@ -184,13 +184,13 @@ impl AppState {
                 let plain = d.name.replace(':', "");
                 let name = crate::styles::valid_name(&plain).ok_or(tr("Type a name without / \\ : * ? \" < > |"))?;
                 let path = dir.join(format!("{name}.{}", project::FILE_EXTENSION));
-                if path.exists() {
+                if emb_geom::fs::there(&path) {
                     return Err(crate::i18n::fill(
                         "A clipart item \"{}\" is there already. Use another name.",
                         &[&name],
                     ));
                 }
-                std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                emb_geom::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
                 project::save(&d, &path).map_err(|e| e.to_string())?;
                 self.scan_clipart();
                 Ok(path)

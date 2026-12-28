@@ -131,10 +131,10 @@ pub fn dir<T: UserItem>() -> Option<PathBuf> {
 
 /// The item of a file, if it is one.
 pub fn read<T: UserItem>(path: &Path) -> Option<T> {
-    if std::fs::metadata(path).ok()?.len() > MAX_BYTES {
+    if emb_geom::fs::metadata(path).ok()?.len() > MAX_BYTES {
         return None;
     }
-    parse(&std::fs::read(path).ok()?)
+    parse(&emb_geom::fs::read(path).ok()?)
 }
 
 /// The item in the bytes of a file, if it is one.
@@ -146,7 +146,7 @@ pub fn parse<T: UserItem>(bytes: &[u8]) -> Option<T> {
 
 /// The files of the items in the folder `dir`.
 fn files_in<T: UserItem>(dir: &Path) -> Vec<PathBuf> {
-    let Ok(files) = std::fs::read_dir(dir) else {
+    let Ok(files) = emb_geom::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut paths: Vec<PathBuf> = files
@@ -248,7 +248,7 @@ pub fn save_in<T: UserItem>(dir: &Path, mut item: T, name: &str) -> Result<PathB
     }
     item.set_name(name);
     let path = dir.join(file_name::<T>(name));
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let text = serde_json::to_string_pretty(&item).map_err(|e| e.to_string())?;
     emb_geom::file::write_new(&path, text).map_err(|e| match e.kind() {
         std::io::ErrorKind::AlreadyExists => taken(name),

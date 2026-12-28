@@ -32,7 +32,7 @@ use emb_model::{CurrentProperties, ObjectKind, SatinGeometry, StitchDesign, vect
 use crate::part_objects::{Made, points_of};
 
 /// An outline of a vector file, in mm.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Outline {
     pub path: Path,
     /// An area (a filled shape), or a line (a stroke only).

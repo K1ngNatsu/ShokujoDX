@@ -6,14 +6,21 @@
 
 pub mod bbox;
 pub mod cleanup;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod file;
+#[cfg(target_arch = "wasm32")]
+#[path = "file_page.rs"]
+pub mod file;
+pub mod fs;
 pub mod gaps;
 pub mod linework;
 pub mod math;
 pub mod nodes;
+pub mod packed;
 pub mod parallel;
 pub mod path;
 pub mod point;
+pub mod progress;
 pub mod recognize;
 pub mod region;
 pub mod simplify;

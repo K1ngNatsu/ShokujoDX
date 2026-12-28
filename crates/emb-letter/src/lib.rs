@@ -53,7 +53,7 @@ pub mod tune;
 pub mod turned;
 
 pub use embfont::{EmbFont, EmbLetter};
-pub use font::{Font, FontError, RouteMode, RouteStore, face_count, face_names};
+pub use font::{Font, FontError, FontParcel, RouteMode, RouteStore, face_count, face_names};
 pub use glyph::GlyphShapes;
 pub use layout::{Laid, lay_out, layout, relayout, relayout_shapes};
 pub use source::{AnyFont, LetterSource};
@@ -541,11 +541,40 @@ pub mod bundled {
     pub fn embroidery_text(i: usize) -> Option<std::sync::Arc<str>> {
         use std::io::Read;
         let (_, z) = EMBROIDERY.get(i)?;
+        let given = file_of(i).map(|_| GIVEN.lock().ok()?.get(&i).cloned());
+        let z = match &given {
+            None => *z,
+            Some(given) => given.as_ref()?,
+        };
         let mut s = String::new();
-        flate2::read::DeflateDecoder::new(*z)
-            .read_to_string(&mut s)
-            .expect("a bundled font decompresses (tested)");
+        flate2::read::DeflateDecoder::new(z).read_to_string(&mut s).ok()?;
         Some(std::sync::Arc::from(s))
+    }
+
+    /// The fonts that came for a page ([`give`]), as they are in the files.
+    static GIVEN: std::sync::Mutex<std::collections::BTreeMap<usize, std::sync::Arc<[u8]>>> =
+        std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+    /// The name of the file of the bundled embroidery font `i`, if the
+    /// program does not have the font in it: the program of a page (ADR
+    /// 0392, `build.rs`). [`embroidery_text`] gives `None` until the font
+    /// came ([`give`]).
+    pub fn file_of(i: usize) -> Option<&'static str> {
+        // (No compressed text starts so: "f" is no kind of a block.)
+        let (_, z) = EMBROIDERY.get(i)?;
+        std::str::from_utf8(z.strip_prefix(b"file:")?).ok()
+    }
+
+    /// `true` if the bundled embroidery font `i` must come first.
+    pub fn waits(i: usize) -> bool {
+        file_of(i).is_some() && GIVEN.lock().is_ok_and(|g| !g.contains_key(&i))
+    }
+
+    /// The bytes of the file [`file_of`] of the font `i` came.
+    pub fn give(i: usize, bytes: Vec<u8>) {
+        if let Ok(mut g) = GIVEN.lock() {
+            g.insert(i, bytes.into());
+        }
     }
 
     /// The number of bundled embroidery fonts before P10 (the corpus design
@@ -707,6 +736,15 @@ pub mod bundled {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The program of a computer has all its fonts in it; only a page gets
+    /// them as files (ADR 0392).
+    #[test]
+    fn no_font_waits_on_a_computer() {
+        for i in 0..bundled::EMBROIDERY.len() {
+            assert!(bundled::file_of(i).is_none() && !bundled::waits(i));
+        }
+    }
 
     /// Each file of letter corrections in `data/fonts/embroidery/corrections`
     /// has the name of its font, and a bundled font has its corrections:

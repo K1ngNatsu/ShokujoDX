@@ -40,6 +40,7 @@ use emb_render::{Segment, SegmentKind};
 use emb_stitch::PlanOptions;
 
 use crate::app::AppState;
+use crate::background::{Go, Task};
 use crate::i18n::{fill, tr};
 use crate::workspace::Length as _;
 
@@ -119,8 +120,66 @@ struct Job {
     rx: mpsc::Receiver<Vec<MadeAgain>>,
 }
 
+/// The objects of the stitches of each target for the limits, made in the
+/// background.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct MadeAgainTask {
+    stitches: Vec<StitchDesign>,
+    limits: Limits,
+    placed: Vec<Outline>,
+    opts: PlanOptions,
+}
+
+impl Task for MadeAgainTask {
+    const NAME: &'static str = "recognize-objects";
+    type Out = Vec<MadeAgain>;
+
+    fn run(self, _: &Go) -> Vec<MadeAgain> {
+        self.stitches
+            .iter()
+            .map(|s| {
+                let base = objects_with(s, &parts_with(s, &self.limits), &self.limits);
+                with_placed(s, base, &self.placed, &self.opts)
+            })
+            .collect()
+    }
+}
+
+/// The first objects of the selected stitch objects: what the window opens
+/// with.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct RecognizeTask {
+    kinds: Vec<(ObjectId, ObjectKind)>,
+    limits: Limits,
+    opts: PlanOptions,
+}
+
+/// The id of an object, its stitches, the objects that they make and how
+/// these sew.
+type Recognized = (ObjectId, StitchDesign, Vec<Made>, Vec<Vec<Stitch>>);
+
+impl Task for RecognizeTask {
+    const NAME: &'static str = "recognize-first";
+    type Out = Vec<Recognized>;
+
+    fn run(self, _: &Go) -> Vec<Recognized> {
+        self.kinds
+            .iter()
+            .filter_map(|(id, kind)| {
+                let (s, made) = recognize_with(kind, &self.limits)?;
+                if made.is_empty() {
+                    return None;
+                }
+                let sewn = sew_again(&s, &made, &self.opts);
+                Some((*id, s, made, sewn))
+            })
+            .collect()
+    }
+}
+
 /// The objects of one target.
-struct MadeAgain {
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct MadeAgain {
     base: Vec<Made>,
     made: Vec<Made>,
     from: Vec<Option<usize>>,
@@ -316,35 +375,18 @@ impl RecognizeDialog {
         if self.job.is_some() || self.limits == self.shown_limits {
             return;
         }
-        let (limits, opts) = (self.limits, self.opts.clone());
+        let limits = self.limits;
         let placed = self.outlines.as_ref().map(|o| o.placed.clone()).unwrap_or_default();
         let stitches: Vec<StitchDesign> = self.targets.iter().map(|t| t.s.clone()).collect();
-        let (tx, rx) = mpsc::channel();
+        let task = MadeAgainTask {
+            stitches,
+            limits,
+            placed,
+            opts: self.opts.clone(),
+        };
         let repaint = ctx.clone();
-        let work = move || {
-            let made = stitches
-                .iter()
-                .map(|s| {
-                    let base = objects_with(s, &parts_with(s, &limits), &limits);
-                    with_placed(s, base, &placed, &opts)
-                })
-                .collect();
-            let _ = tx.send(made);
-            repaint.request_repaint();
-        };
-        // A browser cannot start a thread: there it works at once.
-        let started = if cfg!(target_arch = "wasm32") {
-            work();
-            Ok(())
-        } else {
-            std::thread::Builder::new()
-                .name("recognize-objects".into())
-                .stack_size(crate::resources::JOB_STACK)
-                .spawn(work)
-                .map(|_| ())
-        };
-        match started {
-            Ok(()) => {
+        match crate::background::start(task, &Go::default(), move || repaint.request_repaint()) {
+            Ok(rx) => {
                 self.job = Some(Job {
                     limits,
                     version: self.outlines_version(),
@@ -584,24 +626,33 @@ impl AppState {
         let opts = self.plan_options();
         let limits = self.settings.recognize_limits.in_range();
         let design = self.doc.design();
-        let targets: Vec<Target> = ids
-            .iter()
-            .filter_map(|id| design.object(*id))
-            .filter_map(|o| {
-                let (s, made) = recognize_with(&o.kind, &limits)?;
-                if made.is_empty() {
-                    return None;
-                }
-                let sewn = sew_again(&s, &made, &opts);
-                Some(Target {
-                    id: o.id,
-                    make: made.iter().map(Made::recognized).collect(),
-                    s,
-                    from: vec![None; made.len()],
-                    base: made.clone(),
-                    made,
-                    sewn,
-                })
+        let task = RecognizeTask {
+            kinds: ids
+                .iter()
+                .filter_map(|id| design.object(*id))
+                .filter(|o| matches!(o.kind, ObjectKind::Stitches { .. }))
+                .map(|o| (o.id, o.kind.clone()))
+                .collect(),
+            limits,
+            opts: opts.clone(),
+        };
+        crate::web::ask(self, "Recognize Objects", task, move |st, all| {
+            st.show_recognized(all, limits, opts)
+        });
+    }
+
+    /// Opens the Recognize Objects window on `all`.
+    fn show_recognized(&mut self, all: Vec<Recognized>, limits: Limits, opts: PlanOptions) {
+        let targets: Vec<Target> = all
+            .into_iter()
+            .map(|(id, s, made, sewn)| Target {
+                id,
+                make: made.iter().map(Made::recognized).collect(),
+                s,
+                from: vec![None; made.len()],
+                base: made.clone(),
+                made,
+                sewn,
             })
             .collect();
         if targets.is_empty() {
@@ -632,21 +683,17 @@ impl AppState {
                 &emb_formats::artwork::ARTWORK_EXTENSIONS,
             )
             .set_directory(self.dialog_dir());
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(p) = dialog.pick_file() {
-            self.open_outlines(d, &p);
-        }
-        // The browser: the file comes in a later frame, when the window
-        // is in its place again.
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = d;
+        if crate::web::ON {
+            // The file comes in a later frame, when the window is in its
+            // place again.
             crate::dialog::open_then(dialog, self, |st, p| {
                 if let Some(mut d) = st.recognize_dialog.take() {
                     st.open_outlines(&mut d, &p);
                     st.recognize_dialog = Some(d);
                 }
             });
+        } else if let Some(p) = dialog.pick_file() {
+            self.open_outlines(d, &p);
         }
     }
 
@@ -657,7 +704,7 @@ impl AppState {
             .extension()
             .map(|e| e.to_string_lossy().to_lowercase())
             .unwrap_or_default();
-        let read = crate::dialog::read(p)
+        let read = emb_geom::fs::read(p)
             .map_err(|e| e.to_string())
             .and_then(|b| emb_formats::artwork::import_artwork(&ext, &b, true).map_err(|e| e.to_string()));
         match read.map(|i| outlines_of(&i)) {

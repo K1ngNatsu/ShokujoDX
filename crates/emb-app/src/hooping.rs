@@ -326,7 +326,7 @@ impl AppState {
         if !replace && let Some(p) = self.hoopings_in_the_way(folder, name) {
             return Err(crate::output_files::taken_text(&p));
         }
-        crate::dialog::make_folder(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        emb_geom::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         let segments: Vec<_> = self.plan_view().segments.iter().map(|(s, _)| *s).collect();
         let mut claim = self.output_claim(folder, name, String::new());
         let profile = self.take_output_numbers(folder, 1);
@@ -341,7 +341,7 @@ impl AppState {
             ));
         }
         if replace {
-            claim.replace = there.into_iter().filter(|p| p.exists()).collect();
+            claim.replace = there.into_iter().filter(|p| emb_geom::fs::there(p)).collect();
         }
         let design = self.doc.design();
         let files = Names::new(design, &profile, folder, name, Naming::Ask)

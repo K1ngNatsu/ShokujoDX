@@ -99,7 +99,7 @@ fn ways(path: &Path) -> Vec<Way> {
         vec![Way::Design, Way::Backdrop]
     } else if has(&emb_formats::artwork::ARTWORK_EXTENSIONS) {
         let inkstitch =
-            ext == "svg" && crate::dialog::read(path).is_ok_and(|b| emb_formats::inkstitch::is_inkstitch(&b));
+            ext == "svg" && emb_geom::fs::read(path).is_ok_and(|b| emb_formats::inkstitch::is_inkstitch(&b));
         let mut ways = vec![Way::Objects, Way::Vectors, Way::Lines];
         if inkstitch {
             ways.insert(0, Way::Open);
@@ -138,7 +138,7 @@ impl AppState {
     pub fn import_file(&mut self, path: &Path) {
         let ways = ways(path);
         if ways.is_empty() {
-            self.open_imported(path);
+            self.open_any(path);
         } else {
             self.import_ask = Some(ImportAsk {
                 path: path.to_path_buf(),
@@ -147,29 +147,17 @@ impl AppState {
         }
     }
 
-    /// Opens the file as File > Open does (in a browser: the upload).
-    fn open_imported(&mut self, path: &Path) {
-        #[cfg(not(target_arch = "wasm32"))]
-        self.open_any(path);
-        #[cfg(target_arch = "wasm32")]
-        match crate::dialog::read(path) {
-            Ok(b) if emb_formats::inkstitch::is_inkstitch(&b) => self.open_svg_design(path),
-            Ok(b) => self.open_upload(&path.display().to_string(), b),
-            Err(e) => self.message = crate::i18n::fill("Cannot read {}: {}", &[&(path.display()), &e]),
-        }
-    }
-
     /// Brings the file in, in the way that the user chose.
     pub fn import_as(&mut self, path: &Path, way: Way) {
         if way == Way::Open {
-            self.open_imported(path);
+            self.open_path(path);
             return;
         }
         if way == Way::Insert {
             self.insert_machine_file(path, &ext_of(path));
             return;
         }
-        let bytes = match crate::dialog::read(path) {
+        let bytes = match emb_geom::fs::read(path) {
             Ok(b) => b,
             Err(e) => {
                 self.notice = Some(Notice {

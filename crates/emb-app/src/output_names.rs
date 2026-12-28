@@ -97,7 +97,7 @@ fn has_number(stem: &str, p: &OutputProfile, n: u32) -> bool {
 /// The first number from the next one of the profile such that it and the
 /// `count - 1` after it are not in the file names of `folder`.
 fn free_number(folder: &Path, p: &OutputProfile, count: u32) -> u32 {
-    let stems: Vec<String> = std::fs::read_dir(folder)
+    let stems: Vec<String> = emb_geom::fs::read_dir(folder)
         .into_iter()
         .flatten()
         .flatten()
@@ -162,7 +162,7 @@ impl AppState {
             s.output = p.profile.clone();
         }
         self.set_settings(s);
-        saved?.folder.filter(|f| f.is_dir())
+        saved?.folder.filter(|f| emb_geom::fs::is_dir(f))
     }
 
     /// Saves the settings of now as the profile `name` (a profile with the
@@ -203,7 +203,7 @@ impl AppState {
             .chosen_profile()
             .and_then(|p| p.folder.clone())
             .or_else(|| self.settings.output_folder.clone())
-            .filter(|f| cfg!(target_arch = "wasm32") || f.is_dir());
+            .filter(|f| emb_geom::fs::is_dir(f));
         self.open_output_dialog();
         let Some((folder, dlg)) = folder.zip(self.output.as_mut()) else {
             return;

@@ -357,7 +357,7 @@ impl AppState {
         let mut pages = pages;
         self.report().stamp(&mut pages);
         let n = pages.len();
-        match crate::dialog::write(&p, emb_render::pdf::write(&pages, &title)) {
+        match emb_geom::file::write(&p, emb_render::pdf::write(&pages, &title)) {
             Ok(()) => {
                 self.message = crate::i18n::fill(
                     "Hoop template written to {} ({} sheet{}). Print it at 100 %.",
@@ -386,7 +386,7 @@ impl AppState {
         );
         let r = p
             .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
+            .map_or(Ok(()), emb_geom::fs::create_dir_all)
             .and_then(|_| emb_geom::file::write(&p, text));
         if let Err(e) = r {
             self.message = format!("{}: {e}", p.display());

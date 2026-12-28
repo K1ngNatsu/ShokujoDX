@@ -43,7 +43,7 @@ const WINDOW: usize = 1;
 const MAX_CELLS: usize = 4_000_000;
 
 /// The checks of the surface of a design.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CheckMap {
     /// The corner of the first cell (the coordinates of the stitches).
     pub origin: Point,
@@ -52,8 +52,10 @@ pub struct CheckMap {
     pub rows: usize,
     /// The part of the fabric that shows through an area, 0 to 1; −1 where
     /// no area is checked.
+    #[serde(with = "emb_geom::packed")]
     pub open: Vec<f32>,
     /// The height of the thread over what is not thread, mm.
+    #[serde(with = "emb_geom::packed")]
     pub thread: Vec<f32>,
 }
 

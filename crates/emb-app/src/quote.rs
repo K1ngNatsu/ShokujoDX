@@ -108,7 +108,7 @@ impl AppState {
             return;
         };
         let title = format!("{} quote", self.doc.design().name);
-        match crate::dialog::write(&p, emb_render::pdf::write(&pages, &title)) {
+        match emb_geom::file::write(&p, emb_render::pdf::write(&pages, &title)) {
             Ok(()) => self.message = fill("Wrote the quote sheet to {}", &[&p.display()]),
             Err(e) => {
                 self.notice = Some(crate::file::Notice {

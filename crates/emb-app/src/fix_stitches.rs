@@ -26,7 +26,34 @@ pub struct FixStitchesWindow {
     pub message: Option<String>,
     /// The checks of the stitch objects: for the state of the design and
     /// the stitch lengths and trim distance (their bits).
-    pub cache: Option<(u64, [u64; 4], Arc<Vec<RunCheck>>)>,
+    pub cache: Option<(CheckKey, Arc<Vec<RunCheck>>)>,
+    /// The check that the worker of a page makes, and what it is for.
+    job: Option<(CheckKey, CheckJob)>,
+}
+
+/// The state of the design, and the stitch lengths and the trim distance
+/// (their bits).
+type CheckKey = (u64, [u64; 4]);
+type CheckJob = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Vec<RunCheck>>>>;
+
+/// In a page, the worker checks a design with more stitches than this: the
+/// check stopped the screen for 0.4 s with 120,000 stitches.
+const LARGE_CHECK: usize = 20_000;
+
+/// [`check_design`] as a task.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct FileCheckTask {
+    design: Design,
+    opts: PlanOptions,
+}
+
+impl crate::background::Task for FileCheckTask {
+    const NAME: &'static str = "file-check";
+    type Out = Vec<RunCheck>;
+
+    fn run(self, _: &crate::background::Go) -> Self::Out {
+        check_design(&self.design, &self.opts)
+    }
 }
 
 impl Default for FixStitchesWindow {
@@ -36,6 +63,7 @@ impl Default for FixStitchesWindow {
             fixes: Fixes::ALL,
             message: None,
             cache: None,
+            job: None,
         }
     }
 }
@@ -67,7 +95,7 @@ pub fn stitch_runs(d: &Design) -> Vec<Vec<ObjectId>> {
 
 /// The check of one run of stitch objects: the objects, the object of
 /// each record (its number in `ids`), and the faults.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct RunCheck {
     pub ids: Vec<ObjectId>,
     pub owner: Vec<usize>,
@@ -182,22 +210,65 @@ impl AppState {
     /// state of the design).
     pub fn stitch_checks(&mut self) -> Arc<Vec<RunCheck>> {
         let opts = self.file_check_options();
-        let key = [
+        let lengths = [
             opts.min_stitch_mm.to_bits(),
             opts.shortest_mm.to_bits(),
             opts.max_stitch_mm.to_bits(),
             opts.trim_mm.to_bits(),
         ];
-        let state = self.doc.state_id();
-        if let Some((s, k, c)) = &self.fix_stitches.cache
-            && *s == state
+        let key = (self.doc.state_id(), lengths);
+        if let Some((k, c)) = &self.fix_stitches.cache
             && *k == key
         {
             return c.clone();
         }
+        if crate::web::ON && self.large_check() {
+            return self.checks_of_worker(key, opts);
+        }
         let checks = Arc::new(check_design(self.doc.design(), &opts));
-        self.fix_stitches.cache = Some((state, key, checks.clone()));
+        self.fix_stitches.cache = Some((key, checks.clone()));
         checks
+    }
+
+    fn large_check(&mut self) -> bool {
+        let stitches = self.shown_plan().plan.stitches.records.len();
+        let d = self.doc.design();
+        stitches > LARGE_CHECK && (d.objects().iter()).any(|o| matches!(o.kind, ObjectKind::Stitches { .. }))
+    }
+
+    /// Takes the checks that the worker of a page made. `true`: they are
+    /// new.
+    pub fn take_checks(&mut self) -> bool {
+        let w = &mut self.fix_stitches;
+        let Some((key, rx)) = &w.job else { return false };
+        let Ok(result) = rx.lock().map(|rx| rx.try_recv()) else {
+            return false;
+        };
+        if matches!(result, Err(std::sync::mpsc::TryRecvError::Empty)) {
+            return false;
+        }
+        // (With an error: no faults, and no second try.)
+        w.cache = Some((*key, Arc::new(result.unwrap_or_default())));
+        w.job = None;
+        true
+    }
+
+    /// The checks that the worker of a page makes. Until it has them, the
+    /// checks of the state before (if its objects are still there).
+    fn checks_of_worker(&mut self, key: CheckKey, opts: PlanOptions) -> Arc<Vec<RunCheck>> {
+        if self.fix_stitches.job.is_none() {
+            let design = crate::preview::without_pictures(self.doc.design());
+            let task = FileCheckTask { design, opts };
+            if let Ok(rx) = crate::background::start(task, &Default::default(), || ()) {
+                self.fix_stitches.job = Some((key, Arc::new(std::sync::Mutex::new(rx))));
+            }
+        }
+        let d = self.doc.design();
+        let here = |c: &RunCheck| c.ids.iter().all(|id| d.object(*id).is_some());
+        match &self.fix_stitches.cache {
+            Some((_, c)) if c.iter().all(here) => c.clone(),
+            _ => Arc::default(),
+        }
     }
 
     /// Fixes the stitch objects of the design: one undo step.

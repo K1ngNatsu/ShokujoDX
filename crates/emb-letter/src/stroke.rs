@@ -258,7 +258,7 @@ impl Split {
 
 /// How the converter finds the columns of the letters (P32, ADR 0341). The
 /// standard settings give the columns of all lettering in a font file.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Finder {
     /// Serifs are a part of the end of their stroke: they get no columns of
     /// their own. Off: a serif gets a column where the shape has one.

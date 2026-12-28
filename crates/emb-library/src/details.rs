@@ -118,7 +118,7 @@ impl DetailsStore {
     /// Reads the store. A file that is not there is an empty store; a
     /// damaged file is an error, so the caller does not write over it.
     pub fn load(path: &Path) -> Result<DetailsStore, String> {
-        match std::fs::read(path) {
+        match emb_geom::fs::read(path) {
             Ok(b) => serde_json::from_slice(&b).map_err(|e| format!("{}: {e}", path.display())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(DetailsStore::default()),
             Err(e) => Err(format!("{}: {e}", path.display())),
@@ -127,7 +127,7 @@ impl DetailsStore {
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         emb_geom::file::write(path, text).map_err(|e| format!("{}: {e}", path.display()))

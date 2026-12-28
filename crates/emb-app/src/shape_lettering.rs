@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 use eframe::egui;
 use emb_geom::Point;
@@ -23,6 +23,7 @@ use emb_letter::shape_objects::{self, Made, Part};
 use emb_model::{DesignObject, ShapeLetters};
 
 use crate::app::AppState;
+use crate::background::{Go, Task};
 use crate::i18n::{fill, tr};
 
 /// What a job makes.
@@ -64,6 +65,49 @@ pub struct ShapesJob {
     result: Receiver<Made>,
 }
 
+/// Lettering from Shapes in the background: the shapes of each part.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ShapesTask {
+    shapes: Vec<Vec<Vec<Vec<Point>>>>,
+}
+
+impl Task for ShapesTask {
+    const NAME: &'static str = "letters-from-shapes";
+    type Out = Made;
+
+    fn run(self, go: &Go) -> Made {
+        shape_objects::make(&self.shapes, false, &go.total, &go.done, &go.stop)
+    }
+
+    fn stopped() -> Option<Made> {
+        Some(None)
+    }
+}
+
+/// Make Letters Again in the background.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct AgainTask {
+    groups: Vec<emb_letter::shape_letters::FoundGroup>,
+}
+
+impl Task for AgainTask {
+    const NAME: &'static str = "letters-again";
+    type Out = Made;
+
+    fn run(self, go: &Go) -> Made {
+        go.total.store(
+            emb_letter::shape_letters::letters_to_make(&self.groups).max(1),
+            Ordering::Relaxed,
+        );
+        let made = emb_letter::shape_letters::make_letters(&self.groups, &go.stop, &go.done)?;
+        Some(made.into_iter().map(|m| vec![(Point::ZERO, m)]).collect())
+    }
+
+    fn stopped() -> Option<Made> {
+        Some(None)
+    }
+}
+
 impl AppState {
     /// Starts Lettering from Shapes on the selected fills and vectors.
     pub fn start_lettering_from_shapes(&mut self) {
@@ -77,9 +121,7 @@ impl AppState {
             return;
         }
         let shapes: Vec<Vec<Vec<Vec<Point>>>> = parts.iter_mut().map(|p| std::mem::take(&mut p.shapes)).collect();
-        self.start_shapes_job(What::Shapes(parts), move |t, n, s| {
-            shape_objects::make(&shapes, false, t, n, s)
-        });
+        self.start_shapes_job(What::Shapes(parts), ShapesTask { shapes });
     }
 
     /// Starts Make Letters Again on the selected lettering from shapes (ADR
@@ -129,14 +171,7 @@ impl AppState {
     /// `japanese`, of Japanese text or not).
     fn start_letters_again(&mut self, objects: Vec<Arc<DesignObject>>, japanese: Option<bool>) {
         let groups = shape_objects::found_again(&objects, japanese);
-        self.start_shapes_job(What::Again { objects, japanese }, move |t, n, s| {
-            t.store(
-                emb_letter::shape_letters::letters_to_make(&groups).max(1),
-                Ordering::Relaxed,
-            );
-            let made = emb_letter::shape_letters::make_letters(&groups, s, n)?;
-            Some(made.into_iter().map(|m| vec![(Point::ZERO, m)]).collect())
-        });
+        self.start_shapes_job(What::Again { objects, japanese }, AgainTask { groups });
     }
 
     /// `true` if a job runs; it says so if it runs on another design tab.
@@ -150,23 +185,17 @@ impl AppState {
         true
     }
 
-    /// Starts the thread of a job that makes `what` with `work` (with the
-    /// counts of the letters and the stop flag).
-    fn start_shapes_job(
-        &mut self,
-        what: What,
-        work: impl FnOnce(&AtomicUsize, &AtomicUsize, &AtomicBool) -> Made + Send + 'static,
-    ) {
-        let (tx, rx) = channel();
-        let (total, done, stop) = (
-            Arc::new(AtomicUsize::new(0)),
-            Arc::new(AtomicUsize::new(0)),
-            Arc::new(AtomicBool::new(false)),
-        );
-        let (t, n, s) = (total.clone(), done.clone(), stop.clone());
-        crate::background::spawn(move || {
-            tx.send(work(&t, &n, &s)).ok();
-        });
+    /// Starts the job that makes `what` with `task`.
+    fn start_shapes_job(&mut self, what: What, task: impl Task<Out = Made>) {
+        let go = Go::default();
+        let rx = match crate::background::start(task, &go, || ()) {
+            Ok(rx) => rx,
+            Err(e) => {
+                self.message = e.to_string();
+                return;
+            }
+        };
+        let Go { total, done, stop, .. } = go;
         self.shapes_job = Some(ShapesJob {
             doc_id: self.doc_id,
             what,
@@ -293,7 +322,7 @@ impl AppState {
     /// pictures of the windows): of Make Letters Again with `again`, else
     /// of Lettering from Shapes.
     pub(crate) fn show_letters_job(&mut self, again: bool, total: usize, done: usize) {
-        let (tx, rx) = channel();
+        let (tx, rx) = std::sync::mpsc::channel();
         // The job ends when the sender goes: it stays to the end of the test.
         std::mem::forget(tx);
         let what = if again {

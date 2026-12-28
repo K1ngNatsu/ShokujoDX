@@ -102,7 +102,7 @@ pub fn templates_dir() -> Option<PathBuf> {
 
 /// The product templates in `dir`, by name.
 pub fn list_templates(dir: &Path) -> Vec<Template> {
-    let mut out: Vec<Template> = std::fs::read_dir(dir)
+    let mut out: Vec<Template> = emb_geom::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
@@ -137,7 +137,7 @@ fn file_name(name: &str) -> String {
 /// Saves `p` as the template `name` in `dir` (a template of the same name
 /// is replaced). Returns its file.
 pub fn save_template(dir: &Path, name: &str, p: &ProductPicture) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let path = dir.join(format!("{}.{TEMPLATE_EXT}", file_name(name)));
     write_template(&path, p)?;
     Ok(path)
@@ -145,12 +145,12 @@ pub fn save_template(dir: &Path, name: &str, p: &ProductPicture) -> Result<PathB
 
 /// Writes `p` to the template file `path`.
 pub fn write_template(path: &Path, p: &ProductPicture) -> Result<(), String> {
-    crate::dialog::write(path, product::template_to_string(p)).map_err(|e| format!("{}: {e}", path.display()))
+    emb_geom::file::write(path, product::template_to_string(p)).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Reads the template file `path` and checks its photo.
 pub fn load_template(path: &Path) -> Result<ProductPicture, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = emb_geom::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let p = product::template_from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     emb_art::decode_fit(&p.data, 64, crate::resources::decode_budget())
         .map_err(|e| format!("{}: {}", path.display(), crate::resources::decode_error(&e)))?;
@@ -219,18 +219,18 @@ impl AppState {
     /// Reads a template file that the user chooses, adds it to My Products
     /// and puts it under the design.
     pub fn import_product_template(&mut self) {
-        let Some(path) = crate::dialog::FileDialog::new()
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Import a product"))
             .add_filter(tr("Product templates"), &[TEMPLATE_EXT])
-            .set_directory(self.dialog_dir())
-            .pick_file()
-        else {
-            return;
-        };
+            .set_directory(self.dialog_dir());
+        crate::dialog::open_then(dialog, self, |st, p| st.import_template_file(&p));
+    }
+
+    fn import_template_file(&mut self, path: &Path) {
         let name = path
             .file_stem()
             .map_or_else(|| "product".to_string(), |s| s.to_string_lossy().into_owned());
-        let r = load_template(&path).and_then(|p| {
+        let r = load_template(path).and_then(|p| {
             let dir = templates_dir().ok_or_else(|| tr("There is no folder for the settings.").to_string())?;
             save_template(&dir, &name, &p)?;
             Ok(p)

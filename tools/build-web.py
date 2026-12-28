@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "target", "web")
@@ -85,6 +86,34 @@ def logo_parts():
     return files
 
 
+# The fonts that the program has in it (IN_THE_PAGE in
+# crates/emb-letter/build.rs).
+FONTS_IN_PROGRAM = ("block-sans", "soft-round", "varsity")
+
+
+def font_files():
+    """The embroidery fonts that come when they are needed (ADR 0392):
+    fonts/<name>.embfont.z, the text of the font compressed as in the desktop
+    program. Gives the bytes of all of them."""
+    source = os.path.join(ROOT, "data", "fonts", "embroidery")
+    out = os.path.join(OUT, "fonts")
+    os.makedirs(out, exist_ok=True)
+    names = [n for n in sorted(os.listdir(source)) if n.endswith(".embfont") and n[:-8] not in FONTS_IN_PROGRAM]
+    for old in set(os.listdir(out)) - {n + ".z" for n in names}:
+        os.remove(os.path.join(out, old))
+    total = 0
+    for n in names:
+        src, dst = os.path.join(source, n), os.path.join(out, n + ".z")
+        if not os.path.isfile(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+            packer = zlib.compressobj(9, zlib.DEFLATED, -15)
+            with open(src, "rb") as f:
+                data = packer.compress(f.read()) + packer.flush()
+            with open(dst, "wb") as f:
+                f.write(data)
+        total += os.path.getsize(dst)
+    return total
+
+
 def main():
     args = sys.argv[1:]
     subprocess.run(
@@ -136,7 +165,8 @@ def main():
     # give the files of another version.
     web = sorted(os.listdir(os.path.join(ROOT, "web")))
     files = ["./", "./index.html", "./emb-app.js?v=" + version, "./emb-app_bg.wasm?v=" + version]
-    files += ["./" + n for n in web if n not in ("index.html", "sw.js")] + ["./" + n for n in sorted(logos)]
+    # The modules of the page have the version in their address too.
+    files += ["./" + n + ("?v=" + version if n.endswith(".js") else "") for n in web if n not in ("index.html", "sw.js")] + ["./" + n for n in sorted(logos)]
     stamps = {
         "@VERSION@": version,
         "@BUILT@": built,
@@ -147,20 +177,22 @@ def main():
     }
     for name in web:
         src = os.path.join(ROOT, "web", name)
-        if name in ("sw.js", "index.html"):
+        if name in ("sw.js", "index.html", "work.js"):
             text = open(src, encoding="utf-8").read()
             for key, value in stamps.items():
                 text = text.replace(key, value)
             open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n").write(text)
         else:
             shutil.copyfile(src, os.path.join(OUT, name))
+    fonts = font_files()
     with open(os.path.join(OUT, "version.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"version": version, "built": built, "commit": commit}, f)
     stale = os.path.join(OUT, "icon.png")
     if os.path.isfile(stale):
         os.remove(stale)
     print("version", version)
-    for name in sorted(os.listdir(OUT)):
+    print("first download %d MB (gzip), embroidery fonts when needed %.1f MB" % (download_mb, fonts / 1e6))
+    for name in sorted(n for n in os.listdir(OUT) if os.path.isfile(os.path.join(OUT, n))):
         size = os.path.getsize(os.path.join(OUT, name))
         print("%-24s %8.1f MB" % (name, size / 1e6))
     if "--serve" in args:

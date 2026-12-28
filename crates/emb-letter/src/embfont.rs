@@ -386,7 +386,7 @@ impl EmbFont {
     }
 
     pub fn load(path: &std::path::Path) -> Result<EmbFont, String> {
-        let s = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let s = emb_geom::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         EmbFont::from_json(&s).map_err(|e| format!("{}: {e}", path.display()))
     }
 
@@ -395,7 +395,7 @@ impl EmbFont {
     /// P20 Milestone 6) is read in full only when it is used. The letters
     /// are not checked.
     pub fn load_header(path: &std::path::Path) -> Result<EmbFontHeader, String> {
-        let s = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let s = emb_geom::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let h: EmbFontHeader = serde_json::from_str(&s).map_err(|e| format!("{}: {e}", path.display()))?;
         if h.format != FORMAT {
             return Err(format!("{}: {}", path.display(), EmbFontError::Format));

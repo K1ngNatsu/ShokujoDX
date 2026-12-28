@@ -2572,54 +2572,67 @@ fn box_mean(src: &[f32], w: usize, h: usize, r: usize) -> Vec<f32> {
 }
 
 /// A tile of a surface: for each pixel, row by row.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tile {
     pub x0: u32,
     pub y0: u32,
     pub w: u32,
     pub h: u32,
     /// The height of the top, mm.
+    #[serde(with = "emb_geom::packed")]
     pub height: Vec<f32>,
     /// The mean direction of the surface (the normal, x, y and z times
     /// 127; at a small zoom shorter than 1).
+    #[serde(with = "emb_geom::packed")]
     pub normal: Vec<[i8; 3]>,
     /// The color of the thread or the piece on top.
+    #[serde(with = "emb_geom::packed")]
     pub color: Vec<[u8; 3]>,
     /// The direction of the thread on top, as the vector of two times its
     /// angle times 127: shorter where threads of more directions mix (the
     /// spread of the directions at a small zoom).
+    #[serde(with = "emb_geom::packed")]
     pub axis: Vec<[i8; 2]>,
     /// What is on top ([`material`]).
+    #[serde(with = "emb_geom::packed")]
     pub material: Vec<u8>,
     /// The part of the pixel that threads or pieces cover, 0 to 255 (the
     /// union of the parts of each thread).
+    #[serde(with = "emb_geom::packed")]
     pub cover: Vec<u8>,
     /// The light that the gaps let in, 0 to 255 (a gap between stitches or
     /// a needle hole is darker). Before [`Surface::finish`]: the light that
     /// the needle holes let in.
+    #[serde(with = "emb_geom::packed")]
     pub open: Vec<u8>,
     /// The twist of the plies at the pixel, −127 to 127.
+    #[serde(with = "emb_geom::packed")]
     pub ply: Vec<i8>,
     /// The shadow at the pixel in the light of the surface, 0 (in the
     /// light) to 255 (in full shadow).
+    #[serde(with = "emb_geom::packed")]
     pub shadow: Vec<u8>,
     /// The diffuse light at the pixel in the light of the surface, with its
     /// gaps and its shadow (their product: a zoom level keeps the mean
     /// light), as a factor from 0 (0) to 2 (255).
+    #[serde(with = "emb_geom::packed")]
     pub diffuse: Vec<u8>,
     /// How much of the highlight of the fibers the slope at the pixel lets
     /// the eye see in the light of the surface, 0 to 1 (0 to 255;
     /// [`crate::sheen::gloss_in`], P24 Milestone 3), with the gaps and the
     /// shadow (as `diffuse`): the highlight is a band on the top of each
     /// thread, a little toward the light.
+    #[serde(with = "emb_geom::packed")]
     pub gloss: Vec<u8>,
     /// The light of the fabric in the light of the surface (its gaps and
     /// its shadow), 0 to 255. At a small zoom it is the mean over the part
     /// that the threads do not cover; the values above are the means over
     /// the part that they cover.
+    #[serde(with = "emb_geom::packed")]
     pub fabric_shade: Vec<u8>,
     /// The part of the pixel where the fabric is cut away (cutwork, ADR
     /// 0128), 0 to 255: what is behind the fabric shows there.
+    #[serde(with = "emb_geom::packed")]
     pub behind: Vec<u8>,
 }
 
@@ -2677,7 +2690,7 @@ impl Tile {
 }
 
 /// The surface of an area at a zoom: tiles of [`TILE`] pixels, row by row.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Surface {
     /// The area of the pixels (at least the area asked for).
     pub area: BBox,

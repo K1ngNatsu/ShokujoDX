@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>ShokujoDX (browser trial)</title>
+<title>ShokujoDX</title>
+<meta name="description" content="ShokujoDX, the web version: make embroidery designs in the browser. Your files stay on your device.">
 <meta name="theme-color" content="#1e1f22">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -63,9 +64,7 @@
 <div id="logo"><img class="dim" src="logo.svg" alt=""><img class="lit hoop" src="logo-hoop.svg" alt=""><img
 class="lit needle" src="logo-needle.svg" alt=""><img class="lit star" src="logo-star.svg" alt=""></div>
 <div id="status">Loading ShokujoDX…</div>
-<div id="note">A trial of the program in a browser. The first visit downloads about @DOWNLOAD_MB@ MB;
-then the browser keeps it.<br>On a phone or a tablet, "Add to Home Screen" makes it an app
-that also works offline.</div>
+<div id="note"></div>
 </div>
 <noscript>ShokujoDX needs JavaScript and WebAssembly.</noscript>
 <script>
@@ -139,6 +138,16 @@ that also works offline.</div>
 </script>
 <script type="module">
   import init from "./emb-app.js?v=@VERSION@";
+  // The disk of the page: its files are there before the program starts.
+  import { disk, openDisk } from "./files.js?v=@VERSION@";
+  import { work } from "./work.js?v=@VERSION@";
+  import { parts } from "./parts.js?v=@VERSION@";
+  import { say } from "./say.js?v=@VERSION@";
+  window.shokujodxDisk = disk;
+  if (window.Worker) window.shokujodxWork = work;
+  window.shokujodxParts = parts;
+  document.getElementById("note").textContent = say("note").replace("{}", "@DOWNLOAD_MB@");
+  const diskReady = openDisk();
   // File > Check for Updates: the build of this page (tools/build-web.py
   // writes it), the newest build on the server (version.json, never from a
   // cache), and a reload that takes the newest.
@@ -155,7 +164,7 @@ that also works offline.</div>
   // the download was done.
   window.shokujodxUpdate = async () => {
     updating = true;
-    label = "Downloading the new version…";
+    label = say("newer");
     logo.classList.remove("starting");
     logo.style.transition = "none";
     shown = -1;
@@ -182,7 +191,7 @@ that also works offline.</div>
       }
     } finally {
       show(1);
-      status.textContent = "Starting the new version…";
+      status.textContent = say("startNewer");
       logo.classList.add("starting");
       location.reload();
     }
@@ -190,7 +199,7 @@ that also works offline.</div>
   const loading = document.getElementById("loading");
   const logo = document.getElementById("logo");
   const status = document.getElementById("status");
-  let label = "Downloading ShokujoDX…";
+  let label = say("download");
   let updating = false;
   // The part of the new version that came, from the service worker (only
   // after Reload Now).
@@ -245,11 +254,11 @@ that also works offline.</div>
     window.shokujodxLoadMs = performance.now() - t0;
     window.shokujodxMemoryMb = () => wasm.memory.buffer.byteLength / 1e6;
     show(1);
-    status.textContent = "Starting…";
+    status.textContent = say("start");
     logo.classList.add("starting");
     startingAt = performance.now();
   };
-  // The program runs (crates/emb-app/src/web.rs calls it): the loader
+  // The program runs (crates/emb-app/src/web/mod.rs calls it): the loader
   // fades out, after the needle and the star are lit (1 s after Starting).
   window.shokujodxStarted = () => {
     const wait = startingAt === null ? 0 : Math.max(0, startingAt + 1000 - performance.now());
@@ -258,16 +267,23 @@ that also works offline.</div>
     // Now puts it back).
     setTimeout(() => updating || loading.remove(), wait + 600);
   };
+  // The compiled program is for the workers too (web/work.js).
+  const run = async (response) => {
+    const module = await WebAssembly.compileStreaming(response);
+    window.shokujodxModule = module;
+    ready(await init({ module_or_path: module }));
+  };
+  await diskReady;
   try {
-    ready(await init({ module_or_path: fromNetwork ? await counted(program) : program }));
+    await run(fromNetwork ? await counted(program) : await fetch(program));
   } catch (first) {
     // A browser that does not compile a counted response: the file again
     // (from its cache).
     try {
-      ready(await init({ module_or_path: program }));
+      await run(await fetch(program));
     } catch (e) {
       logo.classList.remove("starting");
-      status.textContent = "ShokujoDX did not start in this browser: " + e;
+      status.textContent = say("failed") + " " + e;
     }
   }
   // Offline use and "Add to Home Screen": a service worker keeps the files

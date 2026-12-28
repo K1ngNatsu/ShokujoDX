@@ -115,6 +115,7 @@ const FILES: &[&str] = &[
     include_str!("../../../docs/help/options.md"),
     include_str!("../../../docs/help/file-formats.md"),
     include_str!("../../../docs/help/glossary.md"),
+    include_str!("../../../docs/help/web-version.md"),
 ];
 
 // The translated topics: `HELP_TRANSLATIONS`, made by `build.rs` from the
@@ -221,6 +222,7 @@ impl Group {
 /// The help topic of each window, for F1: the id of the window (its English
 /// title, or the id that the window sets) and the topic id.
 pub const WINDOW_HELP: &[(&str, &str)] = &[
+    ("Data in This Browser", "web-version"),
     ("Lesson", TUTORIALS_ID),
     ("Picture to Design", "pictures"),
     ("Lettering", "lettering"),

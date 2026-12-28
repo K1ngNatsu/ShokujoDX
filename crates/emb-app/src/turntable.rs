@@ -291,7 +291,7 @@ impl AppState {
         let p = path.clone();
         let handle = crate::background::spawn(move || {
             let bytes = gif_bytes(&views)?;
-            crate::dialog::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))
+            emb_geom::file::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))
         });
         self.turntable.saving = Some((path, handle));
         self.message = tr("Saving the turn…").into();
@@ -312,7 +312,7 @@ impl AppState {
         };
         self.finish_save(
             &path,
-            crate::dialog::write(&path, pic.png()).map_err(|e| format!("{}: {e}", path.display())),
+            emb_geom::file::write(&path, pic.png()).map_err(|e| format!("{}: {e}", path.display())),
         );
     }
 

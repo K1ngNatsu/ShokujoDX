@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 use crate::workspace::Length;
 use eframe::egui::{self, Pos2, Rect, Shape, Stroke};
@@ -15,6 +15,7 @@ use emb_model::vector::{from_vector, rebuild, to_vector};
 use emb_model::{ConvertTo, CurrentProperties, DesignObject, ObjectId, ObjectKind, Rgb, VectorStyle};
 
 use crate::app::AppState;
+use crate::background::{Go, Task};
 use crate::canvas::color32;
 use crate::file::Notice;
 use crate::i18n::{fill, tr};
@@ -198,6 +199,37 @@ struct Todo {
 /// kinds (`None`: the object stays).
 type Made = Vec<Option<Vec<ObjectKind>>>;
 
+/// Convert to Satin in the background: the kind of each object, and whether
+/// it is linked. `None`: the user stopped it.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct SatinTask {
+    todo: Vec<(ObjectKind, bool)>,
+    current: CurrentProperties,
+    width: f64,
+}
+
+impl Task for SatinTask {
+    const NAME: &'static str = "convert-to-satin";
+    type Out = Option<Made>;
+
+    fn run(self, go: &Go) -> Option<Made> {
+        let mut made = Vec::with_capacity(self.todo.len());
+        for (kind, linked) in &self.todo {
+            if go.stop.load(Ordering::Relaxed) {
+                return None;
+            }
+            made.push(converted(kind, *linked, ConvertTo::Satin, &self.current, self.width));
+            go.done.fetch_add(1, Ordering::Relaxed);
+            emb_geom::progress::told();
+        }
+        Some(made)
+    }
+
+    fn stopped() -> Option<Option<Made>> {
+        Some(None)
+    }
+}
+
 /// The settings of a Convert, from when it started.
 struct Setup {
     to: ConvertTo,
@@ -292,49 +324,31 @@ impl AppState {
             fills,
         };
         if to == ConvertTo::Satin && !todo.is_empty() {
-            // The columns of strokes take time: on a thread, with Stop.
-            let (tx, rx) = channel();
-            let done = Arc::new(AtomicUsize::new(0));
-            let stop = Arc::new(AtomicBool::new(false));
-            let (work, current, width) = (todo.clone(), setup.current.clone(), setup.width);
-            let (n, s) = (done.clone(), stop.clone());
-            // A browser cannot start a thread: there it converts at once.
-            let started = if cfg!(target_arch = "wasm32") {
-                Err(std::io::ErrorKind::Unsupported.into())
-            } else {
-                std::thread::Builder::new()
-                    .name("convert to satin".into())
-                    .spawn(move || {
-                        let mut made = Vec::with_capacity(work.len());
-                        for t in &work {
-                            if s.load(Ordering::Relaxed) {
-                                tx.send(None).ok();
-                                return;
-                            }
-                            made.push(converted(&t.object.kind, t.linked, to, &current, width));
-                            n.fetch_add(1, Ordering::Relaxed);
-                        }
-                        tx.send(Some(made)).ok();
-                    })
+            // The columns of strokes take time: in the background, with Stop.
+            let go = Go::default();
+            let task = SatinTask {
+                todo: todo.iter().map(|t| (t.object.kind.clone(), t.linked)).collect(),
+                current: setup.current.clone(),
+                width: setup.width,
             };
             // With no thread (the system has none to give), it converts
             // here.
-            if started.is_err() {
+            let Ok(result) = crate::background::start(task, &go, || ()) else {
                 let made = todo
                     .iter()
                     .map(|t| converted(&t.object.kind, t.linked, to, &setup.current, setup.width))
                     .collect();
                 self.finish_convert(setup, todo, made);
                 return;
-            }
+            };
             self.convert_job = Some(ConvertJob {
                 doc_id: self.doc_id,
                 setup,
                 todo,
-                done,
-                stop: StopFlag(stop),
+                done: go.done,
+                stop: StopFlag(go.stop),
                 window_from: None,
-                result: rx,
+                result,
             });
             return;
         }
@@ -678,7 +692,7 @@ impl AppState {
         } else {
             svg.into_bytes()
         };
-        match crate::dialog::write(&p, bytes) {
+        match emb_geom::file::write(&p, bytes) {
             Ok(()) => self.message = crate::i18n::fill("Outlines written to {}", &[&(p.display())]),
             Err(e) => {
                 self.notice = Some(Notice {

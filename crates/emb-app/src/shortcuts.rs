@@ -481,6 +481,12 @@ fn current() -> Rc<Current> {
     })
 }
 
+/// `true` if a command has the key `k` now.
+#[cfg(target_arch = "wasm32")]
+pub fn owned(k: Keys) -> bool {
+    current().table.owner(k).is_some()
+}
+
 /// The key of a command, as text, if it has one.
 pub fn text(cmd: Cmd) -> Option<String> {
     current().texts.iter().find(|(c, _)| *c == cmd).map(|(_, t)| t.clone())
@@ -711,10 +717,10 @@ impl AppState {
 pub fn read_file(p: &std::path::Path) -> Result<KeySet, String> {
     let bad = || tr("This file has no keyboard shortcuts of the program.").to_string();
     // (An upload of the browser has no metadata.)
-    if std::fs::metadata(p).is_ok_and(|m| m.len() > MAX_FILE) {
+    if emb_geom::fs::metadata(p).is_ok_and(|m| m.len() > MAX_FILE) {
         return Err(bad());
     }
-    let bytes = crate::dialog::read(p).map_err(|e| e.to_string())?;
+    let bytes = emb_geom::fs::read(p).map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_FILE {
         return Err(bad());
     }
@@ -750,7 +756,7 @@ pub fn write_file(p: &std::path::Path, set: &KeySet) -> Result<(), String> {
         keys: set.keys.clone(),
     };
     let text = serde_json::to_string_pretty(&f).map_err(|e| e.to_string())?;
-    crate::dialog::write(p, text).map_err(|e| format!("{}: {e}", p.display()))
+    emb_geom::file::write(p, text).map_err(|e| format!("{}: {e}", p.display()))
 }
 
 // ---- The window ----

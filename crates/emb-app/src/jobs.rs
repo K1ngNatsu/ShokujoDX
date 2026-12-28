@@ -117,7 +117,7 @@ impl Queue {
     pub fn load(file: Option<PathBuf>) -> Queue {
         let mut jobs: Vec<Job> = file
             .as_deref()
-            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|f| emb_geom::fs::read(f).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         for j in &mut jobs {
@@ -139,7 +139,7 @@ impl Queue {
         let Some(f) = &self.file else { return };
         let ended: Vec<&Job> = self.jobs.iter().filter(|j| j.is_finished()).collect();
         if let Some(dir) = f.parent() {
-            let _ = std::fs::create_dir_all(dir);
+            let _ = emb_geom::fs::create_dir_all(dir);
         }
         if let Ok(b) = serde_json::to_vec_pretty(&ended) {
             let _ = emb_geom::file::write(f, b);
@@ -490,6 +490,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                     }
                     if let Some(f) = j.files.first().or(j.folder.as_ref())
                         && j.is_finished()
+                        && !crate::web::ON
                         && ui.small_button(tr("Show folder")).clicked()
                     {
                         crate::library::show_in_file_manager(f);

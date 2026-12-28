@@ -182,20 +182,28 @@ impl AppState {
     }
 
     fn bitmap_dialog(&mut self, replace: bool) {
-        // In the browser the picture comes in a later frame (an upload).
-        let dialog = crate::dialog::FileDialog::new()
+        crate::dialog::open_then(self.picture_dialog(), self, move |st, p| st.load_bitmap(&p, replace));
+    }
+
+    /// The dialog for a picture file.
+    pub(crate) fn picture_dialog(&self) -> crate::dialog::FileDialog {
+        crate::dialog::FileDialog::new()
             .set_title(tr("Load backdrop picture"))
             .add_filter(tr("Pictures (PNG, JPEG, BMP, TIFF, GIF)"), &FILE_TYPES)
-            .set_directory(self.dialog_dir());
-        crate::dialog::open_then(dialog, self, move |st, p| match crate::dialog::read(&p) {
-            Ok(bytes) => st.take_bitmap(bytes, &p.display().to_string(), replace),
+            .set_directory(self.dialog_dir())
+    }
+
+    /// Takes the picture file `p` as the backdrop.
+    pub(crate) fn load_bitmap(&mut self, p: &std::path::Path, replace: bool) {
+        match emb_geom::fs::read(p) {
+            Ok(bytes) => self.take_bitmap(bytes, &p.display().to_string(), replace),
             Err(e) => {
-                st.notice = Some(Notice {
+                self.notice = Some(Notice {
                     title: "Cannot read file".into(),
                     lines: vec![p.display().to_string(), e.to_string()],
                 })
             }
-        });
+        }
     }
 
     /// Changes the backdrop as one undo step. `merge` joins the steps of one slider drag.

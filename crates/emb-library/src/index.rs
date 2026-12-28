@@ -71,7 +71,7 @@ impl Index {
     /// Reads an index file. A missing, damaged or old file gives an empty
     /// index (the next scan reads all files).
     pub fn load(path: &Path) -> Index {
-        std::fs::read(path)
+        emb_geom::fs::read(path)
             .ok()
             .and_then(|b| serde_json::from_slice::<Index>(&b).ok())
             .filter(|i| i.version == INDEX_VERSION)
@@ -81,10 +81,10 @@ impl Index {
     /// Writes the index file (and its folder).
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            emb_geom::fs::create_dir_all(dir)?;
         }
         let bytes = serde_json::to_vec(self).map_err(std::io::Error::other)?;
-        std::fs::write(path, bytes)
+        emb_geom::fs::write(path, bytes)
     }
 
     /// The entry of a file, if the index has it.
@@ -129,7 +129,9 @@ fn find(roots: &[PathBuf], zips: bool) -> Vec<ScanFile> {
     for (root, dir) in roots.iter().enumerate() {
         let mut stack = vec![dir.clone()];
         while let Some(d) = stack.pop() {
-            let Ok(items) = std::fs::read_dir(&d) else { continue };
+            let Ok(items) = emb_geom::fs::read_dir(&d) else {
+                continue;
+            };
             for item in items.flatten() {
                 let path = item.path();
                 let Ok(meta) = item.metadata() else { continue };
@@ -180,7 +182,7 @@ fn in_zip(root: usize, path: PathBuf, bytes: u64, modified: u64) -> Vec<ScanFile
     };
     let copy = |m: &crate::zip::Member| {
         let beside = path.with_file_name(m.name.rsplit('/').next().unwrap_or(&m.name));
-        std::fs::metadata(beside).is_ok_and(|x| x.is_file() && x.len() == m.size)
+        emb_geom::fs::metadata(beside).is_ok_and(|x| x.is_file() && x.len() == m.size)
     };
     members
         .into_iter()
@@ -270,7 +272,7 @@ pub fn scan_with(
 
 fn remove_thumb(dir: &Path, e: &Entry) {
     if let Some(t) = &e.thumb {
-        let _ = std::fs::remove_file(dir.join(t));
+        let _ = emb_geom::fs::remove_file(dir.join(t));
     }
 }
 
@@ -379,7 +381,7 @@ pub fn read_entry(roots: &[PathBuf], f: &ScanFile, thumbs: Option<&Path>) -> Ent
     if let Some(dir) = thumbs {
         let name = format!("{:016x}-{}.png", fnv(&f.path.to_string_lossy()), f.modified);
         let png = thumbnail_with(&stitches, &areas);
-        if std::fs::create_dir_all(dir).is_ok() && std::fs::write(dir.join(&name), png).is_ok() {
+        if emb_geom::fs::create_dir_all(dir).is_ok() && emb_geom::fs::write(dir.join(&name), png).is_ok() {
             e.thumb = Some(name);
         }
     }

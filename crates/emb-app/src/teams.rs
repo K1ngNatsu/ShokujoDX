@@ -49,10 +49,10 @@ impl Team {
     }
 
     pub fn load(path: &Path) -> Option<Team> {
-        if std::fs::metadata(path).ok()?.len() > MAX_BYTES {
+        if emb_geom::fs::metadata(path).ok()?.len() > MAX_BYTES {
             return None;
         }
-        let mut t: Team = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+        let mut t: Team = serde_json::from_str(&emb_geom::fs::read_to_string(path).ok()?).ok()?;
         t.rows.truncate(MAX_ROWS);
         t.columns.truncate(MAX_COLUMNS);
         for r in &mut t.rows {
@@ -105,7 +105,7 @@ pub fn teams_dir() -> Option<PathBuf> {
 
 /// The teams in `dir` in the order of their names, with their files.
 pub fn teams_in(dir: &Path) -> Vec<(PathBuf, Team)> {
-    let Ok(rd) = std::fs::read_dir(dir) else {
+    let Ok(rd) = emb_geom::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut all: Vec<(PathBuf, Team)> = rd
@@ -131,7 +131,7 @@ impl AppState {
         if tn.rows.is_empty() {
             return Err(tr("The list has no names.").into());
         }
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let same = |a: &str| a.to_lowercase() == name.to_lowercase();
         let there = teams_in(dir).into_iter().find(|(_, t)| same(&t.name)).map(|(p, _)| p);
         let text = serde_json::to_string_pretty(&Team::of(name, &tn)).map_err(|e| e.to_string())?;

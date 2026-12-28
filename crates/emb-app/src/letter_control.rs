@@ -181,12 +181,7 @@ pub fn badge_text_ui(
             };
             let r = ui.add(edit.desired_width(ui.available_width().min(220.0)));
             crate::characters::remember(ui.ctx(), &r, object, part);
-            #[cfg(target_arch = "wasm32")]
-            {
-                let before = value.clone();
-                crate::web::native_text(ui, &r, value, part == BadgeField::Middle);
-                changed |= *value != before;
-            }
+            changed |= crate::web::native_text(ui, &r, value, part == BadgeField::Middle);
             typing |= r.has_focus();
             changed |= r.changed();
             r

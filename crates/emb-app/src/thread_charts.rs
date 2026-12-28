@@ -38,7 +38,7 @@ pub struct ChartsWindow {
 
 /// The charts in the files of `dir`, by name.
 pub fn files_in(dir: &Path) -> BTreeMap<String, Option<PathBuf>> {
-    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+    let mut files: Vec<PathBuf> = emb_geom::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
@@ -76,7 +76,7 @@ fn free_name(charts: &[ThreadChart], name: &str, same: Option<&[ChartThread]>) -
 /// Writes `chart` to a CSV file in `dir`; `old` is its file of before,
 /// which goes if the new one has another name.
 fn write_chart(dir: &Path, chart: &ThreadChart, old: Option<&Path>) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let stem = emb_model::order::file_text(&chart.name);
     let first = dir.join(format!("{stem}.csv"));
     let bytes = chart.to_csv().into_bytes();
@@ -91,7 +91,7 @@ fn write_chart(dir: &Path, chart: &ThreadChart, old: Option<&Path>) -> Result<Pa
     };
     if let Some(old) = old.filter(|o| *o != p) {
         // Left behind, it would come back as a second chart.
-        std::fs::remove_file(old).map_err(|e| format!("{}: {e}", old.display()))?;
+        emb_geom::fs::remove_file(old).map_err(|e| format!("{}: {e}", old.display()))?;
     }
     Ok(p)
 }
@@ -140,7 +140,7 @@ impl AppState {
         self.message.clear();
         if let Some(dir) = self.chart_dir() {
             let file = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            let done = std::fs::read(p).map_err(|e| e.to_string()).and_then(|bytes| {
+            let done = emb_geom::fs::read(p).map_err(|e| e.to_string()).and_then(|bytes| {
                 let mut shelf = Shelf::open(AssetKind::Charts, &dir, &self.charts)?;
                 let a = shelf.add(&file, &bytes, false)?;
                 Ok((a.path.as_deref().and_then(|p| ThreadChart::load(p).ok()), a))
@@ -249,7 +249,7 @@ impl AppState {
             return;
         };
         self.charts_window.dirty = None;
-        if let Some(Err(e)) = file.as_deref().map(std::fs::remove_file) {
+        if let Some(Err(e)) = file.as_deref().map(emb_geom::fs::remove_file) {
             self.message = format!("{name}: {e}");
         }
         self.charts.retain(|c| c.name != name);
@@ -266,7 +266,7 @@ impl AppState {
             .and_then(|e| e.to_str())
             .is_some_and(|e| e.eq_ignore_ascii_case("gpl"));
         let text = if gpl { chart.to_gpl() } else { chart.to_csv() };
-        self.message = match crate::dialog::write(path, text.into_bytes()) {
+        self.message = match emb_geom::file::write(path, text.into_bytes()) {
             Ok(()) => fill("Saved {}", &[&path.display()]),
             Err(e) => format!("{}: {e}", path.display()),
         };

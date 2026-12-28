@@ -79,6 +79,7 @@ fn commands() -> Vec<Entry> {
     let mut out = Vec::new();
     let ribbon = crate::ribbon::all_commands()
         .into_iter()
+        .filter(|(cmd, ..)| cmd.here())
         .map(|(cmd, tab, panel)| (cmd, format!("{} › {}", tab.label(), tr(panel))));
     let file = crate::ribbon::file_commands()
         .into_iter()

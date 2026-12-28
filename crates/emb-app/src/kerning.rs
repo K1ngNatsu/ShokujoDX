@@ -178,7 +178,7 @@ impl AppState {
 
 /// The fonts that have a table in `dir`, by name.
 fn tables(dir: &std::path::Path) -> Vec<FontRef> {
-    let mut v: Vec<FontRef> = std::fs::read_dir(dir)
+    let mut v: Vec<FontRef> = emb_geom::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()

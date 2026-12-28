@@ -362,7 +362,7 @@ impl AppState {
             _ => return,
         };
         if layout && !crate::lettering::relayout(self, &mut n) {
-            self.message = crate::i18n::fill("{} is not on this computer: choose another font.", &[&(n.font.label())]);
+            self.message = crate::lettering::no_font(self, &n.font);
             return;
         }
         self.doc.edit_merged(label, key, |d| {

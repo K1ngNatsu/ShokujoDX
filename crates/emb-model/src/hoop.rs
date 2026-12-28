@@ -314,7 +314,7 @@ impl HoopCatalog {
     }
 
     pub fn load(path: &std::path::Path) -> Result<Self, ModelError> {
-        let s = std::fs::read_to_string(path).map_err(|source| ModelError::Io {
+        let s = emb_geom::fs::read_to_string(path).map_err(|source| ModelError::Io {
             path: path.display().to_string(),
             source,
         })?;

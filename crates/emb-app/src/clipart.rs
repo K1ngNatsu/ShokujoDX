@@ -242,10 +242,10 @@ fn first_builtins() -> Vec<(&'static str, &'static str, Design)> {
 pub fn write_builtins(dir: &Path) -> std::io::Result<()> {
     for (folder, items) in [(BUILTIN_FOLDER, first_builtins()), (FAMILY_FOLDER, family_builtins())] {
         let folder = dir.join(folder);
-        if folder.exists() {
+        if emb_geom::fs::there(&folder) {
             continue;
         }
-        std::fs::create_dir_all(&folder)?;
+        emb_geom::fs::create_dir_all(&folder)?;
         for (name, _, d) in items {
             project::save(&d, &folder.join(format!("{name}.{}", project::FILE_EXTENSION)))
                 .map_err(std::io::Error::other)?;
@@ -348,7 +348,7 @@ impl AppState {
             return Err(tr("Select the objects to keep as clipart.").into());
         }
         let path = dir.join(format!("{name}.{}", project::FILE_EXTENSION));
-        if path.exists() {
+        if emb_geom::fs::there(&path) {
             return Err(crate::i18n::fill(
                 "A clipart item \"{}\" is there already. Use another name.",
                 &[&name],
@@ -363,7 +363,7 @@ impl AppState {
         d.notes = keywords.trim().to_string();
         let new = d.paste_objects_with(&objects, &src.threads, &src.fabric_pictures);
         d.center_objects_at(&new, Point::ZERO);
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        emb_geom::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         project::save(&d, &path).map_err(|e| e.to_string())?;
         self.scan_clipart();
         self.message = crate::i18n::fill("Saved \"{}\" as clipart ({} objects).", &[&name, &(objects.len())]);
@@ -439,10 +439,11 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
         {
             st.open_save_clipart();
         }
-        if ui
-            .button(egui_phosphor::regular::FOLDER_OPEN)
-            .on_hover_text(tr("Show the clipart folder"))
-            .clicked()
+        if !crate::web::ON
+            && ui
+                .button(egui_phosphor::regular::FOLDER_OPEN)
+                .on_hover_text(tr("Show the clipart folder"))
+                .clicked()
             && let Some(d) = &st.clipart.dir
         {
             crate::library::show_in_file_manager(d);

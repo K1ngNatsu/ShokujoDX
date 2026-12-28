@@ -3,7 +3,7 @@
 //! font to an embroidery font (ADR 0016).
 
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui;
 use egui::{Color32, Pos2, Rect, Shape, Vec2};
@@ -11,6 +11,7 @@ use emb_geom::{BBox, Point};
 use emb_model::{FontKind, FontRef, Letter, LetterStitch, Lettering, ObjectKind};
 
 use crate::app::AppState;
+use crate::background::{Go, Task};
 use crate::i18n::tr;
 use crate::lettering::{FontEntry, kind_name, relayout};
 
@@ -63,35 +64,21 @@ const STEP_ENDS: usize = 1;
 const STEP_ROUTE: usize = 2;
 const STEP_SCORE: usize = 3;
 
-/// The progress of a conversion that runs in the background.
-#[derive(Debug, Default)]
-pub struct ConvertProgress {
-    /// The step that runs (`STEP_…`).
-    step: std::sync::atomic::AtomicUsize,
-    /// The letters that are routed, and the letters to route.
-    routed: std::sync::atomic::AtomicUsize,
-    to_route: std::sync::atomic::AtomicUsize,
-    /// The user stopped the conversion.
-    stop: std::sync::atomic::AtomicBool,
-}
-
-impl ConvertProgress {
-    /// What the conversion does now, and how far it is (0 to 1; `None`:
-    /// not known).
-    fn now(&self) -> (&'static str, Option<f32>) {
-        use std::sync::atomic::Ordering::Relaxed;
-        match self.step.load(Relaxed) {
-            STEP_LETTERS => (tr("Making the letters…"), None),
-            STEP_ENDS => (tr("Making the ends of the columns…"), None),
-            STEP_ROUTE => {
-                let (done, all) = (self.routed.load(Relaxed), self.to_route.load(Relaxed).max(1));
-                (
-                    tr("Finding the sew order of the letters…"),
-                    Some(done as f32 / all as f32),
-                )
-            }
-            _ => (tr("Measuring the quality…"), None),
+/// What the conversion does now, and how far it is (0 to 1; `None`:
+/// not known).
+fn progress_of(go: &Go) -> (&'static str, Option<f32>) {
+    use std::sync::atomic::Ordering::Relaxed;
+    match go.step.load(Relaxed) {
+        STEP_LETTERS => (tr("Making the letters…"), None),
+        STEP_ENDS => (tr("Making the ends of the columns…"), None),
+        STEP_ROUTE => {
+            let (done, all) = (go.done.load(Relaxed), go.total.load(Relaxed).max(1));
+            (
+                tr("Finding the sew order of the letters…"),
+                Some(done as f32 / all as f32),
+            )
         }
+        _ => (tr("Measuring the quality…"), None),
     }
 }
 
@@ -109,9 +96,13 @@ pub fn convert_font(
     stitch: LetterStitch,
     route: bool,
     chars: &[char],
-    progress: &ConvertProgress,
+    progress: &Go,
 ) -> Result<emb_letter::EmbFont, String> {
     use std::sync::atomic::Ordering::Relaxed;
+    let step = |n| {
+        progress.step.store(n, Relaxed);
+        emb_geom::progress::told();
+    };
     let stopped = || -> Result<(), String> {
         if progress.stop.load(Relaxed) {
             Err(tr("The conversion was stopped.").to_string())
@@ -119,21 +110,21 @@ pub fn convert_font(
             Ok(())
         }
     };
-    progress.step.store(STEP_LETTERS, Relaxed);
+    step(STEP_LETTERS);
     let mut f = emb_letter::embfont::convert(font, name, "", stitch, chars);
     stopped()?;
     if route && !f.fill {
-        progress.step.store(STEP_ENDS, Relaxed);
+        step(STEP_ENDS);
         f.extend_ends(font);
         stopped()?;
-        progress.to_route.store(f.letters_to_route(), Relaxed);
-        progress.step.store(STEP_ROUTE, Relaxed);
-        f.route_until(&progress.routed, &progress.stop, Some(font));
+        progress.total.store(f.letters_to_route(), Relaxed);
+        step(STEP_ROUTE);
+        f.route_until(&progress.done, &progress.stop, Some(font));
         stopped()?;
     }
     let scored = !f.fill && (route || stitch == LetterStitch::Auto);
     if scored {
-        progress.step.store(STEP_SCORE, Relaxed);
+        step(STEP_SCORE);
         if stitch == LetterStitch::Auto {
             f.choose_fills(font, &[]);
             // The fill letters for large lettering (ADR 0120).
@@ -173,14 +164,44 @@ pub struct FontsWindow {
     special: Option<SpecialForm>,
     /// A conversion that runs in the background.
     job: Option<Receiver<Result<PathBuf, String>>>,
+    /// The letters of a conversion that the background makes; the file is
+    /// written here, and its path goes to `job`.
+    converting: Option<Converting>,
     /// The progress of the conversion that runs.
-    progress: std::sync::Arc<ConvertProgress>,
+    progress: Go,
     /// The notes of a conversion of an Ink/Stitch font (its license and
     /// what the converter could not keep).
     notes: Option<Receiver<Vec<String>>>,
 }
 
+/// See [`FontsWindow::converting`].
+#[derive(Debug)]
+struct Converting {
+    made: Receiver<Result<emb_letter::EmbFont, String>>,
+    dir: PathBuf,
+    /// To [`FontsWindow::job`].
+    saved: Sender<Result<PathBuf, String>>,
+}
+
 impl FontsWindow {
+    /// Writes the file of a font that the background converted.
+    fn save_converted(&mut self) {
+        let Some(c) = self.converting.take() else { return };
+        match c.made.try_recv() {
+            Ok(font) => {
+                let save = |f| {
+                    emb_geom::fs::create_dir_all(&c.dir).map_err(|e| format!("{}: {e}", c.dir.display()))?;
+                    save_font(&c.dir, f)
+                };
+                c.saved.send(font.and_then(save)).ok();
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => self.converting = Some(c),
+            // The background stopped with an error: `job` sees it, as
+            // `saved` goes.
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
+        }
+    }
+
     /// The pictures of the letters are made again (the letters changed).
     pub fn forget_pictures(&mut self) {
         self.preview = None;
@@ -248,7 +269,7 @@ fn font_file(dir: &std::path::Path, family: &str, style: &str) -> PathBuf {
     loop {
         let name = if n == 1 { stem.clone() } else { format!("{stem}-{n}") };
         let path = dir.join(format!("{name}.{}", emb_letter::embfont::FILE_EXTENSION));
-        let taken = path.exists()
+        let taken = emb_geom::fs::there(&path)
             && emb_letter::embfont::EmbFont::load(&path).map_or(true, |f| f.family != family || f.style != style);
         if !taken {
             return path;
@@ -494,6 +515,7 @@ fn draw_letters(painter: &egui::Painter, rect: Rect, letters: &[Letter], color: 
 
 /// The Fonts window.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
+    st.fonts_window.save_converted();
     // A finished conversion.
     let result = st.fonts_window.job.as_ref().and_then(|rx| match rx.try_recv() {
         Ok(r) => Some(r),
@@ -594,6 +616,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             {
                 crate::update::open_releases_page(st);
             }
+            crate::web::font_buttons(ui);
             if ui
                 .add_enabled(st.fonts_window.job.is_none(), egui::Button::new(tr("Ink/Stitch Font…")))
                 .on_hover_text(tr(
@@ -601,12 +624,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                      font.json). Check that the license of the font lets you use it.",
                 ))
                 .clicked()
-                && let Some(folder) = crate::dialog::FileDialog::new()
-                    .set_title(tr("Folder of an Ink/Stitch font"))
-                    .set_directory(st.dialog_dir())
-                    .pick_folder()
             {
-                start_inkstitch_convert(st, folder);
+                let dialog = crate::dialog::FileDialog::new()
+                    .set_title(tr("Folder of an Ink/Stitch font"))
+                    .set_directory(st.dialog_dir());
+                crate::dialog::open_folder_then(dialog, st, start_inkstitch_convert);
             }
         });
         ui.separator();
@@ -789,6 +811,10 @@ fn details(ui: &mut egui::Ui, st: &mut AppState) {
     };
     if st.fonts_window.preview.as_ref().is_none_or(|p| !p.font.same(&sel)) {
         st.fonts_window.preview = st.preview_of(&sel);
+    }
+    if st.fonts.want(&sel) {
+        ui.weak(crate::lettering::no_font(st, &sel));
+        return;
     }
     let Some(p) = st.fonts_window.preview.clone() else {
         ui.weak(tr("This font cannot be read."));
@@ -1019,7 +1045,7 @@ fn start_special(st: &mut AppState, form: &SpecialForm, dir: PathBuf) {
     crate::background::spawn(move || {
         let run = || -> Result<PathBuf, String> {
             let f = emb_letter::special::make(&font, look, &name)?;
-            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            emb_geom::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             save_font(&dir, f)
         };
         tx.send(run()).ok();
@@ -1032,7 +1058,7 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
             ui.spinner();
             ui.label(tr("Converting…"));
         });
-        let (what, part) = st.fonts_window.progress.now();
+        let (what, part) = progress_of(&st.fonts_window.progress);
         ui.label(what);
         if let Some(part) = part {
             ui.add(egui::ProgressBar::new(part).desired_width(220.0).show_percentage());
@@ -1198,13 +1224,13 @@ pub fn start_inkstitch_convert(st: &mut AppState, folder: PathBuf) {
     let (tx, rx) = channel();
     st.fonts_window.job = Some(rx);
     st.fonts_window.form = None;
-    st.fonts_window.progress = std::sync::Arc::new(ConvertProgress::default());
+    st.fonts_window.progress = Go::default();
     let (ntx, nrx) = channel();
     st.fonts_window.notes = Some(nrx);
     crate::background::spawn(move || {
         let run = || -> Result<PathBuf, String> {
             let c = emb_letter::inkstitch::convert_inkstitch_font(&folder)?;
-            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            emb_geom::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             let mut made = crate::incoming::Imported::default();
             let font = crate::incoming::add_font(&dir, c.font)?;
             let path = font.path.clone().ok_or_else(|| font.name.clone())?;
@@ -1225,22 +1251,50 @@ fn start_convert(st: &mut AppState, form: ConvertForm, dir: PathBuf) {
         return;
     };
     let font = font.with_finder(form.finder);
-    let (tx, rx) = channel();
-    st.fonts_window.job = Some(rx);
+    let mut chars = emb_letter::embfont::default_chars();
+    chars.extend(form.scripts.iter().filter(|(_, on)| *on).flat_map(|(s, _)| s.chars()));
+    let task = ConvertTask {
+        font: font.parcel(),
+        name: form.name.trim().to_string(),
+        stitch: form.stitch,
+        route: form.route,
+        chars,
+    };
     st.fonts_window.form = None;
-    let progress = std::sync::Arc::new(ConvertProgress::default());
+    let progress = Go::default();
     st.fonts_window.progress = progress.clone();
-    crate::background::spawn(move || {
-        let run = || -> Result<PathBuf, String> {
-            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let name = form.name.trim();
-            let mut chars = emb_letter::embfont::default_chars();
-            chars.extend(form.scripts.iter().filter(|(_, on)| *on).flat_map(|(s, _)| s.chars()));
-            let f = convert_font(&font, name, form.stitch, form.route, &chars, &progress)?;
-            save_font(&dir, f)
-        };
-        tx.send(run()).ok();
-    });
+    match crate::background::start(task, &progress, || ()) {
+        Ok(made) => {
+            let (saved, rx) = channel();
+            st.fonts_window.job = Some(rx);
+            st.fonts_window.converting = Some(Converting { made, dir, saved });
+        }
+        Err(e) => st.message = e.to_string(),
+    }
+}
+
+/// The conversion of a font of the computer in the background.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ConvertTask {
+    font: emb_letter::FontParcel,
+    name: String,
+    stitch: LetterStitch,
+    route: bool,
+    chars: Vec<char>,
+}
+
+impl Task for ConvertTask {
+    const NAME: &'static str = "convert-font";
+    type Out = Result<emb_letter::EmbFont, String>;
+
+    fn run(self, go: &Go) -> Self::Out {
+        let font = emb_letter::Font::of_parcel(self.font).map_err(|e| e.to_string())?;
+        convert_font(&font, &self.name, self.stitch, self.route, &self.chars, go)
+    }
+
+    fn stopped() -> Option<Self::Out> {
+        Some(Err(tr("The conversion was stopped.").to_string()))
+    }
 }
 
 #[cfg(test)]
@@ -1799,7 +1853,7 @@ mod tests {
         assert!(plain.letters.values().all(|l| !l.fixed));
         // With the route: each letter is fixed, "H" has travel runs and no
         // trim, and the font has a score.
-        let progress = ConvertProgress::default();
+        let progress = Go::default();
         let routed = convert_font(&font, "Routed", LetterStitch::Auto, true, &chars, &progress).unwrap();
         assert!(routed.letters.iter().all(|(c, l)| *c == ' ' || l.fixed));
         let h = &routed.letters[&'H'];
@@ -1807,7 +1861,7 @@ mod tests {
             h.parts.iter().any(|p| matches!(p, ObjectKind::Running { .. })),
             "travel runs"
         );
-        assert_eq!((progress.routed.load(Relaxed), progress.to_route.load(Relaxed)), (3, 3));
+        assert_eq!((progress.done.load(Relaxed), progress.total.load(Relaxed)), (3, 3));
         assert_eq!(progress.step.load(Relaxed), STEP_SCORE);
         assert!(routed.quality.is_some());
         let trims = |f: &emb_letter::EmbFont| {
@@ -1846,13 +1900,13 @@ mod tests {
         let fill = convert_font(&font, "Fill", LetterStitch::Fill, true, &chars, &Default::default()).unwrap();
         assert!(fill.fill && fill.letters.values().all(|l| !l.fixed));
         // Stopped: no font.
-        let progress = ConvertProgress::default();
+        let progress = Go::default();
         progress.stop.store(true, Relaxed);
         assert!(convert_font(&font, "Stopped", LetterStitch::Auto, true, &chars, &progress).is_err());
         // The text of each step.
         for step in [STEP_LETTERS, STEP_ENDS, STEP_ROUTE, STEP_SCORE] {
             progress.step.store(step, Relaxed);
-            assert!(!progress.now().0.is_empty());
+            assert!(!progress_of(&progress).0.is_empty());
         }
     }
 

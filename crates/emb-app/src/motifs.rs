@@ -242,10 +242,10 @@ impl AppState {
             return Err(tr("This is too much for a motif. Select less, or a simpler object.").into());
         }
         let dir = motifs_dir().ok_or(tr("No folder for motifs."))?;
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        emb_geom::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join(file_name(name));
         // "a/b" and "a_b" have the same file name.
-        if path.exists() {
+        if emb_geom::fs::there(&path) {
             return Err(crate::i18n::fill(
                 "A motif named {} is already in the library.",
                 &[&name],
@@ -265,13 +265,13 @@ pub(crate) fn rename_file(old: &std::path::Path, new: &std::path::Path) -> std::
         return Ok(true);
     }
     let same = matches!(
-        (std::fs::canonicalize(old), std::fs::canonicalize(new)),
+        (emb_geom::fs::canonicalize(old), emb_geom::fs::canonicalize(new)),
         (Ok(a), Ok(b)) if a == b
     );
-    if new.exists() && !same {
+    if emb_geom::fs::there(new) && !same {
         return Ok(false);
     }
-    std::fs::rename(old, new).map(|_| true)
+    emb_geom::fs::rename(old, new).map(|_| true)
 }
 
 /// Renames the motif in `path` (the file follows the name). A name that
@@ -476,7 +476,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             };
         }
         if delete {
-            st.message = match std::fs::remove_file(path) {
+            st.message = match emb_geom::fs::remove_file(path) {
                 Ok(()) => {
                     st.motifs_window.selected = None;
                     tr("Motif deleted.").into()

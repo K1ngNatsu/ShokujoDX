@@ -42,6 +42,8 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-time = "1.1"
+# The messages to the worker of the page (ADR 0391).
+rmp-serde = "1.3"
 # Local time for the worksheets and the file headers from the clock of the
 # browser.
 chrono = { version = "0.4", default-features = false, features = ["clock", "wasmbind"] }
@@ -86,5 +88,6 @@ winresource.workspace = true
 workspace = true
 
 [dev-dependencies]
+rmp-serde = "1.3"
 ttf-parser.workspace = true
 emb-cli.workspace = true

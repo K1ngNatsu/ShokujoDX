@@ -63,7 +63,7 @@ pub const MAX_TRAVEL_MM: f64 = 60.0;
 pub const DIRECT: f64 = 1.6;
 
 /// A kind of fault.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Fault {
     Short,
     Long,
@@ -118,7 +118,7 @@ impl Fault {
 }
 
 /// One fault and its place.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Found {
     pub fault: Fault,
     /// The record of the place: the stitch, the color change, the first
@@ -132,7 +132,7 @@ pub struct Found {
 }
 
 /// The faults of a file, in the order of the records for each kind.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FileCheck {
     pub found: Vec<Found>,
 }

@@ -449,7 +449,7 @@ pub fn batch_files(
     let mut written = Vec::new();
     let mut lines = Vec::new();
     let first = profile.next_number;
-    if let Err(e) = std::fs::create_dir_all(folder) {
+    if let Err(e) = emb_geom::fs::create_dir_all(folder) {
         let e = format!("{}: {e}", folder.display());
         return (paths.iter().map(|_| Err(e.clone())).collect(), written);
     }
@@ -483,7 +483,7 @@ pub fn batch_files(
             // The project of the same design is there (a second run, or the
             // input is in the folder): it is no other design.
             let proj = folder.join(format!("{}.{}", names.now(), project::FILE_EXTENSION));
-            let same = proj == *p || std::fs::read_to_string(&proj).is_ok_and(|t| t == project::to_string(&d));
+            let same = proj == *p || emb_geom::fs::read_to_string(&proj).is_ok_and(|t| t == project::to_string(&d));
             let claim = Claim {
                 ledger: ledger.clone(),
                 owner: crate::output_files::Owner {
@@ -723,7 +723,7 @@ pub fn write_files(
     name: &str,
     keep: Project,
 ) -> Result<Vec<PathBuf>, String> {
-    std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    emb_geom::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let name = output_name(design, profile, name);
     let made = make_files(design, plan, c, profile, folder, &name, keep)?;
     let claim = Claim {
@@ -980,7 +980,7 @@ impl AppState {
             return;
         };
         let path = crate::file::with_ext(&path, "svg");
-        self.message = match crate::dialog::write(&path, self.design_svg()) {
+        self.message = match emb_geom::file::write(&path, self.design_svg()) {
             Ok(()) => format!("Exported {}", path.display()),
             Err(e) => format!("{}: {e}", path.display()),
         };
@@ -1015,7 +1015,7 @@ impl AppState {
             &emb_stitch::object::underlay_layers,
             &emb_stitch::object::sewn_parts,
         );
-        match crate::dialog::write(path, written.svg) {
+        match emb_geom::file::write(path, written.svg) {
             Ok(()) => {
                 self.message = crate::i18n::fill("Written for Ink/Stitch: {}", &[&(path.display())]);
                 if !written.warnings.is_empty() {
@@ -1051,7 +1051,7 @@ impl AppState {
         let folder = self
             .chosen_profile()
             .and_then(|p| p.folder.clone())
-            .filter(|f| f.is_dir())
+            .filter(|f| emb_geom::fs::is_dir(f))
             .unwrap_or_else(|| self.dialog_dir());
         let folder = crate::dialog::output_folder(&folder);
         let name = self
@@ -1083,7 +1083,7 @@ impl AppState {
             return Err(e.text.clone());
         }
         let folder = &crate::dialog::output_folder(folder);
-        crate::dialog::make_folder(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        emb_geom::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         self.keep_output_folder(folder);
         let profile = self.take_output_numbers(folder, 1);
         let catalogs = self.owned_catalogs();
@@ -1156,15 +1156,6 @@ impl AppState {
         }
     }
 
-    /// Saves the project of Output Design. In the browser it goes in the zip
-    /// file with the other files.
-    fn save_output_project(&mut self, path: &Path) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        return self.save_to(path);
-        #[cfg(target_arch = "wasm32")]
-        self.download_project_to(path)
-    }
-
     /// Remembers the folder for Output Now.
     fn keep_output_folder(&mut self, folder: &Path) {
         if self.settings.output_folder.as_deref() != Some(folder) {
@@ -1179,7 +1170,7 @@ impl AppState {
     /// the program: a save there would replace another design (the review of
     /// 2026-12-21).
     pub(crate) fn is_other_project(&self, path: &Path) -> bool {
-        path.exists()
+        emb_geom::fs::there(path)
             && self.file_path.as_deref() != Some(path)
             && self.project_copies.get(path) != Some(&self.doc_id)
             && self.output_files.is_of(path, &self.output_owner(String::new())) != Some(true)
@@ -1212,7 +1203,7 @@ impl AppState {
             return Err(e.text.clone());
         }
         let folder = &crate::dialog::output_folder(folder);
-        crate::dialog::make_folder(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        emb_geom::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         let proj = folder.join(format!("{name}.{}", project::FILE_EXTENSION));
         if !replace && self.is_other_project(&proj) {
             return Err(crate::i18n::fill(
@@ -1224,9 +1215,11 @@ impl AppState {
             return Err(crate::output_files::taken_text(&p));
         }
         let mut claim = self.output_claim(folder, name, String::new());
-        let home = self.file_path.clone().filter(|h| keep_home && *h != proj);
+        // In a browser the folder is a zip file: the design stays in its
+        // file in the browser.
+        let home = crate::web::home(self).or_else(|| self.file_path.clone().filter(|h| keep_home && *h != proj));
         let own = home.as_ref().unwrap_or(&proj).clone();
-        if !self.save_output_project(&own) {
+        if !self.save_to(&own) {
             return Err(crate::i18n::fill(
                 "The project file {} was not saved.",
                 &[&own.display()],
@@ -1255,7 +1248,7 @@ impl AppState {
             claim.replace = there
                 .into_iter()
                 .map(|f| folder.join(f))
-                .filter(|f| f.exists())
+                .filter(|f| emb_geom::fs::there(f))
                 .collect();
         }
         let again_profile = profile.clone();
@@ -1281,7 +1274,7 @@ impl AppState {
             })
         });
         // (A browser has no file to make it again from.)
-        let again = (!cfg!(target_arch = "wasm32")).then(|| crate::jobs::Again::Batch {
+        let again = (!crate::web::ON).then(|| crate::jobs::Again::Batch {
             paths: vec![proj],
             folder: folder.to_path_buf(),
             profile: again_profile,
@@ -1294,19 +1287,19 @@ impl AppState {
     pub fn batch_output_dialog(&mut self) {
         let mut types = vec![project::FILE_EXTENSION];
         types.extend(emb_formats::READ_EXTENSIONS);
-        let Some(paths) = crate::dialog::FileDialog::new()
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Batch output: designs"))
             .add_filter(tr("Designs and machine files"), &types)
-            .set_directory(self.dialog_dir())
-            .pick_files()
-        else {
-            return;
-        };
-        let Some(folder) = crate::dialog::FileDialog::new()
+            .set_directory(self.dialog_dir());
+        crate::dialog::open_many_then(dialog, self, |st, paths| st.batch_output_folder(paths));
+    }
+
+    /// Asks for the folder of the batch output of the designs `paths`.
+    fn batch_output_folder(&mut self, paths: Vec<PathBuf>) {
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Batch output: folder for the files"))
-            .set_directory(self.dialog_dir())
-            .pick_folder()
-        else {
+            .set_directory(self.dialog_dir());
+        let Some(folder) = crate::dialog::folder_to_write(dialog) else {
             return;
         };
         let machine = self.doc.design().machine.clone();
@@ -1704,7 +1697,7 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                 ui.label(tr("Folder"));
                 crate::kit::row(ui, |ui| {
                     ui.label(dlg.folder.display().to_string());
-                    if !cfg!(target_arch = "wasm32")
+                    if !crate::web::ON
                         && ui.button(tr("Change…")).clicked()
                         && let Some(f) = crate::dialog::FileDialog::new()
                             .set_directory(&dlg.folder)
@@ -1860,7 +1853,7 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
                         .save_file()
                     {
                         let pdf = emb_render::pdf::write(&pages, &st.doc.design().name);
-                        st.message = match crate::dialog::write(&path, pdf) {
+                        st.message = match emb_geom::file::write(&path, pdf) {
                             Ok(()) => crate::i18n::fill("Saved {}", &[&path.display()]),
                             Err(e) => crate::i18n::fill("Not saved: {}", &[&e]),
                         };

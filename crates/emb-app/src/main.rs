@@ -197,7 +197,7 @@ mod viewer;
 mod viewing;
 mod views;
 mod viewtools;
-#[cfg(target_arch = "wasm32")]
+#[cfg_attr(not(target_arch = "wasm32"), path = "web/off.rs")]
 mod web;
 mod wizard;
 mod words;

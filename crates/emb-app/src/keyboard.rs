@@ -112,13 +112,13 @@ pub fn collections() -> Vec<(KeyboardCollection, Option<PathBuf>)> {
             )
         }));
     }
-    if let Some(Ok(rd)) = collections_dir().map(std::fs::read_dir) {
+    if let Some(Ok(rd)) = collections_dir().map(emb_geom::fs::read_dir) {
         let mut user: Vec<(KeyboardCollection, Option<PathBuf>)> = rd
             .flatten()
             .map(|e| e.path())
             .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(FILE_EXTENSION))
             .filter_map(|p| {
-                let k = KeyboardCollection::from_json(&std::fs::read_to_string(&p).ok()?).ok()?;
+                let k = KeyboardCollection::from_json(&emb_geom::fs::read_to_string(&p).ok()?).ok()?;
                 Some((k, Some(p)))
             })
             .collect();
@@ -202,7 +202,7 @@ impl AppState {
         if objs.is_empty() {
             return Err(tr("Select the objects of the key design first.").into());
         }
-        let mut k = KeyboardCollection::from_json(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
+        let mut k = KeyboardCollection::from_json(&emb_geom::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
         let design = emb_letter::keyboard::key_drawn_for(&objs, k.height_mm, self.keyboard_window.drawn_mm)
             .ok_or(tr("The selection has no size."))?;
         k.keys.insert(key.to_string(), design);
@@ -221,7 +221,7 @@ impl AppState {
     /// Sets the distance from `key` to the next one, and how far its design
     /// goes below the baseline, in the collection file `path` (P32).
     pub fn place_key(&mut self, path: &std::path::Path, key: char, advance: f64, below: f64) -> Result<(), String> {
-        let mut k = KeyboardCollection::from_json(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
+        let mut k = KeyboardCollection::from_json(&emb_geom::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
         let design = (k.keys.get_mut(&key.to_string()))
             .ok_or_else(|| crate::i18n::fill("{} has no design for: {}", &[&k.name, &key]))?;
         design.advance_mm = advance;
@@ -245,7 +245,7 @@ impl AppState {
             return Err(tr("Type a name for the collection.").into());
         }
         let dir = collections_dir().ok_or(tr("No folder for collections."))?;
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        emb_geom::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let file: String = name
             .chars()
             .map(|c| {
@@ -257,7 +257,7 @@ impl AppState {
             })
             .collect();
         let path = dir.join(format!("{file}.{FILE_EXTENSION}"));
-        if path.exists() {
+        if emb_geom::fs::there(&path) {
             return Err(crate::i18n::fill("A collection named {} is there already.", &[&name]));
         }
         emb_geom::file::write(&path, KeyboardCollection::new(name, 25.0).to_json()).map_err(|e| e.to_string())?;

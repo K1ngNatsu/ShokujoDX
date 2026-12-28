@@ -26,7 +26,7 @@ fn folder() -> Option<PathBuf> {
 
 /// A picture file as pixels, not larger than [`LOGO_PIXELS`].
 fn read(path: &Path) -> Result<Picture, String> {
-    let bytes = crate::dialog::read(path).map_err(|e| e.to_string())?;
+    let bytes = emb_geom::fs::read(path).map_err(|e| e.to_string())?;
     let rgba = emb_art::decode_fit(&bytes, LOGO_PIXELS, crate::resources::decode_budget())
         .map_err(|e| crate::resources::decode_error(&e))?;
     Ok(Picture {
@@ -44,11 +44,7 @@ fn keep(from: &Path, dir: &Path) -> Result<(String, Picture), String> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (pic.width, &pic.rgba).hash(&mut h);
     let name = format!("logo-{:016x}.png", h.finish());
-    // A browser has no folder: the logo stays until the page closes.
-    if cfg!(target_arch = "wasm32") {
-        return Ok((name, pic));
-    }
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    emb_geom::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let to = dir.join(&name);
     emb_geom::file::write(&to, pic.png()).map_err(|e| format!("{}: {e}", to.display()))?;
     Ok((name, pic))
@@ -112,7 +108,6 @@ impl AppState {
     /// Makes the picture file `from` the logo.
     fn take_logo(&mut self, from: &Path) {
         let kept = folder()
-            .or_else(|| cfg!(target_arch = "wasm32").then(PathBuf::new))
             .ok_or_else(|| tr("The program has no folder for its settings.").to_string())
             .and_then(|d| keep(from, &d));
         match kept {

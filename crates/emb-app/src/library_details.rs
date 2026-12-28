@@ -146,13 +146,13 @@ impl AppState {
         use emb_library::{details::in_the_file, zip};
         let mut problems = Vec::new();
         // The file as it is now: a second program has its own changes there.
-        let file = self.details_file().filter(|f| f.exists());
+        let file = self.details_file().filter(|f| emb_geom::fs::there(f));
         let mut store = match file.map(|f| DetailsStore::load(&f)) {
             Some(Ok(s)) => s,
             None => self.library.details.clone(),
             Some(Err(e)) => return vec![e],
         };
-        let mut done: Vec<(PathBuf, Details, Option<std::fs::Metadata>)> = Vec::new();
+        let mut done: Vec<(PathBuf, Details, Option<emb_geom::fs::Metadata>)> = Vec::new();
         for p in &dlg.paths {
             let problem = |why: &str| format!("{}: {why}", p.display());
             if !in_the_file(p) {
@@ -182,7 +182,7 @@ impl AppState {
                 Ok(d)
             });
             match result {
-                Ok(d) => done.push((p.clone(), d, std::fs::metadata(p).ok())),
+                Ok(d) => done.push((p.clone(), d, emb_geom::fs::metadata(p).ok())),
                 Err(e) => problems.push(problem(&e.to_string())),
             }
         }
