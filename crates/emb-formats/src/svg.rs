@@ -492,7 +492,8 @@ pub(crate) fn add_painted(out: &mut SvgImport, p: Painted, vectors: bool) {
     {
         // The threads of a gradient are a group of fills of one shape.
         for (outer, holes) in region::nest(&p.subs) {
-            let group = out.objects.iter().filter_map(|o| o.group).max().map_or(0, |g| g + 1);
+            // (The numbers of the groups go up.)
+            let group = out.objects.iter().rev().find_map(|o| o.group).map_or(0, |g| g + 1);
             let holes: Vec<Path> = holes.into_iter().map(Path::closed).collect();
             for (color, params) in &layers {
                 let kind = ObjectKind::Fill {

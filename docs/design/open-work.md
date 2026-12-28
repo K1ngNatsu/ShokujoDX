@@ -661,6 +661,11 @@ the roadmap.
   the PDF.
 - A template was not cut on a real cutter, and the letters were not made in
   real stones.
+- With 20,000 stones that are not round, or with all of 20,000 stones selected, a
+  frame takes 0.02 to 0.08 s. On a chart of 200 × 200 cells, a stroke of the
+  brush over 30 cells takes 0.4 s (a release build).
+- A PLT file with a scale and no paper size gets a message, but the program
+  cannot know its size. Only the first page of a PLT file comes in.
 
 ## 6. Not planned
 

@@ -2,23 +2,31 @@
 //! Milestone 1, ADR 0361), from the public description of the language.
 //!
 //! The reader runs the commands that draw: the pen (PU, PD, PA, PR, SP, and
-//! the packed form PE), arcs and circles (AA, AR, CI), Bézier curves (BZ,
-//! BR), rectangles and wedges (EA, ER, RA, RR, EW, WG), polygons (PM, FP,
-//! EP), and the scale (IP, IR, SC, RO). Colors come from the pen number or
+//! the packed form PE), arcs and circles (AA, AR, AT, RT, CI), Bézier curves
+//! (BZ, BR), rectangles and wedges (EA, ER, RA, RR, EW, WG), polygons (PM, FP,
+//! EP), and the scale (IP, PS, SC, RO). Colors come from the pen number or
 //! from PC, widths from PW. Labels are not imported (warning). Codes of the
-//! printer round the drawing are left out.
+//! printer round the drawing are left out. The first page comes in; a warning
+//! says how many there are.
 //!
-//! One unit of a plotter is 0.025 mm, so the file has a real size. The y axis
-//! goes up; the result has y down.
+//! One unit of a plotter is 0.025 mm, so the file has a real size. But a file
+//! with units of its own (SC) and no place for them (IP or PS) goes on the
+//! whole paper of its plotter, which the reader does not know: a warning says
+//! so. The y axis goes up; the result has y down.
+
+use std::collections::HashMap;
 
 use emb_geom::{Path, Point, math, text};
 use emb_model::Rgb;
 
-use crate::drawing::{Drawing, HAIRLINE_MM, arc_to, chain, ellipse};
+use crate::drawing::{Drawing, HAIRLINE_MM, arc_through, arc_to, chain, ellipse};
 use crate::svg::{SvgError, SvgImport};
 
 /// mm of one plotter unit.
 const UNIT_MM: f64 = 0.025;
+/// The most points of lines that wait for each other: a small file can draw a
+/// long polygon many times.
+const MAX_WAIT: usize = 1_000_000;
 /// The most pens with a color of their own.
 const MAX_PENS: usize = 256;
 
@@ -164,18 +172,31 @@ struct Plotter {
     relative: bool,
     number: usize,
     colors: Vec<Rgb>,
+    /// The width of the pens, and of the pens with a width of their own.
     width_mm: f64,
+    widths: HashMap<usize, f64>,
+    /// PW is in percent of the way from P1 to P2.
+    relative_width: bool,
     ip: (Point, Point),
+    /// P1 and P2 of the paper (PS), and `true` if the file gives P1 and P2.
+    paper: (Point, Point),
+    placed: bool,
+    /// A line used SC with P1 and P2 of an unknown paper.
+    no_size: bool,
     scale: Option<Scale>,
     turn: i32,
     range: (f64, f64),
     /// The lines of the pen that is down, with their color and width.
     path: Path,
     lines: Vec<Path>,
+    /// The commands of `lines`.
+    waiting: usize,
     look: (Rgb, f64),
     /// The polygon buffer, and `true` while PM fills it.
     polygon: Vec<Path>,
     in_polygon: bool,
+    /// The next point starts a new part of the polygon: no line goes there.
+    fresh: bool,
 }
 
 impl Plotter {
@@ -250,8 +271,31 @@ impl Plotter {
             self.polygon.push(p);
         } else {
             let p = self.mm(&p);
-            self.lines.push(p);
+            self.wait(p);
         }
+    }
+
+    /// A line for the next [`Self::flush`].
+    fn wait(&mut self, p: Path) {
+        self.no_size |= !self.placed && self.scale.is_some_and(|s| s.kind != 2);
+        self.waiting += p.cmds.len();
+        self.lines.push(p);
+        if self.waiting > MAX_WAIT {
+            self.join_lines();
+        }
+    }
+
+    fn join_lines(&mut self) {
+        self.waiting = 0;
+        let (color, width) = self.look;
+        for p in chain(std::mem::take(&mut self.lines)) {
+            self.drawing.add(vec![p], None, Some((color, width)), None);
+        }
+    }
+
+    /// The width of the pen, mm.
+    fn width(&self) -> f64 {
+        self.widths.get(&self.number).copied().unwrap_or(self.width_mm)
     }
 
     /// Gives the lines of one pen to the drawing. Lines that meet join.
@@ -259,15 +303,15 @@ impl Plotter {
         if !self.in_polygon {
             self.end_path();
         }
-        let (color, width) = self.look;
-        for p in chain(std::mem::take(&mut self.lines)) {
-            self.drawing.add(vec![p], None, Some((color, width)), None);
-        }
-        self.look = (self.color(), self.width_mm);
+        self.join_lines();
+        self.look = (self.color(), self.width());
     }
 
     fn move_to(&mut self, p: Point) {
-        if self.down {
+        if std::mem::take(&mut self.fresh) {
+            // The first point of a part of a polygon (after PM 1).
+            self.end_path();
+        } else if self.down {
             if self.path.is_empty() {
                 self.path = Path::new().move_to(self.pen);
             }
@@ -310,11 +354,37 @@ impl Plotter {
         let p = self.mm(&p);
         let color = self.color();
         if filled {
+            self.no_size |= !self.placed && self.scale.is_some_and(|s| s.kind != 2);
             self.flush();
             self.drawing.add(vec![p], Some(color), None, None);
         } else {
-            self.lines.push(p);
+            self.wait(p);
         }
+    }
+
+    /// The arc from the pen over `mid` to `end` (AT, RT).
+    fn arc_over(&mut self, mid: Point, end: Point) {
+        self.fresh = false;
+        let arc = match arc_through(self.pen, mid, end) {
+            Some((c, r, a0, sweep)) => Some((c, Point::new(r, 0.0), Point::new(0.0, r), a0, sweep)),
+            // From the pen round to the pen: a circle.
+            None if self.pen.distance(end) < 1e-9 && self.pen.distance(mid) > 1e-9 => {
+                let u = (self.pen - mid) * 0.5;
+                Some((self.pen.midpoint(mid), u, u.perp(), 0.0, std::f64::consts::TAU))
+            }
+            None => None,
+        };
+        match arc {
+            Some((c, u, v, a0, sweep)) if self.down => {
+                self.path = arc_to(std::mem::take(&mut self.path), c, u, v, a0, sweep);
+            }
+            Some(_) => {}
+            None => {
+                self.move_to(mid);
+                self.move_to(end);
+            }
+        }
+        self.pen = end;
     }
 
     fn wedge(&self, v: &[f64]) -> Option<Path> {
@@ -423,7 +493,7 @@ impl Plotter {
     fn select(&mut self, n: f64) {
         self.flush();
         self.number = (n.max(0.0) as usize).min(MAX_PENS);
-        self.look = (self.color(), self.width_mm);
+        self.look = (self.color(), self.width());
     }
 }
 
@@ -444,19 +514,28 @@ pub fn import_hpgl(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         number: 1,
         colors: PENS.to_vec(),
         width_mm: HAIRLINE_MM,
+        widths: HashMap::new(),
+        relative_width: false,
         ip: start,
+        paper: start,
+        placed: false,
+        no_size: false,
         scale: None,
         turn: 0,
         range: (0.0, 255.0),
         path: Path::new(),
         lines: Vec::new(),
+        waiting: 0,
         look: (PENS[1], HAIRLINE_MM),
         polygon: Vec::new(),
         in_polygon: false,
+        fresh: false,
     };
     let mut s = Scan::new(data);
     let mut end_of_label = 3u8;
     let mut labels = 0usize;
+    // The drawing of the first page, and the number of pages.
+    let (mut page_1, mut pages) = (None, 0usize);
     while let Some(c) = s.command() {
         if p.drawing.is_full() {
             break;
@@ -466,7 +545,7 @@ pub fn import_hpgl(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
                 p.packed(&mut s);
                 continue;
             }
-            b"LB" => {
+            b"LB" | b"BL" => {
                 labels += 1;
                 s.label(end_of_label);
                 continue;
@@ -497,7 +576,10 @@ pub fn import_hpgl(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
                 p.flush();
                 (p.scale, p.relative, p.turn) = (None, false, 0);
                 if &c == b"IN" {
-                    (p.down, p.pen, p.ip) = (false, Point::ZERO, start);
+                    (p.down, p.pen, p.ip) = (false, Point::ZERO, p.paper);
+                    (p.width_mm, p.relative_width) = (HAIRLINE_MM, false);
+                    p.widths.clear();
+                    p.placed = p.paper != start;
                 }
             }
             b"SP" => p.select(v.first().copied().unwrap_or(0.0)),
@@ -519,6 +601,13 @@ pub fn import_hpgl(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
                     p.at(v[0], v[1])
                 };
                 p.arc(center, v[2]);
+            }
+            b"AT" | b"RT" if v.len() >= 4 => {
+                let q = |x: f64, y: f64| {
+                    if &c == b"RT" { p.pen + p.by(x, y) } else { p.at(x, y) }
+                };
+                let (mid, end) = (q(v[0], v[1]), q(v[2], v[3]));
+                p.arc_over(mid, end);
             }
             b"CI" if !v.is_empty() => {
                 let (a, b) = p.radius(v[0]);
@@ -551,13 +640,13 @@ pub fn import_hpgl(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
                     p.end_path();
                     p.polygon.clear();
                     p.in_polygon = true;
+                    p.fresh = false;
                     p.path = Path::new().move_to(p.pen);
                 }
                 n if p.in_polygon => {
                     p.end_path();
-                    if n == 2 {
-                        p.in_polygon = false;
-                    }
+                    p.in_polygon = n != 2;
+                    p.fresh = n != 2;
                 }
                 _ => {}
             },
@@ -569,10 +658,31 @@ pub fn import_hpgl(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
             }
             b"EP" => {
                 let subs: Vec<Path> = p.polygon.iter().map(|x| p.mm(x).closed()).collect();
-                p.lines.extend(subs);
+                subs.into_iter().for_each(|s| p.wait(s));
             }
-            b"IP" if v.len() >= 4 => p.ip = (Point::new(v[0], v[1]), Point::new(v[2], v[3])),
-            b"IP" => p.ip = start,
+            b"IP" if v.len() >= 4 => {
+                p.ip = (Point::new(v[0], v[1]), Point::new(v[2], v[3]));
+                p.placed = true;
+            }
+            // P2 goes with P1.
+            b"IP" if v.len() >= 2 => {
+                let to = Point::new(v[0], v[1]);
+                p.ip = (to, p.ip.1 + (to - p.ip.0));
+            }
+            b"IP" => (p.ip, p.placed) = (p.paper, p.paper != start),
+            // The size of the paper: P1 and P2 are its corners.
+            b"PS" if v.len() >= 2 && v[0] > 0.0 && v[1] > 0.0 => {
+                p.paper = (Point::ZERO, Point::new(v[0], v[1]));
+                (p.ip, p.placed) = (p.paper, true);
+            }
+            b"PG" | b"AF" | b"AH" => {
+                p.flush();
+                if !p.drawing.is_empty() {
+                    pages += 1;
+                    let done = std::mem::replace(&mut p.drawing, Drawing::new(vectors));
+                    page_1.get_or_insert((done, p.no_size));
+                }
+            }
             b"SC" => {
                 p.scale = (v.len() >= 4).then(|| Scale {
                     x: (v[0], v[1]),
@@ -610,17 +720,45 @@ pub fn import_hpgl(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
                     }
                 }
             }
-            b"PW" if v.get(1).is_none_or(|n| *n as usize == p.number) => {
+            b"WU" => p.relative_width = v.first() == Some(&1.0),
+            b"PW" => {
                 p.flush();
-                p.width_mm = v.first().copied().filter(|w| *w > 0.0).unwrap_or(HAIRLINE_MM);
-                p.look = (p.color(), p.width_mm);
+                let unit = if p.relative_width {
+                    p.ip.0.distance(p.ip.1) * UNIT_MM / 100.0
+                } else {
+                    1.0
+                };
+                let w = v.first().map(|w| w * unit).filter(|w| *w > 0.0).unwrap_or(HAIRLINE_MM);
+                match v.get(1) {
+                    Some(n) if *n >= 0.0 && (*n as usize) < MAX_PENS => {
+                        p.widths.insert(*n as usize, w);
+                    }
+                    Some(_) => {}
+                    None => {
+                        p.width_mm = w;
+                        p.widths.clear();
+                    }
+                }
+                p.look = (p.color(), p.width());
             }
             _ => {}
         }
     }
     p.in_polygon = false;
     p.flush();
-    let mut out = p.drawing.finish();
+    pages += usize::from(!p.drawing.is_empty());
+    let (drawing, no_size) = page_1.unwrap_or((p.drawing, p.no_size));
+    let mut out = drawing.finish();
+    if no_size {
+        out.warnings.push(
+            text::tr("The PLT file does not say the size of its paper, so its size is not sure. Check the size.")
+                .into(),
+        );
+    }
+    if pages > 1 {
+        out.warnings
+            .push(text::fill("Only the first of {} pages imported.", &[&pages]));
+    }
     if labels > 0 {
         out.warnings.push(text::fill(
             "{} text object(s) not imported. Convert text to outlines first.",
@@ -712,6 +850,54 @@ mod tests {
         let r = import_hpgl(&data, true).unwrap();
         let b = r.bbox().unwrap();
         assert!((b.min.x - 2.5).abs() < 1e-9 && (b.width() - 10.0).abs() < 1e-9 && (b.height() - 10.0).abs() < 1e-9);
+    }
+
+    /// The review of P34: these went wrong with no word.
+    #[test]
+    fn parts_of_a_polygon_arcs_over_a_point_pages_and_widths() {
+        // PM 1: the next point starts a new part, also with the pen down.
+        let s = shapes("IN;SP1;PM0;PD4000,0,4000,4000,0,4000;PM1;PD1000,1000,3000,1000,3000,3000,1000,3000;PM2;FP;");
+        let hole = &s[0].0.subpaths()[1];
+        assert_eq!(hole.points().next(), Some(Point::new(25.0, -25.0)), "{hole:?}");
+        assert!((size(hole).0 - 50.0).abs() < 1e-9);
+        // A half circle over (1000, 1000), and a whole one.
+        let s = shapes("IN;SP1;PA0,0;PD;AT1000,1000,2000,0;PD2000,-1000;PU;PA0,0;PD;RT400,0,0,0;PU;");
+        let (w, h) = size(&s[0].0);
+        assert!((w - 50.0).abs() < 1e-3 && (h - 50.0).abs() < 1e-3, "{w} {h}");
+        assert!((size(&s[1].0).1 - 10.0).abs() < 1e-3);
+        // Pages: the first one, with a warning.
+        let r = import_hpgl(b"IN;SP1;PU0,0;PD400,0;PU;PG;PU0,0;PD0,800;PU;PG;", true).unwrap();
+        assert_eq!((r.objects.len(), r.warnings.len()), (1, 1), "{:?}", r.warnings);
+        let r = import_hpgl(b"IN;SP1;PU0,0;PD400,0;PU;SP0;PG;", true).unwrap();
+        assert_eq!((r.objects.len(), r.warnings.len()), (1, 0), "{:?}", r.warnings);
+        // The width of a pen that comes later.
+        let s = shapes("IN;PW0.7,2;SP1;PU0,0;PD400,0;PU;SP2;PU0,9;PD400,9;PU;");
+        assert_eq!((s[0].1.stroke_mm, s[1].1.stroke_mm), (HAIRLINE_MM, 0.7));
+    }
+
+    #[test]
+    fn units_with_no_place_give_a_warning() {
+        let read = |s: &str| {
+            let r = import_hpgl(s.as_bytes(), true).unwrap();
+            (r.bbox().unwrap().width(), r.warnings.len())
+        };
+        assert_eq!(read("IN;SP1;SC0,100,0,100;PU0,0;PD50,0;PU;").1, 1);
+        // The size of the paper, or the points: a real size.
+        let (w, n) = read("IN;PS4000,8000;SP1;SC0,100,0,200;PU0,0;PD50,0;PU;");
+        assert!((w - 50.0).abs() < 1e-9 && n == 0);
+        assert_eq!(read("IN;IP0,0,4000,4000;SP1;SC0,100,0,100;PU0,0;PD50,0;PU;").1, 0);
+        assert_eq!(read("IN;SP1;SC0,40,0,40,2;PU0,0;PD5,0;PU;"), (5.0, 0));
+        assert_eq!(read("IN;SP1;PU0,0;PD50,0;PU;").1, 0);
+    }
+
+    #[test]
+    fn a_polygon_that_draws_many_times_stops() {
+        let mut s = String::from("IN;PM0;PD");
+        (0..20_000).for_each(|k| s += &format!("{k},{},", k % 7));
+        s += ";PM2;";
+        s += &"EP;".repeat(50_000);
+        let r = import_hpgl(s.as_bytes(), true).unwrap();
+        assert!(!r.warnings.is_empty());
     }
 
     #[test]

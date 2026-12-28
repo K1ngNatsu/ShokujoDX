@@ -192,6 +192,16 @@ pub fn add_stone(st: &mut AppState, p: Point) {
     st.message = tr("Stone added. Click for the next one, or press Esc.").into();
 }
 
+/// The points of the outline of a stone with a radius of `r` points on the
+/// screen. With 64 points, a frame with 20,000 small hearts took 0.1 s.
+pub fn outline_points(r: f32) -> usize {
+    match r {
+        r if r < 4.0 => 12,
+        r if r < 12.0 => 24,
+        _ => 64,
+    }
+}
+
 /// Draws the stones: a disk in the stone color with a light spot, and a
 /// red ring where stones overlap.
 pub fn draw(painter: &egui::Painter, rect: Rect, st: &AppState) {
@@ -215,7 +225,7 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &AppState) {
         // The outline on the screen, `more` points larger.
         let ring = |more: f32| -> Vec<egui::Pos2> {
             let k = 1.0 + more / r.max(0.1);
-            (s.outline().into_iter())
+            (s.outline_of(outline_points(r)).into_iter())
                 .map(|p| c + (st.view.to_screen(rect, t.apply(p)) - c) * k)
                 .collect()
         };
@@ -650,6 +660,10 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
         ))
         .changed();
     if changed && n != *b {
+        if b.changed_stones() > 0 && n.edits.is_empty() {
+            st.message =
+                tr("The letters have new stones: the changes of single stones went. Undo brings them back.").into();
+        }
         st.doc.edit_merged(
             tr("Change rhinestones"),
             emb_model::MergeKey::new(format!("{}:bling", id.0)),
@@ -663,9 +677,9 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
             st.doc.end_merge();
         }
     }
-    if !b.edits.is_empty() {
+    if b.changed_stones() > 0 {
         ui.horizontal(|ui| {
-            ui.label(crate::i18n::fill("{} stones changed by hand", &[&b.edits.len()]));
+            ui.label(crate::i18n::fill("{} stones changed by hand", &[&b.changed_stones()]));
             if ui
                 .button(tr("Put All Back"))
                 .on_hover_text(tr("All stones are again as the run or the fill puts them."))
@@ -673,7 +687,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
             {
                 st.doc.edit(tr("Put stones back"), |d| {
                     if let Some(ObjectKind::Bling(b)) = d.object_mut(id).map(|o| &mut o.kind) {
-                        b.edits.clear();
+                        b.put_all_back();
                     }
                 });
             }

@@ -32,6 +32,9 @@ const MAX_STREAM: usize = 256 << 20;
 /// The most points that `sh` paints in all: a file can paint one clip path
 /// many times.
 const MAX_CLIP_POINTS: usize = 2_000_000;
+/// The most numbers in one list of a gradient: a file can use a gradient many
+/// times, and each time reads its lists.
+const MAX_LIST: usize = 512;
 /// The most gradients of one file: the others are gray.
 const MAX_GRADIENTS: usize = 20_000;
 
@@ -387,7 +390,7 @@ impl<'a> Reader<'a> {
             Object::Stream(s) => (&s.dict, Some(s)),
             _ => return None,
         };
-        let list = |key: &[u8]| -> Option<Vec<f64>> { d.get_deref(key, doc).ok()?.as_array().ok().map(|a| nums(a)) };
+        let list = |key: &[u8]| self.list(d, key);
         match d.get_deref(b"FunctionType", doc).ok()?.as_i64().ok()? {
             2 => {
                 let c0 = list(b"C0").unwrap_or_else(|| vec![0.0]);
@@ -718,8 +721,7 @@ impl<'a> Reader<'a> {
             Object::Stream(s) => &s.dict,
             _ => return None,
         };
-        let list = |key: &[u8]| d.get_deref(key, doc).ok()?.as_array().ok().map(|a| nums(a));
-        let c = list(b"Coords")?;
+        let c = self.list(d, b"Coords")?;
         let shape = match (d.get_deref(b"ShadingType", doc).ok()?.as_i64().ok()?, c.as_slice()) {
             (2, &[x0, y0, x1, y1]) => GradientShape::Linear {
                 from: Point::new(x0, y0),
@@ -739,15 +741,16 @@ impl<'a> Reader<'a> {
         };
         let space = self.base(d.get(b"ColorSpace").ok()?, resources);
         let (_, function) = doc.dereference(d.get(b"Function").ok()?).ok()?;
-        let domain = list(b"Domain")
+        let domain = self
+            .list(d, b"Domain")
             .filter(|v| v.len() == 2)
             .unwrap_or_else(|| vec![0.0, 1.0]);
         // The function at even steps and on both sides of each of its joins.
         let mut at: Vec<f64> = (0..=16).map(|k| f64::from(k) / 16.0).collect();
         if let Ok(f) = function.as_dict()
-            && let Some(b) = f.get_deref(b"Bounds", doc).ok().and_then(|b| b.as_array().ok())
+            && let Some(b) = self.list(f, b"Bounds")
         {
-            for b in nums(b).into_iter().take(64) {
+            for b in b.into_iter().take(64) {
                 let t = (b - domain[0]) / (domain[1] - domain[0]);
                 at.extend([t - 1e-6, t]);
             }
@@ -793,6 +796,12 @@ impl<'a> Reader<'a> {
         g.is_sound().then_some(g)
     }
 
+    /// The numbers of a list in `d`. `None` for a list that is too long.
+    fn list(&self, d: &Dictionary, key: &[u8]) -> Option<Vec<f64>> {
+        let a = d.get_deref(key, self.doc).ok()?.as_array().ok()?;
+        (a.len() <= MAX_LIST).then(|| nums(a))
+    }
+
     /// The values of the function `o` at `x` (types 0, 2 and 3).
     fn function(&self, o: &Object, x: f64, depth: usize) -> Option<Vec<f64>> {
         let doc = self.doc;
@@ -812,7 +821,7 @@ impl<'a> Reader<'a> {
         if depth > 3 {
             return None;
         }
-        let list = |key: &[u8]| d.get_deref(key, doc).ok()?.as_array().ok().map(|a| nums(a));
+        let list = |key: &[u8]| self.list(d, key);
         let (domain, bounds, encode) = (list(b"Domain")?, list(b"Bounds")?, list(b"Encode")?);
         let parts = d.get_deref(b"Functions", doc).ok()?.as_array().ok()?;
         let k = bounds.partition_point(|b| *b <= x).min(parts.len().checked_sub(1)?);
@@ -1367,6 +1376,51 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(r.objects[0].color, Rgb(0, 0, 255));
         assert_eq!(r.objects[1].color, Rgb(255, 255, 255));
+    }
+
+    /// The review of P34: a gradient with 100,000 colors was read again for
+    /// each shape, so a small file took minutes.
+    #[test]
+    fn a_gradient_with_a_very_long_list_is_quick() {
+        let steps = |n: usize| {
+            let part = || {
+                Object::Dictionary(dictionary! {
+                    "FunctionType" => 2,
+                    "Domain" => vec![0.into(), 1.into()],
+                    "C0" => vec![1.into(), 0.into(), 0.into()],
+                    "C1" => vec![0.into(), 0.into(), 1.into()],
+                    "N" => 1,
+                })
+            };
+            let bounds: Vec<Object> = (1..n).map(|k| Object::Real(k as f32 / n as f32)).collect();
+            let encode: Vec<Object> = (0..2 * n).map(|k| (k as i64 % 2).into()).collect();
+            let function = dictionary! {
+                "FunctionType" => 3,
+                "Domain" => vec![0.into(), 1.into()],
+                "Bounds" => bounds,
+                "Encode" => encode,
+                "Functions" => (0..n.min(1000)).map(|_| part()).collect::<Vec<_>>(),
+            };
+            let shading = dictionary! {
+                "ShadingType" => 2,
+                "ColorSpace" => "DeviceRGB",
+                "Coords" => vec![0.into(), 0.into(), 9.into(), 0.into()],
+                "Function" => function,
+            };
+            let pattern = dictionary! { "PatternType" => 2, "Shading" => shading };
+            dictionary! { "Pattern" => dictionary! { "P1" => pattern } }
+        };
+        let page = format!("/Pattern cs {}", "/P1 scn 0 0 9 9 re f ".repeat(300));
+        let from = std::time::Instant::now();
+        let r = import_pdf(&pdf_with(&page, steps(100_000), None), true).unwrap();
+        assert_eq!(r.objects.len(), 300);
+        assert!(from.elapsed().as_secs() < 10, "{:?}", from.elapsed());
+        // A gradient with a usual number of parts stays a gradient.
+        let r = import_pdf(&pdf_with(&page, steps(8), None), true).unwrap();
+        let ObjectKind::Vector { style, .. } = &r.objects[0].kind else {
+            panic!("a vector");
+        };
+        assert!(style.shown_gradient().is_some());
     }
 
     #[test]

@@ -2,13 +2,14 @@
 //! any rhinestone object, also of a run or a fill, and move, turn, change or
 //! remove them. The object keeps its line or its shape.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use eframe::egui::{self, Color32, CursorIcon, Pos2, Rect, Stroke};
 use emb_geom::Point;
 use emb_model::bling::{PlacedStone, StoneChange};
 use emb_model::{BlingLayout, MergeKey, ObjectId, ObjectKind};
 
+use crate::a11y::Named;
 use crate::app::AppState;
 use crate::i18n::{fill, tr};
 use crate::manipulate::ViewMap;
@@ -35,10 +36,51 @@ enum Drag {
     Box { from: Pos2, add: bool },
 }
 
+impl StoneUi {
+    /// Another design comes in front: the selected stones and the question of
+    /// the template are of the other one.
+    pub fn design_changed(&mut self) {
+        self.selected.clear();
+        self.drag = None;
+        self.template.design_changed();
+    }
+}
+
 /// The placed stones have the places of the same calculation, so the noise is
 /// small.
 fn same(a: Point, b: Point) -> bool {
     a.distance(b) < 1e-6
+}
+
+/// Stones by their place: a box can select 20,000 of them.
+struct StoneSet<'a>(HashMap<(ObjectId, i64, i64), Vec<&'a Point>>);
+
+impl<'a> StoneSet<'a> {
+    const CELL_MM: f64 = 1e-3;
+
+    fn new(ids: &'a [StoneId]) -> StoneSet<'a> {
+        let mut map: HashMap<_, Vec<&Point>> = HashMap::with_capacity(ids.len());
+        for (o, p) in ids {
+            let (x, y) = Self::key(*p);
+            map.entry((*o, x, y)).or_default().push(p);
+        }
+        StoneSet(map)
+    }
+
+    fn key(p: Point) -> (i64, i64) {
+        let k = |v: f64| (v / Self::CELL_MM).floor() as i64;
+        (k(p.x), k(p.y))
+    }
+
+    fn has(&self, s: &PlacedStone) -> bool {
+        let (x, y) = Self::key(s.laid);
+        (-1..=1).any(|dy| {
+            (-1..=1).any(|dx| {
+                let cell = self.0.get(&(s.object, x.saturating_add(dx), y.saturating_add(dy)));
+                cell.is_some_and(|c| c.iter().any(|p| same(**p, s.laid)))
+            })
+        })
+    }
 }
 
 impl AppState {
@@ -47,11 +89,8 @@ impl AppState {
         if self.stone_ui.selected.is_empty() {
             return Vec::new();
         }
-        let sel = &self.stone_ui.selected;
-        (self.placed_stones().iter())
-            .filter(|s| sel.iter().any(|(o, p)| *o == s.object && same(*p, s.laid)))
-            .cloned()
-            .collect()
+        let sel = StoneSet::new(&self.stone_ui.selected);
+        (self.placed_stones().iter()).filter(|s| sel.has(s)).cloned().collect()
     }
 
     /// The stones that the tool can change: of shown objects with no lock.
@@ -65,6 +104,18 @@ impl AppState {
             .filter(|s| free.contains(&s.object))
             .cloned()
             .collect()
+    }
+
+    /// Selects some stones that are not round, for the pictures of the windows.
+    #[cfg(test)]
+    pub fn select_stones_for_pictures(&mut self) {
+        let shaped = (self.placed_stones().iter())
+            .filter(|s| !s.stone.shape.is_round())
+            .skip(40)
+            .take(6)
+            .map(|s| (s.object, s.laid))
+            .collect();
+        self.stone_ui.selected = shaped;
     }
 
     /// Does `change` with the selected stones. With `key`, it goes in the
@@ -235,13 +286,12 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
                     st.stone_ui.selected.clear();
                 }
                 let area = Rect::from_two_pos(from, end.unwrap_or(from));
-                for s in st.free_stones() {
-                    if area.contains(map.to_screen(s.at))
-                        && !(st.stone_ui.selected.iter()).any(|(o, p)| *o == s.object && same(*p, s.laid))
-                    {
-                        st.stone_ui.selected.push((s.object, s.laid));
-                    }
-                }
+                let old = StoneSet::new(&st.stone_ui.selected);
+                let new: Vec<StoneId> = (st.free_stones().iter())
+                    .filter(|s| area.contains(map.to_screen(s.at)) && !old.has(s))
+                    .map(|s| (s.object, s.laid))
+                    .collect();
+                st.stone_ui.selected.extend(new);
                 st.stone_ui.count += 1;
             }
             None => {}
@@ -262,7 +312,18 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
 /// The outline of each selected stone, and the box of a drag.
 pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: &ViewMap, accent: Color32) {
     for s in st.selected_stones() {
-        let ring: Vec<Pos2> = s.outline().into_iter().map(|p| map.to_screen(p)).collect();
+        let c = map.to_screen(s.at);
+        let r = c.distance(map.to_screen(s.at + Point::new(s.radius, 0.0)));
+        if !painter.clip_rect().expand(r).contains(c) {
+            continue;
+        }
+        if s.stone.shape.is_round() {
+            painter.circle_stroke(c, r, Stroke::new(4.0, Color32::WHITE));
+            painter.circle_stroke(c, r, Stroke::new(2.0, accent));
+            continue;
+        }
+        let n = crate::bling::outline_points(r);
+        let ring: Vec<Pos2> = s.outline_of(n).into_iter().map(|p| map.to_screen(p)).collect();
         painter.add(egui::Shape::closed_line(ring.clone(), Stroke::new(4.0, Color32::WHITE)));
         painter.add(egui::Shape::closed_line(ring, Stroke::new(2.0, accent)));
     }
@@ -300,7 +361,8 @@ pub fn bar(ui: &mut egui::Ui, st: &mut AppState) {
         st.set_settings(s);
     }
     if stones.iter().any(|s| !s.stone.shape.is_round()) {
-        ui.label(tr("Turn"));
+        // No label: in German the last button was past the end of the bar on a
+        // screen of 1366 points.
         // The angle of the first stone; the others turn by the same amount.
         let was = first.angle_deg.rem_euclid(360.0);
         let mut deg = was;
@@ -321,13 +383,14 @@ pub fn bar(ui: &mut egui::Ui, st: &mut AppState) {
         }
     }
     if ui
-        .button(tr("Remove"))
+        .button(egui_phosphor::regular::TRASH)
+        .named(tr("Remove"))
         .on_hover_text(tr("Take the selected stones out (Delete)."))
         .clicked()
     {
         st.change_stones(StoneChange::Remove, None);
     }
-    let changed = stones.iter().any(|s| s.edited);
+    let changed = stones.iter().any(|s| s.changed);
     if ui
         .add_enabled(changed, egui::Button::new(tr("Put Back")))
         .on_hover_text(tr("The selected stones are again as their run or fill puts them."))
@@ -427,6 +490,54 @@ mod tests {
         assert!(h.st.doc.design().objects().is_empty());
         h.st.undo();
         assert_eq!(places(&h).len(), 10);
+    }
+
+    /// The review of P34: a single stone that went over another one was lost,
+    /// and the drag stopped there.
+    #[test]
+    fn a_single_stone_goes_over_another_one() {
+        let (mut h, id) = run(false);
+        h.st.doc.edit("t", |d| d.to_single_stones(&[id]));
+        let start = places(&h);
+        let map = h.map();
+        let at = |x: f64, y: f64| map.to_screen(Point::new(x, y));
+        // The last stone goes on the one before, then the arrow key moves it on.
+        h.drag(
+            PointerButton::Primary,
+            at(start[9].x, 0.0),
+            at(start[8].x, 0.0),
+            Modifiers::NONE,
+        );
+        assert_eq!(places(&h).len(), 10);
+        assert_eq!(h.st.selected_stones().len(), 1);
+        assert_eq!(h.st.placed_stones().iter().filter(|s| s.overlaps).count(), 2);
+        h.st.nudge_stones(0.0, 9.0);
+        assert!(places(&h).iter().any(|p| p.y > 8.0));
+        assert!(h.st.placed_stones().iter().all(|s| !s.overlaps && !s.changed));
+        h.key(Key::Delete);
+        assert_eq!(places(&h).len(), 9);
+    }
+
+    #[test]
+    fn a_box_round_twenty_thousand_stones_is_quick() {
+        let mut h = Harness::empty();
+        let n = 142;
+        let points = (0..n * n)
+            .map(|k| Point::new(f64::from(k % n) * 3.5, f64::from(k / n) * 3.5))
+            .collect();
+        let id = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("Stones", Rgb(0, 0, 0));
+            let b = Bling::new(Stone::default(), BlingLayout::Stones { points });
+            d.add_object(t, ObjectKind::Bling(Box::new(b)))
+        });
+        h.st.stone_ui.selected = h.st.placed_stones().iter().map(|s| (id, s.laid)).collect();
+        let start = std::time::Instant::now();
+        assert_eq!(h.st.selected_stones().len(), 20_164);
+        assert!(h.st.change_stones(StoneChange::Move(Point::new(0.5, 0.0)), None));
+        assert!(h.st.change_stones(StoneChange::Turn(5.0), None));
+        assert_eq!(h.st.selected_stones().len(), 20_164);
+        // (It took 20 s in a debug build.)
+        assert!(start.elapsed().as_secs_f64() < 5.0, "{:?}", start.elapsed());
     }
 
     #[test]

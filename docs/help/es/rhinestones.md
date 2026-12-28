@@ -64,7 +64,9 @@ Seleccione formas, líneas o letras, y luego:
   alrededor de piedras (**Mayús**: más piedras). Arrástrelas, pulse una
   flecha o pulse **Supr**. La barra de propiedades les da otro tamaño,
   color o forma y las gira. **Devolver** las pone otra vez en la hilera o
-  el relleno.
+  el relleno. Los cambios se quedan cuando mueve, gira o escala el objeto.
+  Un nuevo texto, fuente o altura de las letras de piedras hace piedras
+  nuevas sin los cambios.
 - **A piedras sueltas**: las hileras y rellenos seleccionados se vuelven
   piedras sueltas en los mismos lugares. Remodelar mueve entonces cada
   piedra; Eliminar en Remodelar quita una.
@@ -93,6 +95,8 @@ escribe a tamaño real: **SVG** o **DXF** para un plóter de corte, o
   cada piedra. Los archivos coinciden uno sobre otro: cada uno tiene todas
   las marcas en los mismos lugares. Con varios colores conviene un archivo
   para cada color: así cepilla las piedras de un color en una plantilla.
+- Un mensaje avisa si unos agujeros se tocan entre sí: aumente entonces el
+  hueco entre las piedras o haga los agujeros más pequeños.
 - **Área de trabajo** es la plantilla más grande que admite su plóter. El
   lienzo la muestra alrededor de la plantilla: verde si la plantilla cabe,
   rojo si no.

@@ -1046,6 +1046,10 @@ pub fn write_stone_templates(
     let t = design
         .stone_template(clearance_mm)
         .ok_or("the design has no rhinestones")?;
+    let cross = t.crossing_holes();
+    if cross > 0 {
+        eprintln!("warning: {cross} holes run into each other");
+    }
     let mut files = Vec::new();
     for (p, part) in emb_formats::stones::files(&t, how, path) {
         write_one_template(design, &part, &p, clearance_mm, paper)?;

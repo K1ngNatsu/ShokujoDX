@@ -13,7 +13,8 @@ Outlines left the program only as SVG and EMF.
   `cgm.rs`), from the public descriptions: the DXF reference, the HP-GL and
   HP-GL/2 reference, ISO/IEC 8632. No new crate. `drawing.rs` has the parts
   that they share: arcs, ellipses, splines, the limits, and `chain`, which
-  joins lines that meet at a place with exactly two ends.
+  joins lines that meet at a place with exactly two ends. Ends that are nearer
+  than 0.01 mm are at one place.
 - **DXF** reads lines, arcs, circles, ellipses, polylines with arcs, splines,
   hatches, solids, blocks with their scale, turn, mirror and rows, dimensions
   as they are drawn, colors by layer and block, and leaves out layers that are
@@ -21,7 +22,9 @@ Outlines left the program only as SVG and EMF.
   millimetre, and a message says so. A DXF file now asks: objects, artwork,
   lines or **a sketch**, which was the only way before.
 - **PLT** reads HP-GL and the vector part of HP-GL/2: 40 units are one
-  millimetre, with the scale and the window of the file.
+  millimetre, with the scale and the window of the file. A file with a scale and no window
+  or paper size gets a message: its size is not sure. Of more pages, only the
+  first comes in.
 - **CGM** reads the binary form. The text form gets a message. A file with no
   metric scale has no size: its longer side becomes 100 mm, and a message says
   so.
@@ -29,6 +32,8 @@ Outlines left the program only as SVG and EMF.
   cannot fill the memory. The other readers have limits for the shapes
   (200,000), the points (4,000,000), the depth of blocks (12) and the drawn
   parts of blocks.
+- What a reader does not know gives a count in the message: missing blocks of a
+  DXF file, and marks and other parts of a CGM file.
 - Text in these files does not come in. A message says how many texts.
 - **PDF and EPS out** have one page of the size of the shapes plus 1 mm, at
   real size, with gradients. EPS has the mean color first and the gradient over
@@ -41,6 +46,9 @@ Outlines left the program only as SVG and EMF.
 
 ## What was checked
 
+- The three files out in LibreOffice (the review of P34): the PDF and the DXF of
+  a frame of 100 × 60 mm have 100 × 60 mm there, with the right way up, the hole
+  and the gradient.
 - DXF out: AutoCAD 2026 shows 105 × 70 mm, as the shapes have, the unit mm and 0
   errors of its audit. LibreOffice opens the file with the right shapes, but it
   scales each DXF file to its page, so it does not show the size. So the size

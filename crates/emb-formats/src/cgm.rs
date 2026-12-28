@@ -138,6 +138,8 @@ struct Reader {
     figure: Option<Vec<Path>>,
     texts: usize,
     images: usize,
+    /// Elements that draw and that the reader does not know.
+    others: usize,
 }
 
 impl Reader {
@@ -394,6 +396,19 @@ impl Reader {
                 let arc = self.part(a, id == 16, c, x * r, y * r, a0, sweep)?;
                 self.arc(arc, id == 16);
             }
+            // The same arc, but the other way round.
+            (4, 20) => {
+                let c = self.point(a)?;
+                let (x, y) = (Point::new(1.0, 0.0), Point::new(0.0, 1.0));
+                let (a0, sweep) = self.angles(a, x, y)?;
+                let r = self.vdc(a)?;
+                let left = std::f64::consts::TAU - sweep;
+                let sweep = if left < 1e-9 { std::f64::consts::TAU } else { left };
+                self.stroke(arc_to(Path::new(), c, x * r, y * r, a0, -sweep));
+            }
+            // Markers, drawing elements of one program, and curves of the
+            // third part of the standard.
+            (4, 3 | 10 | 22 | 23 | 27) => self.others += 1,
             (4, 17..=19) => {
                 let c = self.point(a)?;
                 let (u, v) = (self.point(a)? - c, self.point(a)? - c);
@@ -594,6 +609,7 @@ pub fn import_cgm(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         figure: None,
         texts: 0,
         images: 0,
+        others: 0,
     };
     let mut pictures = 0usize;
     while let Some((class, id, d)) = e.next() {
@@ -630,6 +646,12 @@ pub fn import_cgm(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
     }
     if r.images > 0 {
         out.warnings.push(text::fill("{} image(s) not imported.", &[&r.images]));
+    }
+    if r.others > 0 {
+        out.warnings.push(text::fill(
+            "{} part(s) of the drawing are of a kind that the program does not read.",
+            &[&r.others],
+        ));
     }
     Ok(out)
 }
@@ -723,6 +745,28 @@ pub(crate) mod tests {
         let arc = v[2].0.flatten(0.01);
         let top = arc[0].points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
         assert!((top + 40.0).abs() < 0.02, "the arc goes over the top: {top}");
+    }
+
+    /// The review of P34: this arc was lost, and so were markers, with no word.
+    #[test]
+    fn an_arc_the_other_way_and_parts_that_are_not_read() {
+        let mut o = picture(true);
+        o.truncate(o.len() - 4);
+        el(&mut o, 4, 20, &ints(&[2000, 2000, 1000, 0, 0, 1000, 1000]));
+        el(&mut o, 4, 3, &ints(&[0, 0]));
+        el(&mut o, 0, 5, &[]);
+        let r = import_cgm(&o, true).unwrap();
+        assert_eq!((r.objects.len(), r.warnings.len()), (5, 1), "{:?}", r.warnings);
+        // Three quarters of a circle, through its bottom.
+        let ObjectKind::Vector { path, .. } = &r.objects[4].kind else {
+            panic!()
+        };
+        let line = path.flatten(0.01);
+        let b = emb_geom::BBox::from_points(line[0].points.iter().copied()).unwrap();
+        assert!(
+            (b.max.y + 10.0).abs() < 0.02 && (b.width() - 20.0).abs() < 0.04,
+            "{b:?}"
+        );
     }
 
     #[test]

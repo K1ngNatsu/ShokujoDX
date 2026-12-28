@@ -164,8 +164,10 @@ struct Parent<'a> {
 }
 
 struct Reader<'a> {
-    layers: HashMap<&'a str, Layer>,
-    blocks: HashMap<&'a str, Block<'a>>,
+    /// By name in capitals: a name is the same in small letters.
+    layers: HashMap<String, Layer>,
+    /// By name in capitals. A block that draws now is `None`.
+    blocks: HashMap<String, Option<Block<'a>>>,
     drawing: Drawing,
     /// The open lines, by layer, color and width: they join at the end.
     lines: Vec<(String, Rgb, f64, Vec<Path>)>,
@@ -189,7 +191,7 @@ impl<'a> Reader<'a> {
                 let layer = e.text(8).unwrap_or("0");
                 // The layer 0 in a block is the layer of the block.
                 let layer = if layer == "0" { parent.layer } else { layer };
-                self.layers.get(layer).map_or(Rgb(0, 0, 0), |l| l.color)
+                self.layers.get(&key(layer)).map_or(Rgb(0, 0, 0), |l| l.color)
             }
         }
     }
@@ -217,7 +219,7 @@ impl<'a> Reader<'a> {
             return;
         }
         let layer = e.text(8).unwrap_or("0");
-        if self.layers.get(layer).is_some_and(|l| l.hidden) {
+        if self.layers.get(&key(layer)).is_some_and(|l| l.hidden) {
             return;
         }
         let color = self.color(e, parent);
@@ -344,14 +346,17 @@ impl<'a> Reader<'a> {
 
     /// Draws the block of an INSERT, or the picture of a DIMENSION.
     fn insert(&mut self, e: &Entity<'a>, t: &Transform, color: Rgb, parent: Parent<'_>, depth: usize) {
-        let Some(name) = e.text(2) else { return };
-        if depth >= MAX_DEPTH {
-            return;
-        }
+        let name = key(e.text(2).unwrap_or(""));
         // The block goes out while it draws, so it cannot draw itself.
-        let Some(block) = self.blocks.remove_entry(name) else {
-            return;
+        let block = match self.blocks.get_mut(&name) {
+            Some(b) if depth < MAX_DEPTH => b.take(),
+            Some(_) => return,
+            None => {
+                *self.left_out.entry(e.kind.to_string()).or_default() += 1;
+                return;
+            }
         };
+        let Some(block) = block else { return };
         let layer = match e.text(8) {
             Some("0") | None => parent.layer,
             Some(l) => l,
@@ -359,10 +364,11 @@ impl<'a> Reader<'a> {
         let layer = layer.to_string();
         let inner = Parent { color, layer: &layer };
         if e.kind == "DIMENSION" {
-            for x in &block.1.entities {
+            for x in &block.entities {
                 self.draw(x, t, inner, depth + 1);
             }
-        } else {
+        } else if !block.entities.is_empty() {
+            // (A block with nothing in it, a million times, took a long time.)
             let at = e.point(10).unwrap_or(Point::ZERO);
             let size = |c| e.num(c).filter(|v| *v != 0.0).unwrap_or(1.0);
             let copies = |c| e.num(c).unwrap_or(1.0).clamp(1.0, MAX_COPIES) as usize;
@@ -373,20 +379,25 @@ impl<'a> Reader<'a> {
                     if self.drawn > MAX_DRAWN || self.drawing.is_full() {
                         break 'copies;
                     }
-                    let place = Transform::translate(-block.1.base.x, -block.1.base.y)
+                    let place = Transform::translate(-block.base.x, -block.base.y)
                         .then(Transform::scale(size(41), size(42)))
                         .then(Transform::translate(dx * col as f64, dy * row as f64))
                         .then(turn)
                         .then(Transform::translate(at.x, at.y))
                         .then(*t);
-                    for x in &block.1.entities {
+                    for x in &block.entities {
                         self.draw(x, &place, inner, depth + 1);
                     }
                 }
             }
         }
-        self.blocks.insert(block.0, block.1);
+        self.blocks.insert(name, Some(block));
     }
+}
+
+/// The name of a layer or a block, to find it.
+fn key(name: &str) -> String {
+    name.to_uppercase()
 }
 
 /// The path of vertices with bulges.
@@ -563,7 +574,12 @@ pub fn import_dxf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
             text::tr("this DXF file has the binary form: save it as a DXF file in text form (ASCII)").into(),
         ));
     }
-    let text_of = String::from_utf8_lossy(data);
+    // Before 2007 the text of a DXF file is not UTF-8: only names have such
+    // letters.
+    let text_of: std::borrow::Cow<str> = match std::str::from_utf8(data) {
+        Ok(s) => s.into(),
+        Err(_) => data.iter().map(|b| char::from(*b)).collect::<String>().into(),
+    };
     let p = pairs(text_of.trim_start_matches('\u{feff}'));
     if !p.contains(&(0, "SECTION")) {
         return Err(SvgError::Parse(text::tr("not a DXF drawing").into()));
@@ -577,14 +593,25 @@ pub fn import_dxf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
     let mm = match unit {
         1 => Some(25.4),
         2 => Some(304.8),
+        3 => Some(1_609_344.0),
         4 => Some(1.0),
         5 => Some(10.0),
         6 => Some(1000.0),
+        7 => Some(1e6),
         8 => Some(25.4e-6),
         9 => Some(0.0254),
         10 => Some(914.4),
+        11 => Some(1e-7),
+        12 => Some(1e-6),
         13 => Some(1e-3),
         14 => Some(100.0),
+        15 => Some(1e4),
+        16 => Some(1e5),
+        // The feet, inches, yards and miles of the survey of the USA.
+        21 => Some(1_200_000.0 / 3937.0),
+        22 => Some(100_000.0 / 3937.0),
+        23 => Some(3_600_000.0 / 3937.0),
+        24 => Some(5280.0 * 1_200_000.0 / 3937.0),
         _ => None,
     };
     let mut layers = HashMap::new();
@@ -601,10 +628,10 @@ pub fn import_dxf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         if let Some(name) = name {
             // Off: a color below 0; frozen: the first bit.
             let hidden = number < 0 || e.int(70) & 1 == 1;
-            layers.insert(name, Layer { color, hidden });
+            layers.insert(key(name), Layer { color, hidden });
         }
     }
-    let mut blocks: HashMap<&str, Block> = HashMap::new();
+    let mut blocks: HashMap<String, Option<Block>> = HashMap::new();
     let mut open: Option<(&str, Block)> = None;
     for e in entities(section(&p, "BLOCKS")) {
         match e.kind {
@@ -621,7 +648,7 @@ pub fn import_dxf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
             }
             "ENDBLK" => {
                 if let Some((name, b)) = open.take() {
-                    blocks.insert(name, b);
+                    blocks.insert(key(name), Some(b));
                 }
             }
             _ => {
@@ -912,6 +939,42 @@ mod tests {
         }
         let (_, w) = vectors(&dxf(4, "", &blocks, "0 INSERT 2 b0 10 0 20 0"));
         assert!(!w.is_empty());
+    }
+
+    /// The review of P34: two blocks took a file of 20 kB more than a minute,
+    /// and a block that is not there went with no word.
+    #[test]
+    fn empty_and_missing_blocks() {
+        let many = "0 INSERT 2 none 10 0 20 0 70 1000 71 1000 44 1 45 1 ".repeat(100);
+        let blocks = format!("0 BLOCK 2 none 10 0 20 0 0 ENDBLK 0 BLOCK 2 Many 10 0 20 0 {many} 0 ENDBLK");
+        let start = std::time::Instant::now();
+        let (v, w) = vectors(&dxf(4, "", &blocks, &"0 INSERT 2 MANY 10 0 20 0 ".repeat(100)));
+        assert!(v.is_empty() && w.is_empty(), "{w:?}");
+        assert!(start.elapsed().as_secs() < 20);
+        // A name in small letters is the same name.
+        let dot = "0 BLOCK 2 DOT 10 0 20 0 0 LINE 8 CUT 10 0 20 0 11 5 21 0 0 ENDBLK";
+        let (v, w) = vectors(&dxf(
+            4,
+            "0 LAYER 2 Cut 62 1 70 0",
+            dot,
+            "0 INSERT 2 dot 10 0 20 0 0 INSERT 2 gone 10 0 20 0",
+        ));
+        assert_eq!((v.len(), v[0].1.stroke), (1, Some(Rgb(255, 0, 0))));
+        assert!(w.len() == 1 && w[0].contains("INSERT (1)"), "{w:?}");
+    }
+
+    #[test]
+    fn a_box_with_round_corners_in_inches_is_closed() {
+        let (v, w) = vectors(&dxf(
+            1,
+            "",
+            "",
+            "0 LINE 8 0 10 0.25 20 0 11 1.875 21 0 0 ARC 8 0 10 1.875 20 0.125 40 0.125 50 270 51 0 \
+             0 LINE 8 0 10 2 20 0.125 11 2 21 0.875 0 ARC 8 0 10 1.875 20 0.875 40 0.125 50 0 51 90 \
+             0 LINE 8 0 10 1.875 20 1 11 0.25 21 1 0 ARC 8 0 10 0.25 20 0.875 40 0.125 50 90 51 180 \
+             0 LINE 8 0 10 0.125 20 0.875 11 0.125 21 0.125 0 ARC 8 0 10 0.25 20 0.125 40 0.125 50 180 51 270",
+        ));
+        assert!(w.is_empty() && v.len() == 1 && v[0].0.is_closed(), "{v:?}");
     }
 
     #[test]

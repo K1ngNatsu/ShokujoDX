@@ -11,8 +11,9 @@ use crate::app::AppState;
 use crate::i18n::{fill, tr};
 use crate::workspace::Length;
 
-/// A state of the design, a clearance, and the template of them.
-type Made = (u64, f64, Option<std::sync::Arc<StoneTemplate>>);
+/// A state of the design, a clearance, the template of them, and its holes that
+/// run into each other.
+type Made = (u64, f64, Option<std::sync::Arc<StoneTemplate>>, usize);
 
 #[derive(Debug, Default)]
 pub struct TemplateWindow {
@@ -34,24 +35,38 @@ fn covers(area: [f64; 2], need: BBox) -> Option<[f64; 2]> {
         .find(|a| need.width() <= a[0] + 1e-6 && need.height() <= a[1] + 1e-6)
 }
 
+impl TemplateWindow {
+    /// The question is for the files of one design.
+    pub fn design_changed(&mut self) {
+        self.ask = None;
+    }
+}
+
 impl AppState {
     /// The template of the design with the settings of the output.
     fn template_now(&self) -> Option<std::sync::Arc<StoneTemplate>> {
         let (state, more) = (self.doc.state_id(), self.settings.output.stone_clearance_mm);
         let mut made = self.stone_ui.template.made.borrow_mut();
-        if let Some((s, m, t)) = made.as_ref()
+        if let Some((s, m, t, _)) = made.as_ref()
             && (*s, *m) == (state, more)
         {
             return t.clone();
         }
         let t = self.doc.design().stone_template(more).map(std::sync::Arc::new);
-        *made = Some((state, more, t.clone()));
+        let cross = t.as_ref().map_or(0, |t| t.crossing_holes());
+        *made = Some((state, more, t.clone(), cross));
         t
     }
 
-    /// Writes the template to `path`, in one file or in parts. `replace`: also
-    /// over files that are there; else it asks for them.
-    pub fn write_template_files(&mut self, path: &Path, replace: bool) {
+    /// The holes of [`Self::template_now`] that run into each other.
+    fn crossing_holes(&self) -> usize {
+        self.stone_ui.template.made.borrow().as_ref().map_or(0, |m| m.3)
+    }
+
+    /// Writes the template to `path`, in one file or in parts. It asks for the
+    /// files that are there and that are not in `replace` (the files of the
+    /// question before: the design or the settings can be others now).
+    pub fn write_template_files(&mut self, path: &Path, replace: &[PathBuf]) {
         let Some(t) = self.template_now() else {
             self.message = tr("The design has no rhinestones.").into();
             return;
@@ -61,9 +76,9 @@ impl AppState {
         // The file dialog has asked for `path` itself.
         let there: Vec<PathBuf> = (files.iter())
             .map(|(p, _)| p.clone())
-            .filter(|p| p != path && p.exists())
+            .filter(|p| p != path && !replace.contains(p) && p.exists())
             .collect();
-        if !replace && !there.is_empty() {
+        if !there.is_empty() {
             self.stone_ui.template.ask = Some((path.to_path_buf(), there));
             return;
         }
@@ -100,7 +115,7 @@ impl AppState {
         else {
             return;
         };
-        self.write_template_files(&p, false);
+        self.write_template_files(&p, &[]);
     }
 }
 
@@ -274,6 +289,16 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     ),
                 );
             }
+            let cross = st.crossing_holes();
+            if overlaps == 0 && cross > 0 {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    fill(
+                        "{} holes run into each other: make the gap of the stones larger, or the holes smaller.",
+                        &[&cross],
+                    ),
+                );
+            }
             ui.separator();
             if let Some((path, there)) = st.stone_ui.template.ask.clone() {
                 ui.colored_label(ui.visuals().warn_fg_color, tr("These files are there already:"));
@@ -287,7 +312,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 crate::kit::row(ui, |ui| {
                     if ui.button(tr("Replace")).clicked() {
                         st.stone_ui.template.ask = None;
-                        st.write_template_files(&path, true);
+                        st.write_template_files(&path, &there);
                     }
                     if ui.button(tr("Cancel")).clicked() {
                         st.stone_ui.template.ask = None;
@@ -345,11 +370,19 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("rose template.svg");
         std::fs::write(dir.join("rose template Gold.svg"), "mine").unwrap();
-        h.st.write_template_files(&path, false);
+        h.st.write_template_files(&path, &[]);
         assert_eq!(std::fs::read(dir.join("rose template Gold.svg")).unwrap(), b"mine");
         let (p, there) = h.st.stone_ui.template.ask.clone().expect("a question");
         assert_eq!((p.as_path(), there.len()), (path.as_path(), 1));
-        h.st.write_template_files(&path, true);
+        // Other files before the answer: it asks for them, too.
+        let other = dir.join("rose template SS10 Gold.svg");
+        std::fs::write(&other, "mine too").unwrap();
+        h.st.settings.output.stone_files = TemplateFiles::Stones;
+        h.st.write_template_files(&path, &there);
+        assert_eq!(std::fs::read(&other).unwrap(), b"mine too");
+        assert_eq!(h.st.stone_ui.template.ask.take().unwrap().1, [other]);
+        h.st.settings.output.stone_files = TemplateFiles::Colors;
+        h.st.write_template_files(&path, &there);
         assert!(!path.exists());
         let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap();
         let (red, gold) = (read("rose template Red.svg"), read("rose template Gold.svg"));

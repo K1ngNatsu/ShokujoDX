@@ -143,6 +143,7 @@ impl AppState {
             *thread = None;
         }
         self.cross.end_stroke();
+        self.stone_ui.design_changed();
         self.photo_editor.design_changed();
         // The area that Save Picture saves, and a drag that sets it.
         if self.save_picture.drawing.is_some() {

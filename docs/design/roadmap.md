@@ -209,6 +209,42 @@ windows, the sheets, the 3D view and the chart.
 same stones, the same SVG, DXF and PDF template and the same stitches as the
 program before the phase. No old golden snapshot changed.
 
+**The independent review** (2026-12-28). A second reader, who did not write the
+phase, read the code, wrote trials for each part and looked at the pictures. Each
+fault has a test, if the text does not say more. The repairs of the readers, the
+moved fill, the pulled stone, the holes, To Cross Stitch and the locked color
+were taken out for a trial, and their tests failed.
+
+- **Changes of single stones went away when a fill moved.** A fill lays its rows
+  from a fixed place. After a small move, all changes of a fill were lost or were
+  at other stones. The rows go with the shape now (`Bling::rows_at`, ADR 0363).
+- **A single stone that the user pulled over another one vanished**, and the drag
+  stopped. It stays, with the red mark (`StoneEdit::placed`).
+- **DXF**: lines and arcs that meet at 1/8 inch and at other places with many
+  decimals did not join, so a shape stayed open. A block with another case of its
+  name, and a missing block, were lost with no message. A small file with an
+  empty block in many rows took hours.
+- **PLT**: a file with a scale and no paper size had a wrong size with no
+  message; the paper size `PS` was not read; the arcs `AT` and `RT` were lost;
+  pages came on top of each other; the second part of a polygon had one point too
+  many; a pen width for a later pen was lost; a file of 150 kB took 560 MB.
+- **CGM**: reversed arcs, and marks with no message, were lost.
+- **PDF and SVG**: a gradient with 100,000 colors, or many shapes in groups, made
+  the import take minutes. (The SVG repair has no test of its own.)
+- **The template**: a clearance larger than the gap made holes that run into each
+  other, with no message. **Replace** also wrote over files that its question did
+  not name, if the design had changed in the meantime.
+- **To Cross Stitch** removed a shape that is smaller than one cell. On locked
+  cells it gave the wrong reason.
+- **A locked color** was used when no thread was selected.
+- **New stone letters** lost the changes of single stones with no message. The
+  message is there now (no test).
+- **Speed** with 20,000 stones: a move of all stones took 0.4 s and takes 0.04 s;
+  a frame with hearts took 0.1 s and takes 0.04 s. A thin shape of a kilometer
+  made a fill that did not end.
+- **Edit Stones** in German: the last button was past the end of the property
+  bar at 1366 points (seen in the picture).
+
 **Open.** See "Artwork, rhinestones and cross stitch" in `open-work.md`.
 
 ## Audit of P31 (2026-12-27)

@@ -26,6 +26,12 @@ larger than the cutter shows only at the cutter.
   its marks does not fit, also not turned by 90°. It is a warning only.
 - The settings are in `OutputProfile`, not in the design.
 
+- With a clearance larger than the space between two stones, their holes run
+  into each other, and the cutter makes one hole of them.
+  `StoneTemplate::crossing_holes` counts them; the window and `emb-cli` say it.
+- **Replace** replaces only the files that the question named. If the design or
+  the files changed since then, the program asks again.
+
 ## Consequences
 
 - The program does not cut a large template in parts.

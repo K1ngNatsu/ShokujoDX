@@ -83,9 +83,10 @@ fn even(a: At, b: At, shape: GridShape) -> At {
 impl AppState {
     /// `true` if the color of the tools is locked on the grid; it says so.
     pub fn cross_color_locked(&mut self, grid: &CrossStitch) -> bool {
-        let locked = self
-            .current_thread
-            .is_some_and(|t| self.doc.design().cross_colors(grid).contains(&(t, true)));
+        let d = self.doc.design();
+        // With no color chosen, the tools use the first one (`thread_for_new`).
+        let color = (self.current_thread.filter(|t| d.thread(*t).is_some())).or(d.threads.first().map(|t| t.id));
+        let locked = color.is_some_and(|t| d.cross_colors(grid).contains(&(t, true)));
         if locked {
             self.message = tr("This color is locked on the grid. Open its lock in the property bar first.").into();
         }
@@ -663,6 +664,13 @@ mod tests {
         // Its own color cannot draw.
         let undo = h.st.doc.undo_len();
         drag(&mut h, &g, (0, 0), (6, 3));
+        assert_eq!(h.st.doc.undo_len(), undo);
+        // Also with no color chosen: the first one is the locked one.
+        for tool in [Tool::CrossShape, Tool::CrossStitch] {
+            h.st.current_thread = None;
+            h.st.set_tool(tool);
+            drag(&mut h, &g, (5, 5), (6, 6));
+        }
         assert_eq!(h.st.doc.undo_len(), undo);
         h.st.current_thread = Some(blue);
         for tool in [

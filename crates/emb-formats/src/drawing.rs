@@ -39,6 +39,11 @@ impl Drawing {
         self.full
     }
 
+    /// `true` if it has no shapes.
+    pub fn is_empty(&self) -> bool {
+        self.shapes == 0
+    }
+
     /// Adds a shape. A shape with a number that is not one is left out.
     pub fn add(&mut self, subs: Vec<Path>, fill: Option<Rgb>, stroke: Option<(Rgb, f64)>, name: Option<String>) {
         let subs: Vec<Path> = (subs.into_iter())
@@ -251,71 +256,110 @@ fn reversed(path: &Path) -> Path {
     Path { cmds: out }
 }
 
+/// The places of the ends of lines: two ends nearer than [`Places::NEAR_MM`]
+/// are one place, also if a line of a grid goes between them.
+#[derive(Default)]
+struct Places {
+    cells: HashMap<(i64, i64), Vec<usize>>,
+    points: Vec<Point>,
+    /// The pieces with an end at each place.
+    pieces: Vec<Vec<usize>>,
+}
+
+impl Places {
+    const NEAR_MM: f64 = 0.01;
+
+    fn of(&mut self, p: Point) -> usize {
+        let cell = |v: f64| (v / Self::NEAR_MM).floor() as i64;
+        let (x, y) = (cell(p.x), cell(p.y));
+        let near = (-1..=1)
+            .flat_map(|dy| (-1..=1).map(move |dx| (x.saturating_add(dx), y.saturating_add(dy))))
+            .filter_map(|k| self.cells.get(&k))
+            .flatten()
+            .copied()
+            .filter(|i| self.points[*i].distance(p) < Self::NEAR_MM)
+            .min_by(|a, b| self.points[*a].distance(p).total_cmp(&self.points[*b].distance(p)));
+        near.unwrap_or_else(|| {
+            self.points.push(p);
+            self.pieces.push(Vec::new());
+            self.cells.entry((x, y)).or_default().push(self.points.len() - 1);
+            self.points.len() - 1
+        })
+    }
+
+    /// The other piece at a place with two ends.
+    fn next(&self, place: usize, i: usize) -> Option<usize> {
+        match self.pieces[place].as_slice() {
+            &[a, b] if a != b => Some(if a == i { b } else { a }),
+            _ => None,
+        }
+    }
+}
+
 /// Joins open subpaths where two of them, and no more, have an end at one
 /// place (nearer than 0.01 mm): the lines and arcs of a drawing become its
 /// outlines. A path that comes back to its start is closed.
 pub(crate) fn chain(subs: Vec<Path>) -> Vec<Path> {
-    const GRID_MM: f64 = 0.01;
-    let ends = |p: &Path| -> Option<(Point, Point)> { Some((p.points().next()?, p.points().last()?)) };
-    let key = |p: Point| ((p.x / GRID_MM).round() as i64, (p.y / GRID_MM).round() as i64);
-    let mut at: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
-    let open: Vec<Option<(Point, Point)>> = subs
-        .iter()
-        .map(|s| if s.is_closed() { None } else { ends(s) })
-        .collect();
-    for (i, e) in open.iter().enumerate() {
-        if let Some((a, b)) = e {
-            at.entry(key(*a)).or_default().push(i);
-            at.entry(key(*b)).or_default().push(i);
+    let mut places = Places::default();
+    // A piece that is shorter than the distance of a place joins nothing. It
+    // stays only if no other piece is there.
+    let mut dots: Vec<usize> = Vec::new();
+    let mut open: Vec<Option<(usize, usize)>> = Vec::with_capacity(subs.len());
+    for (i, s) in subs.iter().enumerate() {
+        let ends = (s.points().next()).zip(s.points().last());
+        let Some((a, b)) = ends.filter(|(a, b)| !s.is_closed() && a.is_finite() && b.is_finite()) else {
+            open.push(None);
+            continue;
+        };
+        let (ka, kb) = (places.of(a), places.of(b));
+        if ka == kb && s.points().all(|p| p.distance(a) < Places::NEAR_MM) {
+            dots.push(i);
+        } else {
+            places.pieces[ka].push(i);
+            places.pieces[kb].push(i);
         }
+        open.push(Some((ka, kb)));
     }
-    // The other piece at a place with two ends.
-    let next = |p: Point, i: usize| -> Option<usize> {
-        match at.get(&key(p)).map(Vec::as_slice) {
-            Some(&[a, b]) if a != b => Some(if a == i { b } else { a }),
-            _ => None,
-        }
-    };
     let mut used = vec![false; subs.len()];
+    for i in dots {
+        used[i] = open[i].is_some_and(|(a, _)| !places.pieces[a].is_empty());
+    }
     let mut out = Vec::new();
     for i in 0..subs.len() {
         if used[i] {
             continue;
         }
         let Some((start, _)) = open[i] else {
-            used[i] = true;
             out.push(subs[i].clone());
             continue;
         };
         // Back to the start of the chain (or once round it).
         let (mut first, mut begin) = (i, start);
-        while let Some(j) = next(begin, first).filter(|j| *j != i) {
+        while let Some(j) = places.next(begin, first).filter(|j| *j != i) {
             let Some((a, b)) = open[j] else { break };
-            begin = if key(a) == key(begin) { b } else { a };
+            begin = if a == begin { b } else { a };
             first = j;
         }
-        used[first] = true;
-        let mut path = subs[first].clone();
-        if open[first].is_some_and(|(a, _)| key(a) != key(begin)) {
-            path = reversed(&path);
-        }
-        let mut last = first;
-        while let Some((_, end)) = ends(&path) {
-            let Some(j) = next(end, last).filter(|j| !used[*j]) else {
-                break;
+        // Then along the chain.
+        let mut path = Path::new();
+        let (mut last, mut end) = (first, begin);
+        loop {
+            used[last] = true;
+            let Some((a, b)) = open[last] else { break };
+            let piece = if a == end {
+                subs[last].clone()
+            } else {
+                reversed(&subs[last])
             };
-            used[j] = true;
-            let piece = match open[j] {
-                Some((a, _)) if key(a) != key(end) => reversed(&subs[j]),
-                _ => subs[j].clone(),
-            };
-            path.cmds.extend(piece.cmds.into_iter().skip(1));
-            last = j;
+            end = if a == end { b } else { a };
+            let skip = usize::from(!path.is_empty());
+            path.cmds.extend(piece.cmds.into_iter().skip(skip));
+            match places.next(end, last).filter(|j| !used[*j]) {
+                Some(j) => last = j,
+                None => break,
+            }
         }
-        if let Some((a, b)) = ends(&path)
-            && key(a) == key(b)
-            && path.cmds.len() > 2
-        {
+        if begin == end && path.cmds.len() > 2 {
             path = path.close();
         }
         out.push(path);
@@ -408,5 +452,31 @@ mod tests {
         ]);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].points().count(), 4);
+    }
+
+    /// The review of P34: the ends of a line and an arc at 1/8 inch (3.175 mm)
+    /// have a small noise, and the edge of a cell of 0.01 mm went between
+    /// them: the outline stayed open.
+    #[test]
+    fn ends_join_at_each_place() {
+        let line = |a: Point, b: Point| Path::new().move_to(a).line_to(b);
+        for x in [3.175, 9.525, 0.005, 0.01, -3.175] {
+            for noise in [1e-15, -1e-15, 1e-9, -1e-9, 0.004] {
+                let out = chain(vec![
+                    line(p(x, 0.0), p(20.0, 0.0)),
+                    line(p(20.0, 0.0), p(20.0, 9.0)),
+                    line(p(20.0, 9.0), p(x + noise, noise)),
+                ]);
+                assert!(out.len() == 1 && out[0].is_closed(), "{x} {noise}: {out:?}");
+            }
+        }
+        // A very short piece between two lines does not keep them apart.
+        let out = chain(vec![
+            line(p(0.0, 0.0), p(5.0, 0.0)),
+            line(p(5.0, 0.0), p(5.0, 0.002)),
+            line(p(5.0, 0.002), p(5.0, 7.0)),
+        ]);
+        assert_eq!(out.len(), 1, "{out:?}");
+        assert_eq!(chain(vec![line(p(5.0, 0.0), p(5.0, 0.002))]).len(), 1);
     }
 }

@@ -63,7 +63,10 @@ Wählen Sie Formen, Linien oder Schrift aus, dann:
   einen Rahmen um Steine (**Umschalt**: weitere Steine). Ziehen Sie sie,
   drücken Sie eine Pfeiltaste oder **Entf**. Die Eigenschaftsleiste gibt
   ihnen eine andere Größe, Farbe oder Form und dreht sie. **Zurücksetzen**
-  legt sie zurück in die Reihe oder die Füllung.
+  legt sie zurück in die Reihe oder die Füllung. Die Änderungen bleiben,
+  wenn Sie das Objekt verschieben, drehen oder skalieren. Ein neuer Text,
+  eine neue Schrift oder eine neue Höhe von Steinbuchstaben macht neue
+  Steine ohne die Änderungen.
 - **Zu Einzelsteinen**: Die ausgewählten Reihen und Füllungen werden zu
   einzelnen Steinen an denselben Stellen. Umformen verschiebt dann jeden
   Stein; Löschen in Umformen entfernt einen.
@@ -92,6 +95,8 @@ auf Papier.
   jeden Stein. Die Dateien liegen übereinander: Jede hat alle Marken an
   denselben Stellen. Bei mehreren Farben ist eine Datei für jede Farbe
   gut: So bürsten Sie die Steine einer Farbe in eine Schablone.
+- Eine Meldung sagt Ihnen, wenn Löcher ineinander übergehen: Machen Sie
+  dann die Lücke zwischen den Steinen größer oder die Löcher kleiner.
 - **Arbeitsbereich** ist die größte Schablone, die Ihr Schneideplotter
   aufnimmt. Die Arbeitsfläche zeigt ihn um die Schablone: grün, wenn die
   Schablone passt, sonst rot.

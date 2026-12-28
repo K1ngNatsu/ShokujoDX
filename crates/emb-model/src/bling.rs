@@ -213,6 +213,9 @@ pub struct StoneEdit {
     /// There is no stone.
     #[serde(default, skip_serializing_if = "is_no")]
     pub removed: bool,
+    /// The user put this single stone here: it stays, also over another one.
+    #[serde(default, skip_serializing_if = "is_no")]
+    pub placed: bool,
 }
 
 fn at_zero(p: &Point) -> bool {
@@ -231,12 +234,18 @@ impl StoneEdit {
             stone: None,
             turn_deg: 0.0,
             removed: false,
+            placed: false,
         }
     }
 
     /// `true` if it changes nothing.
     fn is_none(&self) -> bool {
-        self.by == Point::ZERO && self.stone.is_none() && self.turn_deg == 0.0 && !self.removed
+        !self.changes() && !self.placed
+    }
+
+    /// `true` if the stone is not as the layout puts it.
+    fn changes(&self) -> bool {
+        self.by != Point::ZERO || self.stone.is_some() || self.turn_deg != 0.0 || self.removed
     }
 }
 
@@ -265,6 +274,39 @@ pub struct LaidStone {
     pub stone: Arc<Stone>,
     /// Its change in [`Bling::edits`].
     pub edit: Option<usize>,
+}
+
+/// Points by their place, to find the ones near a point quickly.
+struct Near {
+    cell: f64,
+    map: HashMap<(i64, i64), Vec<usize>>,
+}
+
+impl Near {
+    fn new(cell: f64, points: impl Iterator<Item = Point>) -> Near {
+        let mut n = Near {
+            cell,
+            map: HashMap::new(),
+        };
+        for (i, p) in points.enumerate() {
+            n.map.entry(n.key(p)).or_default().push(i);
+        }
+        n
+    }
+
+    fn key(&self, p: Point) -> (i64, i64) {
+        ((p.x / self.cell).floor() as i64, (p.y / self.cell).floor() as i64)
+    }
+
+    /// The points that can be nearer to `p` than a cell.
+    fn at(&self, p: Point) -> impl Iterator<Item = usize> + '_ {
+        let (x, y) = self.key(p);
+        (-1..=1)
+            .flat_map(move |dy| (-1..=1).map(move |dx| (x.saturating_add(dx), y.saturating_add(dy))))
+            .filter_map(|k| self.map.get(&k))
+            .flatten()
+            .copied()
+    }
 }
 
 /// How a fill puts its stones.
@@ -324,6 +366,12 @@ pub struct Bling {
     /// The changes of single stones (ADR 0363).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub edits: Vec<StoneEdit>,
+    /// The place of the rows of a fill. A fill with no changed stones has its
+    /// rows at (0, 0) of the design, and it goes over them when it moves. With
+    /// changed stones the rows go with the shape, so each change stays with
+    /// its stone (ADR 0363).
+    #[serde(default, skip_serializing_if = "at_zero")]
+    pub rows_at: Point,
 }
 
 fn default_gap() -> f64 {
@@ -406,6 +454,7 @@ impl Bling {
             remove_overlaps: true,
             turn_deg: 0.0,
             edits: Vec::new(),
+            rows_at: Point::ZERO,
         }
     }
 
@@ -433,6 +482,15 @@ impl Bling {
             return 2.0 * self.radius() + self.gap_mm.max(0.0);
         }
         self.stone.extents(self.turn_to_line()).0 + self.gap_mm.max(0.0)
+    }
+
+    /// The distance between two rows of a fill.
+    fn row_step(&self) -> f64 {
+        if self.stone.shape.is_round() {
+            self.step() * 3f64.sqrt() / 2.0
+        } else {
+            self.stone.extents(self.turn_to_line()).1 + self.gap_mm.max(0.0)
+        }
     }
 
     /// The height of a capital letter with its stones, mm: the listed height.
@@ -494,12 +552,7 @@ impl Bling {
                 }
                 match *fill {
                     BlingFill::Rows { angle_deg } => {
-                        let h = if round {
-                            step * 3f64.sqrt() / 2.0
-                        } else {
-                            across + self.gap_mm.max(0.0)
-                        };
-                        rows(&inside, angle_deg, step, h, &mut out);
+                        rows(&inside, angle_deg, step, self.row_step(), self.rows_at, &mut out);
                     }
                     BlingFill::Rings => {
                         // Rings a step apart, so the stones of two rings do
@@ -578,23 +631,16 @@ impl Bling {
         if self.edits.is_empty() {
             return out;
         }
-        // The nearest stone with no change yet, in half a step.
+        // The nearest stone with no change yet, in half a step. In a fill each
+        // place has a stone in this distance.
         let tol = match self.layout {
             BlingLayout::Stones { .. } => 0.01,
+            BlingLayout::Fill { .. } => (Point::new(self.step(), self.row_step()).length() / 2.0).max(0.01),
             _ => (self.step() / 2.0).max(0.01),
         };
-        let key = |p: Point| ((p.x / tol).floor() as i64, (p.y / tol).floor() as i64);
-        let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
-        for (i, s) in out.iter().enumerate() {
-            cells.entry(key(s.laid)).or_default().push(i);
-        }
+        let cells = Near::new(tol, out.iter().map(|s| s.laid));
         for (e, edit) in self.edits.iter().enumerate() {
-            let (x, y) = key(edit.at);
-            let near = (-1..=1)
-                .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
-                .filter_map(|(dx, dy)| cells.get(&(x.saturating_add(dx), y.saturating_add(dy))))
-                .flatten()
-                .copied()
+            let near = (cells.at(edit.at))
                 .filter(|i| out[*i].edit.is_none())
                 .map(|i| (out[i].laid.distance(edit.at), i))
                 .filter(|(d, _)| *d <= tol)
@@ -618,8 +664,16 @@ impl Bling {
         let laid = self.laid();
         let mut n = 0;
         let mut gone: Vec<Point> = Vec::new();
+        let by_place = Near::new(1e-3, laid.iter().map(|s| s.laid));
+        let single = match &self.layout {
+            BlingLayout::Stones { points } => Near::new(1e-3, points.iter().copied()),
+            _ => Near::new(1e-3, std::iter::empty()),
+        };
         for place in places {
-            let Some(s) = (laid.iter()).find(|s| s.laid.distance(*place) < 1e-6) else {
+            let found = (by_place.at(*place))
+                .filter(|i| laid[*i].laid.distance(*place) < 1e-6)
+                .min();
+            let Some(s) = found.map(|i| &laid[i]) else {
                 continue;
             };
             n += 1;
@@ -627,11 +681,20 @@ impl Bling {
             if let BlingLayout::Stones { points } = &mut self.layout {
                 match change {
                     StoneChange::Move(by) => {
-                        if let Some(p) = points.iter_mut().find(|p| **p == s.laid) {
-                            *p += *by;
+                        if let Some(i) = single.at(s.laid).filter(|i| points[*i] == s.laid).min() {
+                            points[i] += *by;
                         }
-                        if let Some(e) = s.edit {
-                            self.edits[e].at += *by;
+                        // The user put it there, so no other stone takes it
+                        // away.
+                        match s.edit {
+                            Some(e) => {
+                                self.edits[e].at += *by;
+                                self.edits[e].placed = true;
+                            }
+                            None => self.edits.push(StoneEdit {
+                                placed: true,
+                                ..StoneEdit::new(s.laid + *by)
+                            }),
                         }
                         continue;
                     }
@@ -658,15 +721,38 @@ impl Bling {
                     edit.turn_deg = if t > 180.0 { t - 360.0 } else { t };
                 }
                 StoneChange::Remove => edit.removed = true,
-                StoneChange::Reset => *edit = StoneEdit::new(edit.at),
+                StoneChange::Reset => {
+                    *edit = StoneEdit {
+                        placed: edit.placed,
+                        ..StoneEdit::new(edit.at)
+                    }
+                }
             }
         }
         if let BlingLayout::Stones { points } = &mut self.layout {
-            points.retain(|p| !gone.contains(p));
-            self.edits.retain(|e| !gone.iter().any(|g| g.distance(e.at) < 0.01));
+            let near = Near::new(0.01, gone.iter().copied());
+            points.retain(|p| !near.at(*p).any(|i| gone[i] == *p));
+            self.edits
+                .retain(|e| !near.at(e.at).any(|i| gone[i].distance(e.at) < 0.01));
         }
         self.edits.retain(|e| !e.is_none());
         n
+    }
+
+    /// The number of stones that are not as the layout puts them.
+    pub fn changed_stones(&self) -> usize {
+        self.edits.iter().filter(|e| e.changes()).count()
+    }
+
+    /// All stones are again as the layout puts them.
+    pub fn put_all_back(&mut self) {
+        self.edits.retain(|e| e.placed);
+        for e in &mut self.edits {
+            *e = StoneEdit {
+                placed: true,
+                ..StoneEdit::new(e.at)
+            };
+        }
     }
 
     /// The object as single stones at the places of `stones`. A stone that
@@ -742,7 +828,10 @@ impl Bling {
     /// `true` if version 0.9.0 shows other stones or cannot read the object
     /// (ADR 0281).
     pub(crate) fn needs_version_2(&self) -> bool {
-        !self.stone.shape.is_round() || !self.edits.is_empty() || matches!(self.layout, BlingLayout::Text(_))
+        !self.stone.shape.is_round()
+            || !self.edits.is_empty()
+            || self.rows_at != Point::ZERO
+            || matches!(self.layout, BlingLayout::Text(_))
     }
 
     /// The paths of the layout (none for single stones and letters).
@@ -831,6 +920,31 @@ impl Bling {
                 self.turn_deg = if deg <= -180.0 { deg + 360.0 } else { deg };
             }
         }
+        if !self.edits.is_empty() || self.rows_at != Point::ZERO {
+            self.move_rows(t);
+        }
+    }
+
+    /// The rows of a fill go with its shape (the shape has moved already).
+    fn move_rows(&mut self, t: &Transform) {
+        let BlingLayout::Fill {
+            outer,
+            fill: BlingFill::Rows { angle_deg },
+            ..
+        } = &self.layout
+        else {
+            self.rows_at = Point::ZERO;
+            return;
+        };
+        let Some(b) = outer.control_bbox() else { return };
+        let (s, c) = math::sin_cos_deg(*angle_deg);
+        // The same rows from a place near the shape: a scale from a far place
+        // makes no large numbers.
+        let (step, two) = (self.step(), 2.0 * self.row_step());
+        let d = b.center() - t.apply(self.rows_at);
+        let (x, y) = (d.x * c + d.y * s, d.y * c - d.x * s);
+        let (x, y) = (x - (x / step).round() * step, y - (y / two).round() * two);
+        self.rows_at = b.center() - Point::new(x * c - y * s, x * s + y * c);
     }
 
     /// The box of the stones and the paths.
@@ -903,19 +1017,26 @@ impl Bling {
 /// The most stones of one fill: a larger one is an error of the scale, and
 /// its stones would fill the memory. It has no stones.
 const MAX_STONES: f64 = 1e6;
+/// The most places in the box of one fill: more than 15 m × 15 m of the
+/// smallest stones.
+const MAX_PLACES: f64 = 5e7;
 
 /// Rows of points `step` apart at `angle_deg` inside the regions; each
 /// other row moves half a step, and the rows are `h` apart (for round stones
-/// `step`·√3/2, a honeycomb).
-fn rows(area: &[Region], angle_deg: f64, step: f64, h: f64, out: &mut Vec<(Point, f64)>) {
+/// `step`·√3/2, a honeycomb). `from`: a point of an even row.
+fn rows(area: &[Region], angle_deg: f64, step: f64, h: f64, from: Point, out: &mut Vec<(Point, f64)>) {
     let (s, c) = math::sin_cos_deg(angle_deg);
     let (u, v) = (Point::new(c, s), Point::new(-s, c));
     let Some(b) = BBox::from_points(
         area.iter()
-            .flat_map(|r| r.outer.iter().map(|p| Point::new(p.dot(u), p.dot(v)))),
+            .flat_map(|r| (r.outer.iter()).map(|p| Point::new((*p - from).dot(u), (*p - from).dot(v)))),
     ) else {
         return;
     };
+    // A thin shape of a kilometer has few stones, but no end of places.
+    if b.width() / step * (b.height() / h) > MAX_PLACES {
+        return;
+    }
     let (j0, j1) = ((b.min.y / h).floor() as i64, (b.max.y / h).ceil() as i64);
     for j in j0..=j1 {
         let shift = if j.rem_euclid(2) == 1 { step / 2.0 } else { 0.0 };
@@ -925,7 +1046,7 @@ fn rows(area: &[Region], angle_deg: f64, step: f64, h: f64, out: &mut Vec<(Point
         );
         for i in i0..=i1 {
             let (x, y) = (i as f64 * step + shift, j as f64 * h);
-            let p = u * x + v * y;
+            let p = from + u * x + v * y;
             if area.iter().any(|r| r.contains(p)) {
                 out.push((p, angle_deg));
             }
@@ -950,14 +1071,22 @@ pub struct PlacedStone {
     /// Where the layout of its object puts it: the name of the stone for
     /// [`Bling::edit_stones`].
     pub laid: Point,
-    /// The user changed this stone.
+    /// The user changed this stone, or put it here.
     pub edited: bool,
+    /// The stone is not as the layout puts it.
+    pub changed: bool,
 }
 
 impl PlacedStone {
     /// The outline of the stone in the design.
     pub fn outline(&self) -> Vec<Point> {
-        turned(&self.stone.outline(), self.at, self.angle_deg)
+        self.outline_of(64)
+    }
+
+    /// As [`Self::outline`], with `n` points on a round line: a small stone on
+    /// the screen needs a few only.
+    pub fn outline_of(&self, n: usize) -> Vec<Point> {
+        turned(&self.stone.outline_of(n), self.at, self.angle_deg)
     }
 
     /// `true` if the space between the stones is less than
@@ -1047,6 +1176,7 @@ impl Design {
                     angle_deg: l.angle_deg,
                     laid: l.laid,
                     edited: l.edit.is_some(),
+                    changed: l.edit.is_some_and(|e| bl.edits[e].changes()),
                 };
                 let hits: Vec<usize> = b
                     .near(s.at)
@@ -1173,6 +1303,31 @@ impl StoneTemplate {
             out[k].2.holes.push(h.clone());
         }
         out.into_iter().map(|(n, _, t)| (n, t)).collect()
+    }
+
+    /// The number of holes that run into another hole: the stones are nearer to
+    /// each other than the clearance of the holes.
+    pub fn crossing_holes(&self) -> usize {
+        let most = self.holes.iter().map(|h| h.diameter_mm).fold(0.0, f64::max);
+        if most <= 0.0 {
+            return 0;
+        }
+        let near = Near::new(most, self.holes.iter().map(|h| h.at));
+        let cross = |a: &TemplateHole, b: &TemplateHole| {
+            let room = a.at.distance(b.at) - (a.diameter_mm + b.diameter_mm) / 2.0;
+            if room > -1e-6 {
+                return false;
+            }
+            match (&a.outline, &b.outline) {
+                (None, None) => true,
+                (Some(o), None) => stone_shape::distance_to(o, b.at) < b.diameter_mm / 2.0 - 1e-6,
+                (None, Some(o)) => stone_shape::distance_to(o, a.at) < a.diameter_mm / 2.0 - 1e-6,
+                (Some(o), Some(p)) => stone_shape::distance(o, p) <= 0.0,
+            }
+        };
+        (self.holes.iter().enumerate())
+            .filter(|(i, h)| near.at(h.at).any(|k| k != *i && cross(h, &self.holes[k])))
+            .count()
     }
 
     /// The box of the holes and the marks.
@@ -1356,6 +1511,91 @@ mod tests {
 
     fn p(x: f64, y: f64) -> Point {
         Point::new(x, y)
+    }
+
+    /// The review of P34: the rows of a fill stay at their places when the fill
+    /// moves, so the changes of its stones went to other stones or to none.
+    #[test]
+    fn changes_go_with_a_fill_that_moves() {
+        let outer = Path::rect(BBox::from_center_size(p(3.0, 4.0), 41.3, 33.7));
+        for shape in [StoneShape::Round, StoneShape::Navette] {
+            let mut b = Bling::new(
+                Stone::default().with_shape(shape),
+                BlingLayout::Fill {
+                    outer: outer.clone(),
+                    holes: Vec::new(),
+                    fill: BlingFill::Rows { angle_deg: 0.0 },
+                },
+            );
+            let plain = b.clone();
+            let all = b.laid();
+            let pick = |k: usize| -> Vec<Point> { all.iter().skip(k).step_by(9).map(|s| s.laid).collect() };
+            b.edit_stones(&pick(0), &StoneChange::Remove);
+            b.edit_stones(&pick(3), &StoneChange::Move(p(0.4, 1.0)));
+            assert_eq!(b.laid().len(), all.len() - pick(0).len());
+            let mut now = b.clone();
+            let mut to = Transform::IDENTITY;
+            for t in [
+                Transform::translate(1.7, 1.1),
+                Transform::rotate_deg(37.0),
+                Transform::scale(-1.0, 1.0),
+                Transform::translate(-4e3, 9e3),
+                Transform::rotate_deg(-11.0),
+            ] {
+                now.transform(&t);
+                to = to.then(t);
+                let places = now.laid();
+                assert_eq!(places.len(), b.laid().len(), "{shape:?}");
+                for s in b.laid() {
+                    let want = to.apply(s.at);
+                    let near = places.iter().map(|q| q.at.distance(want)).fold(f64::MAX, f64::min);
+                    assert!(near < 1e-6, "{shape:?} {near}");
+                }
+            }
+            assert!(now.rows_at.distance(to.apply(p(3.0, 4.0))) < 20.0);
+            // Another size: each change still has a stone.
+            now.transform(&Transform::scale(1.13, 1.13));
+            let mut with = now.clone();
+            with.edits.clear();
+            let gone = with.laid().len() - now.laid().len();
+            assert!(gone + 3 >= pick(0).len(), "{gone} of {}", pick(0).len());
+            // A fill with no changes is as it was.
+            let mut old = plain.clone();
+            old.transform(&Transform::translate(1.7, 1.1));
+            assert_eq!(old.rows_at, Point::ZERO);
+        }
+    }
+
+    /// The review of P34: with a clearance larger than the gap, the holes ran
+    /// into each other with no word.
+    #[test]
+    fn holes_that_run_into_each_other_are_counted() {
+        for shape in [StoneShape::Round, StoneShape::Square, StoneShape::Drop] {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Stones", Rgb(0, 0, 0));
+            let path = Path::new().move_to(p(0.0, 0.0)).line_to(p(60.0, 0.0));
+            let b = Bling::new(Stone::default().with_shape(shape), BlingLayout::Run { path });
+            d.add_object(t, ObjectKind::Bling(Box::new(b)));
+            let n = d.stones().len();
+            assert_eq!(d.stone_template(0.3).unwrap().crossing_holes(), 0, "{shape:?}");
+            assert_eq!(d.stone_template(1.0).unwrap().crossing_holes(), n, "{shape:?}");
+        }
+    }
+
+    #[test]
+    fn a_thin_shape_of_a_kilometer_ends() {
+        let far = 9e5;
+        let outer = Path::polygon(&[p(0.0, 0.0), p(far, far), p(far, far + 3.0), p(0.0, 3.0)]);
+        let fill = BlingFill::Rows { angle_deg: 0.0 };
+        let b = Bling::new(
+            Stone::default(),
+            BlingLayout::Fill {
+                outer,
+                holes: Vec::new(),
+                fill,
+            },
+        );
+        assert!(b.centers().is_empty());
     }
 
     #[test]

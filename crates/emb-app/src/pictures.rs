@@ -1114,6 +1114,18 @@ fn scenes() -> Vec<Scene> {
         st.set_tool(crate::draw::Tool::CrossText);
         st.zoom_to_design();
     }));
+    v.push(Scene::new("shapes on the cross stitch grid", View::Screen, |st, _| {
+        chart_for_pictures(st);
+        st.set_tool(crate::draw::Tool::CrossShape);
+        st.settings.ribbon_tab = crate::ribbon::RibbonTab::Specialty;
+        st.zoom_to_design();
+    }));
+    v.push(Scene::new("single stones that change", View::Screen, |st, _| {
+        stones_for_pictures(st);
+        st.set_tool(crate::draw::Tool::EditStones);
+        st.select_stones_for_pictures();
+        st.zoom_to_design();
+    }));
     v.push(Scene::new("stones on the canvas", View::Screen, |st, _| {
         stones_for_pictures(st);
         st.settings.output.stone_area_mm = Some([190.0, 170.0]);

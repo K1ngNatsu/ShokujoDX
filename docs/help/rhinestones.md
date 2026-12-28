@@ -59,7 +59,9 @@ Select shapes, lines or lettering, then:
   it is. Click a stone, or drag a box round stones (**Shift**: more
   stones). Drag them, push an arrow key, or push **Delete**. The property
   bar gives them another size, color or shape and turns them. **Put Back**
-  puts them back in the run or the fill.
+  puts them back in the run or the fill. The changes stay when you move,
+  turn or scale the object. A new text, font or height of stone letters
+  makes new stones without the changes.
 - **To Single Stones**: the selected runs and fills become single stones
   at the same places. Reshape then moves each stone; Delete in Reshape
   removes one.
@@ -84,6 +86,8 @@ size: **SVG** or **DXF** for a cutter, or **PDF** on paper.
   files lie on each other: each has all marks at the same places. A file
   for each color is good for more colors: brush the stones of one color
   into one template.
+- A message tells you when holes run into each other: then make the gap of
+  the stones larger, or the holes smaller.
 - **Work area** is the largest size that your cutter takes. The canvas
   shows it round the template: green if the template fits, red if not.
 - Output design can write the template too.

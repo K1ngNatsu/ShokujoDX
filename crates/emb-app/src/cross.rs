@@ -152,7 +152,11 @@ impl AppState {
         let grid = self.cross_grid();
         let mut made = Vec::new();
         let mut cells = 0;
-        self.doc.edit(tr("Convert to cross stitch"), |d| {
+        let mut all_locked = false;
+        // On a copy first: a change of nothing makes no undo step.
+        let mut test = self.doc.design().clone();
+        {
+            let d = &mut test;
             for id in ids {
                 let Some(o) = d.object(id).cloned() else { continue };
                 let Some(regions) = emb_model::shaping::area_of(&o.kind) else {
@@ -162,14 +166,20 @@ impl AppState {
                     .iter()
                     .flat_map(|r| std::iter::once(r.outer.clone()).chain(r.holes.iter().cloned()))
                     .collect();
-                let inside: Vec<(i32, i32, Part)> = grid
+                let mut inside: Vec<(i32, i32, Part)> = grid
                     .cells_inside(&rings)
                     .into_iter()
                     .map(|(c, r)| (c, r, Part::Full))
                     .collect();
-                // All its cells are of a locked color: the shape stays.
+                // A shape with no cell, or with only cells of a locked color,
+                // stays.
+                if inside.is_empty() {
+                    continue;
+                }
                 let locked = d.cross_locked_cells(&grid);
-                if !inside.is_empty() && inside.iter().all(|&(c, r, _)| locked.contains(&(c, r))) {
+                inside.retain(|&(c, r, _)| !locked.contains(&(c, r)));
+                if inside.is_empty() {
+                    all_locked = true;
                     continue;
                 }
                 let index = d.index_of(id).unwrap_or(0);
@@ -198,9 +208,16 @@ impl AppState {
                     }
                 }
             }
-        });
-        self.selection.set_all(made.iter().copied());
-        self.message = if made.is_empty() {
+        }
+        // A later shape can take all cells of an earlier one.
+        made.retain(|id| test.object(*id).is_some());
+        if !made.is_empty() {
+            self.doc.edit(tr("Convert to cross stitch"), |d| *d = test);
+            self.selection.set_all(made.iter().copied());
+        }
+        self.message = if made.is_empty() && all_locked {
+            tr("Nothing changed: these cells are locked, or they have this color.").into()
+        } else if made.is_empty() {
             tr("The shapes are smaller than one cell: no cross stitch. Use a smaller cell size.").into()
         } else {
             crate::i18n::fill(
@@ -675,6 +692,55 @@ mod tests {
 
     /// The cells of a fill with another object inside, and of a fill inside
     /// another object: the nesting stays.
+    /// The review of P34: a shape smaller than a cell went away, and a shape
+    /// on locked cells said that it is too small.
+    #[test]
+    fn a_shape_that_makes_no_cells_stays() {
+        let mut h = Harness::empty();
+        let small = emb_geom::Path::rect(emb_geom::BBox::from_center_size(Point::new(0.3, 0.3), 0.1, 0.1));
+        let large = emb_geom::Path::rect(emb_geom::BBox::from_center_size(Point::ZERO, 20.0, 20.0));
+        let ids = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            [small, large].map(|outer| {
+                d.add_object(
+                    t,
+                    ObjectKind::Fill {
+                        outer,
+                        holes: vec![],
+                        params: Default::default(),
+                    },
+                )
+            })
+        });
+        let steps = h.st.doc.undo_len();
+        h.st.selection.set(ids[0]);
+        h.st.convert_to_cross();
+        assert!(h.st.doc.design().object(ids[0]).is_some());
+        assert_eq!(h.st.doc.undo_len(), steps);
+        assert_eq!(
+            h.st.message,
+            tr("The shapes are smaller than one cell: no cross stitch. Use a smaller cell size.")
+        );
+        // Another color with a lock has all the cells of the large one.
+        let grid = h.st.cross_grid();
+        h.st.doc.edit("t", |d| {
+            let blue = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+            let cells: Vec<_> = (-30..30)
+                .flat_map(|c| (-30..30).map(move |r| (c, r, Part::Full)))
+                .collect();
+            d.cross_paint(&grid, blue, &cells);
+            d.lock_cross_color(&grid, blue, true);
+        });
+        h.st.selection.set(ids[1]);
+        let before = h.st.doc.design().clone();
+        h.st.convert_to_cross();
+        assert!(h.st.doc.design().same_content(&before));
+        assert_eq!(
+            h.st.message,
+            tr("Nothing changed: these cells are locked, or they have this color.")
+        );
+    }
+
     #[test]
     fn convert_keeps_objects_in_objects() {
         let mut h = Harness::empty();
