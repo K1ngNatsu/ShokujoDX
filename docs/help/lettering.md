@@ -104,8 +104,9 @@ thin and thick strokes has a small range.
 packages** there have 30 more embroidery fonts: sans, display, serif
 and script fonts, and two Japanese fonts (Noto Sans JP and Zen Maru
 Gothic, with the kana and the 2,136 jōyō kanji). Download a package, then
-add it with **File > My Assets > Import a package**. The program downloads
-nothing itself.
+add it with **File > My Assets > Import a package**. The file
+`shokujodx-fonts-all.zip` has the fonts of all the packages, for one import.
+The program downloads nothing itself.
 
 One font of earlier versions is not in the program now: Great Vibes. Its
 score was below 65 when it left the program. A design that has it stays

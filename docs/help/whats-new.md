@@ -10,7 +10,15 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
-## Next version
+## Version 0.10.1
+
+This is a small version. Your designs sew as in version 0.10.0.
+
+**All extra fonts in one file.** The page of the program has
+`shokujodx-fonts-all.zip` now: the 50 fonts of all the font packages, for one
+import with **File > My Assets > Import a package**. Each package is there on
+its own too. The fonts did not change: with all packages of version 0.10.0, you
+do not need the file.
 
 **DST files with stops.** The number of colors at the start of a DST file now
 also counts the stops, because a DST file writes a stop as a color change.

@@ -344,6 +344,8 @@ fn the_release_has_the_font_packages() {
     let release = read(".github/workflows/release.yml");
     assert!(release.contains("cp data/font-packages/shokujodx-fonts-*.zip dist/"));
     assert!(release.contains("dist/shokujodx-fonts-*.zip"));
+    // And one file with all of them (`a_package_of_all_the_fonts_goes_in`).
+    assert!(release.contains("python3 tools/join-font-packages.py dist"));
     let packages = std::fs::read_dir(root().join("data/font-packages"))
         .expect("data/font-packages")
         .flatten()

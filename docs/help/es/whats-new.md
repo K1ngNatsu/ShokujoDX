@@ -10,7 +10,15 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
-## Próxima versión
+## Versión 0.10.1
+
+Esta es una versión pequeña. Sus diseños se bordan como en la versión 0.10.0.
+
+**Todas las fuentes adicionales en un archivo.** La página del programa ahora
+tiene `shokujodx-fonts-all.zip`: las 50 fuentes de todos los paquetes de fuentes,
+para una sola importación con **Archivo > Mis recursos > Importar un paquete**.
+Cada paquete también está allí por separado. Las fuentes no han cambiado: con
+todos los paquetes de la versión 0.10.0, no necesita el archivo.
 
 **Archivos DST con paradas.** El número de colores al inicio de un archivo DST
 ahora también cuenta las paradas, porque un archivo DST escribe una parada como

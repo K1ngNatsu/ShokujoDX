@@ -1234,7 +1234,7 @@ designs that use new settings (ADR 0281). What is new has it for the users.
 
 After the release, on 2026-12-29, the website of the help went on the web
 beside the web version, and the Help window has **On the Web** (ADR 0397). The
-desktop program gets this link in the next release.
+desktop program gets this link in version 0.10.1.
 
 The golden snapshots of the older designs did not change: they sew as in
 v0.9.0. Open, and no reason to wait: the sew-outs of the new features on the

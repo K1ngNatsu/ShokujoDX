@@ -1804,6 +1804,48 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    /// All the font packages in one zip file (`tools/join-font-packages.py`
+    /// makes it for a release) go in with one import, and a package that the
+    /// user has already comes one time. `EMB_ALL_FONTS=<file>` takes the file
+    /// of the tool.
+    #[test]
+    fn a_package_of_all_the_fonts_goes_in() {
+        use crate::assets::AssetKind;
+        let one = std::fs::read("../../data/font-packages/shokujodx-fonts-serif.zip").unwrap();
+        let all = std::env::var("EMB_ALL_FONTS").map_or_else(
+            |_| {
+                let mut files = vec![("README.txt".to_string(), b"ShokujoDX font package: All".to_vec())];
+                for p in std::fs::read_dir("../../data/font-packages").unwrap().flatten() {
+                    // (The Japanese fonts are 140 MB: the file of the tool
+                    // has them.)
+                    if !p.file_name().to_string_lossy().contains("japanese") {
+                        let package = crate::share::unzip(&std::fs::read(p.path()).unwrap()).unwrap();
+                        files.extend(package.into_iter().filter(|f| f.0 != "README.txt"));
+                    }
+                }
+                crate::share::zip(&files)
+            },
+            |file| std::fs::read(file).unwrap(),
+        );
+        let fonts = if std::env::var("EMB_ALL_FONTS").is_ok() { 50 } else { 48 };
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        let dir = std::env::temp_dir().join(format!("emb-all-fonts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dirs = [(AssetKind::Fonts, dir.clone())];
+        st.import_package(&one, &dirs).unwrap();
+        let summary = st.import_package(&all, &dirs).unwrap();
+        assert_eq!(
+            crate::assets::files_in(AssetKind::Fonts, &dir).len(),
+            fonts,
+            "{summary:?}"
+        );
+        st.fonts.add_user_fonts(&dir);
+        for name in ["Zilla Slab", "Great Vibes"] {
+            assert!(st.fonts.score(&FontRef::embroidery(name, "")).is_some(), "{name}");
+        }
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     #[test]
     fn the_fill_fonts_show_with_the_filter_for_large_text() {
         let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());

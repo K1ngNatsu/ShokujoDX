@@ -10,7 +10,15 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
-## Nächste Version
+## Version 0.10.1
+
+Dies ist eine kleine Version. Ihre Designs sticken wie in Version 0.10.0.
+
+**Alle zusätzlichen Schriften in einer Datei.** Die Seite des Programms hat jetzt
+`shokujodx-fonts-all.zip`: die 50 Schriften aller Schriftpakete, für einen
+einzigen Import mit **Datei > Meine Ressourcen > Paket importieren**. Jedes
+Paket gibt es dort auch einzeln. Die Schriften sind unverändert: Mit allen
+Paketen der Version 0.10.0 brauchen Sie die Datei nicht.
 
 **DST-Dateien mit Stopps.** Die Anzahl der Farben am Anfang einer DST-Datei
 zählt jetzt auch die Stopps, weil eine DST-Datei einen Stopp als Farbwechsel

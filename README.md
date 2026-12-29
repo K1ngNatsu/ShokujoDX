@@ -102,7 +102,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
   Devanagari.
 - Japanese lettering: kana and kanji as satin columns that follow the
   strokes, with few trims; two Japanese embroidery fonts (the 2,136 jōyō
-  kanji) in a font package.
+  kanji) in a font package. One zip file has the fonts of all the packages.
 - Bold, italic, underline and stacked text; text on arcs, circles, ovals
   and lines; a badge in one step; a text that fits a fixed length; kerning,
   flourishes and letters in their own colors.

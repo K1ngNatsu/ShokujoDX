@@ -147,9 +147,12 @@ jobs:
           test -s /tmp/thumb.png
           image=$(ls dist/*.AppImage | head -n 1)
           "$image" --version
-      # The font packages (ADR 0115) are files of the release, for all systems.
+      # The font packages (ADR 0115) are files of the release, for all systems:
+      # each one, and one file with all their fonts.
       - name: Font packages
-        run: cp data/font-packages/shokujodx-fonts-*.zip dist/
+        run: |
+          cp data/font-packages/shokujodx-fonts-*.zip dist/
+          python3 tools/join-font-packages.py dist
       - uses: actions/upload-artifact@v7
         with:
           name: linux

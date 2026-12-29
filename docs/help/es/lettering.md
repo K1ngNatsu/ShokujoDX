@@ -112,8 +112,9 @@ fuentes** de allí tienen 30 fuentes de bordado más: fuentes sin serifas,
 decorativas, con serifas y caligráficas, y dos fuentes
 japonesas (Noto Sans JP y Zen Maru Gothic, con los kana y los 2136 kanji
 jōyō). Descargue un paquete
-y añádalo con **Archivo > Mis recursos > Importar un paquete**. El programa
-no descarga nada por sí mismo.
+y añádalo con **Archivo > Mis recursos > Importar un paquete**. El archivo
+`shokujodx-fonts-all.zip` tiene las fuentes de todos los paquetes, para una sola
+importación. El programa no descarga nada por sí mismo.
 
 Una fuente de versiones anteriores ya no está en el programa: Great
 Vibes. Su puntuación era inferior a 65 cuando salió del programa. Un

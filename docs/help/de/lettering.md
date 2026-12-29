@@ -114,8 +114,9 @@ Bereich.
 Schriften, Zierschriften, Serifenschriften und Schreibschriften, und
 zwei japanische Schriften (Noto Sans JP und Zen Maru
 Gothic, mit den Kana und den 2.136 Jōyō-Kanji). Laden Sie ein Paket herunter und fügen Sie es mit **Datei >
-Meine Ressourcen > Paket importieren** hinzu. Das Programm lädt selbst
-nichts herunter.
+Meine Ressourcen > Paket importieren** hinzu. Die Datei
+`shokujodx-fonts-all.zip` hat die Schriften aller Pakete, für einen einzigen
+Import. Das Programm lädt selbst nichts herunter.
 
 Eine Schrift früherer Versionen ist jetzt nicht mehr im Programm: Great
 Vibes. Ihre Wertung lag unter 65, als sie das Programm verließ. Ein
