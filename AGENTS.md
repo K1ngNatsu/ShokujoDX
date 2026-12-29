@@ -15,7 +15,7 @@ Put this document in the repository as `docs/SPEC.md`. Copy this section into `A
 7. Add or update tests with each change. Do not update a golden snapshot without a note in the commit message that says why the output changed.
 8. Run `cargo fmt`, `cargo clippy -- -D warnings`, and `cargo test --workspace` before each commit.
 9. Do not use `unsafe` code. Each crate has `#![forbid(unsafe_code)]`, but `emb-thumbnail` (the Windows thumbnail handler, ADR 0046). Engine crates (`emb-geom`, `emb-model`, `emb-stitch`, `emb-formats`, `emb-render`, `emb-letter`, `emb-art`, `emb-library`, `emb-script`, `emb-sketch`) must not depend on C or C++ libraries through FFI. Normal pure-Rust dependencies are permitted. The UI stack (`eframe`, `winit`, `wgpu`) uses `unsafe` internally to talk to the operating system; ADR 0001 records this. The app also uses `sysinfo` to find USB sticks (ADR 0036). Record any other exception in `docs/adr/`.
-10. Record each architecture decision as a short ADR in `docs/adr/NNNN-title.md`.
+10. Write a short ADR in `docs/adr/NNNN-title.md` for a decision that is hard to undo or that changes more than one area (a file format, a dependency, a rule of the stitches, a structure of the program). Give the reason for a smaller choice in the commit message, and in the notes of its area if the next person needs it.
 11. Write documentation and code comments in ASD-STE100 Simplified Technical English.
 12. Keep the notes of each area in `docs/design/notes/`. `AGENTS.md` has the rules for all work and the index of the notes (ADR 0237).
 

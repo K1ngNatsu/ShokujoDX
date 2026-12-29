@@ -102,8 +102,9 @@ change. These rules are the most important:
 7. **Tests:** add or update tests with each change. If a golden snapshot
    changes (`crates/emb-cli/tests/golden.rs`), say in the commit message
    why the stitches changed.
-8. **Decisions:** record an architecture decision as a short ADR in
-   [docs/adr](docs/adr).
+8. **Decisions:** write a short ADR in [docs/adr](docs/adr) for a decision
+   that is hard to undo or that changes more than one area. Give the reason
+   for a smaller choice in the commit message.
 9. **Writing:** write documentation and comments in simple, clear English
    ([ASD-STE100](https://www.asd-ste100.org/)): short sentences, one idea
    each, active voice.
