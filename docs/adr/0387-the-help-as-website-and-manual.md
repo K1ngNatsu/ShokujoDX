@@ -1,7 +1,8 @@
 # ADR 0387: The help as a website and a manual
 
 Date: 2026-12-28 · Status: Accepted (the owner: "finish out the Help and
-tutorials that remain not done yet"). P19 Part 1 Milestone 7.
+tutorials that remain not done yet"). P19 Part 1 Milestone 7. Step 7 is
+replaced: the site is published (2026-12-29, ADR 0397).
 
 ## Decision
 

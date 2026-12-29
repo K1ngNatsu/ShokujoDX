@@ -30,10 +30,10 @@ This file has the notes of one area of the project. Translations, the help topic
 
 ## The help as a website and a manual
 
-- `cargo test --release -p emb-app -- --ignored write_help_site --nocapture` writes the site, the manuals and the movies to `target/help-site` (ADR 0387, 0388; `help_site/`, test code). `EMB_HELP_MOVIES=0` keeps the movies of before, `EMB_TUTORIAL=<id>` makes one movie, `EMB_HELP_URL=https://…/` adds the addresses for search engines.
+- `cargo test --release -p emb-app -- --ignored write_help_site --nocapture` writes the site, the manuals and the movies to `target/help-site` (ADR 0387, 0388; `help_site/`, test code). `EMB_HELP_MOVIES=0` keeps the movies of before, `EMB_HELP_MOVIES=<code>` makes only the movies of a language (the CI has a computer for each), `EMB_TUTORIAL=<id>` makes one movie, `EMB_HELP_URL=https://…/` adds the addresses for search engines.
 - `site.js` has the same search as `help.rs` (`tokens`, `stem`, `search`): change both together. With Node.js on the computer, the command asks the questions of the help test in both.
 - The manual prints only the characters of the standard PDF fonts and Japanese. A new sign in a topic needs its text in `manual::printable` (`the_manual_can_print_the_help`).
-- The site is not published. `.github/workflows/help-site.yml` makes it by hand and keeps it as a file. GitHub Pages takes the whole site from `web.yml`: that workflow must put it in `target/web/help` before its upload. Then set `help::WEB_HELP` to its address: the Help window then shows **On the Web**.
+- The site is at `https://k1ngnatsu.github.io/ShokujoDX/help/` (ADR 0397). `web.yml` makes it with `help-site.yml` and publishes it with the web version (a push to `trial/browser`; by hand with `practice`: a test that publishes nothing). `node tools/web-help.mjs` tests the two together: put the site in `target/web/help` first. A change of the help is on the web only after the next publication.
 
 ## Tutorials
 

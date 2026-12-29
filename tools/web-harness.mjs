@@ -28,6 +28,10 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = {
   ".html": "text/html",
   ".js": "text/javascript",
+  ".css": "text/css",
+  ".gif": "image/gif",
+  ".jpg": "image/jpeg",
+  ".pdf": "application/pdf",
   ".wasm": "application/wasm",
   ".svg": "image/svg+xml",
   ".png": "image/png",
@@ -50,7 +54,7 @@ export async function serve(dirs, { gzip = false, port = 0 } = {}) {
       return res.end("not found");
     }
     const headers = { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Cache-Control": "max-age=600" };
-    const packed = gzip && !/\.(png|z|zip)$/.test(file);
+    const packed = gzip && !/\.(png|z|zip|gif|jpg|pdf)$/.test(file);
     if (packed) headers["Content-Encoding"] = "gzip";
     else headers["Content-Length"] = statSync(file).size;
     res.writeHead(200, headers);

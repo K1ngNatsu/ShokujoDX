@@ -134,8 +134,9 @@ const FILES: &[&str] = &[
 include!(concat!(env!("OUT_DIR"), "/help_translations.rs"));
 
 /// The address of the help on the web, with a `/` at its end (ADR 0387).
-/// `None`: the website is not there yet, so no topic has a link to it.
-const WEB_HELP: Option<&str> = None;
+/// The website goes with the web version (`.github/workflows/web.yml`, ADR
+/// 0397).
+const HELP_ADDRESS: &str = "https://k1ngnatsu.github.io/ShokujoDX/help/";
 
 /// The page of the topic `id` on the website at `base`, in the language
 /// `code` (English, if the website does not have the language).
@@ -1875,6 +1876,16 @@ fn show_button(ui: &mut egui::Ui, names: Option<&Names>, text: &str) -> Option<S
         .then(|| format!("{}{name}", crate::show_me::LINK))
 }
 
+/// The link from the topic `id` to its page on the website. It opens a new
+/// tab: in the web version, the same tab has the program.
+fn web_link(ui: &mut egui::Ui, id: &str) -> egui::Response {
+    let page = web_page(HELP_ADDRESS, crate::i18n::current(), id);
+    ui.add(egui::Hyperlink::from_label_and_url(tr("On the Web"), page).open_in_new_tab(true))
+        .on_hover_text(tr(
+            "Opens this topic on the website of the help. You can send its address to others.",
+        ))
+}
+
 /// The Help window.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     // (Show Me hides the window while it is over the mark.)
@@ -2039,14 +2050,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         go = Some((id, None));
                     }
                     // (A lesson of the user is not on the website.)
-                    if let Some(base) = WEB_HELP
-                        && !crate::lesson::shared::is_own(&h.current)
-                    {
+                    if !crate::lesson::shared::is_own(&h.current) {
                         ui.separator();
-                        ui.hyperlink_to(tr("On the Web"), web_page(base, crate::i18n::current(), &h.current))
-                            .on_hover_text(tr(
-                                "Opens this topic on the website of the help. You can send its address to others.",
-                            ));
+                        web_link(ui, &h.current);
                     }
                 }
             });
@@ -2837,7 +2843,42 @@ mod tests {
             web_page(base, "xx", "lettering"),
             "https://example.org/help/en/lettering.html"
         );
-        assert!(WEB_HELP.is_none_or(|b| b.starts_with("https://") && b.ends_with('/')));
+        assert!(HELP_ADDRESS.starts_with("https://") && HELP_ADDRESS.ends_with('/'));
+    }
+
+    /// The link to the website opens a new tab: in the web version, the
+    /// same tab has the program and the open designs.
+    #[test]
+    fn the_web_link_opens_a_new_tab() {
+        let ctx = crate::test_util::ready_context();
+        let mut place = egui::Rect::NOTHING;
+        let mut frame = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| place = web_link(ui, "lettering").rect);
+            out.textures_delta.clear();
+            (place.center(), out.platform_output.commands)
+        };
+        let (pos, _) = frame(vec![]);
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        frame(vec![egui::Event::PointerMoved(pos)]);
+        frame(vec![button(true)]);
+        let (_, commands) = frame(vec![button(false)]);
+        let open = commands.iter().find_map(|c| match c {
+            egui::OutputCommand::OpenUrl(open) => Some(open),
+            _ => None,
+        });
+        let open = open.expect("a click opens the page");
+        assert!(open.new_tab);
+        assert!(open.url.ends_with("/help/en/lettering.html"), "{}", open.url);
     }
 
     /// A question with no answer goes on the list of this computer, one

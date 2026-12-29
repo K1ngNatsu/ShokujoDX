@@ -155,7 +155,6 @@ tests below are still open.
 | The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | P25 to P35 done in software (2026-12-28), P36 proposed | P25 to P36, `docs/design/parity-plan.md` |
 | Windows: the program in the Microsoft Store (an MSIX package that the Store signs; the packages on GitHub stay as they are) | Accepted (2026-12-16): five milestones; Milestone 1 (the Partner Center account and the name) is the owner's | ADR 0238, `docs/design/store-plan.md` |
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
-| The help on the web: the website and the manuals (PDF) are made by one command and by a CI job that starts by hand, but they are not published | Made, not published: `web.yml` puts the folder in `target/web/help` before its upload (the owner decides), then `help::WEB_HELP` gets the address | P19, ADR 0387 |
 | Videos with a voice of the lessons | The owner records them | P19, ADR 0388 |
 | Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Started (the owner's choice of 2026-12-14): Make Letters Again is done (Lettering tab and object menu, ADR 0215); the MCP server has the tools `lettering_from_shapes` and `make_letters_again` (the steps are in `emb_letter::shape_objects`, ADR 0216). Kana and kanji as shapes are measured (ADR 0217): the split changes little; the tuning of the ends makes 45 needle points out in 243 letters, and shapes have no character to leave it out; so the user says it: the check box **Japanese text** in Object Properties (and the flag `japanese` of the MCP tools) makes the letters with no tuning of the ends and the split with bridges where it has fewer faults (ADR 0218). Done in software | P23, `docs/design/p23-plan.md` |
 | Letter shapes: the split of the outline into strokes (ADR 0152) for the scripts that it does not take yet (punctuation, Hangul, Arabic, Devanagari, Greek, Cyrillic) | Not made: each script needs a measure with the split first | P21, `docs/design/p21-plan.md` |
@@ -242,9 +241,8 @@ the roadmap.
   computer; bold Japanese text shows in blue, because that font has one
   weight. The manual has the numbers of pages, not links to click.
 - A lesson of a user has no pictures of its own and no Do It for Me.
-- The website of the help is not published. Its search is checked with
-  Node.js, and its pages in three browser engines, but not with a screen
-  reader.
+- The search of the website of the help is checked with Node.js, and its
+  pages in three browser engines, but not with a screen reader.
 - The search corrects a typing error only in words with letters: a Japanese
   word needs its right characters. In a short word (three letters) it corrects
   nothing.

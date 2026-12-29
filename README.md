@@ -20,7 +20,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
 [How complete is it?](#how-complete-is-it) ·
 [Get started](#get-started) ·
 [What's new](docs/help/whats-new.md) ·
-[Help](docs/help/) ·
+[Help](https://k1ngnatsu.github.io/ShokujoDX/help/) ·
 [Questions](https://github.com/K1ngNatsu/ShokujoDX/discussions)
 
 <br>
@@ -156,7 +156,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
 - Cross stitch with its own drawing tools and printed charts.
 - Free-standing lace, quilting, puff (3D foam), cutwork and towel designs.
 
-**[Learn it](docs/help/)**
+**[Learn it](https://k1ngnatsu.github.io/ShokujoDX/help/)**
 - 37 tutorials that also run as lessons in the program, and a small sample
   for each stitch type.
 - **Show Me** opens the place of a command, and **Sew-out Problem** looks
@@ -264,8 +264,9 @@ and click **Open Anyway**. See the
    worksheet, or **Send to USB**.
 4. **Keep it.** Save the project (**Ctrl+S**) to change the design later.
 
-Push **F1** on any button for help. Test each new design on scrap fabric
-first.
+Push **F1** on any button for help. The same help is
+[on the web](https://k1ngnatsu.github.io/ShokujoDX/help/), with tutorials and a
+manual (PDF). Test each new design on scrap fabric first.
 
 <details>
 <summary><b>Upgrade, uninstall and problems at the start</b></summary>

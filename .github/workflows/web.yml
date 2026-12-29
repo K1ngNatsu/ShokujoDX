@@ -1,10 +1,13 @@
 # Builds the web version (roadmap P15, docs/design/p15-plan.md), tests it in
-# browsers and publishes it on GitHub Pages.
+# browsers and publishes it on GitHub Pages, with the website of the help in
+# its folder help/ (ADR 0397). GitHub Pages takes all files of the site at one
+# time, so the two go together.
 #
 # It runs in three ways:
 # - a push of main to the branch trial/browser (ADR 0395; a push to main
 #   publishes nothing);
-# - by hand (Actions > Web version > Run workflow);
+# - by hand (Actions > Web version > Run workflow; `practice` makes and tests
+#   all, and publishes nothing);
 # - from the release workflow for a tag, only if the repository variable
 #   PUBLISH_WEB is "true" (Settings > Secrets and variables > Actions >
 #   Variables). The variable does not exist: the owner makes it to turn this
@@ -16,6 +19,11 @@ on:
   push:
     branches: [trial/browser]
   workflow_dispatch:
+    inputs:
+      practice:
+        description: 'Make and test the site, but do not publish it'
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -29,6 +37,11 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  help:
+    uses: ./.github/workflows/help-site.yml
+    with:
+      address: https://k1ngnatsu.github.io/ShokujoDX/help/
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -51,12 +64,38 @@ jobs:
           npm init -y > /dev/null && npm install --ignore-scripts playwright@1.66.1
           PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers" npx playwright install --with-deps chromium
           cd ../../.. && node tools/web-files.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-version
+          path: target/web
+
+  # The web version and the help in one folder, as they go on the web.
+  site:
+    needs: [build, help]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-version
+          path: target/web
+      - uses: actions/download-artifact@v8
+        with:
+          name: help-site
+          path: target/web/help
+      - name: The program and the help work together
+        run: |
+          mkdir -p target/tools/playwright && cd target/tools/playwright
+          npm init -y > /dev/null && npm install --ignore-scripts playwright@1.66.1
+          PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers" npx playwright install --with-deps chromium
+          cd ../../.. && node tools/web-help.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: target/web
 
   deploy:
-    needs: build
+    needs: site
+    if: ${{ !inputs.practice }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

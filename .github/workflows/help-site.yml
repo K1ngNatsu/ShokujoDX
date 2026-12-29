@@ -2,13 +2,15 @@ name: Help site
 
 # Makes the help as a website and as manuals (PDF) in the four languages
 # (P19 Part 1 Milestones 7 and 8, ADR 0387 and 0388) and keeps them as a file
-# to download. It starts only by hand (Actions > Help site > Run workflow),
-# and it does NOT publish anything. To publish: web.yml sends all files of
-# the site at one time (GitHub Pages has no branch here), so it must put the
-# content of the folder in target/web/help before its upload; a folder that is
-# put on the web in another way goes with the next page. Then set
-# `help::WEB_HELP` to the address.
+# to download. web.yml starts it for each new web version and publishes the
+# site with it (ADR 0397). Started by hand (Actions > Help site > Run
+# workflow), it publishes nothing.
 on:
+  workflow_call:
+    inputs:
+      address:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       address:
@@ -23,7 +25,39 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # The movies of the lessons take most of the time: one computer for each
+  # language.
+  movies:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        language: [en, de, es, ja]
+    steps:
+      - uses: actions/checkout@v7
+
+      # The pictures of the windows need a font with Japanese characters.
+      - name: Install Linux libraries and a Japanese font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev fonts-noto-cjk
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Make the movies
+        env:
+          EMB_HELP_MOVIES: ${{ matrix.language }}
+        run: cargo test --release -p emb-app -- --ignored write_help_site --nocapture
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: help-movies-${{ matrix.language }}
+          path: target/help-site
+          retention-days: 5
+
   site:
+    needs: movies
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -38,9 +72,24 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: help-movies-*
+          merge-multiple: true
+          path: target/help-site
+
+      # A tutorial with no movie gets no place for one: count them.
+      - name: Each tutorial has its movie in each language
+        run: |
+          movies=$(find target/help-site -name '*.gif' | wc -l)
+          steps=$(ls docs/help/steps/*.toml | wc -l)
+          echo "$movies movies, $steps tutorials"
+          test "$movies" -eq $((4 * steps))
+
       - name: Make the site
         env:
           ADDRESS: ${{ inputs.address }}
+          EMB_HELP_MOVIES: 0
         run: |
           if [ -n "$ADDRESS" ]; then export EMB_HELP_URL="$ADDRESS"; fi
           cargo test --release -p emb-app -- --ignored write_help_site --nocapture

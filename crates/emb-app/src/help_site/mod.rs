@@ -18,7 +18,9 @@
 //!   `<code>/movies/<tutorial>.gif` shows its lesson ([`movie`]).
 //! - `EMB_HELP_URL=https://…/` (the address of the folder) adds the
 //!   addresses for search engines and `sitemap.xml`.
-//! - `EMB_HELP_MOVIES=0` does not make the movies again.
+//! - `EMB_HELP_MOVIES=0` does not make the movies again;
+//!   `EMB_HELP_MOVIES=<code>` makes only the movies of this language, and not
+//!   the site (the CI makes each language on its own computer).
 
 pub mod manual;
 pub mod movie;
@@ -726,10 +728,16 @@ mod tests {
             std::fs::write(path, bytes).unwrap();
         };
         let mb = |bytes: usize| bytes as f64 / 1e6;
-        if std::env::var("EMB_HELP_MOVIES").as_deref() != Ok("0") {
+        let which = std::env::var("EMB_HELP_MOVIES").unwrap_or_default();
+        assert!(
+            matches!(which.as_str(), "" | "0") || LANGUAGES.iter().any(|(c, _)| *c == which),
+            "EMB_HELP_MOVIES: 0 or a language"
+        );
+        if which != "0" {
             // (Each thread has its own language and its own program.)
             let all: Vec<_> = LANGUAGES
                 .iter()
+                .filter(|(code, _)| which.is_empty() || *code == which)
                 .flat_map(|(code, _)| movie::lessons().into_iter().map(move |l| (*code, l)))
                 .collect();
             let (next, size) = (AtomicUsize::new(0), AtomicUsize::new(0));
@@ -746,6 +754,9 @@ mod tests {
                 }
             });
             println!("{} movies: {:.1} MB", all.len(), mb(size.into_inner()));
+        }
+        if !matches!(which.as_str(), "" | "0") {
+            return;
         }
         let there = |code: &str, id: &str| out.join(code).join("movies").join(format!("{id}.gif")).is_file();
         // (All tutorials, also when only one gets its movie again.)
