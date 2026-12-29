@@ -449,6 +449,19 @@ impl StampPlacement {
 mod tests {
     use super::*;
 
+    /// Each of the two numbers of a point has the limit.
+    #[test]
+    fn a_stamp_with_a_point_far_away_is_not_sound() {
+        let stamp = |x: f64, y: f64| Stamp {
+            name: "a".into(),
+            lines: vec![vec![Point::ZERO, Point::new(x, y)]],
+        };
+        assert!(stamp(2.0, -2.0).is_sound());
+        for (x, y) in [(2.1, 0.0), (0.0, -2.1), (f64::NAN, 0.0), (0.0, f64::INFINITY)] {
+            assert!(!stamp(x, y).is_sound(), "{x} {y}");
+        }
+    }
+
     #[test]
     fn builtin_patterns_and_stamps_are_well_formed() {
         let pats = split_patterns();

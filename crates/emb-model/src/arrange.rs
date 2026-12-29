@@ -698,6 +698,44 @@ mod tests {
         d.object(id).unwrap().control_bbox().unwrap()
     }
 
+    /// The window shows the number of copies before they are made.
+    #[test]
+    fn an_arrangement_makes_as_many_copies_as_it_says() {
+        let merge = |horizontal, vertical| Arrangement::MirrorMerge {
+            horizontal,
+            vertical,
+            gap_mm: 2.0,
+        };
+        let array = |rows, columns| Arrangement::Array {
+            rows,
+            columns,
+            gap_x_mm: 1.0,
+            gap_y_mm: 1.0,
+            ways: ArrayWays::default(),
+        };
+        let wreath = |count| Arrangement::Wreath {
+            count,
+            radius_mm: 40.0,
+            ways: WreathWays::default(),
+        };
+        let kaleidoscope = |count| Arrangement::Kaleidoscope { count, radius_mm: 40.0 };
+        for (a, n) in [
+            (merge(false, false), 0),
+            (merge(true, false), 1),
+            (merge(false, true), 1),
+            (merge(true, true), 3),
+            (array(1, 1), 0),
+            (array(3, 4), 11),
+            (wreath(1), 0),
+            (wreath(6), 5),
+            (kaleidoscope(5), 9),
+        ] {
+            let (mut d, fill, line) = design();
+            assert_eq!(a.copies(), n, "{a:?}");
+            assert_eq!(d.arrange_copies(&[fill, line], &a).len(), n, "{a:?}");
+        }
+    }
+
     #[test]
     fn outside_inside_and_several_outlines() {
         let (mut d, fill, _) = design();

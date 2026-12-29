@@ -1129,6 +1129,9 @@ mod tests {
             assert!(off(part, &g) < 0.06, "{}", off(part, &g));
             total += length(part);
         }
+        // Each part has the rungs of its side, also those near the cut.
+        let rungs: Vec<usize> = parts.iter().flatten().map(|g| g.rungs.len()).collect();
+        assert_eq!(rungs, [2, 2]);
         // Together they are the column and the join overlap (1 mm).
         assert!((total - length(&g) - 1.0).abs() < 0.01, "{total}");
         // The cut is at the split line, x = 0.

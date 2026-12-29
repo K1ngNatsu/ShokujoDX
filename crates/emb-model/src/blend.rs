@@ -1318,6 +1318,34 @@ mod tests {
         assert_eq!(d.apply_blend(ids[0], find("Dawn"), BlendThreads::OfTheBlend), None);
     }
 
+    /// A locked layer that has the new type already does not stop a change of
+    /// the others; one with another type does.
+    #[test]
+    fn a_locked_layer_with_the_new_type_does_not_stop_a_change() {
+        let set = |d: &mut Design, id: ObjectId, to: &FillPattern| {
+            if let ObjectKind::Fill { params, .. } = &mut d.object_mut(id).unwrap().kind {
+                *params = std::mem::take(params).with_pattern(to.clone());
+            }
+        };
+        for (locked, ok) in [(FillPattern::Spiral, true), (FillPattern::Contour, false)] {
+            let (mut d, id) = design();
+            let three = blends().into_iter().find(|b| b.layers.len() == 3).unwrap();
+            let ids = d.apply_blend(id, &three, BlendThreads::OfTheBlend).unwrap();
+            set(&mut d, ids[1], &locked);
+            d.object_mut(ids[1]).unwrap().locked = true;
+            let before = d.clone();
+            set(&mut d, ids[0], &FillPattern::Spiral);
+            assert_eq!(d.settle_blend_types(&before), ok);
+            if ok {
+                let spiral = |id: &ObjectId| {
+                    matches!(&d.object(*id).unwrap().kind,
+                        ObjectKind::Fill { params, .. } if params.pattern.same_type(&FillPattern::Spiral))
+                };
+                assert!(ids.iter().all(spiral));
+            }
+        }
+    }
+
     /// A design with a blend and with a plain fill 50 mm away.
     fn with_a_neighbor() -> (Design, Vec<ObjectId>, ObjectId) {
         let (mut d, id) = design();

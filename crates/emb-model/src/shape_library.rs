@@ -731,6 +731,28 @@ pub fn object(
 mod tests {
     use super::*;
 
+    /// The shapes that are the same on both sides of their middle: a point
+    /// at the wrong place shows here.
+    #[test]
+    fn round_shapes_are_the_same_on_both_sides() {
+        for (name, shape) in [
+            ("gear", gear()),
+            ("sun", sun()),
+            ("seal", seal(12, 0.86)),
+            ("scallops", scallops(12)),
+        ] {
+            let points: Vec<Point> = shape.flatten(0.001).into_iter().flat_map(|l| l.points).collect();
+            for q in &points {
+                let mirrored = p(-q.x, q.y);
+                let near = points
+                    .iter()
+                    .map(|r| r.distance(mirrored))
+                    .fold(f64::INFINITY, f64::min);
+                assert!(near < 0.02, "{name}: {q:?}, {near}");
+            }
+        }
+    }
+
     /// Each shape fills its box, has no edge that crosses another one, and
     /// its holes are in it.
     #[test]
