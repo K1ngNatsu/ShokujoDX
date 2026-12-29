@@ -52,8 +52,8 @@ eine Meldung sagt, dass das Design nicht im Browser bleibt.
 
 Nach dem ersten Besuch läuft die Seite ohne Internet. Eine Stickschrift
 oder ein Bild der Hilfe kommt beim ersten Verwenden aus dem Internet. **Daten in
-diesem Browser > Für die Offline-Nutzung laden** holt alle Schriften und Bilder
-auf einmal.
+diesem Browser > Für die Offline-Nutzung laden** holt alle Schriften und die
+Bilder in der Sprache des Programms auf einmal.
 
 Auf einem Telefon oder Tablet macht **Zum Home-Bildschirm** im Menü des Browsers
 aus der Seite eine App mit eigenem Symbol. **Datei > Nach Updates suchen** lädt
@@ -69,6 +69,8 @@ eine neue Version.
 | Schriften | Die Schriften des Programms. Im Fenster **Schriften** fügt **Schriftdatei hinzufügen** eine Schrift Ihres Geräts hinzu; in Chrome und Edge fragt **Schriften dieses Computers** nach der Liste |
 | Per E-Mail senden | Eine Zip-Datei als Download; das E-Mail-Programm öffnet sich |
 | Große Designs | Eine Seite hat weniger Speicher: Ein sehr großes Design erscheint in der flachen Ansicht |
+| **Umrisse exportieren**, **Schneideplotter-Datei**, **Schneidschablone** | Sie wählen den Typ der Datei (SVG, DXF, PDF und andere) in der Seite, dann beginnt der Download. Eine Schablone mit einer Datei für jede Farbe kommt als eine Zip-Datei |
+| Die geneigte 3D-Ansicht, während sie sich bewegt | Ein einfacheres Bild: Eine Seite verwendet dafür nicht die Grafikkarte. In Ruhe ist das Bild gleich |
 
 Diese Teile brauchen das Desktop-Programm:
 

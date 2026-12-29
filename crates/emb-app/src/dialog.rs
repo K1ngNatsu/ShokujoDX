@@ -5,6 +5,8 @@
 //! - **A file to save** is a download: `save_file` gives a path in
 //!   [`DOWNLOADS`] on the disk of the page, and the file that the program
 //!   writes there goes to the user at the end of the frame.
+//! - A file with more than one type goes through [`save_then`]: a page asks
+//!   for the type in a window of the program.
 //! - **A folder to write to** is one zip file: [`folder_to_write`] and
 //!   [`output_folder`] give a folder in [`DOWNLOADS`], and its files go to
 //!   the user as one download.
@@ -55,6 +57,18 @@ pub fn open_many_then(dialog: FileDialog, st: &mut AppState, then: impl FnOnce(&
     }
     #[cfg(target_arch = "wasm32")]
     dialog.upload(st, true, then);
+}
+
+/// Asks with `dialog` for the name of a new file with more than one type, and
+/// gives its path to `then`. A download has no question for its type, so a
+/// page asks for it in a small window.
+pub fn save_then(dialog: FileDialog, st: &mut AppState, then: impl FnOnce(&mut AppState, PathBuf) + 'static) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(p) = dialog.save_file() {
+        then(st, p);
+    }
+    #[cfg(target_arch = "wasm32")]
+    dialog.ask_type(st, then);
 }
 
 /// Asks with `dialog` for a folder to read. In a browser, for the files of
@@ -145,6 +159,11 @@ mod page {
             then: impl FnOnce(&mut AppState, Vec<PathBuf>) + 'static,
         ) {
             crate::web::ask_upload(self.filters, many, then);
+        }
+
+        pub(super) fn ask_type(self, st: &AppState, then: impl FnOnce(&mut AppState, PathBuf) + 'static) {
+            let name = download_name(self.file_name.as_deref(), &self.title, &self.filters);
+            crate::web::ask_type(st, self.title, name, self.filters, then);
         }
 
         /// A file to open needs [`open_then`] in a browser.

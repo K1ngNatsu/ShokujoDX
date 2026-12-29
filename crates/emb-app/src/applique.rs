@@ -1190,17 +1190,17 @@ impl AppState {
     /// Asks for a file and writes the cutter file of the appliqué pieces.
     pub fn cutter_file_dialog(&mut self) {
         let name = format!("{} cut.svg", self.doc.design().name);
-        let Some(p) = crate::dialog::FileDialog::new()
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Appliqué cutter file"))
             .add_filter(tr("SVG (cutting machines)"), &["svg"])
             .add_filter(tr("DXF (cutter and laser programs)"), &["dxf"])
             .set_directory(self.dialog_dir())
-            .set_file_name(name)
-            .save_file()
-        else {
-            return;
-        };
-        match self.write_cutter_file(&p) {
+            .set_file_name(name);
+        crate::dialog::save_then(dialog, self, |st, p| st.cutter_file_to(&p));
+    }
+
+    fn cutter_file_to(&mut self, p: &std::path::Path) {
+        match self.write_cutter_file(p) {
             Ok(n) => {
                 self.message = crate::i18n::fill(
                     "Wrote the cut lines of {} appliqué piece{} to {} (real size)",

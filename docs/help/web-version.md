@@ -46,7 +46,7 @@ message says that the design does not stay in the browser.
 After the first visit the page works with no internet. An embroidery font
 or a picture of the help comes from the internet when you use it the first
 time. **Data in This Browser > Download for Offline Use** gets all fonts and
-pictures at once.
+the pictures in the language of the program at once.
 
 On a phone or a tablet, **Add to Home Screen** in the menu of the browser makes
 the page an app with its own icon. **File > Check for Updates** loads a new
@@ -62,6 +62,8 @@ version.
 | Fonts | The fonts of the program. In the **Fonts** window, **Add a Font File** adds a font of your device; in Chrome and Edge, **Fonts of This Computer** asks for the list |
 | Send by Email | A zip file as a download; the mail program opens |
 | Large designs | A page has less memory: a very large design shows with the flat view |
+| **Export Outlines**, **Cutter File**, **Cutting Template** | You choose the type of the file (SVG, DXF, PDF and others) in the page, then the download starts. A template with a file for each color comes as one zip file |
+| The tilted 3D view while it moves | A simpler picture: a page does not use the graphics card for it. At rest the picture is the same |
 
 These parts need the desktop program:
 

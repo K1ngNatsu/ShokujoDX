@@ -7,6 +7,10 @@
 //       [--only <part of an id>] [--shots <folder>]
 //       TABLE=<file>: also writes the results as a table (Markdown)
 //       DESIGN=<file>: another design than packaging/test/two-color-patch.embproj
+//       MORE="<file>[@<id>] <file>…": designs next to DESIGN for the commands
+//       that are off with it, each after the command <id> (for example
+//       StartSketch): with nothing selected, all, and one object
+//       (emb-cli corpus <dir> writes many designs)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { Page, ROOT, args, browser, serve, sleep } from "./web-harness.mjs";
@@ -18,15 +22,17 @@ const DESIGN = process.env.DESIGN ?? join(ROOT, "packaging/test/two-color-patch.
 const server = await serve([folder, dirname(DESIGN)]);
 const b = await browser(name);
 let p, choosers;
+let file = basename(DESIGN), first;
 const open = async () => {
   const context = await b.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
-  p = await Page.open(context, server.base, "?open=" + basename(DESIGN));
+  p = await Page.open(context, server.base, "?open=" + file);
   choosers = 0;
   p.page.on("filechooser", () => (choosers += 1));
   // The pages that a command opens (the releases, an email).
   context.on("page", (n) => n !== p.page && n.close());
   await sleep(500);
   start = (await p.view()).objects;
+  if (first) await run(first);
 };
 let start = 0;
 // Gives `id` to the program ("" asks for the list of the commands).
@@ -68,10 +74,14 @@ for (const [id, title] of list) {
   };
   // Many commands are for one object of a kind: try some of them.
   let can = await possible();
-  for (const m of can ? [] : (await p.view()).middles.slice(0, 12)) {
+  for (const m of can || process.env.MORE ? [] : (await p.view()).middles.slice(0, 12)) {
     await p.click(m[0], m[1]);
     if ((can = await possible())) break;
   }
+  await look(id, title, can);
+}
+// Runs the command and notes what it did.
+async function look(id, title, can) {
   let how = "off";
   if (can) {
     const before = [choosers, p.downloads.length, p.bad.length];
@@ -98,6 +108,38 @@ for (const [id, title] of list) {
   if (how === "failed") {
     await p.page.context().close();
     await open();
+  }
+  return how;
+}
+const listed = async () => {
+  await run("list");
+  return new Map(JSON.parse(await p.page.evaluate("window.shokujodxCommands")).map((c) => [c[0], c[2]]));
+};
+for (const more of (process.env.MORE ?? "").split(" ").filter(Boolean)) {
+  [file, first] = more.split("@");
+  await p.page.context().close();
+  await open();
+  const n = first ? 1 : (await p.view()).middles.slice(0, 10).length + 2;
+  for (let state = 0; state < n; state++) {
+    const select = async () => {
+      for (let i = 0; i < 3 && !first; i++) await p.key("Escape");
+      if (state === 1) await run("SelectAll");
+      const m = (await p.view()).middles[state - 2];
+      if (m) await p.click(...m);
+    };
+    await select();
+    const can = await listed();
+    for (const row of rows.filter((r) => r[2] === "off" && can.get(r[1]))) {
+      if (!(await listed()).get(row[1])) {
+        await p.page.context().close();
+        await open();
+        await select();
+      }
+      rows.splice(rows.indexOf(row), 1);
+      count.off -= 1;
+      const how = await look(row[1], row[0], true);
+      console.log(`${file}: ${how} ${row[1]}`);
+    }
   }
 }
 console.log(JSON.stringify(count));

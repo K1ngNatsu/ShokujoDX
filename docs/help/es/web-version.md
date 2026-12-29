@@ -48,7 +48,7 @@ el archivo de todos modos, y un mensaje dice que el diseño no se queda en el na
 Después de la primera visita, la página funciona sin internet. Una fuente de
 bordado o una imagen de la ayuda llega de internet cuando la usa por primera
 vez. **Datos en este navegador > Descargar para usar sin conexión** trae todas
-las fuentes y las imágenes de una vez.
+las fuentes y las imágenes en el idioma del programa de una vez.
 
 En un teléfono o una tableta, **Añadir a pantalla de inicio** en el menú del
 navegador convierte la página en una aplicación con su propio icono. **Archivo >
@@ -64,6 +64,8 @@ Buscar actualizaciones** carga una versión nueva.
 | Fuentes | Las fuentes del programa. En la ventana **Fuentes**, **Añadir un archivo de fuente** añade una fuente de su dispositivo; en Chrome y Edge, **Fuentes de este equipo** pide la lista |
 | Enviar por correo | Un archivo zip como descarga; se abre el programa de correo |
 | Diseños grandes | Una página tiene menos memoria: un diseño muy grande se muestra con la vista plana |
+| **Exportar contornos**, **Archivo de plóter**, **Plantilla de corte** | Elija el tipo del archivo (SVG, DXF, PDF y otros) en la página y después empieza la descarga. Una plantilla con un archivo para cada color llega como un solo archivo zip |
+| La vista 3D inclinada mientras se mueve | Una imagen más sencilla: una página no usa la tarjeta gráfica para ella. En reposo la imagen es la misma |
 
 Estas partes necesitan el programa de escritorio:
 

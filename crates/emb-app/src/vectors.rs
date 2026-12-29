@@ -738,7 +738,7 @@ impl AppState {
             return;
         }
         let name = crate::i18n::fill("{} outlines.svg", &[&self.doc.design().name]);
-        let Some(p) = crate::dialog::FileDialog::new()
+        let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Export Outlines"))
             .add_filter(tr("SVG vector file"), &["svg"])
             .add_filter(tr("PDF document"), &["pdf"])
@@ -746,12 +746,8 @@ impl AppState {
             .add_filter(tr("DXF drawing (lines only)"), &["dxf"])
             .add_filter(tr("EMF Windows metafile"), &["emf"])
             .set_directory(self.dialog_dir())
-            .set_file_name(name)
-            .save_file()
-        else {
-            return;
-        };
-        self.export_outlines_to(&p);
+            .set_file_name(name);
+        crate::dialog::save_then(dialog, self, |st, p| st.export_outlines_to(&p));
     }
 
     /// Writes the object outlines to `p`, in the form of its type (SVG if it

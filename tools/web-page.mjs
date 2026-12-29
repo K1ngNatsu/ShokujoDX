@@ -261,6 +261,48 @@ await test("a picture of the help comes when a topic shows it", async (t) => {
   await c.close();
 });
 
+await test("the download for offline use keeps the pictures of each language", async (t) => {
+  const c = await b.newContext({ viewport: size });
+  const p = await Page.open(c, server.base, "?probe=1");
+  const kept = (lang) =>
+    p.page.evaluate(async (lang) => {
+      const all = await (await caches.open("shokujodx-parts")).keys();
+      return all.filter((r) => new RegExp(`/help-pictures/${lang}`).test(r.url)).length;
+    }, lang);
+  const download = async (lang) => {
+    await run(p, "language: " + lang);
+    await run(p, "all data: offline");
+    for (let k = 0, same = 0, last = -1; k < 120 && same < 6; k++) {
+      await sleep(500);
+      const now = await kept("");
+      [last, same] = [now, now === last && now > 0 ? same + 1 : 0];
+    }
+    return kept(lang + "/");
+  };
+  const german = await download("de");
+  t.ok(german > 10, `the German pictures are here: ${german}`);
+  t.ok((await download("ja")) > 10, "the Japanese pictures are here");
+  t.ok((await kept("de/")) === german, `the German pictures stay: ${await kept("de/")} of ${german}`);
+  t.clean(p);
+  await c.close();
+});
+
+await test("a save with more than one type of file asks for the type", async (t) => {
+  const c = await b.newContext({ viewport: size, acceptDownloads: true });
+  const p = await Page.open(c, server.base, "?open=two-color-patch.embproj");
+  await p.until("view.objects > 0", 15000);
+  await run(p, "ExportOutlines");
+  t.ok(p.downloads.length === 0, "no file before the choice");
+  await shot(p, "type");
+  // The buttons are one under the other in the middle; the second is PDF.
+  await p.click(640, 398);
+  await sleep(1500);
+  const name = p.downloads[0]?.suggestedFilename() ?? "nothing";
+  t.ok(/\.(pdf|eps|dxf)$/.test(name), `a file of the type that was clicked: ${name}`);
+  t.clean(p);
+  await c.close();
+});
+
 await test("an open page takes a new version, with its design", async (t) => {
   const next = join(ROOT, "target", "web-test", "next-" + name);
   rmSync(next, { recursive: true, force: true });

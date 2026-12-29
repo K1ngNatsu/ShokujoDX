@@ -243,6 +243,20 @@ fn area_ui(ui: &mut egui::Ui, st: &mut AppState, need: BBox) {
     }
 }
 
+/// A button for each type: a download has no question for its type.
+fn save_buttons(ui: &mut egui::Ui, st: &mut AppState) {
+    crate::kit::row(ui, |ui| {
+        for ext in ["svg", "dxf", "pdf"] {
+            if crate::kit::button(ui, fill("Save {}", &[&ext.to_uppercase()]))
+                .on_hover_text(tr("SVG or DXF for a cutter, or PDF on paper."))
+                .clicked()
+            {
+                st.save_stone_template(ext);
+            }
+        }
+    });
+}
+
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.stone_ui.template.open {
         return;
@@ -327,16 +341,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     }
                 });
             } else if crate::web::ON {
-                // A download has no question for its type.
-                for ext in ["svg", "dxf", "pdf"] {
-                    if ui
-                        .button(fill("Save {}", &[&ext.to_uppercase()]))
-                        .on_hover_text(tr("SVG or DXF for a cutter, or PDF on paper."))
-                        .clicked()
-                    {
-                        st.save_stone_template(ext);
-                    }
-                }
+                save_buttons(ui, st);
             } else if ui
                 .button(tr("Save the Template…"))
                 .on_hover_text(tr("SVG or DXF for a cutter, or PDF on paper."))

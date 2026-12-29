@@ -1,6 +1,7 @@
 // The parts of the program that come when they are needed (ADR 0392): the
-// embroidery fonts and the pictures of the help (help-pictures/…). A part that came stays in this browser, also for the
-// next versions of the program (its address has a mark of its bytes).
+// embroidery fonts and the pictures of the help (help-pictures/…). A part that
+// came stays in this browser, also for the next versions of the program (its
+// address has a mark of its bytes).
 const CACHE = "shokujodx-parts";
 const address = (name) => new URL((name.startsWith("help-pictures/") ? "./" : "./fonts/") + name, location.href).href;
 // (A private window can have no cache: each part comes again then.)
@@ -41,14 +42,15 @@ export const parts = {
     await (await open())?.delete(address(name));
   },
   // Downloads all parts `names` for work with no internet; `told(done)`
-  // after each one. The parts of an older version go.
-  async all(names, told) {
+  // after each one. The parts that are not in `keep` go: those of an older
+  // version (`keep` has the pictures of each language).
+  async all(names, told, keep = names) {
     const cache = await open();
     if (!cache) throw new Error("this browser keeps no files");
-    const urls = new Set(names.map(address));
-    for (const r of await cache.keys()) if (!urls.has(r.url)) await cache.delete(r);
+    const known = new Set(keep.map(address));
+    for (const r of await cache.keys()) if (!known.has(r.url)) await cache.delete(r);
     let done = 0;
-    const rest = [...urls];
+    const rest = [...new Set(names.map(address))];
     const line = async () => {
       for (let url; (url = rest.pop()); ) {
         if (!(await cache.match(url))) {

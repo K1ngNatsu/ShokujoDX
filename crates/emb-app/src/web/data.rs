@@ -243,6 +243,8 @@ pub(super) fn act_on_all(st: &mut AppState, what: &str) {
             });
         }
         "delete" => leave("clear", &[]),
+        // For the tests of the page.
+        "offline" => super::parts::download_all(),
         _ => {}
     }
 }

@@ -34,7 +34,7 @@ mod work;
 
 pub use data::open_data;
 pub use files::{
-    add_designs, after_save, ask_upload, design_folder, dropped, home, library_folder, not_kept, open_dialog,
+    add_designs, after_save, ask_type, ask_upload, design_folder, dropped, home, library_folder, not_kept, open_dialog,
     paste_picture, save_as, saved,
 };
 pub use native_text::native_text;
@@ -360,6 +360,7 @@ pub fn poll(st: &mut AppState, ctx: &eframe::egui::Context) {
     parts::poll(st);
     parts::poll_japanese(st, ctx);
     files::name_window(st, ctx);
+    files::type_window(st, ctx);
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !STARTED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         touch_defaults(st);

@@ -134,7 +134,6 @@ pub fn open_dialog() -> bool {
     let mut all = vec![project::FILE_EXTENSION];
     all.extend(emb_formats::READ_EXTENSIONS);
     all.extend(emb_formats::artwork::ARTWORK_EXTENSIONS);
-    all.push("dxf");
     all.extend(crate::backdrop::FILE_TYPES);
     let all = all.into_iter().map(String::from).collect();
     ask_upload(
@@ -386,9 +385,72 @@ pub fn after_save(action: Pending) {
     }
 }
 
-/// `true` while the question for the name of a design is open.
+/// `true` while the question for the name of a design or for the type of a
+/// file is open.
 pub(super) fn asking() -> bool {
-    ASK.with(|a| a.borrow().is_some())
+    ASK.with(|a| a.borrow().is_some()) || TYPE.with(|a| a.borrow().is_some())
+}
+
+/// What the program does with the path of a file.
+type WithPath = Box<dyn FnOnce(&mut AppState, PathBuf)>;
+
+/// The question for the type of a file (`crate::dialog::save_then`).
+struct TypeAsk {
+    title: String,
+    name: String,
+    types: Filters,
+    /// The tab of the design.
+    doc: u64,
+    then: WithPath,
+}
+
+thread_local! {
+    static TYPE: std::cell::RefCell<Option<TypeAsk>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Asks for one of `types` for the download `name`; `then` gets its path.
+pub fn ask_type(
+    st: &AppState,
+    title: String,
+    name: String,
+    types: Filters,
+    then: impl FnOnce(&mut AppState, PathBuf) + 'static,
+) {
+    let ask = TypeAsk {
+        title,
+        name,
+        types,
+        doc: st.doc_id,
+        then: Box::new(then),
+    };
+    TYPE.with(|a| *a.borrow_mut() = Some(ask));
+}
+
+/// The window that asks for the type of a file.
+pub(super) fn type_window(st: &mut AppState, ctx: &egui::Context) {
+    let Some(ask) = TYPE.with(|a| a.borrow_mut().take()) else {
+        return;
+    };
+    let (mut ext, mut close) = (None, false);
+    let modal = egui::Modal::new(egui::Id::new("web_type")).show(ctx, |ui| {
+        ui.set_max_width(320.0_f32.min(ctx.content_rect().width() - 40.0));
+        close = crate::kit::modal_title(ui, &ask.title);
+        ui.label(tr("Type"));
+        for (label, all) in &ask.types {
+            let button = egui::Button::new(label.as_str()).min_size(egui::vec2(ui.available_width(), 32.0));
+            if ui.add(button).clicked() {
+                ext = all.first().cloned();
+            }
+        }
+    });
+    match ext {
+        Some(_) if st.doc_id != ask.doc => {
+            st.message = tr("The design was not saved: another design is in front now. Save it again.").into();
+        }
+        Some(ext) => (ask.then)(st, crate::dialog::download_path(&ask.name).with_extension(ext)),
+        None if close || modal.should_close() => {}
+        None => TYPE.with(|a| *a.borrow_mut() = Some(ask)),
+    }
 }
 
 /// The design cannot stay in this browser (its storage is full): its file

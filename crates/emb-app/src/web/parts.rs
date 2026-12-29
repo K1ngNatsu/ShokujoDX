@@ -36,6 +36,8 @@ thread_local! {
     /// The state of the design whose fonts are here or on their way.
     static SEEN: Cell<Option<(u64, u64)>> = const { Cell::new(None) };
     static OFFLINE: RefCell<Offline> = RefCell::default();
+    /// The language of its help pictures.
+    static OFFLINE_LANG: RefCell<String> = RefCell::default();
 }
 
 /// Asks for the fonts that the program needs: those of the open design, the
@@ -135,6 +137,15 @@ pub fn help_picture(entry: &'static [u8]) -> Result<Cow<'static, [u8]>, [f32; 2]
         });
     }
     Err([number("w="), number("h=")])
+}
+
+/// The parts of each language: these stay in the browser, and the parts of an
+/// older version go.
+fn js_all_names() -> JsValue {
+    let pictures = (crate::help::HELP_PICTURES.iter())
+        .filter_map(|(_, _, entry)| std::str::from_utf8(entry).ok()?.strip_prefix("file:"));
+    let all = font_names().into_iter().chain(pictures);
+    all.map(JsValue::from).collect::<js_sys::Array>().into()
 }
 
 /// The addresses of the help pictures in the language of the program.
@@ -349,9 +360,14 @@ pub fn font_buttons(ui: &mut eframe::egui::Ui) {
 }
 
 /// The names of the files of all fonts that come when they are needed.
-fn names() -> Vec<&'static str> {
+fn font_names() -> Vec<&'static str> {
     let fonts = (0..bundled::EMBROIDERY.len()).filter_map(bundled::file_of);
-    fonts.chain([JAPANESE]).chain(picture_names()).collect()
+    fonts.chain([JAPANESE]).collect()
+}
+
+/// They and the pictures of the help in the language of the program.
+fn names() -> Vec<&'static str> {
+    font_names().into_iter().chain(picture_names()).collect()
 }
 
 fn js_names() -> JsValue {
@@ -366,6 +382,12 @@ fn set(state: Offline) {
 /// The state of the download for work with no internet; the first call
 /// starts the count.
 pub(super) fn offline() -> Offline {
+    // Another language has other pictures.
+    let lang = crate::i18n::current().to_string();
+    let other = OFFLINE_LANG.with(|l| l.replace(lang.clone()) != lang);
+    if other && !matches!(OFFLINE.with(|o| o.borrow().clone()), Offline::Have(_, true)) {
+        set(Offline::Unknown);
+    }
     let now = OFFLINE.with(|o| o.borrow().clone());
     if now == Offline::Unknown {
         set(Offline::Have(0, false));
@@ -384,7 +406,8 @@ pub(super) fn offline() -> Offline {
 pub(super) fn download_all() {
     set(Offline::Have(0, true));
     let told = Closure::<dyn FnMut(f64)>::new(|n| set(Offline::Have(n as usize, true)));
-    let Some(p) = page_object("shokujodxParts").and_then(|p| call(&p, "all", &[js_names(), told.as_ref().clone()]))
+    let Some(p) = page_object("shokujodxParts")
+        .and_then(|p| call(&p, "all", &[js_names(), told.as_ref().clone(), js_all_names()]))
     else {
         return set(Offline::Failed("the page is older than the program".into()));
     };
@@ -392,7 +415,8 @@ pub(super) fn download_all() {
         let done = wait(p).await;
         drop(told);
         set(match done {
-            Ok(_) => Offline::Have(names().len(), false),
+            // (The language can be another one now: the parts are counted.)
+            Ok(_) => Offline::Unknown,
             Err(e) => Offline::Failed(e),
         });
     });

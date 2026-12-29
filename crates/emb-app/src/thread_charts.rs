@@ -370,21 +370,20 @@ fn top(ui: &mut egui::Ui, st: &mut AppState) {
                 .chart()
                 .map(|c| emb_model::order::file_text(&c.name))
                 .unwrap_or_default();
-            if let Some(p) = crate::dialog::FileDialog::new()
+            let dialog = crate::dialog::FileDialog::new()
                 .set_title(tr("Thread Charts"))
                 .add_filter("CSV", &["csv"])
                 .add_filter("GIMP", &["gpl"])
                 .set_directory(st.dialog_dir())
-                .set_file_name(format!("{name}.csv"))
-                .save_file()
-            {
+                .set_file_name(format!("{name}.csv"));
+            crate::dialog::save_then(dialog, st, |st, p| {
                 let p = if p.extension().is_none() {
                     p.with_extension("csv")
                 } else {
                     p
                 };
                 st.export_chart(&p);
-            }
+            });
         }
         if st.chart_is_mine() {
             ui.menu_button(tr("Delete"), |ui| {
