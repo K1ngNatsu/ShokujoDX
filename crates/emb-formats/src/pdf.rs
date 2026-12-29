@@ -1163,6 +1163,8 @@ pub(crate) mod tests {
         assert_eq!(b.color_at(at(75.0, 27.0)), Rgb(255, 0, 0), "inside the small circle");
         assert_eq!(b.color_at(at(75.0, 50.0)), Rgb(0, 0, 255));
         assert!((b.place(at(90.0, 25.0)) - 0.6).abs() < 1e-6);
+        let half = b.color_at(at(90.0, 25.0));
+        assert!(half.0.abs_diff(half.2) < 4 && half.1 == 0, "half way: {half:?}");
         let box_of = r.objects[1].kind.control_bbox().unwrap();
         assert!((box_of.width() - 50.0 * MM_PER_PT).abs() < 1e-6, "the clip path");
         assert!(g(2).is_none(), "a plain color after a gradient");

@@ -931,6 +931,45 @@ mod tests {
         }
     }
 
+    /// A line breaks at a node or between two nodes, but not at its ends. A
+    /// ring breaks at each of its nodes.
+    #[test]
+    fn a_line_breaks_where_the_walk_starts() {
+        let open = Path::new()
+            .move_to(p(0.0, 0.0))
+            .line_to(p(10.0, 0.0))
+            .line_to(p(20.0, 0.0));
+        let ends = |at: Point| -> Vec<(Point, Point)> {
+            let mut path = open.clone();
+            break_line(&mut path, at);
+            let subs = path.subpaths().into_iter();
+            subs.map(|s| {
+                let q: Vec<Point> = s.points().collect();
+                (q[0], q[q.len() - 1])
+            })
+            .collect()
+        };
+        let (a, b) = (p(0.0, 0.0), p(20.0, 0.0));
+        assert_eq!(ends(a), [(a, b)]);
+        assert_eq!(ends(b), [(a, b)]);
+        for x in [10.0, 5.0, 15.0] {
+            let parts = ends(p(x, 0.0));
+            assert_eq!(parts.len(), 2, "{x}");
+            assert!(parts[0].1.distance(p(x, 0.0)) < 1e-6 && parts[1].0.distance(p(x, 0.0)) < 1e-6);
+        }
+        let ring = Path::rect(BBox::new(p(0.0, 0.0), p(10.0, 10.0)));
+        for at in [p(0.0, 0.0), p(10.0, 10.0), p(5.0, 0.0)] {
+            let mut path = ring.clone();
+            break_line(&mut path, at);
+            let q: Vec<Point> = path.points().collect();
+            assert!(!path.is_closed(), "{at:?}");
+            assert!(
+                q[0].distance(at) < 1e-6 && q[q.len() - 1].distance(at) < 1e-6,
+                "{at:?}: {q:?}"
+            );
+        }
+    }
+
     fn design(kinds: Vec<ObjectKind>) -> (Design, ThreadId, Vec<ObjectId>) {
         let mut d = Design::new("t");
         let t = d.add_thread("Red", Rgb(200, 0, 0));

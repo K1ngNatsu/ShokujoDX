@@ -1487,6 +1487,34 @@ mod tests {
         assert!(d.object(far).is_some() && d.object(shaded).is_some());
     }
 
+    /// The same for two columns: the profile alone makes them layers.
+    #[test]
+    fn an_old_blend_of_columns_is_found_when_the_file_opens() {
+        let (mut d, fill) = design();
+        d.remove_object(fill);
+        let line = Path::new().move_to(Point::ZERO).line_to(Point::new(40.0, 0.0));
+        let ids: Vec<ObjectId> = [(100.0, 10.0), (10.0, 100.0)]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (a, b))| {
+                let kind = ObjectKind::Satin {
+                    geometry: crate::SatinGeometry::from_centerline(&line, 5.0),
+                    params: crate::SatinParams {
+                        accordion: Some(crate::decor::blend_profile(a, b)),
+                        ..Default::default()
+                    },
+                };
+                let t = d.threads[i].id;
+                d.add_object(t, kind)
+            })
+            .collect();
+        group(&mut d, &ids);
+        let g = d.object(ids[0]).unwrap().group.unwrap();
+        d.blends.push(crate::BlendRecord { group: g });
+        let d = crate::project::from_str(&crate::project::to_string(&d)).unwrap();
+        assert_eq!(d.blend_layers(d.blend_of_object(ids[0]).unwrap()), ids);
+    }
+
     #[test]
     fn a_blend_from_a_file_has_limits() {
         let good = &blends()[0];

@@ -223,3 +223,28 @@ impl Grid {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A line covers the cells that it goes through, and only those of the
+    /// design.
+    #[test]
+    fn a_line_covers_its_cells() {
+        let g = Grid::new(BBox::new(Point::ZERO, Point::new(10.0, 5.0)));
+        let line = |a: Point, b: Point| ObjectKind::Running {
+            path: Path::new().move_to(a).line_to(b),
+            params: Default::default(),
+        };
+        let cells = g.cover(&line(Point::new(1.1, 2.2), Point::new(4.1, 2.2)));
+        // From cell 2 to cell 8 of 0.5 mm.
+        assert_eq!(cells.len(), 7);
+        for i in cells {
+            let c = g.center(i as usize);
+            assert!((c.y - 2.25).abs() < 1e-9 && (1.0..4.5).contains(&c.x), "{c:?}");
+        }
+        let out = g.cover(&line(Point::new(-5.2, 2.2), Point::new(50.0, 2.2)));
+        assert_eq!(out.len(), g.cols);
+    }
+}

@@ -2167,6 +2167,35 @@ mod tests {
         l
     }
 
+    /// The parts of a letter for Break Apart: a column that sews from its other
+    /// end has that direction.
+    #[test]
+    fn the_sewn_parts_have_the_direction_in_which_they_sew() {
+        let column = |x: f64| ObjectKind::Satin {
+            geometry: emb_model::SatinGeometry::from_centerline(
+                &Path::new().move_to(Point::new(x, 0.0)).line_to(Point::new(x, -10.0)),
+                2.0,
+            ),
+            params: Default::default(),
+        };
+        let mut l = emb_model::Lettering::new("H", Default::default(), 10.0, Point::ZERO);
+        l.letters = vec![emb_model::Letter {
+            text: "H".into(),
+            parts: vec![column(0.0), column(4.0)],
+            ..Default::default()
+        }];
+        let mut d = emb_model::Design::new("t");
+        let t = d.add_thread("a", emb_model::Rgb(0, 0, 0));
+        let id = d.add_object(t, ObjectKind::Lettering(Box::new(l)));
+        d.object_mut(id).unwrap().start = Some(Point::new(0.0, 1.0));
+        let parts = sewn_parts(d.object(id).unwrap());
+        let ends: Vec<(Point, Point)> = parts.iter().map(|p| part_ends(&p.1).unwrap()).collect();
+        assert_eq!(ends.len(), 2);
+        // Up the first column and down the second one.
+        assert!(ends[0].0.y > -1.0 && ends[0].1.y < -9.0, "{ends:?}");
+        assert!(ends[1].0.y < -9.0 && ends[1].1.y > -1.0, "{ends:?}");
+    }
+
     /// ADR 0211: a run of a fixed letter is a travel run of its route, but
     /// a run that is a stroke of the letter (a thin column that the layout
     /// sews as a run) is not travel: it shows, as it must.

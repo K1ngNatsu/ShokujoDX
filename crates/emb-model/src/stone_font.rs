@@ -965,6 +965,18 @@ mod tests {
         assert!(all.is_empty(), "{bad}: {all:#?}");
     }
 
+    /// The width of a letter of cells is that of its stones.
+    #[test]
+    fn a_letter_of_cells_is_as_wide_as_its_stones() {
+        for &rows in StoneFont::Grid.rows() {
+            for c in ['H', 'M', 'O'] {
+                let (width, s) = letter(c, &style(StoneFont::Grid, rows)).unwrap();
+                let b = emb_geom::BBox::from_points(s).unwrap();
+                assert!((b.width() - width).abs() < 1e-9, "{c} {rows}: {width} {b:?}");
+            }
+        }
+    }
+
     #[test]
     fn a_line_of_text_has_room_between_its_letters() {
         for font in StoneFont::ALL {

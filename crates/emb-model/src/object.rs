@@ -3993,6 +3993,21 @@ mod tests {
     }
 
     #[test]
+    fn a_part_of_an_accordion_has_the_factors_of_its_place() {
+        let whole = Accordion {
+            points: vec![(0.0, 1.0), (0.3, 3.0), (0.6, 1.5), (0.8, 4.0), (1.0, 2.0)],
+        };
+        for (from, to) in [(0.0, 0.5), (0.5, 1.0), (0.2, 0.9), (0.9, 0.2)] {
+            let part = whole.part(from, to);
+            for k in 0..=100 {
+                let t = f64::from(k) / 100.0;
+                let (a, b) = (part.factor(t), whole.factor(from + t * (to - from)));
+                assert!((a - b).abs() < 1e-9, "{from} to {to} at {t}: {a} {b}");
+            }
+        }
+    }
+
+    #[test]
     fn effects_are_not_written_when_off_and_accordion_profiles() {
         let s = serde_json::to_string(&SatinParams::default()).unwrap();
         for key in [

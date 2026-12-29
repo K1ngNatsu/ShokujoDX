@@ -123,6 +123,19 @@ mod tests {
 
     use super::*;
 
+    /// A stitch crosses a line only where both of them are.
+    #[test]
+    fn a_stitch_that_ends_near_a_line_does_not_cross_it() {
+        let line = vec![Point::ZERO, Point::new(0.0, 10.0)];
+        let stamp = Stamp::from_drawing("line", &[line]).unwrap();
+        let lines = Lines::new(&[stamp]);
+        let at = |a: (f64, f64), b: (f64, f64)| lines.crossings(Point::new(a.0, a.1), Point::new(b.0, b.1));
+        let on = at((-1.0, 5.0), (3.0, 5.0));
+        assert!(on.len() == 1 && (on[0] - 0.25).abs() < 1e-9, "{on:?}");
+        assert!(at((1.0, 5.0), (4.0, 5.0)).is_empty(), "beside it");
+        assert!(at((-2.0, 11.0), (2.0, 11.0)).is_empty(), "past its end");
+    }
+
     /// A circle on a wide column: needle points on the circle, and the other
     /// needle points stay where they were.
     #[test]
