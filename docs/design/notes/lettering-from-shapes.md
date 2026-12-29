@@ -1,6 +1,6 @@
 # Lettering from shapes and Convert to Satin
 
-This file has the notes of one area of the project. Lettering from shapes (P23) and Convert to Satin with more columns. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. Lettering from shapes (P23) and Convert to Satin with more columns. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Lettering from shapes
 

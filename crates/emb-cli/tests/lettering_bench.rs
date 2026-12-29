@@ -3,7 +3,7 @@
 //! font (`tests/data/noto-sans-jp-bold-subset.ttf`, made by
 //! `tools/make-test-font-jp.py`). A change of the snapshot means that the
 //! lettering engine sews Japanese text another way: say why in the commit
-//! message (CLAUDE.md, rule 7). To accept changes:
+//! message (AGENTS.md, rule 7). To accept changes:
 //! `INSTA_UPDATE=always cargo test -p emb-cli --test lettering_bench`.
 
 use emb_cli::lettering_bench::{self, Measure};

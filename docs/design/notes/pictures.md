@@ -1,6 +1,6 @@
 # Picture tools and Picture to design
 
-This file has the notes of one area of the project. Auto-trace, Click to Stitch and the Picture to design wizard. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. Auto-trace, Click to Stitch and the Picture to design wizard. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Picture tools
 

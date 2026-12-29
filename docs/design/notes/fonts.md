@@ -1,6 +1,6 @@
 # Fonts and the stroke finder
 
-This file has the notes of one area of the project. Embroidery fonts: the converter, the stroke finder, the split, the routes, the quality score, the packages and the benches. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. Embroidery fonts: the converter, the stroke finder, the split, the routes, the quality score, the packages and the benches. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Bundled fonts
 

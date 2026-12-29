@@ -1,6 +1,6 @@
 # Packages and releases
 
-This file has the notes of one area of the project. The packages, the icon, the pictures of the README, the update check, and the checks of the crates and licenses. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. The packages, the icon, the pictures of the README, the update check, and the checks of the crates and licenses. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Packages
 

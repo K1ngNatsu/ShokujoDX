@@ -1,6 +1,6 @@
 # Translations, help and lessons
 
-This file has the notes of one area of the project. Translations, the help topics, the tutorials, the lessons and the pictures of the windows. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. Translations, the help topics, the tutorials, the lessons and the pictures of the windows. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Translations
 

@@ -1,7 +1,7 @@
 //! Golden tests: the stitch plan summary of each corpus design.
 //!
 //! A change of a snapshot means the stitches changed. Do not accept a new
-//! snapshot without a note in the commit message that says why (CLAUDE.md, rule 7).
+//! snapshot without a note in the commit message that says why (AGENTS.md, rule 7).
 //! To accept changes: `INSTA_UPDATE=always cargo test -p emb-cli --test golden`,
 //! then review the diff of `tests/snapshots/`.
 

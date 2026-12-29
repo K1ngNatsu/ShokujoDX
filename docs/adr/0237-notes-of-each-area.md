@@ -2,7 +2,8 @@
 
 Date: 2026-12-16 · Status: Accepted (the owner's request of 2026-12-16).
 Changes the place of the project notes of `CLAUDE.md`; adds rule 12 to
-the "Instructions for Claude Code" of `docs/SPEC.md`.
+the "Instructions for Claude Code" of `docs/SPEC.md`. The file is
+`AGENTS.md` since 2026-12-29 (ADR 0396).
 
 ## Context
 

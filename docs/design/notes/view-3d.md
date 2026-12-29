@@ -1,6 +1,6 @@
 # The 3D view
 
-This file has the notes of one area of the project. The 3D thread look: the bench, the surface, the light, the fabric, the tiles of the canvas, the viewer and the pictures. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. The 3D thread look: the bench, the surface, the light, the fabric, the tiles of the canvas, the viewer and the pictures. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Thread look
 

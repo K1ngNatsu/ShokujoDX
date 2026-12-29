@@ -1,6 +1,6 @@
 # Scripts and agents
 
-This file has the notes of one area of the project. Rhai scripts and agents through MCP. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. Rhai scripts and agents through MCP. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Scripts
 

@@ -7,7 +7,7 @@
 //! picture before). To accept a change:
 //! `INSTA_UPDATE=always cargo test -p emb-cli --test view_bench`, then say
 //! why the look changed in the commit message (as for the golden
-//! snapshots, CLAUDE.md rule 7).
+//! snapshots, AGENTS.md rule 7).
 
 use std::collections::BTreeMap;
 use std::path::Path;

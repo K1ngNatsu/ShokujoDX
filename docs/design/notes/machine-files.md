@@ -1,6 +1,6 @@
 # Machine files and other files
 
-This file has the notes of one area of the project. The machine file formats, the check and fix of files, Recognize Objects and the readers of other files. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. The machine file formats, the check and fix of files, Recognize Objects and the readers of other files. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Formats and export
 

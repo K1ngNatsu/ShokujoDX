@@ -1,6 +1,6 @@
 # The web version
 
-This file has the notes of one area of the project. The web version (P15): the page, its files, its worker, its fonts, and the tests in browsers. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. The web version (P15): the page, its files, its worker, its fonts, and the tests in browsers. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Where the code is
 

@@ -1,6 +1,6 @@
 # The program window
 
-This file has the notes of one area of the project. The program window: the start, the ribbon, the windows, the fields, touch screens and the tabs. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. The program window: the start, the ribbon, the windows, the fields, touch screens and the tabs. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Start, settings and view
 

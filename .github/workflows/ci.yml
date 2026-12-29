@@ -19,7 +19,7 @@ on:
       - 'docs/design/**'
       - 'docs/testing/**'
       - 'CONTRIBUTING.md'
-      - 'CLAUDE.md'
+      - 'AGENTS.md'
   pull_request:
     paths-ignore:
       - 'docs/SPEC.md'
@@ -27,7 +27,7 @@ on:
       - 'docs/design/**'
       - 'docs/testing/**'
       - 'CONTRIBUTING.md'
-      - 'CLAUDE.md'
+      - 'AGENTS.md'
   workflow_dispatch:
 
 # The checks only read the repository.

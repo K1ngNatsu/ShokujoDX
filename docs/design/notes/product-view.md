@@ -1,6 +1,6 @@
 # The product view
 
-This file has the notes of one area of the project. The product view (P16): the drawn product, other designs on it, the sides, the photos and the turntable. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. The product view (P16): the drawn product, other designs on it, the sides, the photos and the turntable. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Product view
 

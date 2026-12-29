@@ -1,6 +1,6 @@
 # Probes and sew-out kits
 
-This file has the notes of one area of the project. The probes of the audits and the sew-out kits. The golden tests are in `CLAUDE.md`. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+This file has the notes of one area of the project. The probes of the audits and the sew-out kits. The golden tests are in `AGENTS.md`. The rules for all work and the index of all the notes are in `AGENTS.md` (ADR 0237).
 
 ## Probes
 
