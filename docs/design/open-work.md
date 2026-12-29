@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-24 (made current by the audit of 2026-12-23 and the release v0.9.0) · Status:
+Date: 2026-12-28 (made current by the audit of the joined work and for the release v0.10.0) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -35,7 +35,9 @@ The work after v0.8.3 is the review of the whole project of 2026-12-21
 (ADR 0250, 0251; "The work after v0.8.3" in the roadmap). It was in
 v0.8.4 (2026-12-22). The work after v0.8.4 is the review of the windows (ADR 0253 to
 0255), the lessons that help the user (ADR 0256) and their audit; it is
-in v0.9.0.
+in v0.9.0. The work after v0.9.0 is P25 to P35, Part 1 of P19 and the web
+version (P15, step 2), each with its audit; it is ready for v0.10.0 ("The
+work after v0.9.0" in the roadmap).
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches

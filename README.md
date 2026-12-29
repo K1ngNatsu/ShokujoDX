@@ -4,7 +4,7 @@
 
 # ShokujoDX
 
-**Free, open-source embroidery digitizing for Windows, macOS and Linux.**
+**Free, open-source embroidery digitizing for Windows, macOS, Linux and your browser.**
 
 Draw a shape, type a name or start from a picture.<br>
 ShokujoDX makes the stitches and writes the file for your machine.
@@ -17,6 +17,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
 [**Download**](https://github.com/K1ngNatsu/ShokujoDX/releases/latest) ·
 [**Try it in your browser**](https://k1ngnatsu.github.io/ShokujoDX/) ·
 [Features](#features) ·
+[How complete is it?](#how-complete-is-it) ·
 [Get started](#get-started) ·
 [What's new](docs/help/whats-new.md) ·
 [Help](docs/help/) ·
@@ -36,9 +37,10 @@ ShokujoDX makes the stitches and writes the file for your machine.
 
 - **For home embroiderers and small shops,** with a single-needle home
   machine or a multi-needle machine.
-- **Professional tools, no price tag.** The full workflow of a commercial
-  digitizer: all the stitch types, lettering, Picture to design,
-  multi-hoop layouts, production sheets and shop tools.
+- **Professional tools, no price tag.** The workflow of a professional
+  suite: stitch types with their settings, lettering, Picture to design,
+  multi-hoop layouts, production sheets and shop tools. The
+  [coverage table](#how-complete-is-it) shows what is done and what is not.
 - **Easy to learn.** A ribbon of commands by task, a simple mode with large
   buttons, help on every button (push **F1**) and 37 step-by-step
   tutorials, in English, German, Spanish and Japanese.
@@ -70,14 +72,26 @@ ShokujoDX makes the stitches and writes the file for your machine.
 **[Digitize](docs/help/digitizing.md)**
 - Running, satin and fill stitches, drawn point by point, by hand, or as
   rectangles, ellipses, stars and rings.
-- Satin columns, turning fills, stitch angles, appliqué with cutter files,
-  and a full set of reshape and sew-order tools.
+- A shape library, lines that change their stitch while you draw, and
+  columns to one side of a line.
+- Satin columns, turning fills, stitch angles, and a full set of reshape
+  and sew-order tools.
+- Appliqué with your own fabric in the picture, settings for each step,
+  cutter files and pattern pieces at full size.
+- Two designs side by side, copies with a drag, wreaths and other
+  arrangements, and a key of your choice for each command.
 
 **[Stitch types and effects](docs/help/stitch-types.md)**
 - More than 25 fill types (contour, spiral, radial, motif, stipple,
   meander, tartan, gradient, lace mesh and more) and many column types.
-- Effects such as raised satin, trapunto, cording, color blends,
-  buttonholes and decorative borders.
+- Effects such as raised satin, trapunto, cording, blends of up to eight
+  colors, buttonholes and decorative borders.
+- Control of the details: underlay layers, the rows and ends of a fill,
+  corners, lock stitches, connectors and pull compensation.
+- Split patterns, carving stamps and motifs that you make from your own
+  shapes.
+- Stops, trims, color changes and empty stitches at any stitch, and
+  objects that sew inside other objects.
 
 **[Lettering](docs/help/lettering.md)**
 - 108 embroidery fonts, each with a quality score, and more in font
@@ -89,8 +103,10 @@ ShokujoDX makes the stitches and writes the file for your machine.
 - Japanese lettering: kana and kanji as satin columns that follow the
   strokes, with few trims; two Japanese embroidery fonts (the 2,136 jōyō
   kanji) in a font package.
-- Bold, italic, underline and stacked text; text on arcs, circles and
-  lines; monograms, team names and a lettering kiosk for shops.
+- Bold, italic, underline and stacked text; text on arcs, circles, ovals
+  and lines; a badge in one step; a text that fits a fixed length; kerning,
+  flourishes and letters in their own colors.
+- Monograms, team names and a lettering kiosk for shops.
 - Lettering from shapes: the text of a logo that is outlines with no font
   sews as lettering, with satin columns and few trims (also Japanese
   text).
@@ -99,7 +115,8 @@ ShokujoDX makes the stitches and writes the file for your machine.
 - **Picture to design:** a wizard that removes the background, finds the
   colors and makes the stitches (small text in a logo sews as lettering);
   also photo stitch and cross stitch.
-- Trace pictures, and import SVG, PDF, AI, EPS, EMF and WMF artwork.
+- Trace pictures, draw artwork with gradients, and import SVG, PDF, AI,
+  EPS, DXF, PLT, CGM, EMF and WMF artwork.
 - **Designs of other programs:** Recognize Objects makes the stitches of a
   machine file into runs, satin columns and fills again (also with the
   outlines of the design); read and write Ink/Stitch files, and convert its
@@ -127,15 +144,62 @@ ShokujoDX makes the stitches and writes the file for your machine.
   checks.
 - Output in one step: the machine file, worksheets and approval sheets
   (PDF), a 3D thread picture, and Send to USB.
-- Quotes and run times, order details with a barcode, thread stock and
-  scripts.
+- Quotes and run times, orders with a status and a barcode, your company
+  and logo on the sheets, colorway sheets, thread stock and scripts.
 - **Your own AI agent can use the program:** `emb-cli mcp` gives it tools
   (MCP) to make, check, export and show designs. The program has no AI in
   it and no network code (help topic "Agents").
 
 **[Specialty](docs/help/specialty.md)**
-- Free-standing lace, quilting, puff (3D foam), cross stitch, rhinestones,
-  cutwork and towel designs.
+- Rhinestones in ten shapes, with two fonts for stones and cutting
+  templates (SVG, DXF, PDF).
+- Cross stitch with its own drawing tools and printed charts.
+- Free-standing lace, quilting, puff (3D foam), cutwork and towel designs.
+
+**[Learn it](docs/help/)**
+- 37 tutorials that also run as lessons in the program, and a small sample
+  for each stitch type.
+- **Show Me** opens the place of a command, and **Sew-out Problem** looks
+  for the cause of a bad sew-out in your design.
+
+## How complete is it?
+
+We compared ShokujoDX with the features of a professional digitizing suite,
+one by one. **187 of 207 features (90 %) are done**, 7 are done in part, 6 are
+open and 7 are not planned.
+
+| Area | Features | Done | In part | Open | Not planned |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Workspace and viewing | 14 | **13** | 1 | – | – |
+| Threads, colors and previews | 12 | **12** | – | – | – |
+| Drawing embroidery shapes | 13 | **11** | 2 | – | – |
+| Stitch types and stitch control | 17 | **17** | – | – | – |
+| Decorative stitching | 22 | **21** | 1 | – | – |
+| Connectors and stitch editing | 15 | **15** | – | – | – |
+| Selecting, arranging and reshaping | 14 | **14** | – | – | – |
+| Artwork and automatic digitizing | 13 | **11** | – | – | 2 |
+| Lettering | 30 | **29** | 1 | – | – |
+| Appliqué | 9 | **9** | – | – | – |
+| Hoops | 4 | **4** | – | – | – |
+| Machines and output | 15 | **10** | 1 | 1 | 3 |
+| Reports, orders and library | 14 | **13** | – | – | 1 |
+| Rhinestones | 6 | **5** | – | – | 1 |
+| Cross stitch | 3 | **3** | – | – | – |
+| Specialist machines | 6 | – | 1 | 5 | – |
+| **All** | **207** | **187** | **7** | **6** | **7** |
+
+- **What "done" means:** the feature is in the program and its tests pass.
+  It does not mean that it works in the same way as in another program, or
+  that each one was sewn on fabric. See [Project status](#project-status).
+- **Open:** sequins, beads, both in one object, chenille and Schiffli wait
+  for a tester who has the machine. One closed file format has no public
+  description.
+- **Not planned:** a cloud library, a direct link to machines, scanner
+  support, a paid graphics suite, old embroidery disks, stone-setting
+  machines and one more closed file format.
+- **How we counted (2026-12-28):** we made the list ourselves, from public
+  documentation only. Each feature counts the same, so use the numbers as a
+  guide. The [plan](docs/design/parity-plan.md) has the details.
 
 ## Machines and formats
 
@@ -151,7 +215,7 @@ your own machine and share it.
 | **Write** | DST, VP3, PES, PEC, EXP, JEF, XXX, TBF, TAP, U01; as a test HUS and SEW |
 | **Read** | All of the above, plus SHV, DSB, DSZ, 10O, 100, DAT and 22 more |
 | **Project** | `.embproj` (every object and setting, to change later) |
-| **Artwork** | SVG, PDF, AI, EPS, EMF and WMF in; SVG, EMF, DXF, PDF, PNG and CSV out |
+| **Artwork** | SVG, PDF, AI, EPS, DXF, PLT, CGM, EMF and WMF in; SVG, PDF, EPS, DXF, EMF, PNG and CSV out |
 | **Ink/Stitch** | SVG files with Ink/Stitch settings in and out; its fonts in |
 
 The full list is in [the file formats help](docs/help/file-formats.md).
@@ -258,11 +322,14 @@ first.
   lettering, Picture to Design, hooping and output, the shop tools and
   sketch mode.
 - **Done in the program, tests on fabric open:** the later work, all of
-  it in version 0.9.0: the product view, the 3D stitch view, Japanese
+  it in version 0.10.0: the product view, the 3D stitch view, Japanese
   lettering and letter shapes, designs of other programs, test swatches,
-  lettering from shapes, Picture to Design for logos, and touch screens.
-- **Not tested yet:** cap frames, cutwork machines and other machines
-  that the owner does not have, and tests with new users.
+  lettering from shapes, Picture to Design for logos, touch screens, and
+  the new settings for stitches, lettering, appliqué and stones.
+- **A test until someone checks it:** HUS and SEW files, borer cuts, and
+  Greek, Cyrillic and Hebrew letters.
+- **Not tested yet:** cap frames, cutwork machines, rhinestone cutters and
+  other machines that the owner does not have, and tests with new users.
 
 Sew-out results from **your** machine help a lot: see
 [Questions and feedback](#questions-and-feedback). The phases are in the
@@ -425,7 +492,9 @@ turns the check on (the installer and the first start ask) or clicks
 **Help > Check for Updates**. It sends no data about the user or the
 designs. The
 [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
-applies to that request. The program has no other network code.
+applies to that request. The program has no other network code. The web
+version gets only its own files (the program, fonts and pictures of the
+help) from GitHub Pages, and it sends no designs.
 The help keeps the questions that it has no answer for in the settings on
 your computer. It does not send them, and you can clear the list in the
 Help window.

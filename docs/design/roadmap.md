@@ -1209,6 +1209,28 @@ tuning runs again in each join pass of lettering from shapes. (The title
 of a pinned panel in a narrow window and the step of a tutorial that
 could fold Position and size are corrected: commit `fde4c06`.)
 
+## The work after v0.9.0 (2026-12-24 to 2026-12-28)
+
+It is ready for v0.10.0. The number is 0.10.0 and not 0.9.1 because the
+program has many new features and the project file has a new version for
+designs that use new settings (ADR 0281). What is new has it for the users.
+
+- **P25 to P33** (the open documented features, `parity-plan.md`): stitch
+  control, functions at a stitch, lettering, the shop, appliqué, the work
+  space, decorative stitches, special fonts, machine files. Each phase has
+  its audit.
+- **P34** (artwork, rhinestones, cross stitch) and **P35** (the moving tilt
+  view on the graphics card).
+- **P19, Part 1**: Show Me, samples, Sew-out Problem, own lessons, six
+  tutorials, and the help as a website and as manuals (not published).
+- **P15, step 2**: the web version is a part of main (ADR 0395).
+- **The audit of the joined work** (2026-12-28).
+
+The golden snapshots of the older designs did not change: they sew as in
+v0.9.0. Open, and no reason to wait: the sew-outs of the new features on the
+Tajima, a borer, HUS and SEW on a machine, a cutter for stones, and the web
+version on real phones and on a Mac.
+
 ## The work after v0.8.4 (2026-12-23 to 2026-12-24)
 
 All of it was released in v0.9.0 (2026-12-24). The number is 0.9.0 and not

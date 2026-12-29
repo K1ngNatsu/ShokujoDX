@@ -10,6 +10,70 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Version 0.10.0
+
+This is the largest version until now: many more settings for stitches,
+letters and files, and the program now also runs in a browser. Designs that
+you made before sew as before.
+
+**In your browser.** ShokujoDX works as a page on a computer, a tablet or a
+phone, with no install. It makes the same stitches, and your designs stay on
+your device. See [The web version](web-version).
+
+**Control of the stitches.** You can set the underlay layers, the rows and the
+ends of a fill, the corners, the lock stitches and the way that objects
+connect. A run can take shorter stitches on tight curves, and a bean stitch
+sews from 3 to 9 times. See [Stitch types](stitch-types).
+
+**Change the sewing at one stitch.** **Stitches > At the Stitch Cursor** puts a
+stop, a trim, a color change, empty stitches or a move with the needle out at
+the place that you choose. **Branching** also joins columns and fills, and an
+object can sew inside another one.
+
+**Patterns and decoration.** Make split patterns, stamps and motifs from your
+own shapes, blend up to eight colors in one shape, and fill between two lines.
+**Digitize > Shape Library** has ready shapes, and **Section Line** changes the
+stitch while you draw.
+
+**Lettering.** Fit a text to a fixed length, put it round an oval, make a badge
+in one step, give letters their own colors, and add flourishes. There are new
+font packages: outline, two-color, foam, appliqué and monogram fonts. Greek,
+Cyrillic and Hebrew are a test. See [Lettering](lettering).
+
+**Appliqué.** Show your own fabric in the design, set each step, and print the
+pieces at full size. A machine that can do it moves the frame out to you.
+
+**Rhinestones and cross stitch.** Stones have ten shapes and two fonts of their
+own. Move or delete single stones, and save the cutting template as SVG, DXF
+or PDF. Cross stitch has shapes, fill, text, copy and mirror, and locked
+colors.
+
+**Artwork.** Draw with gradients. Import also opens DXF, PLT and CGM files, and
+**Output > Export Outlines** writes SVG, PDF, EPS, DXF and EMF.
+
+**Your work space.** See two designs side by side and drag objects from one to
+the other. **Help > Change Shortcuts** gives each command the key that you
+want. Copy with a drag, and see an arrangement before you make it. The tilted
+3D view moves smoothly on the graphics card.
+
+**For the shop.** Put your company and logo on the sheets, keep the details and
+the status of an order, and find designs by them. **Output Design** keeps
+profiles, and **Output > Output Now** makes the files again with one click.
+The hoopings of a large design can also cut satin and lettering.
+
+**Help that shows you.** **Show Me** opens the place of a command. **Help >
+Samples** has a small design for each stitch type. **Help > Sew-out Problem**
+finds the cause of a bad sew-out and can correct the design. There are six new
+tutorials, and you can write your own lessons.
+
+**Before you use these at work.** The files for HUS, SEW and a borer are a
+test, because no machine has read them yet. The empty stitches, the moves with
+the needle out and the frame-out need a test on your machine. Sew each new
+design on scrap fabric first.
+
+**Older versions.** A design that uses a new setting that changes the stitches
+does not open in version 0.9.0. A design with no new setting does.
+
 ## Version 0.9.0
 
 Many commands have a new place in this version, and the lessons help you

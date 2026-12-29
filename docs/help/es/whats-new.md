@@ -10,6 +10,75 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Versión 0.10.0
+
+Esta es la versión más grande hasta ahora: muchos más ajustes para puntadas,
+letras y archivos, y el programa ahora también funciona en un navegador. Los
+diseños que hizo antes se bordan como antes.
+
+**En su navegador.** ShokujoDX funciona como una página en un ordenador, una
+tableta o un teléfono, sin instalación. Hace las mismas puntadas, y sus
+diseños se quedan en su dispositivo. Vea [La versión web](web-version).
+
+**Control de las puntadas.** Puede ajustar las capas de la base, las filas y
+los extremos de un relleno, las esquinas, las puntadas de remate y la forma en
+que se conectan los objetos. Una línea puede tener puntadas más cortas en las
+curvas cerradas, y una puntada de frijol se borda de 3 a 9 veces. Vea
+[Tipos de puntada](stitch-types).
+
+**Cambie el bordado en una puntada.** **Puntadas > En el cursor de puntada**
+pone una parada, un corte de hilo, un cambio de color, puntadas vacías o un
+movimiento con la aguja arriba en el lugar que elija. **Ramificación** une
+también columnas y rellenos, y un objeto se puede bordar dentro de otro.
+
+**Patrones y decoración.** Haga patrones de división, sellos y motivos con sus
+propias formas, mezcle hasta ocho colores en una forma y rellene entre dos
+líneas. **Digitalizar > Biblioteca de formas** tiene formas listas, y **Línea
+con secciones** cambia la puntada mientras dibuja.
+
+**Letras.** Ajuste un texto a una longitud fija, póngalo alrededor de un óvalo,
+haga una insignia en un paso, dé a las letras sus propios colores y añada
+florituras. Hay nuevos paquetes de fuentes: de contorno, de dos colores, para
+espuma, de aplique y de monograma. El griego, el cirílico y el hebreo son
+una prueba. Vea [Letras](lettering).
+
+**Aplique.** Muestre su propia tela en el diseño, ajuste cada paso e imprima
+las piezas a tamaño real. Una máquina que puede hacerlo saca el bastidor hacia
+usted.
+
+**Strass y punto de cruz.** Las piedras tienen diez formas y dos fuentes
+propias. Mueva o borre piedras sueltas, y guarde la plantilla de corte como
+SVG, DXF o PDF. El punto de cruz tiene formas, relleno, texto, copia y espejo,
+y colores bloqueados.
+
+**Arte.** Dibuje con degradados. La importación también abre archivos DXF, PLT
+y CGM, y **Producción > Exportar contornos** escribe SVG, PDF, EPS, DXF y EMF.
+
+**Su espacio de trabajo.** Vea dos diseños lado a lado y arrastre objetos de
+uno a otro. **Ayuda > Cambiar atajos** da a cada comando la tecla que usted
+quiera. Copie al arrastrar, y vea una disposición antes de hacerla. La vista 3D
+inclinada se mueve con fluidez en la tarjeta gráfica.
+
+**Para el taller.** Ponga su empresa y su logotipo en las hojas, guarde los
+datos y el estado de un pedido, y encuentre diseños con ellos. **Producir
+diseño** guarda perfiles, y **Producción > Producir ahora** hace los archivos
+de nuevo con un clic. Un diseño grande en varios bastidores ahora también puede
+dividir satén y letras.
+
+**Ayuda que le muestra.** **Muéstrame** abre el lugar de un comando. **Ayuda >
+Muestras** tiene un diseño pequeño para cada tipo de puntada. **Ayuda >
+Problema del bordado** encuentra la causa de un mal bordado y puede corregir el
+diseño. Hay seis tutoriales nuevos, y puede escribir sus propias lecciones.
+
+**Antes de usar esto en el trabajo.** Los archivos para HUS, SEW y un
+perforador son una prueba, porque ninguna máquina los ha leído todavía. Las
+puntadas vacías, los movimientos con la aguja arriba y la salida del bastidor
+necesitan una prueba en su máquina. Borde primero cada diseño nuevo en un
+retal.
+
+**Versiones anteriores.** Un diseño con un ajuste nuevo que cambia las puntadas
+no se abre en la versión 0.9.0. Un diseño sin ajustes nuevos sí se abre.
+
 ## Versión 0.9.0
 
 Muchos comandos tienen un lugar nuevo en esta versión, y las lecciones le

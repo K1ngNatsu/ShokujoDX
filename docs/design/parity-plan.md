@@ -20,6 +20,10 @@ On 2026-12-28, after P25 to P33: 180 are done, 13 are partly done, 2 are
 missing (the 3D view on the graphics card and CSD files), 5 wait and 7
 are not planned. The table at the end has the state of each one.
 
+After P34 and P35 (2026-12-28): 187 are done, 7 are partly done, 1 is
+missing (CSD files), 5 wait and 7 are not planned. The README has these
+numbers for each area ("How complete is it?"); change both together.
+
 This plan gives a place to all the open features that can be made: 82
 that are partly done, 29 that are missing, and the 5 that wait for a
 machine. It has 12 phases and 67 milestones. "Not in this plan" has the

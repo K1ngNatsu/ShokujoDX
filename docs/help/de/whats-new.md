@@ -10,6 +10,81 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Version 0.10.0
+
+Dies ist die bisher größte Version: viel mehr Einstellungen für Stiche,
+Buchstaben und Dateien, und das Programm läuft jetzt auch im Browser.
+Designs, die Sie früher erstellt haben, sticken wie zuvor.
+
+**In Ihrem Browser.** ShokujoDX funktioniert als Seite auf einem Computer,
+einem Tablet oder einem Telefon, ohne Installation. Es macht dieselben
+Stiche, und Ihre Designs bleiben auf Ihrem Gerät. Siehe [Die
+Web-Version](web-version).
+
+**Kontrolle über die Stiche.** Sie können die Lagen der Unterlage, die Reihen
+und die Enden einer Füllung, die Ecken, die Vernähstiche und die Verbindung
+der Objekte einstellen. Ein Laufstich kann in engen Kurven kürzere Stiche
+machen, und ein Bohnenstich stickt 3- bis 9-mal. Siehe
+[Sticharten](stitch-types).
+
+**Das Sticken an einem Stich ändern.** **Stiche > Am Stichcursor** setzt einen
+Stopp, einen Fadenschnitt, einen Farbwechsel, leere Stiche oder einen Weg mit
+der Nadel oben an die Stelle, die Sie wählen. **Verzweigung** verbindet auch
+Säulen und Füllungen, und ein Objekt kann innerhalb eines anderen sticken.
+
+**Muster und Verzierung.** Erstellen Sie Teilungsmuster, Prägestempel und
+Motive aus eigenen Formen, mischen Sie bis zu acht Farben in einer Form, und
+füllen Sie die Fläche zwischen zwei Linien. **Digitalisieren >
+Formenbibliothek** hat fertige Formen, und **Linie mit Abschnitten** wechselt
+den Stich, während Sie zeichnen.
+
+**Schrift.** Passen Sie einen Text an eine feste Länge an, legen Sie ihn um ein
+Oval, erstellen Sie ein Abzeichen in einem Schritt, geben Sie Buchstaben eigene
+Farben und fügen Sie Zierschwünge hinzu. Es gibt neue Schriftpakete: Kontur,
+zweifarbig, Schaumstoff, Applikation und Monogramm. Griechisch, Kyrillisch und
+Hebräisch sind ein Test. Siehe [Schrift](lettering).
+
+**Applikation.** Zeigen Sie Ihren eigenen Stoff im Design, stellen Sie jeden
+Schritt ein, und drucken Sie die Teile in voller Größe. Eine Maschine, die es
+kann, fährt den Rahmen zu Ihnen heraus.
+
+**Strasssteine und Kreuzstich.** Steine haben zehn Formen und zwei eigene
+Schriften. Verschieben oder löschen Sie einzelne Steine, und speichern Sie die
+Schneidschablone als SVG, DXF oder PDF. Kreuzstich hat Formen, Füllen, Text,
+Kopieren und Spiegeln sowie gesperrte Farben.
+
+**Grafik.** Zeichnen Sie mit Verläufen. Der Import öffnet auch DXF-, PLT- und
+CGM-Dateien, und **Ausgabe > Umrisse exportieren** schreibt SVG, PDF, EPS, DXF
+und EMF.
+
+**Ihr Arbeitsplatz.** Sehen Sie zwei Designs nebeneinander, und ziehen Sie
+Objekte von einem in das andere. **Hilfe > Tastenkürzel ändern** gibt jedem
+Befehl die Taste, die Sie möchten. Kopieren Sie beim Ziehen, und sehen Sie eine
+Anordnung, bevor Sie sie erstellen. Die gekippte 3D-Ansicht bewegt sich
+flüssig auf der Grafikkarte.
+
+**Für die Werkstatt.** Setzen Sie Ihre Firma und Ihr Logo auf die Blätter,
+führen Sie die Angaben und den Status eines Auftrags, und finden Sie Designs
+danach. **Design ausgeben** merkt sich Profile, und **Ausgabe > Jetzt
+ausgeben** erstellt die Dateien mit einem Klick neu. Die Aufspannungen eines
+großen Designs können jetzt auch Satin und Schrift teilen.
+
+**Hilfe, die es Ihnen zeigt.** **Zeig es mir** öffnet die Stelle eines Befehls.
+**Hilfe > Beispiele** hat ein kleines Design für jede Stichart. **Hilfe >
+Problem beim Sticken** findet die Ursache eines schlechten Stickergebnisses
+und kann das Design korrigieren. Es gibt sechs neue Tutorials, und Sie können
+eigene Lektionen schreiben.
+
+**Bevor Sie dies bei der Arbeit nutzen.** Die Dateien für HUS, SEW und einen
+Bohrer sind ein Test, weil noch keine Maschine sie gelesen hat. Die leeren
+Stiche, die Wege mit der Nadel oben und das Herausfahren des Rahmens brauchen
+einen Test auf Ihrer Maschine. Sticken Sie jedes neue Design zuerst auf
+Reststoff.
+
+**Ältere Versionen.** Ein Design mit einer neuen Einstellung, die die Stiche
+ändert, öffnet sich nicht in Version 0.9.0. Ein Design ohne neue Einstellung
+öffnet sich dort.
+
 ## Version 0.9.0
 
 Viele Befehle haben in dieser Version einen neuen Platz, und die Lektionen
