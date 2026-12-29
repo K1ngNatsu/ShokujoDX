@@ -39,12 +39,15 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # Two computers for each system: the tests of the program (`app`), and all
+  # the rest (`rest`).
   check:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }} (${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '["windows-latest", "macos-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest"]') }}
+        part: [app, rest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -60,25 +63,49 @@ jobs:
           components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.part }}
 
       - name: Format
+        if: matrix.part == 'rest'
         run: cargo fmt --all -- --check
 
       - name: Clippy
+        if: matrix.part == 'rest'
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Test
-        run: cargo test --workspace --no-fail-fast
+      - name: Test (all but the program)
+        if: matrix.part == 'rest'
+        run: cargo test --workspace --exclude emb-app --no-fail-fast
+
+      # Each tutorial has tests in eleven ways. A push runs three of them: the
+      # steps in each language, the lesson that does itself, and the same on a
+      # phone. A tag and a run by hand do all of them, and so does the full
+      # test on the computer of the developer before a push.
+      - name: Test (the program)
+        if: matrix.part == 'app'
+        shell: bash
+        env:
+          ALL: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          skip=()
+          if [ "$ALL" != "true" ]; then
+            for way in follows_its_steps shows_its_panel_on_a_phone goes_on_after_a_stop comes_along puts_it_right; do
+              skip+=(--skip "each_lesson_$way::")
+            done
+            for way in clicks slow views; do skip+=(--skip "clumsy_$way::"); done
+          fi
+          cargo test -p emb-app --no-fail-fast -- "${skip[@]}"
 
       # The pictures of the reference set of the 3D view (ADR 0122). The
       # test view_bench compares their hashes; the pictures are kept to
       # look at.
       - name: View bench
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'rest'
         run: cargo run -p emb-cli -- view-bench --out target/view-bench
 
       - uses: actions/upload-artifact@v7
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'rest'
         with:
           name: view-bench
           path: target/view-bench
@@ -86,6 +113,7 @@ jobs:
       # Engine crates must not depend on UI crates (docs/SPEC.md, rule 5) or
       # on C or C++ libraries (rule 9).
       - name: Engine crates have no UI and no C dependency
+        if: matrix.part == 'rest'
         shell: bash
         run: |
           for c in emb-geom emb-model emb-stitch emb-formats emb-render emb-letter emb-art emb-library emb-script emb-sketch; do
