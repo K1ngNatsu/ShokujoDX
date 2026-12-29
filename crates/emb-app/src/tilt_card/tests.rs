@@ -103,6 +103,29 @@ fn corpus(name: &str) -> Subject {
     subject(&emb_cli::corpus::build(name).expect("a design of the corpus"))
 }
 
+/// A stone of each shape (P34, ADR 0362), large, in more than one color.
+fn stones() -> Subject {
+    use emb_model::{Bling, BlingLayout, ObjectKind, Rgb, Stone, StoneShape};
+    let mut d = Design::new("stones");
+    d.background = Some(Rgb(70, 80, 110));
+    let t = d.add_thread("Stones", Rgb(0, 0, 0));
+    for (k, shape) in StoneShape::ALL.into_iter().enumerate() {
+        let stone = Stone {
+            shape,
+            color: [Rgb(220, 230, 240), Rgb(200, 20, 50), Rgb(30, 60, 160)][k % 3],
+            width_mm: 5.0,
+            length_mm: 8.0,
+            ..Stone::default()
+        };
+        let points = vec![emb_geom::Point::new(10.0 * (k % 4) as f64, 11.0 * (k / 4) as f64)];
+        d.add_object(
+            t,
+            ObjectKind::Bling(Box::new(Bling::new(stone, BlingLayout::Stones { points }))),
+        );
+    }
+    subject(&d)
+}
+
 /// How different two pictures are.
 #[derive(Debug, Clone, Copy)]
 struct Difference {
@@ -236,6 +259,7 @@ fn the_card_makes_the_picture_of_the_processor() {
     ]
     .map(|name| (name, corpus(name)))
     .into();
+    subjects.push(("stones", stones()));
     // The picture of a cloth, and no fabric color.
     let mut design = emb_cli::corpus::build("view-run").expect("a design of the corpus");
     let picture = Picture {
@@ -253,7 +277,7 @@ fn the_card_makes_the_picture_of_the_processor() {
     }];
     design.background_picture = Some(1);
     subjects.push(("a cloth", subject(&design)));
-    assert!(subjects[8].1.under.as_ref().is_some_and(|(_, f)| f.cloth.is_some()));
+    assert!(subjects[9].1.under.as_ref().is_some_and(|(_, f)| f.cloth.is_some()));
     // Fabrics with a second color, and thread that is light and has a color (the
     // tone curve).
     for id in ["denim", "knit"] {
@@ -281,7 +305,7 @@ fn the_card_makes_the_picture_of_the_processor() {
     for (name, s) in &subjects {
         let b = s.laid.bounds();
         // Each kind of light for the threads and the stones.
-        let many = ["view-thread-kinds", "view-rhinestones", "denim"].contains(name);
+        let many = ["view-thread-kinds", "view-rhinestones", "stones", "denim"].contains(name);
         let mut lights = lights();
         if !many {
             lights.truncate(2);
@@ -335,8 +359,8 @@ fn the_change_to_the_picture_at_rest_is_small() {
     let card = Card::new(&state.device, &state.queue).expect("the pipelines");
     let light = Lighting::default();
     let (w, h) = (900, 700);
-    for r in emb_cli::view::REFERENCE {
-        let s = corpus(r.name);
+    let reference = emb_cli::view::REFERENCE.iter().map(|r| (r.name, corpus(r.name)));
+    for (name, s) in reference.chain([("stones", stones())]) {
         let b = s.laid.bounds();
         for (zoom, times) in [("whole", 1.0), ("near", 4.0)] {
             let camera = Camera {
@@ -350,11 +374,11 @@ fn the_change_to_the_picture_at_rest_is_small() {
             let mut loaded = card.load(&surface, &s.under, &light, None).expect("the surface");
             let (rest, moving) = pair(&card, &s, &surface, &mut loaded, &light, &camera, 4, (w, h));
             let d = difference(&rest, &moving);
-            println!("{} {zoom} ({:.1} on {ppm}): {d:.4?}", r.name, camera.px_per_mm);
+            println!("{name} {zoom} ({:.1} on {ppm}): {d:.4?}", camera.px_per_mm);
             if std::env::var("EMB_SAVE").is_ok() {
-                save(&format!("{}-{zoom}", r.name), &[&rest, &moving]);
+                save(&format!("{name}-{zoom}"), &[&rest, &moving]);
             }
-            assert!(d.light.abs() < 0.01 && d.areas < 0.04, "{} {zoom}: {d:?}", r.name);
+            assert!(d.light.abs() < 0.01 && d.areas < 0.04, "{name} {zoom}: {d:?}");
         }
     }
 }

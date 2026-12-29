@@ -1198,8 +1198,14 @@ mod tests {
     /// cannot change.
     #[test]
     fn each_correction_does_something() {
-        for s in crate::try_it::ALL {
-            let d = crate::try_it::design(s.name).unwrap();
+        // (And the stones of each shape and the charts of P34.)
+        let more = ["rhinestones", "cross-stitch", "cross-chart-tools"];
+        let more = more.map(|n| (n, emb_cli::corpus::build(n).unwrap()));
+        let samples = crate::try_it::ALL.iter();
+        for (name, d) in samples
+            .map(|s| (s.name, crate::try_it::design(s.name).unwrap()))
+            .chain(more)
+        {
             for p in Problem::ALL {
                 let mut h = harness(d.clone());
                 for _ in 0..12 {
@@ -1208,10 +1214,10 @@ mod tests {
                     };
                     let steps = h.st.doc.undo_len();
                     h.st.doctor_fix(&f);
-                    assert_eq!(h.st.doc.undo_len(), steps + 1, "{} {p:?} {f:?}", s.name);
+                    assert_eq!(h.st.doc.undo_len(), steps + 1, "{name} {p:?} {f:?}");
                 }
                 let left = findings(&mut h.st, p).into_iter().find(|f| f.fix.is_some());
-                assert_eq!(left, None, "{} {p:?}", s.name);
+                assert_eq!(left, None, "{name} {p:?}");
             }
         }
     }
