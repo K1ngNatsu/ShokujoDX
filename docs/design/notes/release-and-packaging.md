@@ -17,7 +17,7 @@ This file has the notes of one area of the project. The packages, the icon, the 
 - The update check (ADR 0109) is `emb-app/src/update.rs`: the `curl` program of the system asks GitHub for the newest release (no network library in the program; no other code uses the network), only if `Settings::updates.auto` is `Some(true)` or the user clicks Help > Check for Updates.
 - The Windows installer writes the choice to `install.ini` (`update::INSTALL_FILE`, a packaging test checks it).
 - Text from the answer is data: only `update::safe_url` addresses open.
-- For each release, add the changes to `docs/help/whats-new.md` and its translations.
+- For each release, add the changes to `docs/help/whats-new.md` and its translations. Until then, a change that users must know goes under "Next version" at its top; the release gives this heading its number.
 
 ## Crates and licenses
 

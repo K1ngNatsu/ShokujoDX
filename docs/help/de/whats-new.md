@@ -10,6 +10,17 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Nächste Version
+
+**DST-Dateien mit Stopps.** Die Anzahl der Farben am Anfang einer DST-Datei
+zählt jetzt auch die Stopps, weil eine DST-Datei einen Stopp als Farbwechsel
+schreibt. Version 0.10.0 macht das schon, aber ihre Liste der Änderungen sagte
+es nicht. Die Stiche sind gleich. Wenn Ihre Maschine eine Liste der Farben
+zeigt, hat ein Design mit Stopps für jeden Stopp einen Eintrag mehr.
+
+**Die Hilfe ist im Web.** **Im Web** im Hilfefenster öffnet dasselbe Thema in
+Ihrem Browser.
+
 ## Version 0.10.0
 
 Dies ist die bisher größte Version: viel mehr Einstellungen für Stiche,

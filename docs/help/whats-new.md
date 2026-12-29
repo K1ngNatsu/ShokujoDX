@@ -10,6 +10,17 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Next version
+
+**DST files with stops.** The number of colors at the start of a DST file now
+also counts the stops, because a DST file writes a stop as a color change.
+Version 0.10.0 does this too, but its list of changes did not say it. The
+stitches are the same. If your machine shows a list of colors, a design with
+a stop has one more entry for each stop.
+
+**The help is on the web.** **On the Web** in the help window opens the same
+topic in your browser.
+
 ## Version 0.10.0
 
 This is the largest version until now: many more settings for stitches,

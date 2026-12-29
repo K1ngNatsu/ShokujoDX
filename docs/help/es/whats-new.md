@@ -10,6 +10,17 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Próxima versión
+
+**Archivos DST con paradas.** El número de colores al inicio de un archivo DST
+ahora también cuenta las paradas, porque un archivo DST escribe una parada como
+un cambio de color. La versión 0.10.0 ya lo hace, pero su lista de cambios no lo
+decía. Las puntadas son las mismas. Si su máquina muestra una lista de colores,
+un diseño con paradas tiene una entrada más por cada parada.
+
+**La ayuda está en la web.** **En la web** en la ventana de ayuda abre el mismo tema
+en su navegador.
+
 ## Versión 0.10.0
 
 Esta es la versión más grande hasta ahora: muchos más ajustes para puntadas,
