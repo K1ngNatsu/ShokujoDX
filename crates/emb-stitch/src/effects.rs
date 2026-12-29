@@ -294,6 +294,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn each_part_of_the_hand_look_moves_the_needle_points() {
+        let hand = |mm, along_mm, across_mm| {
+            let look = emb_model::HandLook {
+                along_mm,
+                across_mm,
+                ..Default::default()
+            };
+            Hand::new(mm, &look)
+        };
+        let line: Vec<Point> = (0..10).map(|i| Point::new(3.0 * f64::from(i), 0.0)).collect();
+        for (h, moves) in [
+            (hand(0.0, 0.0, 0.0), false),
+            (hand(0.5, 0.0, 0.0), true),
+            (hand(0.0, 0.5, 0.0), true),
+            (hand(0.0, 0.0, 0.5), true),
+        ] {
+            let mut moved = line.clone();
+            h.apply(&mut moved, 0, false);
+            assert_eq!((h.moves(), moved != line), (moves, moves), "{h:?}");
+        }
+    }
+
+    #[test]
     fn hash_is_even_and_the_same_each_run() {
         let v: Vec<f64> = (0..1000).map(|i| hash01(7, i)).collect();
         assert!(v.iter().all(|x| (0.0..1.0).contains(x)));

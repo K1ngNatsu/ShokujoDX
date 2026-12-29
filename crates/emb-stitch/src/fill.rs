@@ -1097,6 +1097,35 @@ mod tests {
         }
     }
 
+    /// A pattern with a center goes with the shape.
+    #[test]
+    fn a_split_pattern_moves_with_its_center() {
+        let sewn = |x: f64| -> Vec<Vec<Point>> {
+            let mut t = tatami(0.0);
+            let tiles = emb_model::split::Tiles::new(&emb_model::SplitPattern::default(), 1.0);
+            t.split.tiles = Some((tiles, Point::new(x, 0.0)));
+            let square = emb_geom::BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 20.0));
+            let shape = Shape::new(&Path::rect(square).flatten(0.05), &[]);
+            let travel = Travel::new(&shape);
+            let mut s = Sewer::new(&travel, 3.0);
+            sew_tatami(&shape, &t, Point::new(x - 100.0, -100.0), None, &mut s);
+            s.finish()
+        };
+        let first = sewn(0.0);
+        assert!(!inner(&first).is_empty());
+        for x in [40.0, -64.0] {
+            let other = sewn(x);
+            let (a, b): (Vec<&Point>, Vec<&Point>) =
+                (first.iter().flatten().collect(), other.iter().flatten().collect());
+            assert_eq!(a.len(), b.len(), "{x}");
+            assert!(
+                a.iter()
+                    .zip(&b)
+                    .all(|(p, q)| (**p + Point::new(x, 0.0)).distance(**q) < 1e-6)
+            );
+        }
+    }
+
     #[test]
     fn a_user_split_sews_to_the_lines_only() {
         let mut t = tatami(0.0);

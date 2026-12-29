@@ -1139,6 +1139,22 @@ mod tests {
         assert!(end.x.abs() < 2.5, "{end:?}");
     }
 
+    /// A part of a column has the spacing that the column has there.
+    #[test]
+    fn a_part_keeps_the_spacing_of_its_place() {
+        let whole = Accordion {
+            points: vec![(0.0, 1.0), (0.3, 3.0), (0.6, 1.5), (0.8, 4.0), (1.0, 2.0)],
+        };
+        for span in [(0.0, 0.5), (0.5, 1.0), (0.2, 0.9)] {
+            let part = slice(&whole, span);
+            for k in 0..=100 {
+                let t = f64::from(k) / 100.0;
+                let (a, b) = (part.factor(t), whole.factor(span.0 + t * (span.1 - span.0)));
+                assert!((a - b).abs() < 1e-9, "{span:?} at {t}: {a} {b}");
+            }
+        }
+    }
+
     /// The machine stops one time in each hooping, also for more columns.
     #[test]
     fn a_column_with_a_stop_stops_after_its_last_part() {

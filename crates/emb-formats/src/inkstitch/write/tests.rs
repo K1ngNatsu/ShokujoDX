@@ -175,6 +175,34 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
 /// P25 Milestone 3: equal steps of the rows are the setting `staggers`; the
 /// writer says which other settings of the rows the file does not have.
 #[test]
+fn a_hand_stitch_effect_gives_a_warning() {
+    let along = emb_model::HandLook {
+        along_mm: 0.5,
+        ..Default::default()
+    };
+    for (hand_mm, hand_look, warns) in [
+        (0.0, Default::default(), false),
+        (0.5, Default::default(), true),
+        (0.0, along, true),
+    ] {
+        let mut d = Design::new("hand");
+        let params = FillParams {
+            hand_mm,
+            hand_look: Box::new(hand_look),
+            ..FillParams::default()
+        };
+        let kind = ObjectKind::Fill {
+            outer: square(0.0, 0.0, 20.0),
+            holes: Vec::new(),
+            params,
+        };
+        add(&mut d, Rgb(1, 2, 3), kind);
+        let (w, _) = round_trip(&d);
+        assert_eq!(!w.warnings.is_empty(), warns, "{hand_mm}: {:?}", w.warnings);
+    }
+}
+
+#[test]
 fn row_settings_come_back() {
     let mut d = Design::new("rows");
     let step = |a: f64, b: f64| {

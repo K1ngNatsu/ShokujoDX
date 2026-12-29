@@ -431,6 +431,31 @@ mod tests {
         }
     }
 
+    /// A shape at another place has the same motifs.
+    #[test]
+    fn a_perspective_does_not_depend_on_the_place() {
+        let more = MotifMore {
+            warp: Some(Warp::new(WarpKind::Perspective)),
+            ..Default::default()
+        };
+        let heights = |dy: f64| -> Vec<f64> {
+            let shape: Vec<Point> = square().iter().map(|p| *p + Point::new(0.0, dy)).collect();
+            let grid = MotifGrid::new(&shape, &sizes(&more)).unwrap();
+            grid.rows.iter().map(|r| r.height).collect()
+        };
+        let first = heights(0.0);
+        assert!(first.len() > 3 && first[0] < first[first.len() - 1]);
+        // (20 rows of 6.5 mm.)
+        for dy in [130.0, -130.0] {
+            let other = heights(dy);
+            assert_eq!(other.len(), first.len());
+            assert!(
+                first.iter().zip(&other).all(|(a, b)| (a - b).abs() < 1e-6),
+                "{first:?} {other:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_perspective_is_small_at_the_far_side() {
         for flip in [false, true] {

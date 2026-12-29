@@ -437,6 +437,8 @@ mod tests {
             };
             let (all, middles) = layout_pages(&d, &tn, &mut fonts(), page, 10.0).unwrap();
             assert!(middles.len() > 1 && middles.len() < 40, "{}", middles.len());
+            // The next hooping is to the right.
+            assert!(middles.windows(2).all(|w| (w[1].x - w[0].x - 230.0).abs() < 1e-9));
             assert_eq!(all.rotation.degrees(), 0);
             let page_of = |o: &emb_model::DesignObject| {
                 let b = o.control_bbox().unwrap();

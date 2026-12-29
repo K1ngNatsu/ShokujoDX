@@ -708,6 +708,23 @@ mod tests {
         assert!(pts[pts.len() - 1].distance(Point::new(60.0, 0.0)) < 1e-9);
     }
 
+    /// The number of motifs that is nearest to their size: 5 mm each.
+    #[test]
+    fn motifs_that_fit_have_about_their_size() {
+        for (length, motifs) in [(21.0, 4), (22.0, 4), (23.0, 5), (24.0, 5)] {
+            let line = Polyline {
+                points: vec![Point::ZERO, Point::new(length, 0.0)],
+                closed: false,
+            };
+            let r = MotifRun {
+                fit_curves: true,
+                ..MotifRun::new(peak())
+            };
+            let tops = run(&line, &r, 100.0).iter().filter(|q| q.y < -0.1).count();
+            assert_eq!(tops, motifs, "{length} mm");
+        }
+    }
+
     /// The motifs of a frame start at its corners.
     #[test]
     fn motifs_that_fit_start_at_the_corners() {

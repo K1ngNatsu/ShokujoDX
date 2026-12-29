@@ -856,6 +856,27 @@ mod tests {
         assert_eq!(w.len(), 2, "the text and the layer that is off: {w:?}");
     }
 
+    /// An entity seen from below (code 230 is -1) has x to the left.
+    #[test]
+    fn an_entity_from_below_is_mirrored() {
+        let circle = |z: &str| format!("0 CIRCLE 8 0 10 5 20 3 40 1 {z} ");
+        let line = "0 LINE 8 0 10 0 20 0 11 1 21 0 ";
+        let x = |z: &str| {
+            let (v, _) = vectors(&dxf(4, "", "", &(line.to_string() + &circle(z))));
+            let middle = |closed: bool| {
+                let p = &v.iter().find(|x| x.0.is_closed() == closed).unwrap().0;
+                let l = p.flatten(0.001);
+                emb_geom::BBox::from_points(l.iter().flat_map(|l| l.points.iter().copied()))
+                    .unwrap()
+                    .center()
+            };
+            middle(true).x - (middle(false).x - 0.5)
+        };
+        for (z, want) in [("", 5.0), ("230 1", 5.0), ("230 -1", -5.0)] {
+            assert!((x(z) - want).abs() < 0.01, "{z}: {}", x(z));
+        }
+    }
+
     #[test]
     fn blocks_hatches_and_splines() {
         let block = "0 BLOCK 2 dot 10 1 20 1 0 ARC 8 0 10 1 20 1 40 1 50 0 51 180 0 LINE 8 0 10 0 20 1 11 2 21 1 0 ENDBLK \
