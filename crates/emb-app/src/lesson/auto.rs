@@ -162,8 +162,14 @@ impl Lesson {
         self.auto = Some(a);
         let Some(s) = self.current().cloned() else { return };
         if let Some(name) = &s.open {
-            st.open_sample(name);
-            self.opened(name);
+            // (In a page the font of the sample can be on its way.)
+            if crate::samples::opens_soon(name) {
+                if let Some(a) = &mut self.auto {
+                    a.tries -= 1;
+                }
+            } else if st.open_sample(name) {
+                self.opened(name);
+            }
             return;
         }
         let mut play = Vec::new();

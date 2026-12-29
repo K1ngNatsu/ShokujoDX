@@ -819,27 +819,64 @@ const LETTERED: &[(&str, &[&str])] = &[
     ("try-puff", &["Block Sans"]),
 ];
 
+/// A sample that opens when its fonts are here.
+#[derive(Clone)]
+struct Next {
+    name: String,
+    /// With its settings in front (`AppState::try_it`).
+    try_it: bool,
+    /// The design that was open.
+    doc: u64,
+}
+
 thread_local! {
     /// The fonts that the samples need (see [`waits`]).
     static NEEDED: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// The sample to open when its fonts are here.
-    static NEXT: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    static NEXT: std::cell::RefCell<Option<Next>> = const { std::cell::RefCell::new(None) };
+    /// The fonts that are "on their way" in a test.
+    #[cfg(test)]
+    static AWAY: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// In a test: the bundled fonts that are on their way.
+#[cfg(test)]
+pub fn set_away(fonts: Vec<&'static str>) {
+    AWAY.set(fonts);
+}
+
+fn fonts_of(name: &str) -> &'static [&'static str] {
+    LETTERED.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, f)| *f)
+}
+
+/// `true` if the bundled font `family` is not here yet.
+fn away(family: &str) -> bool {
+    #[cfg(test)]
+    if AWAY.with_borrow(|a| a.contains(&family)) {
+        return true;
+    }
+    let i = emb_letter::bundled::EMBROIDERY.iter().position(|(f, _)| *f == family);
+    i.is_some_and(emb_letter::bundled::waits)
 }
 
 /// `true` if the sample `name` has a font that is not here yet (only in a
 /// page). The font comes soon then ([`AppState::poll_samples`]).
 pub fn waits(name: &str) -> bool {
-    let fonts = LETTERED.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, f)| *f);
-    let here = |family: &str| {
-        let i = emb_letter::bundled::EMBROIDERY.iter().position(|(f, _)| *f == family);
-        !i.is_some_and(emb_letter::bundled::waits)
-    };
     let mut waits = false;
-    for f in fonts.iter().filter(|f| !here(f)) {
+    for f in fonts_of(name).iter().filter(|f| away(f)) {
         waits = true;
         NEEDED.with_borrow_mut(|n| n.push(f));
     }
     waits
+}
+
+/// `true` while the sample `name` waits for its fonts, to open then.
+pub fn opens_soon(name: &str) -> bool {
+    NEXT.with_borrow(|n| n.as_ref().is_some_and(|n| n.name == name))
+}
+
+/// The sample that waits does not open: the user does something else now.
+pub fn forget_next() {
+    NEXT.set(None);
 }
 
 impl AppState {
@@ -849,30 +886,62 @@ impl AppState {
         for family in NEEDED.take() {
             self.fonts.want(&emb_model::FontRef::embroidery(family, ""));
         }
-        if let Some(name) = NEXT.take() {
-            let fonts = LETTERED.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, f)| *f);
-            let failed = |f: &&str| self.fonts.did_not_load(&emb_model::FontRef::embroidery(f, ""));
-            if waits(&name) {
-                // (With no internet the message says so, and nothing opens
-                // later on its own.)
-                NEXT.set((!fonts.iter().any(failed)).then_some(name));
-            } else {
-                self.open_sample(&name);
+        let Some(next) = NEXT.take() else { return };
+        if next.doc != self.doc_id {
+            // The user went to another design: no tab opens over it.
+            self.message = tr("The sample did not open: another design is open now.").into();
+        } else if waits(&next.name) {
+            // (With no internet the message of the font says so, and nothing
+            // opens later on its own.)
+            if self.font_that_failed(&next.name).is_none() {
+                NEXT.set(Some(next));
             }
+        } else if next.try_it {
+            self.try_it(&next.name);
+        } else {
+            self.open_sample(&next.name);
         }
     }
 
+    /// The font of the sample `name` that did not come a moment ago.
+    fn font_that_failed(&self, name: &str) -> Option<&'static str> {
+        (fonts_of(name).iter().copied())
+            .find(|f| away(f) && self.fonts.did_not_load(&emb_model::FontRef::embroidery(f, "")))
+    }
+
+    /// `true`: the sample `name` cannot open now. It opens when its fonts are
+    /// here, as `try_it` says.
+    pub(crate) fn sample_must_wait(&mut self, name: &str, try_it: bool) -> bool {
+        forget_next();
+        if !waits(name) {
+            return false;
+        }
+        if let Some(font) = self.font_that_failed(name) {
+            self.message = crate::i18n::fill(
+                "The font {} did not come: it needs the internet the first time.",
+                &[&font],
+            );
+            return true;
+        }
+        self.message = tr("The font of the sample is on its way: one moment.").into();
+        NEXT.set(Some(Next {
+            name: name.to_string(),
+            try_it,
+            doc: self.doc_id,
+        }));
+        true
+    }
+
     /// Opens the start design `name` in a new tab, on the machine and in
-    /// the hoop of the design of now (as a new design).
-    pub fn open_sample(&mut self, name: &str) {
-        if waits(name) {
-            self.message = tr("The font of the sample is on its way: one moment.").into();
-            NEXT.set(Some(name.to_string()));
-            return;
+    /// the hoop of the design of now (as a new design). `false`: it is not
+    /// open (now).
+    pub fn open_sample(&mut self, name: &str) -> bool {
+        if self.sample_must_wait(name, false) {
+            return false;
         }
         let Some(mut d) = design(name) else {
             self.message = crate::i18n::fill("No start design {}.", &[&name]);
-            return;
+            return false;
         };
         d.name = tr(&d.name).to_string();
         d.machine = self.doc.design().machine.clone();
@@ -883,12 +952,61 @@ impl AppState {
         }
         self.start_design(d);
         self.message = crate::i18n::fill("Start design \"{}\"", &[&title]);
+        true
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sample with a font that is on its way (a page): it opens when the
+    /// font is here, with its settings in front, and the design of the user
+    /// is as before until then. It does not open over other work.
+    #[test]
+    fn a_sample_waits_for_its_font() {
+        let mut h = crate::test_util::Harness::new();
+        h.st.selection.clear();
+        let mine = h.st.doc_id;
+        AWAY.set(vec!["Pacifico"]);
+        h.st.help.open = true;
+        h.st.try_it("try-lettering");
+        assert!(h.st.selection.is_empty(), "an object of the user is selected");
+        assert!(
+            h.st.help.open && h.st.message.contains("on its way"),
+            "{}",
+            h.st.message
+        );
+        h.st.poll_samples();
+        assert_eq!(h.st.doc_id, mine);
+        AWAY.set(Vec::new());
+        h.st.poll_samples();
+        assert_ne!(h.st.doc_id, mine);
+        assert!(!h.st.help.open && !h.st.selection.is_empty() && h.st.focus_properties);
+        // Another sample, another tab or a lesson in the meantime.
+        let tab = h.st.doc_id;
+        AWAY.set(vec!["Pacifico"]);
+        h.st.try_it("try-lettering");
+        h.st.try_it("try-satin");
+        let satin = h.st.doc_id;
+        AWAY.set(Vec::new());
+        h.st.poll_samples();
+        assert!(h.st.doc_id == satin && satin != tab);
+        AWAY.set(vec!["Pacifico"]);
+        h.st.open_sample("try-lettering");
+        h.st.close_tab();
+        let here = h.st.doc_id;
+        AWAY.set(Vec::new());
+        h.st.poll_samples();
+        assert_eq!(h.st.doc_id, here);
+        assert!(h.st.message.contains("did not open"), "{}", h.st.message);
+        AWAY.set(vec!["Pacifico"]);
+        h.st.open_sample("try-lettering");
+        h.st.start_lesson("getting-started", 0);
+        AWAY.set(Vec::new());
+        h.st.poll_samples();
+        assert_eq!(h.st.doc_id, here);
+    }
 
     /// The list of the fonts of the samples is right: a page waits for them.
     #[test]

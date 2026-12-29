@@ -931,8 +931,12 @@ impl AppState {
     /// its settings in front. The Help window closes, and **Help > Help**
     /// opens it again at its topic.
     pub fn try_it(&mut self, name: &str) {
-        self.open_sample(name);
-        if sample(name).is_none() {
+        // In a page its font can be on its way: until then, the open design
+        // is the design of the user.
+        if self.sample_must_wait(name, true) {
+            return;
+        }
+        if !self.open_sample(name) || sample(name).is_none() {
             return;
         }
         self.set_tool(crate::draw::Tool::Select);

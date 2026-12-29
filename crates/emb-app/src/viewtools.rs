@@ -722,7 +722,13 @@ fn place_panel(dock: &mut egui_dock::DockState<Tab>, below: bool, tab: Tab) {
         _ => panel_group(tab).to_vec(),
     };
     if let Some(p) = mates.iter().filter(|t| **t != tab).find_map(|t| dock.find_tab(t)) {
+        // The tab in front stays in front: a panel that the user opens comes
+        // in front by `focus_tab`.
+        let front = dock[p.surface][p.node].get_leaf().map(|l| l.active);
         dock[p.surface][p.node].append_tab(tab);
+        if let Some(tab) = front {
+            let _ = dock.set_active_tab(egui_dock::TabPath { tab, ..p });
+        }
         return;
     }
     let Some(p) = dock.find_tab(&Tab::Canvas) else {
@@ -1200,6 +1206,27 @@ mod tests {
         h.st.settings.simple_mode = false;
         sync_panels(&mut dock, &mut h.st, false);
         assert!(dock.find_tab(&Tab::DesignInfo).is_some());
+    }
+
+    /// On a phone, simple mode has fewer panels in the one group under the
+    /// canvas. When it goes off (a lesson, Show Me), the panels that come back
+    /// are not in front of the panel that the user sees.
+    #[test]
+    fn the_front_panel_stays_when_simple_mode_goes_off() {
+        let mut h = Harness::empty();
+        h.st.save_settings = false;
+        h.st.panels_below = true;
+        h.st.settings.simple_mode = true;
+        let mut dock = crate::app::default_dock_for(true);
+        sync_panels(&mut dock, &mut h.st, false);
+        let p = dock.find_tab(&Tab::Properties).unwrap();
+        dock.set_active_tab(p).unwrap();
+        assert!(dock.find_tab(&Tab::StitchList).is_none());
+        h.st.settings.simple_mode = false;
+        sync_panels(&mut dock, &mut h.st, false);
+        assert!(dock.find_tab(&Tab::StitchList).is_some());
+        let p = dock.find_tab(&Tab::Properties).unwrap();
+        assert_eq!(dock[p.surface][p.node].get_leaf().unwrap().active, p.tab);
     }
 
     #[test]

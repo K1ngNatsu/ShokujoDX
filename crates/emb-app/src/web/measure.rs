@@ -225,6 +225,28 @@ fn commands(st: &mut AppState, ctx: &eframe::egui::Context, w: &web_sys::Window)
         st.open_help(id, None);
         return;
     }
+    if let Some(name) = want.strip_prefix("show: ") {
+        st.show_link(name);
+        return;
+    }
+    if let Some(name) = want.strip_prefix("try: ") {
+        st.try_it(name);
+        return;
+    }
+    if want == "lesson: do it" || want == "lesson: next" {
+        st.lesson_does_it(ctx, want.ends_with("next"));
+        return;
+    }
+    if let Some(id) = want.strip_prefix("lesson: ") {
+        st.start_lesson(id, 0);
+        return;
+    }
+    if let Some(code) = want.strip_prefix("language: ") {
+        let mut s = st.settings.clone();
+        s.language = code.into();
+        st.set_settings(s);
+        return;
+    }
     if let Some(name) = want.strip_prefix("sample: ") {
         st.open_sample(name);
         return;
@@ -288,6 +310,7 @@ fn probe(st: &mut AppState, ctx: &eframe::egui::Context) {
         "stitches": stitches,
         "kiosk": st.kiosk.is_some(),
         "waits": super::work::asking(),
+        "lesson": st.lesson.as_ref().map(crate::lesson::Lesson::at_now),
         "language": crate::i18n::current(),
         "font": st.letter_font.label(),
         "look": st.show_thread_look,

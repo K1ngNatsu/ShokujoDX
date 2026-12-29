@@ -456,6 +456,19 @@ impl Lesson {
             st.focus_canvas = true;
             return;
         }
+        // Object Properties is behind another panel (all the panels are in
+        // one group on a phone): it comes in front, and the step goes on.
+        if trouble == Trouble::Missing
+            && !self.window_closed
+            && !st.selection.is_empty()
+            && !st.open_tabs.contains(&crate::app::Tab::Properties)
+            && self
+                .current()
+                .is_some_and(|s| s.set.is_some() || s.choose.is_some() || s.button.is_some() || s.unfold.is_some())
+        {
+            st.focus_properties = true;
+            return;
+        }
         // The same step again: what is wrong came before it (the design was
         // changed at a step with no check). Back to a step that started with
         // a checked design, and one more each time.

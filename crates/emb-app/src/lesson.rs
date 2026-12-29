@@ -394,6 +394,13 @@ impl Lesson {
         Ok(lesson)
     }
 
+    /// The stage, the step, the end, and if the lesson can do the step (for
+    /// the tests of the page).
+    #[cfg(target_arch = "wasm32")]
+    pub fn at_now(&self) -> (usize, usize, bool, bool) {
+        (self.at, self.step, self.finished, self.can_do())
+    }
+
     /// A command ran (`AppState::run`).
     pub fn ran(&mut self, cmd: Cmd) {
         self.seen.ran.push((cmd, self.now));
@@ -1532,6 +1539,7 @@ impl AppState {
     /// the full ribbon, and the views that its steps turn on are off (Thread
     /// Look of the lesson before: a click on it turned it off, ADR 0256).
     pub fn start_lesson(&mut self, id: &str, at: usize) {
+        crate::samples::forget_next();
         // The designs that are open are the user's.
         let known: BTreeSet<u64> = self
             .tabs
@@ -1569,6 +1577,17 @@ impl AppState {
                 self.keep_lesson_place();
             }
             Err(e) => self.message = e,
+        }
+    }
+
+    /// Do It for Me, or Next, for the tests of the page.
+    #[cfg(target_arch = "wasm32")]
+    pub fn lesson_does_it(&mut self, ctx: &egui::Context, next: bool) {
+        let Some(l) = &mut self.lesson else { return };
+        if next {
+            l.go(l.at + 1);
+        } else if l.can_do() && l.auto.is_none() {
+            l.start_auto(ctx.input(|i| i.time));
         }
     }
 
@@ -2300,8 +2319,9 @@ fn do_asked(ctx: &egui::Context, st: &mut AppState, l: &mut Lesson, mut ask: Ask
     }
     if let Some(to) = ask.link {
         if let Some(name) = to.strip_prefix(crate::samples::LINK) {
-            st.open_sample(name);
-            l.opened(name);
+            if st.open_sample(name) {
+                l.opened(name);
+            }
         } else if let Some(rest) = to.strip_prefix(LINK) {
             // A lesson link in the lesson: that lesson in place of this one.
             let (tutorial, at) = rest.split_once('@').unwrap_or((rest, "0"));
@@ -2429,6 +2449,34 @@ fn ok_color(ui: &egui::Ui) -> Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The start design of a lesson can wait for its font (a page): the step
+    /// is not done before the design is open.
+    #[test]
+    fn a_lesson_waits_for_the_font_of_its_start_design() {
+        let mut h = crate::test_util::Harness::new();
+        let ctx = crate::test_util::ready_context();
+        h.st.start_lesson("tutorial-puff-cap", 0);
+        let mine = h.st.doc_id;
+        let click = |st: &mut AppState| {
+            let mut l = st.lesson.take().unwrap();
+            let ask = Asked {
+                link: Some(format!("{}cap-front", crate::samples::LINK)),
+                ..Default::default()
+            };
+            do_asked(&ctx, st, &mut l, ask);
+            let done = !l.seen.opened.is_empty();
+            st.lesson = Some(l);
+            done
+        };
+        crate::samples::set_away(vec!["Block Sans"]);
+        assert!(!click(&mut h.st), "the design is not open");
+        assert_eq!(h.st.doc_id, mine);
+        crate::samples::set_away(Vec::new());
+        h.st.poll_samples();
+        assert_ne!(h.st.doc_id, mine);
+        assert_eq!(h.st.lesson.as_ref().unwrap().seen.opened, ["cap-front"]);
+    }
 
     #[test]
     fn the_window_id_is_its_english_title() {

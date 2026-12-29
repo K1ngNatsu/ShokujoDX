@@ -1030,6 +1030,9 @@ struct Way<'a> {
     stops: bool,
     /// Lengths show in inches.
     inches: bool,
+    /// The user brings the Stitch List in front of Object Properties (on a
+    /// phone, all the panels are in one group), and clicks "Put It Right".
+    other_panel: bool,
     /// Keep the pictures of the lesson (its movie).
     movie: bool,
 }
@@ -1044,6 +1047,7 @@ impl Default for Way<'_> {
             machine: None,
             stops: false,
             inches: false,
+            other_panel: false,
             movie: false,
         }
     }
@@ -1069,6 +1073,7 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::
         machine,
         stops,
         inches,
+        other_panel,
         movie,
     } = way;
     let mut shots = Vec::new();
@@ -1091,6 +1096,14 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::
     let mut helpers = all_helpers.clone().into_iter().peekable();
     let mut r = Runner::sized(lang, false, size);
     r.app.state().touch_seen = touch;
+    if touch {
+        // A phone starts in simple mode, and the lesson shows the full ribbon
+        // and the other panels.
+        let mut s = r.app.state().settings.clone();
+        s.simple_mode = true;
+        r.app.state().set_settings(s);
+        r.settle();
+    }
     if inches {
         let mut s = r.app.state().settings.clone();
         s.units = crate::workspace::Units::Inch;
@@ -1126,7 +1139,7 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::
         };
         if let Some(e) = l.failed() {
             let e = format!("{} (put right {mends} times, slips {slipped:?})", of(&e, l));
-            if slips.is_some() && mends < 3 * slipped.len() {
+            if (slips.is_some() || other_panel) && mends < 3 * slipped.len() {
                 let mut l = st.lesson.take().expect("a lesson");
                 let done = l.put_right(st);
                 st.lesson = Some(l);
@@ -1151,6 +1164,10 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::
                 r.frame(Vec::new());
             }
             shots.push(r.studio.shot(&mut r.app, size).picture.flat());
+            continue;
+        }
+        if other_panel && !l.waits_for_next() && slipped.insert(at) {
+            st.focus_stitch_list = true;
             continue;
         }
         if at > furthest.0 {
@@ -1413,6 +1430,14 @@ mod tests {
             mod each_lesson_does_itself_on_a_phone {
                 use super::super::{PHONE, Way};
                 $(#[test] fn $name() { super::does_itself($id, Way { size: PHONE, touch: true, ..Default::default() }); })*
+            }
+            /// The same with another panel in front at the start of each step.
+            mod each_lesson_shows_its_panel_on_a_phone {
+                use super::super::{PHONE, Way};
+                $(#[test] fn $name() {
+                    let way = Way { size: PHONE, touch: true, other_panel: true, ..Default::default() };
+                    super::does_itself($id, way);
+                })*
             }
             /// A user who is faster than the lesson.
             mod each_lesson_comes_along {
