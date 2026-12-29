@@ -82,3 +82,6 @@ más rápidos y pueden escribir en su archivo. Algunas teclas son del navegador
 
 Si la página va lenta con un diseño grande, guarde el diseño y vuelva a cargar la
 página.
+
+Si la página dice que no puede dibujar, el navegador no tiene WebGL. Active la
+aceleración por hardware en los ajustes del navegador y reinicie el navegador.

@@ -358,6 +358,20 @@ const larger = async (p) => {
   const now = await p.view();
   return now.stitches > (0.8 * stitches * now.objects) / objects;
 };
+await test("a browser that cannot draw says so", async (t) => {
+  const context = await b.newContext({ viewport: size });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", { value: undefined });
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto(server.base);
+  await page.waitForFunction("document.getElementById('status')?.textContent.includes('WebGL')", null, { timeout: 60000 });
+  await sleep(500);
+  t.ok(await page.evaluate("document.getElementById('status').textContent.includes('WebGL')"), "the reason stays");
+  await context.close();
+});
+
 await test("with no worker, the page does the work", async (t) => {
   const c = await b.newContext({ viewport: size });
   await c.addInitScript(() => {

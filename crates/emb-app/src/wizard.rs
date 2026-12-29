@@ -1168,6 +1168,10 @@ impl Wizard {
 
     /// Takes the result of the job if it is done.
     fn poll_job(&mut self, ctx: &egui::Context) {
+        #[cfg(test)]
+        if self.job.is_some() && slow::holds() {
+            return;
+        }
         let Some(got) = self.job.as_ref().map(|j| j.rx.try_recv()) else {
             return;
         };
@@ -1259,6 +1263,30 @@ impl Wizard {
         {
             self.work.adopt(done.work);
         }
+    }
+}
+
+/// A slow computer for the tests: each preview comes only after some frames.
+#[cfg(test)]
+pub mod slow {
+    use std::cell::Cell;
+
+    thread_local! {
+        /// The frames that each preview takes, and those of the preview of now.
+        static FRAMES: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
+    }
+
+    /// Each preview of this test takes at least `frames` frames.
+    pub fn set(frames: u32) {
+        FRAMES.set((frames, 0));
+    }
+
+    /// The preview of now does not come yet.
+    pub(super) fn holds() -> bool {
+        let (all, now) = FRAMES.get();
+        let holds = now < all;
+        FRAMES.set((all, if holds { now + 1 } else { 0 }));
+        holds
     }
 }
 

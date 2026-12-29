@@ -95,7 +95,11 @@ impl Drop for Client {
 }
 
 fn folder() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("emb-mcp-{}", std::process::id()));
+    // Its own folder for each test: the tests run at the same time, and each
+    // one deletes its folder.
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("emb-mcp-{}-{n}", std::process::id()));
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -544,8 +548,7 @@ fn a_session_writes_over_its_own_files_only() {
 fn an_agent_changes_stones_and_a_gradient() {
     use emb_geom::{BBox, Path as Shape, Point};
     use emb_model::{Bling, BlingLayout, Design, ObjectKind, Rgb, RunningParams, Stone, VectorStyle, project};
-    let dir = folder().join("stones");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = folder();
     let mut d = Design::new("stones");
     let t = d.add_thread("Red", Rgb(200, 0, 0));
     let line = |y: f64| Shape::new().move_to(Point::new(-30.0, y)).line_to(Point::new(30.0, y));

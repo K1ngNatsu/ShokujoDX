@@ -109,7 +109,13 @@ impl Lesson {
         }
         ctx.request_repaint();
         let plays = ctx.with_plugin(|e: &mut Eyes| !e.play.is_empty()).unwrap_or(false);
-        if plays || now < a.next || (mend::busy(st) && now - a.from < LONGEST) {
+        let busy = mend::busy(st) && now - a.from < LONGEST;
+        if plays || now < a.next || busy {
+            // The work ends, and its window gets another height: the mark
+            // finds its widget again before the click.
+            if busy {
+                a.next = now + PAUSE;
+            }
             self.auto = Some(a);
             return;
         }

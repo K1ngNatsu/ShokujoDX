@@ -28,6 +28,7 @@ The samples need fonts that can be on their way: a sample with lettering goes in
 
 ## Tests
 
+- A browser with no WebGL shows why the program does not start (`shokujodxFailed` in `web/index.html`; the test is in `tools/web-faults.mjs`). Firefox on a Linux computer with no graphics card has WebGL only with a window: `HEADED=1 xvfb-run -a node …` in CI.
 - The tests use Playwright, which is not in the repository: `tools/web-harness.mjs` says how to install it in `target/tools/playwright`.
 - `node tools/web-files.mjs` (save, reload, a crash, two tabs, storage that is full or off), `node tools/web-page.mjs` (screens, touch, pen, keys, clipboard, input methods, zoom, fonts, offline, update), `node tools/web-commands.mjs` (each command, one after the other), `node tools/web-faults.mjs` (a storage with no room, a damaged import, a tab that ends, a worker that does not start or stops, a font that does not come, an old page after an update), `node tools/web-stops.mjs` (how long the page does not answer). Each takes `--browser chromium|edge|firefox|webkit`.
 - WebKit of Playwright on Windows is not Safari: it has no WebGPU, no Home Screen and another text input. The owner tests on a real iPhone, iPad and Mac.

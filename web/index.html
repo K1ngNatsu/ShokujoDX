@@ -250,9 +250,20 @@ class="lit needle" src="logo-needle.svg" alt=""><img class="lit star" src="logo-
   const fromNetwork = !navigator.serviceWorker?.controller;
   const t0 = performance.now();
   let startingAt = null;
+  // The program could not start (crates/emb-app/src/web/mod.rs calls it,
+  // often before `ready`): the reason stays on the page. Most often the
+  // browser has no WebGL.
+  let failed = false;
+  window.shokujodxFailed = (why) => {
+    failed = true;
+    logo.classList.remove("starting");
+    const draws = navigator.gpu || document.createElement("canvas").getContext("webgl2");
+    status.textContent = draws ? say("failed") + " " + why : say("graphics");
+  };
   const ready = (wasm) => {
     window.shokujodxLoadMs = performance.now() - t0;
     window.shokujodxMemoryMb = () => wasm.memory.buffer.byteLength / 1e6;
+    if (failed) return;
     show(1);
     status.textContent = say("start");
     logo.classList.add("starting");

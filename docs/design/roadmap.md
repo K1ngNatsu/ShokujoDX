@@ -1225,6 +1225,11 @@ designs that use new settings (ADR 0281). What is new has it for the users.
   tutorials, and the help as a website and as manuals (not published).
 - **P15, step 2**: the web version is a part of main (ADR 0395).
 - **The audit of the joined work** (2026-12-28).
+- **The practice build of v0.10.0** (2026-12-29) found: a lesson that said "The
+  design is not as this step makes it" while a slow computer still made the
+  preview, and that clicked **Finish** where the button was before; a page
+  that stayed at "Starting…" in a browser with no WebGL (now it says why);
+  and a test of the agent tools that lost its folder to another test.
 
 The golden snapshots of the older designs did not change: they sew as in
 v0.9.0. Open, and no reason to wait: the sew-outs of the new features on the

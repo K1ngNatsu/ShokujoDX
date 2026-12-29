@@ -161,8 +161,11 @@ pub fn start() {
                     None => loading.set_class_name("done"),
                 },
                 Err(e) => {
-                    if let Some(status) = document.get_element_by_id("status") {
-                        status.set_text_content(Some(&format!("The program did not start: {e:?}")));
+                    let why = format!("{e:?}");
+                    if let Some((w, f)) = page_function("shokujodxFailed") {
+                        let _ = f.call1(&w, &why.as_str().into());
+                    } else if let Some(status) = document.get_element_by_id("status") {
+                        status.set_text_content(Some(&format!("The program did not start: {why}")));
                     }
                 }
             }

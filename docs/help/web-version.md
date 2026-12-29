@@ -80,3 +80,7 @@ example Ctrl+N, Ctrl+T and Ctrl+W): use the ribbon, or change the shortcut.
 
 If the page is slow with a large design, save the design and load the page
 again.
+
+If the page says that it cannot draw, the browser has no WebGL. Switch on the
+hardware acceleration in the settings of the browser, then start the browser
+again.

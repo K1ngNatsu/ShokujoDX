@@ -345,7 +345,9 @@ impl Lesson {
         {
             return Some(Trouble::Selection);
         }
-        if !self.misses.is_empty() {
+        // (Finish of Picture to Design waits for the preview: on a slow
+        // computer the design comes some seconds after the click.)
+        if !self.misses.is_empty() && !busy(st) {
             return Some(Trouble::NotRight);
         }
         if self.mark_covered {

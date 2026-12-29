@@ -68,7 +68,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
 
       # The pictures of the reference set of the 3D view (ADR 0122). The
       # test view_bench compares their hashes; the pictures are kept to
@@ -129,7 +129,7 @@ jobs:
           node tools/web-files.mjs --shots target/web-shots
           node tools/web-page.mjs --shots target/web-shots
           node tools/web-faults.mjs --shots target/web-shots
-          node tools/web-files.mjs --browser firefox --shots target/web-shots
+          HEADED=1 xvfb-run -a node tools/web-files.mjs --browser firefox --shots target/web-shots
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

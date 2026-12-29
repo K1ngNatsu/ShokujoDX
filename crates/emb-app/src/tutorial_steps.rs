@@ -1035,6 +1035,8 @@ struct Way<'a> {
     other_panel: bool,
     /// Keep the pictures of the lesson (its movie).
     movie: bool,
+    /// The user clicks a mark while the program still works.
+    hasty: bool,
 }
 
 impl Default for Way<'_> {
@@ -1049,6 +1051,7 @@ impl Default for Way<'_> {
             inches: false,
             other_panel: false,
             movie: false,
+            hasty: false,
         }
     }
 }
@@ -1075,7 +1078,9 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::
         inches,
         other_panel,
         movie,
+        hasty,
     } = way;
+    let mut hurried = std::collections::BTreeSet::new();
     let mut shots = Vec::new();
     let steps = crate::steps::parse(text).map_err(|e| format!("{id}: {e}"))?;
     // The steps of the test that make what the user makes in a longer way
@@ -1232,6 +1237,19 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<Vec<emb_render::raster::
         if slips.is_some() && last.1 <= 20 && !slipped.contains(&at) {
             continue;
         }
+        if hasty
+            && last.1 > 5
+            && crate::lesson::is_busy(r.app.state())
+            && let Some(crate::lesson::Mark::Widget(rect, true)) = r.app.state().lesson.as_ref().and_then(|l| l.mark())
+            && hurried.insert(at)
+        {
+            let mut ev = |pressed| r.press(rect.center(), Modifiers::NONE, pressed);
+            let (down, up) = (ev(true), ev(false));
+            for events in [vec![Event::PointerMoved(rect.center())], vec![down], vec![up]] {
+                r.frame(events);
+            }
+            continue;
+        }
         let l = r.app.state().lesson.as_mut().expect("a lesson");
         if l.waits_for_next() {
             l.next();
@@ -1372,6 +1390,27 @@ mod tests {
         let e = run_itself(id, &text, way);
         crate::i18n::set_language("en");
         e.unwrap_or_else(|e| panic!("{e}"));
+    }
+
+    /// On a slow computer Finish of Picture to Design waits for the preview:
+    /// the lesson waits too, and does not say that the design is not right
+    /// (the CI computers on 2026-12-29; it passed on a quick one).
+    #[test]
+    fn a_slow_preview_is_not_a_mistake() {
+        for size in [LAPTOP, PHONE] {
+            // `hasty`: the user clicks Finish while the preview is made.
+            for hasty in [false, true] {
+                crate::wizard::slow::set(150);
+                let way = Way {
+                    size,
+                    touch: size == PHONE,
+                    hasty,
+                    ..Default::default()
+                };
+                does_itself("tutorial-patch", way);
+                crate::wizard::slow::set(0);
+            }
+        }
     }
 
     /// "Type the text, for example `X`": the lesson also goes on with a text

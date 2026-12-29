@@ -68,7 +68,10 @@ export async function browser(name = "chromium", options = {}) {
   const args = kind === "chromium" ? ["--enable-unsafe-webgpu", "--enable-gpu", "--ignore-gpu-blocklist"] : [];
   // The new headless mode of Chromium draws with the graphics card.
   const channel = name === "edge" ? "msedge" : name === "chromium" ? "chromium" : undefined;
-  return playwright[kind].launch({ channel, ...options, args: [...args, ...(options.args ?? [])] });
+  // HEADED=1: with a window. Firefox on Linux with no graphics card has WebGL
+  // only then (a CI computer; xvfb-run gives the screen).
+  const headless = !process.env.HEADED;
+  return playwright[kind].launch({ channel, headless, ...options, args: [...args, ...(options.args ?? [])] });
 }
 
 // The settings that a test starts with: no first question, the full ribbon.

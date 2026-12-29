@@ -89,3 +89,7 @@ Bänder, oder ändern Sie das Tastenkürzel.
 
 Wenn die Seite mit einem großen Design langsam ist, speichern Sie das Design und
 laden Sie die Seite neu.
+
+Wenn die Seite sagt, dass sie nicht zeichnen kann, hat der Browser kein WebGL.
+Schalten Sie in den Einstellungen des Browsers die Hardwarebeschleunigung ein, und
+starten Sie den Browser neu.
