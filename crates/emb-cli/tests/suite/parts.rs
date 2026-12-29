@@ -14,7 +14,7 @@
 //! - Milestone 4 (the part that a test can do): a design of objects made
 //!   from a file has the density of the first size at 150 %.
 //!
-//! `cargo test --release -p emb-cli --test parts -- --nocapture` prints the
+//! `cargo test --release -p emb-cli --test suite parts -- --nocapture` prints the
 //! numbers of each design.
 
 use emb_art::part_objects::{Made, objects};
@@ -606,7 +606,7 @@ fn recognized_fills_have_the_angle_and_spacing_of_their_source() {
 /// (green) of each satin, the outline of each fill (red), and the stitches
 /// that the object sews again (orange). Run with
 /// `PARTS_DESIGN=<name> [PARTS_OBJECT=<id>] cargo test --release -p emb-cli
-/// --test parts -- --ignored write_part_pictures --nocapture`; the pictures
+/// --test suite parts -- --ignored write_part_pictures --nocapture`; the pictures
 /// are in `target/tmp/parts`.
 #[test]
 #[ignore]
@@ -736,7 +736,7 @@ fn write_part_pictures() {
 /// A picture of a corpus design as its file (left) and as the objects that
 /// its parts become, sewn again (right; runs blue, satins orange, fills
 /// green, stitches gray). Run with `PARTS_DESIGN=<name> cargo test --release -p emb-cli
-/// --test parts -- --ignored write_whole_picture --nocapture`; the picture
+/// --test suite parts -- --ignored write_whole_picture --nocapture`; the picture
 /// is in `target/tmp/parts`.
 #[test]
 #[ignore]

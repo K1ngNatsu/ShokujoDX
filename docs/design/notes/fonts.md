@@ -75,7 +75,7 @@ This file has the notes of one area of the project. Embroidery fonts: the conver
 
 ## Audit of P21
 
-- The audit of P21: the probes are `crates/emb-cli/tests/p21_probe.rs` (`cargo test --release -p emb-cli --test p21_probe -- --ignored --nocapture`; `EMB_FONT_DIR` for the fonts of a folder, `EMB_FONT` for the times of the letters of one font).
+- The audit of P21: the probes are `crates/emb-cli/tests/probes/p21_probe.rs` (`cargo test --release -p emb-cli --test probes p21_probe -- --ignored --nocapture`; `EMB_FONT_DIR` for the fonts of a folder, `EMB_FONT` for the times of the letters of one font).
 - A glyph larger than ten capital heights is not split (`glyph::SPLIT_MAX_CAPS`).
 - `Column::untangled_rungs` and `glyph::thin_run` make a limited number of pairs, and the rule for a bean stitch finds the needle holes in a grid.
 - The area of columns (`region::fill_nonzero`) has no ring with no area and no sides of almost no length: `region::offset` did not come back from such a ring (a picture of the font Webdings), and the layout waits for the stroke finder.

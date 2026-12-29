@@ -6,7 +6,7 @@
 
 use emb_model::{ColumnPattern, FillPattern, ObjectKind, TrimMode, Underlay, UnderlayLayer};
 
-const BADGE: &[u8] = include_bytes!("data/inkstitch-badge.svg");
+const BADGE: &[u8] = include_bytes!("../data/inkstitch-badge.svg");
 
 fn kind(k: &ObjectKind) -> String {
     match k {

@@ -1,11 +1,5 @@
-//! A check for phase P34: random designs with only the settings of before the
-//! phase (round stones, artwork in one color, cross stitch, and stitches with
-//! them) have the same project text, stones, stitches, machine file, outlines,
-//! template and pictures. The test writes one line for each random design (the
-//! hashes) and compares the lines with a file of an earlier commit:
-//! `EMB_OLD_DESIGNS=<file> cargo test --release -p emb-cli --test p34_old_designs -- --ignored --nocapture`
-//! (the file is written if it is not there; make it with the commit before
-//! your change).
+//! Random round stones, artwork in one color and cross stitch, and stitches
+//! with them, with only the settings of before P34.
 
 use std::hash::{Hash, Hasher};
 
@@ -165,11 +159,11 @@ fn hashes(d: &Design, picture: bool) -> String {
     out
 }
 
-#[test]
-#[ignore = "a comparison with an earlier commit; run it by hand in a release build"]
-fn old_designs_are_the_same() {
+/// A line for each random design: the hashes of its project text, stones,
+/// stitches, machine file, outlines, templates, sheet and pictures.
+pub fn lines() -> Vec<String> {
     let mut r = Rng(0x9e37_79b9_7f4a_7c15);
-    let mut lines = String::new();
+    let mut lines = Vec::new();
     for i in 0..1500 {
         let mut d = Design::new("old");
         for _ in 0..1 + r.n(4) {
@@ -181,7 +175,7 @@ fn old_designs_are_the_same() {
             let k = r.kind();
             d.add_object(t, k);
         }
-        lines += &format!("{i} {}\n", hashes(&d, i % 5 == 0));
+        lines.push(format!("stones {i} {}", hashes(&d, i % 5 == 0)));
         // Turned, mirrored and scaled.
         let ids: Vec<_> = d.objects().iter().map(|o| o.id).collect();
         let t = match r.n(4) {
@@ -192,22 +186,7 @@ fn old_designs_are_the_same() {
         };
         d.transform_objects(&ids, &t);
         let back = project::from_str(&project::to_string(&d)).unwrap();
-        lines += &format!("{i}b {}\n", hashes(&back, false));
+        lines.push(format!("stones {i}b {}", hashes(&back, false)));
     }
-    let Some(file) = std::env::var_os("EMB_OLD_DESIGNS") else {
-        println!("{} designs; EMB_OLD_DESIGNS is not set", lines.lines().count());
-        return;
-    };
-    match std::fs::read_to_string(&file) {
-        Err(_) => std::fs::write(&file, &lines).unwrap(),
-        Ok(old) => {
-            let other: Vec<_> = (old.lines().zip(lines.lines())).filter(|(a, b)| a != b).collect();
-            for (a, b) in other.iter().take(20) {
-                println!("- {a}\n+ {b}");
-            }
-            println!("{} designs, {} other ones", lines.lines().count(), other.len());
-            assert_eq!(old.lines().count(), lines.lines().count());
-            assert!(other.is_empty());
-        }
-    }
+    lines
 }

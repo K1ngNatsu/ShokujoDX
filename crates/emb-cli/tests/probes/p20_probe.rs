@@ -4,7 +4,7 @@
 //! font file with wrong numbers, damaged font headers, and wrong axis
 //! values of a variable font. Each case runs in a thread with a time limit;
 //! the lettering is sewn.
-//! `cargo test --release -p emb-cli --test p20_probe -- --ignored --nocapture`
+//! `cargo test --release -p emb-cli --test probes p20_probe -- --ignored --nocapture`
 //! (`EMB_VARIABLE_FONT=<file>`: a variable font for the axis values).
 
 use std::sync::Arc;

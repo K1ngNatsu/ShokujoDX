@@ -7,7 +7,7 @@
 //! are the same; a design of real numbers is the same after its file; the
 //! Ink/Stitch file of each one can be written.
 //!
-//! `cargo test --release -p emb-cli --test p25_probe -- --ignored --nocapture`
+//! `cargo test --release -p emb-cli --test probes p25_probe -- --ignored --nocapture`
 
 use std::time::{Duration, Instant};
 
@@ -430,7 +430,11 @@ fn probe_p25_settings() {
 #[test]
 #[ignore = "one design of the probe of P25 (PROBE_SEED)"]
 fn probe_p25_one() {
-    let i: u64 = std::env::var("PROBE_SEED").unwrap().parse().unwrap();
+    let Ok(i) = std::env::var("PROBE_SEED") else {
+        println!("PROBE_SEED=<number> is not set");
+        return;
+    };
+    let i: u64 = i.parse().unwrap();
     let wrong = i % 2 == 1;
     let mut r = Rng((i + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     for o in design(&mut r, wrong).objects() {

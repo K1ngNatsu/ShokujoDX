@@ -1,11 +1,5 @@
-//! A check for phase P32: random monograms, names of a team, name sheets and
-//! typed key designs with only the settings of before the phase have the same
-//! objects, the same file and the same stitches. The test writes one line for
-//! each random design (a hash) and compares the lines with a file of an
-//! earlier commit:
-//! `EMB_OLD_DESIGNS=<file> cargo test --release -p emb-cli --test p32_old_designs -- --ignored --nocapture`
-//! (the file is written if it is not there; make it with the commit before
-//! your change).
+//! Random monograms, names of a team, name sheets and typed key designs with
+//! only the settings of before P32.
 
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -116,10 +110,8 @@ fn random_keys(r: &mut Rng, k: &KeyboardCollection) -> Design {
     d
 }
 
-#[test]
-#[ignore = "compares with a file of an earlier commit; run it by hand"]
-fn old_designs_are_the_same() {
-    let file = std::env::var("EMB_OLD_DESIGNS").expect("EMB_OLD_DESIGNS=<file>");
+/// A line for each random design: the hash of its file and its stitches.
+pub fn lines() -> Vec<String> {
     let fonts: Vec<AnyFont> = [
         "Block Sans",
         "Varsity",
@@ -179,23 +171,5 @@ fn old_designs_are_the_same() {
             t.to_json().len()
         ));
     }
-    lines.sort();
-    let now = lines.join("\n");
-    match std::fs::read_to_string(&file) {
-        Ok(before) => {
-            let other: Vec<(&str, &str)> = before.lines().zip(now.lines()).filter(|(a, b)| a != b).collect();
-            assert!(
-                other.is_empty() && before.lines().count() == lines.len(),
-                "{} of {} are not the same: {:?}",
-                other.len(),
-                lines.len(),
-                &other[..other.len().min(10)]
-            );
-            println!("{} designs are the same", lines.len());
-        }
-        Err(_) => {
-            std::fs::write(&file, now).unwrap();
-            println!("{} lines written", lines.len());
-        }
-    }
+    lines
 }

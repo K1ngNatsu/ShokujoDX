@@ -1,11 +1,6 @@
-//! The machine files of the corpus and of random designs, as one line of
-//! hashes for each design and format (P33 Milestones 1, 2 and 6): run it on
-//! two commits and compare the files, to see that no file changed.
-//!
-//! `P33B_HASHES=<file> cargo test --release -p emb-cli --test p33b_probe --
-//! --ignored probe_p33b_hashes`; `P33B_N` is the number of random designs
-//! (600). `probe_p33b_settings` gives random designs random file settings and
-//! a borer, writes each format and reads it back.
+//! The machine files of P33. `probe_p33b_settings` gives random designs random
+//! file settings and a borer, writes each format and reads it back (`P33B_N`:
+//! the number of designs, 600 if not given).
 
 use emb_geom::{Point, Transform};
 use emb_model::{
@@ -90,11 +85,9 @@ fn hash(bytes: &[u8]) -> u64 {
     })
 }
 
-#[test]
-#[ignore = "a probe: it writes a file"]
-fn probe_p33b_hashes() {
-    let file = std::env::var("P33B_HASHES").expect("P33B_HASHES=<file>");
-    let n = std::env::var("P33B_N").ok().and_then(|n| n.parse().ok()).unwrap_or(600);
+/// The machine files of the corpus and of random designs: a line of hashes
+/// for each design (`old_designs`).
+pub fn old_lines() -> Vec<String> {
     let corpus: Vec<(String, Design)> = (emb_cli::corpus::NAMES.iter())
         .filter_map(|n| Some((n.to_string(), emb_cli::corpus::build(n)?)))
         .collect();
@@ -103,16 +96,12 @@ fn probe_p33b_hashes() {
         .filter(|d| d.objects().len() < 30)
         .collect();
     let machines = MachineCatalog::builtin().machines;
-    let mut out = String::new();
+    let mut lines = Vec::new();
     let mut line = |name: &str, d: &Design, k: usize| {
         let m = &machines[k % machines.len()];
         let plan = build_plan(d, &PlanOptions::for_machine(m), &mut StitchCache::default());
         let needles = emb_model::needles::plan_for(d, &plan.stitches, m, None);
-        out.push_str(&format!(
-            "{name} {} {:016x}",
-            m.id,
-            emb_cli::fingerprint(&plan.stitches)
-        ));
+        let mut out = format!("files {name} {} {:016x}", m.id, emb_cli::fingerprint(&plan.stitches));
         for ext in FORMATS {
             let bytes = emb_formats::write_machine_with(
                 ext,
@@ -125,17 +114,18 @@ fn probe_p33b_hashes() {
             out.push_str(&format!(" {ext}:{:016x}", hash(&bytes.unwrap())));
         }
         let text = emb_model::project::to_string(d);
-        out.push_str(&format!(" project:{:016x}\n", hash(text.as_bytes())));
+        out.push_str(&format!(" project:{:016x}", hash(text.as_bytes())));
+        lines.push(out);
     };
     for (k, (name, d)) in corpus.iter().enumerate() {
         line(name, d, k);
     }
-    for seed in 0..n {
+    for seed in 0..600 {
         let mut r = Random(seed as u64 * 104_729 + 11);
         let d = design(&mut r, &small);
         line(&format!("random{seed}"), &d, seed);
     }
-    std::fs::write(file, out).unwrap();
+    lines
 }
 
 /// Random settings of the files. Some are out of range.
@@ -170,7 +160,7 @@ fn probe_p33b_settings() {
         .collect();
     let machines = MachineCatalog::builtin().machines;
     let mut written = std::collections::BTreeMap::new();
-    let (mut standard, mut shorter, mut shortest, mut left_out) = (0, 0, 0, 0);
+    let (mut standard, mut shorter, mut shortest, mut left_out, mut locks) = (0, 0, 0, 0, 0);
     for seed in 0..n {
         let mut r = Random(seed as u64 * 7_919 + 5);
         let mut d = design(&mut r, &small);
@@ -220,8 +210,19 @@ fn probe_p33b_settings() {
                 |p: &[Point], k: usize| k > 0 && k < p.len() && p[k].distance(p[k - 1]) < m.min_stitch_length_mm;
             let (new, mut i, mut j) = (&new[more..], 0, 0);
             while i < new.len() || j < old.len() {
+                // With no trim, an object can end with lock stitches where it
+                // had one short stitch after a trim (that one is held by the
+                // lock stitches of its start).
+                let more_locks = set.no_trims
+                    && i > 0
+                    && i + 3 < new.len()
+                    && new[i + 3] == new[i - 1]
+                    && new[i + 1] == new[i - 1]
+                    && new[i].distance(new[i - 1]) < 1.0;
                 if new.get(i) == old.get(j) {
                     (i, j) = (i + 1, j + 1);
+                } else if more_locks && !short(&old, j) {
+                    (i, locks) = (i + 4, locks + 1);
                 } else {
                     assert!(
                         short(&old, j) && (set.no_trims || set.no_speeds),
@@ -286,6 +287,6 @@ fn probe_p33b_settings() {
         }
     }
     println!(
-        "{written:?}, {standard} with the needle points of the standard plan ({left_out} short stitches less), {shortest} with a longer shortest stitch, {shorter} with a shorter one (not compared)"
+        "{written:?}, {standard} with the needle points of the standard plan ({left_out} short stitches less, {locks} ends with more lock stitches), {shortest} with a longer shortest stitch, {shorter} with a shorter one (not compared)"
     );
 }

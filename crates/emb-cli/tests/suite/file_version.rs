@@ -1,7 +1,7 @@
 //! The file version of a design with each setting that is new since version
 //! 0.9.0 (ADR 0281). `EMB_VERSION_FILES=<folder>` writes the design of each
 //! case as a file of version 1, to open it with the older program:
-//! `EMB_VERSION_FILES=out/versions cargo test -p emb-cli --test file_version`.
+//! `EMB_VERSION_FILES=out/versions cargo test -p emb-cli --test suite file_version`.
 
 use emb_geom::{BBox, Path, Point};
 use emb_model::object::{

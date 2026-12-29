@@ -14,7 +14,7 @@
 //!   boxes meet and whose areas do not.
 //!
 //! Each case runs in a thread with a time limit.
-//! `cargo test --release -p emb-cli --test p24_probe -- --ignored --nocapture`
+//! `cargo test --release -p emb-cli --test probes p24_probe -- --ignored --nocapture`
 
 use std::time::{Duration, Instant};
 

@@ -7,7 +7,7 @@
 //! Each case runs in a thread with a time limit; `probe_p22` runs each case
 //! in a process of its own, so a case that stops its process stops only
 //! itself.
-//! `cargo test --release -p emb-cli --test p22_probe -- --ignored --nocapture probe_p22`
+//! `cargo test --release -p emb-cli --test probes p22_probe -- --ignored --nocapture probe_p22`
 
 use std::time::{Duration, Instant};
 

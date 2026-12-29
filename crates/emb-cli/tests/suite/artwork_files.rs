@@ -5,10 +5,10 @@ use emb_geom::{BBox, Path, Point};
 use emb_model::gradient::{Gradient, GradientStop};
 use emb_model::{Design, ObjectKind, Rgb, VectorStyle, project};
 
-const CAD: &[u8] = include_bytes!("../../../tests/corpus/artwork/cad-drawing.dxf");
+const CAD: &[u8] = include_bytes!("../../../../tests/corpus/artwork/cad-drawing.dxf");
 
 /// The sample of the tests of `emb_formats::cgm`, 150 × 110 mm or so.
-const CGM: &[u8] = include_bytes!("../../../tests/corpus/artwork/cgm-shapes.cgm");
+const CGM: &[u8] = include_bytes!("../../../../tests/corpus/artwork/cgm-shapes.cgm");
 
 fn p(x: f64, y: f64) -> Point {
     Point::new(x, y)

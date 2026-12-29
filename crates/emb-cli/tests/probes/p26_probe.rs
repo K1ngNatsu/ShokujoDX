@@ -1,6 +1,6 @@
 //! Random designs with objects in objects, branches and functions at
 //! stitches (P26). `P26_PROBE=<number>` tries more of them:
-//! `P26_PROBE=1000 cargo test --release -p emb-cli --test p26_probe`.
+//! `P26_PROBE=1000 cargo test --release -p emb-cli --test probes p26_probe`.
 
 use emb_geom::{Point, Transform};
 use emb_model::{

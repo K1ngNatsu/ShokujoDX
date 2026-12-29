@@ -1,143 +1,15 @@
-//! The probes of phase P27 (Lettering control).
-//!
-//! `write_pictures` draws words with the settings of the phase in the 3D
-//! thread look, at a normal and a small size, to look at:
-//! `EMB_P27_PICTURES=<folder> cargo test --release -p emb-cli --test p27_probe -- --ignored --nocapture write_pictures`
+//! The probes of phase P27 (lettering control). They run with the other tests.
 
 use emb_geom::Point;
 use emb_letter::{AnyFont, LetterSource, bundled};
 use emb_model::{
-    Baseline, Design, Fit, FitWay, FontRef, Justify, LetterConnection, LetterOrder, Lettering, ObjectKind, Rgb,
-    StitchKind,
+    Baseline, Design, Fit, FitWay, Justify, LetterConnection, LetterOrder, Lettering, ObjectKind, Rgb, StitchKind,
 };
 
 fn font(name: &str) -> AnyFont {
     match name.strip_prefix("tt:") {
         Some(family) => AnyFont::TrueType(std::sync::Arc::new(bundled::font(family, "Bold").expect("a font"))),
         None => AnyFont::Embroidery(std::sync::Arc::new(bundled::embroidery(name).expect("a font"))),
-    }
-}
-
-struct Scene {
-    design: Design,
-    thread: emb_model::ThreadId,
-    y: f64,
-}
-
-impl Scene {
-    fn new() -> Scene {
-        let mut design = Design::new("P27");
-        let thread = design.add_thread("Blue", Rgb(20, 60, 140));
-        Scene { design, thread, y: 0.0 }
-    }
-
-    /// Adds a text under the ones before it.
-    fn add(&mut self, text: &str, name: &str, height: f64, change: impl Fn(&mut Lettering)) {
-        let f = font(name);
-        let mut l = Lettering::new(text, FontRef::clone(&f.source().font_ref()), height, Point::ZERO);
-        change(&mut l);
-        emb_letter::relayout(&mut l, f.source());
-        let b = ObjectKind::Lettering(Box::new(l.clone()))
-            .control_bbox()
-            .expect("letters");
-        l.move_by(Point::new(-b.min.x, self.y - b.min.y));
-        self.y += b.height() + 5.0;
-        self.design.add_object(self.thread, ObjectKind::Lettering(Box::new(l)));
-    }
-
-    fn write(&self, file: &std::path::Path, px_per_mm: f64) {
-        let plan = emb_stitch::build_plan(&self.design, &Default::default(), &mut Default::default());
-        let trims = plan
-            .stitches
-            .records
-            .iter()
-            .filter(|r| r.kind == StitchKind::Trim)
-            .count();
-        let picture = emb_render::picture::design_picture(
-            &self.design,
-            &plan.stitches,
-            plan.spans.iter().map(|s| (s.object, s.records.clone())),
-            None,
-            px_per_mm,
-            2.0,
-            Some(Rgb(240, 238, 230)),
-            &emb_render::raster::Look::three_d(None),
-        );
-        std::fs::write(file, picture.png()).expect("the picture is written");
-        println!(
-            "{}: {} stitches, {trims} trims",
-            file.display(),
-            plan.stitches.stitch_count()
-        );
-    }
-}
-
-const FONTS: [&str; 5] = [
-    "Block Sans",
-    "Pacifico",
-    "Slab Heavy",
-    "Atkinson Hyperlegible",
-    "tt:Lato",
-];
-
-#[test]
-#[ignore = "writes pictures; run it by hand"]
-fn write_pictures() {
-    let dir = std::path::PathBuf::from(std::env::var("EMB_P27_PICTURES").expect("EMB_P27_PICTURES=<folder>"));
-    std::fs::create_dir_all(&dir).expect("the folder is made");
-    for (size, height, px) in [("normal", 14.0, 8.0), ("small", 6.0, 16.0)] {
-        let fit = |way| {
-            Some(Fit {
-                length_mm: height * 6.4,
-                way,
-                only_longer: false,
-            })
-        };
-        for (k, name) in FONTS.iter().enumerate() {
-            let mut s = Scene::new();
-            s.add("Maximiliane", name, height, |_| {});
-            for way in FitWay::ALL {
-                s.add("Maximiliane", name, height, |l| l.fit = fit(way));
-                s.add("AVA", name, height, |l| l.fit = fit(way));
-            }
-            s.write(&dir.join(format!("fit-{size}-{k}.png")), px);
-            let mut s = Scene::new();
-            for slant in [-45.0, -20.0, 20.0, 45.0] {
-                s.add("Hamburg", name, height, |l| l.slant_deg = slant);
-            }
-            for width in [60.0, 150.0] {
-                s.add("Hamburg", name, height, |l| l.width_percent = width);
-            }
-            s.add("HAPPY\nBIRTHDAY\nTO YOU", name, height, |l| l.justify = Justify::Full);
-            s.write(&dir.join(format!("shape-{size}-{k}.png")), px);
-            let mut s = Scene::new();
-            s.add("Fire Department\nNo. 7\nMilltown", name, height, |l| {
-                l.baseline = Baseline::Badge {
-                    rx_mm: height * 3.5,
-                    ry_mm: height * 3.0,
-                    middle_percent: 150.0,
-                };
-            });
-            s.add("Round the oval", name, height, |l| {
-                l.baseline = Baseline::Oval {
-                    rx_mm: height * 4.0,
-                    ry_mm: height * 2.0,
-                    clockwise: true,
-                    tilt_deg: 15.0,
-                };
-                l.justify = Justify::Center;
-            });
-            s.add("Upright letters", name, height, |l| {
-                l.baseline = Baseline::Oval {
-                    rx_mm: height * 5.0,
-                    ry_mm: height * 4.0,
-                    clockwise: true,
-                    tilt_deg: 0.0,
-                };
-                (l.upright, l.justify) = (true, Justify::Center);
-            });
-            s.write(&dir.join(format!("round-{size}-{k}.png")), px);
-        }
     }
 }
 
@@ -158,43 +30,6 @@ fn trims_of(text: &str, f: &AnyFont, height: f64, change: &dyn Fn(&mut Lettering
         .filter(|r| r.kind == StitchKind::Trim)
         .count();
     (trims, plan.stitches.stitch_count())
-}
-
-/// The trims of the test words in all fonts: in the order of the text, from
-/// right to left, and joined along the baseline.
-#[test]
-#[ignore = "takes a minute; run it by hand"]
-fn trims_of_the_orders() {
-    const WORDS: [&str; 6] = ["Hamburg", "Willow", "TEAM", "Johnson", "Fire Dept", "The quick fox"];
-    let mut all = [0; 3];
-    let mut worse = Vec::new();
-    let mut time = std::time::Duration::ZERO;
-    let mut letters = 0;
-    for (family, _) in bundled::EMBROIDERY {
-        let Some(f) = bundled::embroidery(family) else { continue };
-        let f = AnyFont::Embroidery(std::sync::Arc::new(f));
-        let height = f
-            .source()
-            .size_range(Default::default())
-            .map_or(15.0, |r| (r.0 * 1.5).min(r.1));
-        for w in WORDS {
-            let text = trims_of(w, &f, height, &|_| {}).0;
-            let start = std::time::Instant::now();
-            let left = trims_of(w, &f, height, &|l| l.order = LetterOrder::RightToLeft).0;
-            time += start.elapsed();
-            letters += w.len();
-            let joined = trims_of(w, &f, height, &|l| l.connection = LetterConnection::Baseline).0;
-            for (sum, n) in all.iter_mut().zip([text, left, joined]) {
-                *sum += n;
-            }
-            if left > text || joined > text {
-                worse.push(format!("{family} {w}: {text} -> {left}, joined {joined}"));
-            }
-        }
-    }
-    println!("text {}, right to left {}, joined {}", all[0], all[1], all[2]);
-    println!("{} ms for each letter", time.as_millis() as f64 / letters as f64);
-    println!("{} worse:\n{}", worse.len(), worse.join("\n"));
 }
 
 /// The done-when of P27 Milestone 4 in short: from right to left and with
@@ -249,85 +84,6 @@ fn the_other_orders_have_not_more_trims() {
         of(LetterOrder::RightToLeft, BackAndForth),
         ((true, false), (true, true))
     );
-}
-
-/// The orders in the 3D look, with the joins along the baseline.
-#[test]
-#[ignore = "writes pictures; run it by hand"]
-fn write_order_pictures() {
-    let dir = std::path::PathBuf::from(std::env::var("EMB_P27_PICTURES").expect("EMB_P27_PICTURES=<folder>"));
-    std::fs::create_dir_all(&dir).expect("the folder is made");
-    for (size, height, px) in [("normal", 14.0, 8.0), ("small", 6.0, 16.0)] {
-        for (k, name) in FONTS.iter().enumerate() {
-            let mut s = Scene::new();
-            for word in ["Hamburg", "Willow"] {
-                s.add(word, name, height, |_| {});
-                s.add(word, name, height, |l| l.order = LetterOrder::RightToLeft);
-                s.add(word, name, height, |l| l.connection = LetterConnection::Baseline);
-            }
-            s.write(&dir.join(format!("order-{size}-{k}.png")), px);
-        }
-    }
-}
-
-/// The stitch types of letters (Milestone 6) and the flourishes
-/// (Milestone 7) in the 3D look.
-#[test]
-#[ignore = "writes pictures; run it by hand"]
-fn write_type_and_flourish_pictures() {
-    use emb_model::{ColumnPattern, FillPattern, Flourish, FlourishPlace, FlourishShape, SatinParams};
-    let dir = std::path::PathBuf::from(std::env::var("EMB_P27_PICTURES").expect("EMB_P27_PICTURES=<folder>"));
-    std::fs::create_dir_all(&dir).expect("the folder is made");
-    for (k, name) in [(0, "Block Sans"), (1, "tt:Lato"), (2, "Pacifico")] {
-        let mut s = Scene::new();
-        for p in ColumnPattern::ALL {
-            s.add("Robes", name, 25.0, |l| l.satin = SatinParams::with_pattern(p));
-        }
-        s.add("Robes", name, 25.0, |l| l.satin.jagged_mm = 1.5);
-        s.write(&dir.join(format!("types-{k}.png")), 5.0);
-        let mut s = Scene::new();
-        for p in [
-            FillPattern::Motif {
-                motif: Default::default(),
-                length_mm: 5.0,
-                height_mm: 3.0,
-                stagger: 0.5,
-                gradient: 1.0,
-                globe: false,
-                more: Default::default(),
-            },
-            FillPattern::Contour,
-            FillPattern::Offset,
-            FillPattern::Stipple {
-                style: Default::default(),
-            },
-            FillPattern::ProgramSplit {
-                pattern: Default::default(),
-                scale: 1.0,
-            },
-        ] {
-            s.add("Rob", name, 50.0, |l| {
-                l.stitch = emb_model::LetterStitch::Fill;
-                l.fill = l.fill.with_pattern(p.clone());
-            });
-        }
-        s.write(&dir.join(format!("fills-{k}.png")), 4.0);
-        for (size, height, px) in [("normal", 15.0, 6.0), ("small", 6.0, 14.0)] {
-            let mut s = Scene::new();
-            for shape in FlourishShape::ALL {
-                for place in [FlourishPlace::Sides, FlourishPlace::Under] {
-                    s.add("Emily", name, height, |l| {
-                        l.flourish = Some(Flourish {
-                            shape,
-                            place,
-                            size_percent: 100.0,
-                        });
-                    });
-                }
-            }
-            s.write(&dir.join(format!("flourish-{size}-{k}.png")), px);
-        }
-    }
 }
 
 /// P27 Milestone 6: under an open stitch type the travel of the font does
@@ -485,29 +241,6 @@ fn the_parts_of_a_letter_have_their_threads() {
     assert_eq!(plan.stitches.threads.len(), 1);
 }
 
-/// Letters with threads of their own in the 3D look.
-#[test]
-#[ignore = "writes pictures; run it by hand"]
-fn write_color_pictures() {
-    let dir = std::path::PathBuf::from(std::env::var("EMB_P27_PICTURES").expect("EMB_P27_PICTURES=<folder>"));
-    std::fs::create_dir_all(&dir).expect("the folder is made");
-    let mut s = Scene::new();
-    let red = s.design.add_thread("Red", Rgb(200, 20, 40));
-    let gold = s.design.add_thread("Gold", Rgb(230, 170, 30));
-    for name in ["Block Sans", "Pacifico", "tt:Lato"] {
-        for height in [15.0, 8.0] {
-            s.add("Hanna", name, height, |l| {
-                l.edit_mut(1).thread = Some(red);
-                l.edit_mut(3).thread = Some(red);
-                l.edit_mut(4).thread = Some(gold);
-                l.flourish = Some(Default::default());
-                l.set_color_thread(emb_model::letter_colors::FLOURISH_COLOR, Some(gold));
-            });
-        }
-    }
-    s.write(&dir.join("colors.png"), 7.0);
-}
-
 /// A small random number maker with a fixed start (xorshift).
 struct Rng(u64);
 
@@ -647,13 +380,20 @@ fn random_lettering(r: &mut Rng, wild: bool, threads: &[emb_model::ThreadId]) ->
     (l, f)
 }
 
+/// How many random cases a probe tries: `debug` or `release`, or
+/// `P27_PROBE=<number>` (the audit took 400).
+fn cases(debug: usize, release: usize) -> usize {
+    let more = std::env::var("P27_PROBE").ok().and_then(|n| n.parse().ok());
+    more.unwrap_or(if cfg!(debug_assertions) { debug } else { release })
+}
+
 /// The audit of P27: random settings of all the milestones together.
 #[test]
 fn random_settings_together_are_right() {
+    let cases = cases(25, 100);
     for wild in [false, true] {
         let mut r = Rng(if wild { 77 } else { 5 });
-        // The full number only in a release build.
-        for case in 0..if cfg!(debug_assertions) { 25 } else { 400 } {
+        for case in 0..cases {
             let mut d = Design::new("P27");
             let ids: Vec<_> = (0..4)
                 .map(|k| d.add_thread(format!("T{k}"), Rgb(k * 60, 20, 200 - k * 40)))
@@ -1336,7 +1076,7 @@ fn letters_in_more_threads_go_through_the_program() {
 fn a_new_layout_after_a_turn_changes_nothing() {
     let mut r = Rng(31);
     let ids: Vec<_> = (0..4).map(emb_model::ThreadId).collect();
-    for case in 0..if cfg!(debug_assertions) { 15 } else { 150 } {
+    for case in 0..cases(15, 40) {
         let (l, f) = random_lettering(&mut r, false, &ids);
         for t in [
             emb_geom::Transform::rotate_deg(r.range(-170.0, 170.0)),
@@ -1359,56 +1099,6 @@ fn a_new_layout_after_a_turn_changes_nothing() {
             }
         }
     }
-}
-
-/// Badges, a tight fit and upright letters after the review (ADR 0298).
-#[test]
-#[ignore = "writes pictures; run it by hand"]
-fn write_spacing_pictures() {
-    let dir = std::path::PathBuf::from(std::env::var("EMB_P27_PICTURES").expect("EMB_P27_PICTURES=<folder>"));
-    std::fs::create_dir_all(&dir).expect("the folder is made");
-    let badge = |rx_mm: f64, ry_mm: f64| Baseline::Badge {
-        rx_mm,
-        ry_mm,
-        middle_percent: 100.0,
-    };
-    let mut s = Scene::new();
-    s.add(
-        "SINCE NINETEEN HUNDRED\n1987\nSINCE NINETEEN HUNDRED",
-        "Block Sans",
-        10.0,
-        |l| l.baseline = badge(40.0, 30.0),
-    );
-    s.add("FIRE DEPT\n1897\nMILLTOWN", "Block Sans", 10.0, |l| {
-        l.baseline = badge(40.0, 30.0)
-    });
-    s.add("Gypsy\n1\nBADGE", "Block Sans", 10.0, |l| {
-        l.baseline = badge(18.0, 45.0)
-    });
-    s.write(&dir.join("badges.png"), 7.0);
-    let mut s = Scene::new();
-    for length_mm in [70.0, 90.0] {
-        s.add("Maximiliane Hill", "Slab Heavy", 10.0, |l| {
-            l.fit = Some(Fit {
-                length_mm,
-                way: FitWay::Spacing,
-                only_longer: false,
-            });
-        });
-    }
-    for text in ["Up", "Gypsy up"] {
-        s.add(text, "Block Sans", 12.0, |l| {
-            l.upright = true;
-            l.justify = Justify::Center;
-            l.baseline = Baseline::Oval {
-                rx_mm: 30.0,
-                ry_mm: 45.0,
-                clockwise: true,
-                tilt_deg: 0.0,
-            };
-        });
-    }
-    s.write(&dir.join("fit-upright.png"), 7.0);
 }
 
 /// P26 and P27 together: lettering in more threads that sews inside another

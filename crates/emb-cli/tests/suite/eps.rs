@@ -19,9 +19,9 @@
 use emb_geom::BBox;
 use emb_model::{ObjectKind, Rgb};
 
-const SIMPLE: &[u8] = include_bytes!("data/eps-simple.eps");
-const PROCSET: &[u8] = include_bytes!("data/eps-procset.eps");
-const AI: &[u8] = include_bytes!("data/eps-ai-script.ai");
+const SIMPLE: &[u8] = include_bytes!("../data/eps-simple.eps");
+const PROCSET: &[u8] = include_bytes!("../data/eps-procset.eps");
+const AI: &[u8] = include_bytes!("../data/eps-ai-script.ai");
 
 const MM: f64 = 25.4 / 72.0;
 

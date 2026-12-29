@@ -1,6 +1,6 @@
 //! The probe of the audit of P34: random stones, letters, gradients and cross
 //! stitch, with values out of each range. Run it by hand:
-//! `cargo test --release -p emb-cli --test p34_probe -- --ignored --nocapture`.
+//! `cargo test --release -p emb-cli --test probes p34_probe -- --ignored --nocapture`.
 
 use emb_geom::{BBox, Path, Point, Transform};
 use emb_model::bling::{BlingFill, STONE_SIZES, StoneChange, TemplateFiles};

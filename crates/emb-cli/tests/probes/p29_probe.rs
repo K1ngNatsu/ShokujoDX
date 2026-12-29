@@ -1,68 +1,8 @@
-//! The probes of phase P29 (pictures and appliqué). They write pictures
-//! and files to look at, so they do not run with the other tests:
-//!
-//! `P29_OUT=<folder> cargo test --release -p emb-cli --test p29_probe --
-//! --ignored --nocapture`
+//! The probes of phase P29 (pictures and appliqué).
 
-use std::path::PathBuf;
-
-use emb_geom::{BBox, Path, Point};
+use emb_geom::{Path, Point};
 use emb_model::applique::Cover;
 use emb_model::{AppliqueParams, AppliquePiece, Design, ObjectKind, Rgb, project};
-
-fn folder() -> PathBuf {
-    let dir = std::env::var_os("P29_OUT").map_or_else(|| std::env::temp_dir().join("p29"), PathBuf::from);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
-/// A shape with a sharp point, a round side, a corner into the shape and
-/// two holes.
-fn shape() -> AppliquePiece {
-    let p = Point::new;
-    let outer = Path::new()
-        .move_to(p(0.0, 0.0))
-        .line_to(p(40.0, 0.0))
-        .line_to(p(26.0, 14.0))
-        .cubic_to(p(44.0, 14.0), p(44.0, 40.0), p(26.0, 40.0))
-        .line_to(p(18.0, 60.0))
-        .line_to(p(10.0, 40.0))
-        .line_to(p(0.0, 40.0))
-        .close();
-    let holes = vec![
-        Path::ellipse(p(28.0, 27.0), 5.0, 5.0),
-        Path::rect(BBox::new(p(5.0, 15.0), p(15.0, 27.0))),
-    ];
-    AppliquePiece::new(outer, holes)
-}
-
-#[test]
-#[ignore = "writes pictures to look at"]
-fn covers() {
-    let dir = folder();
-    for k in Cover::ALL {
-        let mut params = AppliqueParams {
-            fabric: Some(Rgb(60, 110, 170)),
-            ..Default::default()
-        };
-        params.set_cover_kind(k);
-        if params.cover_edge.is_some() {
-            params.cover_outside_mm = 0.4;
-        }
-        let mut d = Design::new(k.name());
-        let t = d.add_thread("yellow", Rgb(250, 200, 60));
-        d.background = Some(Rgb(235, 230, 220));
-        d.add_object(
-            t,
-            ObjectKind::Applique {
-                pieces: vec![shape()],
-                params,
-            },
-        );
-        let name = k.name().replace(' ', "-").to_lowercase();
-        std::fs::write(dir.join(format!("cover-{name}.embproj")), project::to_string(&d)).unwrap();
-    }
-}
 
 struct Random(u64);
 
@@ -181,19 +121,10 @@ fn old_design(r: &mut Random) -> Design {
     d
 }
 
-/// Old designs for the comparison with the program of before the phase (with
-/// `emb-cli convert` and `output` of both).
-#[test]
-#[ignore = "writes designs to compare two programs"]
-fn old_designs() {
-    let dir = folder();
+/// Random designs with the settings of before the phase (`old_designs`).
+pub fn old_designs() -> Vec<Design> {
     let mut r = Random(29);
-    for k in 0..400 {
-        let d = old_design(&mut r);
-        let text = project::to_string(&d);
-        assert!(text.contains("\"version\": 1"), "{k}");
-        std::fs::write(dir.join(format!("old-{k:03}.embproj")), text).unwrap();
-    }
+    (0..400).map(|_| old_design(&mut r)).collect()
 }
 
 /// Random and wrong values of the new settings: a design that opens gives a
@@ -356,34 +287,6 @@ fn the_frame_out_in_random_hooping_layouts() {
         layouts > n / 3 && more > n / 5 && outs > n,
         "{layouts} {more} {outs} of {n}"
     );
-}
-
-/// The time of a click of Fill with Fabric in a drawing with many lines that
-/// cross.
-#[test]
-#[ignore = "measures the time"]
-fn time_of_a_click_of_fill_with_fabric() {
-    for n in [500, 2000, 6000] {
-        let mut r = Random(4);
-        let lines: Vec<emb_geom::Polyline> = (0..n)
-            .map(|_| {
-                let p = |r: &mut Random| Point::new(r.between(-150.0, 150.0), r.between(-150.0, 150.0));
-                let a = p(&mut r);
-                let long = r.between(5.0, 40.0);
-                let turn = r.between(0.0, std::f64::consts::TAU);
-                let b = a + Point::new(long * emb_geom::math::cos(turn), long * emb_geom::math::sin(turn));
-                emb_geom::Polyline {
-                    points: vec![a, b],
-                    closed: false,
-                }
-            })
-            .collect();
-        for at in [Point::new(1.0, 2.0), Point::new(60.0, -40.0), Point::new(400.0, 0.0)] {
-            let start = std::time::Instant::now();
-            let piece = emb_model::applique_pieces::enclosed_piece(&lines, at);
-            println!("{n} lines at {at:?}: {:?}, {}", start.elapsed(), piece.is_some());
-        }
-    }
 }
 
 /// With functions at stitches and the frame out at the stops, the plan says

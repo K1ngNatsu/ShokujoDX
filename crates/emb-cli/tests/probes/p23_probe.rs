@@ -6,7 +6,7 @@
 //! are found, the time to make them, the stitches of the lettering and
 //! the check of the project file (`project::out_of_range`). Each case runs
 //! in a thread with a time limit.
-//! `cargo test --release -p emb-cli --test p23_probe -- --ignored --nocapture`
+//! `cargo test --release -p emb-cli --test probes p23_probe -- --ignored --nocapture`
 
 use std::time::{Duration, Instant};
 

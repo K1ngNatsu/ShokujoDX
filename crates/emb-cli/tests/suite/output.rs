@@ -108,7 +108,7 @@ fn convert_writes_the_needles_of_the_design() {
 fn output_does_not_write_over_its_artwork() {
     let dir = temp_dir("output-same-folder");
     let svg = dir.join("logo.svg");
-    let art = include_bytes!("../../../tests/corpus/svg/two-color-patch.svg");
+    let art = include_bytes!("../../../../tests/corpus/svg/two-color-patch.svg");
     std::fs::write(&svg, art).unwrap();
     let o = OutputOptions {
         formats: vec!["dst".into()],
@@ -141,7 +141,7 @@ fn output_does_not_write_over_its_artwork() {
 fn output_does_not_write_over_the_project_of_another_design() {
     let dir = temp_dir("output-other-project");
     let svg = dir.join("logo.svg");
-    std::fs::write(&svg, include_bytes!("../../../tests/corpus/svg/two-color-patch.svg")).unwrap();
+    std::fs::write(&svg, include_bytes!("../../../../tests/corpus/svg/two-color-patch.svg")).unwrap();
     let theirs = dir.join("logo.embproj");
     project::save(&corpus::build(corpus::NAMES[0]).unwrap(), &theirs).unwrap();
     let before = std::fs::read(&theirs).unwrap();

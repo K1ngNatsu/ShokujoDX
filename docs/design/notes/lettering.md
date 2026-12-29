@@ -53,7 +53,7 @@ This file has the notes of one area of the project. Lettering objects: the Lette
 
 ## Control of lettering (P27)
 
-- Text with no setting of P27 has the letters, the file and the stitches of v0.9.0 to the bit: `crates/emb-cli/tests/p27_old_designs.rs` (make the file of hashes with the commit before your change, then compare). The probe of the audit is `random_settings_together_are_right` in `p27_probe.rs`: a new setting of lettering goes in its `random_lettering`.
+- Text with no setting of P27 has the letters, the file and the stitches of v0.9.0 to the bit: `old_designs` compares it with an earlier commit (`testing.md`). The probe of the audit is `random_settings_together_are_right` in `p27_probe.rs`: a new setting of lettering goes in its `random_lettering`.
 - The places for a new setting: the field with a serde default that is not written, `project::out_of_range`, `Lettering::scale` lengths, `multi_props::LETTERING` (several texts), `LEFT_OUT` in `mcp.rs`, `letter_control::changes_*` (does it need a new layout?).
 - The size of a line is `layout::Look` (height, width, space), not `Lettering::height_mm`: a fit and a badge change it for each line, and `Lettering::lines` has the result for the size warnings (ADR 0292, 0293).
 - The other routes (ADR 0294): `layout::other_routes` and `turned.rs` run only for lines that sew against their script or join along the baseline. Ask a source for `parts` before `fixed`: a font file knows only then if the letter has a route (the audit of P27).

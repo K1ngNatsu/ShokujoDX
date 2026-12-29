@@ -1,10 +1,5 @@
-//! A check for phase P27: lettering with only the settings of v0.9.0 has the
-//! same letters, the same file and the same stitches as before the phase,
-//! in all the fonts of the program. The test writes one line for each random
-//! lettering (a hash of its file and of its stitches) and compares the
-//! lines with a file of an earlier commit:
-//! `EMB_OLD_LETTERS=<file> cargo test --release -p emb-cli --test p27_old_designs -- --ignored --nocapture`
-//! (the file is written if it is not there).
+//! Random lettering with only the settings of v0.9.0, in all the fonts of the
+//! program (P27).
 
 use std::hash::{Hash, Hasher};
 
@@ -131,10 +126,8 @@ fn hash_of(l: Lettering, turn: Option<Transform>) -> u64 {
     h.finish()
 }
 
-#[test]
-#[ignore = "compares with a file of an earlier commit; run it by hand"]
-fn old_lettering_is_the_same() {
-    let file = std::env::var("EMB_OLD_LETTERS").expect("EMB_OLD_LETTERS=<file>");
+/// A line for each random lettering: the hash of its file and its stitches.
+pub fn lines() -> Vec<String> {
     let mut fonts: Vec<AnyFont> = bundled::EMBROIDERY
         .iter()
         .filter_map(|(f, _)| Some(AnyFont::Embroidery(std::sync::Arc::new(bundled::embroidery(f)?))))
@@ -145,7 +138,7 @@ fn old_lettering_is_the_same() {
             .map(|f| AnyFont::TrueType(std::sync::Arc::new(f))),
     );
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let lines: Vec<String> = std::thread::scope(|scope| {
+    std::thread::scope(|scope| {
         let (fonts, next) = (&fonts, &next);
         let jobs: Vec<_> = (0..12)
             .map(|_| {
@@ -176,25 +169,5 @@ fn old_lettering_is_the_same() {
             })
             .collect();
         jobs.into_iter().flat_map(|j| j.join().unwrap()).collect()
-    });
-    let mut lines = lines;
-    lines.sort();
-    let now = lines.join("\n");
-    match std::fs::read_to_string(&file) {
-        Ok(before) => {
-            let other: Vec<(&str, &str)> = before.lines().zip(now.lines()).filter(|(a, b)| a != b).collect();
-            assert!(
-                other.is_empty() && before.lines().count() == lines.len(),
-                "{} of {} are not the same: {:?}",
-                other.len(),
-                lines.len(),
-                &other[..other.len().min(10)]
-            );
-            println!("{} lettering objects are the same", lines.len());
-        }
-        Err(_) => {
-            std::fs::write(&file, now).unwrap();
-            println!("{} lines written", lines.len());
-        }
-    }
+    })
 }

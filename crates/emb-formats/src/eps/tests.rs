@@ -1,6 +1,6 @@
 //! Tests of the PostScript reader (ADR 0138): the operators on small
 //! programs, the painting rules, the AI script, the limits and damaged
-//! files. The exit test with whole files is `crates/emb-cli/tests/eps.rs`.
+//! files. The exit test with whole files is `crates/emb-cli/tests/suite/eps.rs`.
 
 use emb_model::ObjectKind;
 

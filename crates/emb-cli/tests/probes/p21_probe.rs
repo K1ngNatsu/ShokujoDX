@@ -4,7 +4,7 @@
 //! real), lettering at wrong sizes, the fonts of a folder as lettering,
 //! columns that are hard for the untangled rungs, and dense columns in a
 //! stitch file. Each case runs in a thread with a time limit.
-//! `cargo test --release -p emb-cli --test p21_probe -- --ignored --nocapture`
+//! `cargo test --release -p emb-cli --test probes p21_probe -- --ignored --nocapture`
 //! (`EMB_FONT_DIR=<folder>`: the fonts for the lettering, for example the
 //! fonts of the computer).
 

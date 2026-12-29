@@ -4,7 +4,7 @@
 //! with wrong numbers. Each case runs in a thread with a time limit; the
 //! made objects are sewn. The EPS reader has its own probe
 //! (`emb_formats::eps::probe`).
-//! `cargo test --release -p emb-cli --test p18_probe -- --ignored --nocapture`.
+//! `cargo test --release -p emb-cli --test probes p18_probe -- --ignored --nocapture`.
 
 use std::time::{Duration, Instant};
 
@@ -370,7 +370,7 @@ fn probe_p18_outlines() {
 /// The names of the settings that the Ink/Stitch reader reads (its list
 /// `SETTINGS`, from the source).
 fn inkstitch_settings() -> Vec<String> {
-    let src = include_str!("../../emb-formats/src/inkstitch.rs");
+    let src = include_str!("../../../emb-formats/src/inkstitch.rs");
     let start = src.find("const SETTINGS: &[&str] = &[").unwrap();
     let end = start + src[start..].find("];").unwrap();
     src[start..end]
@@ -430,7 +430,7 @@ fn with_setting(svg: &str, name: &str, value: &str) -> String {
 #[ignore]
 fn probe_p18_inkstitch_files() {
     std::panic::set_hook(Box::new(|_| {}));
-    let badge = include_str!("data/inkstitch-badge.svg");
+    let badge = include_str!("../data/inkstitch-badge.svg");
     let settings = inkstitch_settings();
     assert!(settings.len() > 100, "{}", settings.len());
     let mut problems = Vec::new();

@@ -1,24 +1,11 @@
-//! The probes of phase P31 (decorative stitching). The ignored test
-//! `old_designs` writes random designs with the settings of before the
-//! phase, to compare two versions of `emb-cli`:
-//!
-//! `P31_OUT=<folder> cargo test --release -p emb-cli --test p31_probe --
-//! --ignored old_designs`
-
-use std::path::PathBuf;
+//! The probes of phase P31 (decorative stitching).
 
 use emb_geom::{Path, Point, math};
 use emb_model::object::Accordion;
 use emb_model::{
     ColumnPattern, Corner, Design, FillParams, FillPattern, LineBorder, Motif, MotifRun, ObjectKind, Rgb, RowEnds,
-    RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, SplitPattern, Stamp, StampPlacement, project,
+    RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Stamp, StampPlacement, project,
 };
-
-fn folder() -> PathBuf {
-    let dir = std::env::var_os("P31_OUT").map_or_else(|| std::env::temp_dir().join("p31"), PathBuf::from);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 struct Random(u64);
 
@@ -238,23 +225,20 @@ fn old_kind(r: &mut Random) -> ObjectKind {
     }
 }
 
-/// Old designs for the comparison with the program of before the phase.
-#[test]
-#[ignore = "writes designs to compare two programs"]
-fn old_designs() {
-    let dir = folder();
+/// Random designs with the settings of before the phase (`old_designs`).
+pub fn old_designs() -> Vec<Design> {
     let mut r = Random(31);
-    // The default patterns are in the program of before too.
-    assert!(!SplitPattern::default().rows.is_empty());
-    for k in 0..600 {
-        let mut d = Design::new("old");
-        let threads = [d.add_thread("a", Rgb(200, 0, 0)), d.add_thread("b", Rgb(0, 0, 200))];
-        for _ in 0..1 + r.below(2) {
-            let kind = old_kind(&mut r);
-            d.add_object(threads[r.below(2)], kind);
-        }
-        std::fs::write(dir.join(format!("old-{k:03}.embproj")), project::to_string(&d)).unwrap();
-    }
+    (0..600)
+        .map(|_| {
+            let mut d = Design::new("old");
+            let threads = [d.add_thread("a", Rgb(200, 0, 0)), d.add_thread("b", Rgb(0, 0, 200))];
+            for _ in 0..1 + r.below(2) {
+                let kind = old_kind(&mut r);
+                d.add_object(threads[r.below(2)], kind);
+            }
+            d
+        })
+        .collect()
 }
 
 /// The new settings of the phase on a kind with old settings.
@@ -451,65 +435,4 @@ fn wrong_numbers_in_the_new_settings() {
         );
     }
     assert!(read > 0);
-}
-
-/// A large fill (400 mm) of each new type: the time of its plan.
-#[test]
-#[ignore = "prints times"]
-fn large_fills() {
-    let round = Path::ellipse(Point::ZERO, 200.0, 150.0);
-    for pattern in FillPattern::all() {
-        for (name, change) in [
-            ("plain", 0),
-            ("layout", 1),
-            ("even", 2),
-            ("profile", 3),
-            ("blend", 4),
-            ("hand and stamps", 5),
-        ] {
-            let mut p = FillParams::default().with_pattern(pattern.clone());
-            match change {
-                1 => {
-                    p.layout = emb_model::PatternLayout {
-                        center: Some(Point::new(30.0, 20.0)),
-                        size_percent: 60.0,
-                        turn_deg: 20.0,
-                        hole_mm: 10.0,
-                    }
-                }
-                2 => p.even_density = true,
-                3 => {
-                    p.accordion = Some(Accordion::presets()[0].1.clone());
-                    p.curve_profile = true;
-                }
-                4 => p.share = Some(Box::new(emb_model::RowShare::of_layers(&[[50.0; 5]])[0])),
-                5 => {
-                    p.hand_look.along_mm = 0.5;
-                    p.hand_look.thick_percent = 20.0;
-                    p.stamps = vec![StampPlacement {
-                        stamp: emb_model::split::stamps()[0].clone(),
-                        center: Point::ZERO,
-                        size_mm: 100.0,
-                        angle_deg: 0.0,
-                    }];
-                }
-                _ => {}
-            }
-            let mut d = Design::new("large");
-            let t = d.add_thread("a", Rgb(200, 0, 0));
-            d.add_object(
-                t,
-                ObjectKind::Fill {
-                    outer: round.clone(),
-                    holes: Vec::new(),
-                    params: p,
-                },
-            );
-            let (s, time) = plan(&d);
-            if time.as_millis() > 700 {
-                let kind: String = format!("{pattern:?}").chars().take(40).collect();
-                println!("{:6} ms {:7} {name} {kind}", time.as_millis(), s.records.len());
-            }
-        }
-    }
 }

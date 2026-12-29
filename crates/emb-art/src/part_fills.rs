@@ -1216,7 +1216,7 @@ mod tests {
     fn short_rows_give_the_spacing_the_stitch_length_and_one_area() {
         let rows = rows_of(&zigzag_rows(120));
         let shape = rows_shape(&rows).expect("a shape");
-        // Within 10 % (the measure of `tests/parts.rs`): the line of a row of
+        // Within 10 % (the measure of `tests/suite/parts.rs`): the line of a row of
         // three stitches or more is the median of its needle points.
         assert!((shape.spacing_mm / 0.25 - 1.0).abs() <= 0.1, "{shape:?}");
         assert!((shape.stitch_length_mm - 3.5).abs() <= 0.1, "{shape:?}");
