@@ -2,8 +2,8 @@
 # browsers and publishes it on GitHub Pages.
 #
 # It runs in three ways:
-# - a push to the branch trial/browser (the page of the trial; remove this
-#   when the web version is in main);
+# - a push of main to the branch trial/browser (ADR 0395; a push to main
+#   publishes nothing);
 # - by hand (Actions > Web version > Run workflow);
 # - from the release workflow for a tag, only if the repository variable
 #   PUBLISH_WEB is "true" (Settings > Secrets and variables > Actions >

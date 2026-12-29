@@ -28,8 +28,11 @@ tutorials that remain not done yet"). P19 Part 1 Milestone 7.
    ribbon tabs and the list of changes are not in the manual.
 7. Nothing is published. The CI has a job that makes the site by hand
    (`workflow_dispatch`) and keeps it as a file to download. To publish it,
-   the owner puts the folder on the branch of GitHub Pages and sets
-   `help::WEB_HELP` to its address. Then the Help window shows **On the Web**
+   the owner decides, and `web.yml` puts the folder in `target/web/help`
+   before its upload: GitHub Pages takes the whole site as one file from that
+   workflow (there is no branch with the site), so a folder that something
+   else puts there goes away with the next web version. Then
+   `help::WEB_HELP` gets the address. Then the Help window shows **On the Web**
    for each topic. Until then the constant is `None` and there is no link.
 
 ## Consequences

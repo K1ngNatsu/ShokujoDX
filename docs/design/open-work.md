@@ -150,10 +150,10 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
-| The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | P25 to P33 accepted (2026-12-26), P34 and P35 accepted and done in software (2026-12-28), P36 proposed | P25 to P36, `docs/design/parity-plan.md` |
+| The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | P25 to P35 done in software (2026-12-28), P36 proposed | P25 to P36, `docs/design/parity-plan.md` |
 | Windows: the program in the Microsoft Store (an MSIX package that the Store signs; the packages on GitHub stay as they are) | Accepted (2026-12-16): five milestones; Milestone 1 (the Partner Center account and the name) is the owner's | ADR 0238, `docs/design/store-plan.md` |
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
-| The help on the web: the website and the manuals (PDF) are made by one command and by a CI job that starts by hand, but they are not published | Made, not published: the owner puts the folder next to the web version, then `help::WEB_HELP` gets the address | P19, ADR 0387 |
+| The help on the web: the website and the manuals (PDF) are made by one command and by a CI job that starts by hand, but they are not published | Made, not published: `web.yml` puts the folder in `target/web/help` before its upload (the owner decides), then `help::WEB_HELP` gets the address | P19, ADR 0387 |
 | Videos with a voice of the lessons | The owner records them | P19, ADR 0388 |
 | Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Started (the owner's choice of 2026-12-14): Make Letters Again is done (Lettering tab and object menu, ADR 0215); the MCP server has the tools `lettering_from_shapes` and `make_letters_again` (the steps are in `emb_letter::shape_objects`, ADR 0216). Kana and kanji as shapes are measured (ADR 0217): the split changes little; the tuning of the ends makes 45 needle points out in 243 letters, and shapes have no character to leave it out; so the user says it: the check box **Japanese text** in Object Properties (and the flag `japanese` of the MCP tools) makes the letters with no tuning of the ends and the split with bridges where it has fewer faults (ADR 0218). Done in software | P23, `docs/design/p23-plan.md` |
 | Letter shapes: the split of the outline into strokes (ADR 0152) for the scripts that it does not take yet (punctuation, Hangul, Arabic, Devanagari, Greek, Cyrillic) | Not made: each script needs a measure with the split first | P21, `docs/design/p21-plan.md` |
@@ -223,6 +223,12 @@ the roadmap.
   as Safari wants it; copy and paste on a Mac is in the list of the owner.
 - Playwright has no Safari. WebKit on Windows has no WebGPU, and its text input
   and touch are not those of an iPhone.
+- 43 commands are off with all the designs of `tools/web-commands.mjs` (they
+  need a stitch cursor, a picture, a tool in work or the clipboard). They are
+  the same code as in the desktop program, but no test runs them in a page.
+- Export Outlines and Cutter File ask for the type of the file in each save: a
+  page does not remember the last one.
+
 ### Help and tutorials (P19 Part 1, 2026-12-28)
 
 - Sew-out Problem knows the settings, not the fabric in the hoop: a cause

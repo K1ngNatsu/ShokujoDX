@@ -11,6 +11,10 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# The jobs that write say it themselves (release, web).
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 

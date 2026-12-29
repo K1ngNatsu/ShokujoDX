@@ -4,7 +4,8 @@ Date: 2026-12-26 (states of 2026-12-28) · Status: P25 to P33 are done in
 software and audited (accepted by the owner, 2026-12-26:
 "Work through P25-P33": the phase begins, its milestones one by one, the
 phase is complete, its audit, then the next phase; phases that do not
-build on each other can go side by side). P34 and P35 are accepted (2026-12-28). P36 is proposed.
+build on each other can go side by side). P34 and P35 are accepted
+and done in software (2026-12-28). P36 is proposed.
 
 ## Goal
 

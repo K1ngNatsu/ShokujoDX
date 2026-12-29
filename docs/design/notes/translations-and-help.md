@@ -33,7 +33,7 @@ This file has the notes of one area of the project. Translations, the help topic
 - `cargo test --release -p emb-app -- --ignored write_help_site --nocapture` writes the site, the manuals and the movies to `target/help-site` (ADR 0387, 0388; `help_site/`, test code). `EMB_HELP_MOVIES=0` keeps the movies of before, `EMB_TUTORIAL=<id>` makes one movie, `EMB_HELP_URL=https://…/` adds the addresses for search engines.
 - `site.js` has the same search as `help.rs` (`tokens`, `stem`, `search`): change both together. With Node.js on the computer, the command asks the questions of the help test in both.
 - The manual prints only the characters of the standard PDF fonts and Japanese. A new sign in a topic needs its text in `manual::printable` (`the_manual_can_print_the_help`).
-- The site is not published. `.github/workflows/help-site.yml` makes it by hand and keeps it as a file. After the owner puts it on the web, set `help::WEB_HELP` to its address: the Help window then shows **On the Web**.
+- The site is not published. `.github/workflows/help-site.yml` makes it by hand and keeps it as a file. GitHub Pages takes the whole site from `web.yml`: that workflow must put it in `target/web/help` before its upload. Then set `help::WEB_HELP` to its address: the Help window then shows **On the Web**.
 
 ## Tutorials
 
