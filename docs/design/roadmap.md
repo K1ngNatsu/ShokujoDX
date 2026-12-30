@@ -78,6 +78,7 @@ tag `v<version>` makes a draft release in CI; the owner publishes it.
 | v0.8.4 | 2026-12-22 | The review of the whole project ("The work after v0.8.3"): files are written whole and work does not go (ADR 0250), limits of files and scripts (ADR 0251), no trim after each row of a fill with pull compensation, closed satin columns, sheets that go on to more pages, smaller faults of the 3D view, sketch mode and lettering, and faster large designs; the titles of pinned panels (ADR 0246). The font packages are the same as in v0.8.3. The browser trial has the same work (`trial/browser`, 675e4c9: about 56 MB to download). The practice build and the tag build passed on all three systems; the first macOS jobs waited about an hour for a computer of GitHub |
 | v0.9.0 | 2026-12-24 | The review of the windows, the lessons and their audit ("The work after v0.8.4"): a ribbon by the work of the user, with new places and names of many commands (ADR 0253), one look for all windows (ADR 0254), clicks that do what users expect (ADR 0255), lessons that help the user and mend mistakes (ADR 0256), and corrected stitches of satins with bands or a lean. The font packages are the same as in v0.8.3. The browser trial has the same work (`trial/browser`, 6f9272b: about 57 MB to download). The practice build and the tag build passed on all three systems |
 | v0.10.0 | 2026-12-29 | The open documented features ("The work after v0.9.0"): P25 to P35 (stitch control, functions at a stitch, lettering, the shop, appliqué, the work space, decorative stitches, special fonts, machine files, artwork, rhinestones, cross stitch, and the moving tilt view on the graphics card), Part 1 of P19 (Show Me, samples, Sew-out Problem, six tutorials) and the finished web version (P15, step 2, ADR 0395), with the audits. A new file version for designs that use new settings (ADR 0281). Five new font packages; the older packages are the same as in v0.9.0. The web page has the same commit (8cc486d6: about 20 MB for the first visit). The first practice build found two faults of the program (see "The work after v0.9.0"); the second one and the tag build passed on all three systems |
+| v0.10.1 | 2026-12-29 | A small release after v0.10.0: all the font packages in one file (`shokujodx-fonts-all.zip`, 50 fonts, made by `tools/join-font-packages.py` in the release build), **On the Web** in the Help window (ADR 0397), and the note about the stops in the color count of a DST file. The stitches are as in v0.10.0, and the font packages are the same. The tests are in fewer programs, and CI has two jobs for each system. The web page still has v0.10.0. The tag is on 03cedc10; the tag build passed on all three systems. The practice build did not make the macOS package, because GitHub had no computer for it; the tag build made it |
 
 ## Review of 2026-11-18 and the next phases
 
@@ -1234,7 +1235,7 @@ designs that use new settings (ADR 0281). What is new has it for the users.
 
 After the release, on 2026-12-29, the website of the help went on the web
 beside the web version, and the Help window has **On the Web** (ADR 0397). The
-desktop program gets this link in version 0.10.1.
+desktop program has this link since v0.10.1 (2026-12-29).
 
 The golden snapshots of the older designs did not change: they sew as in
 v0.9.0. Open, and no reason to wait: the sew-outs of the new features on the
